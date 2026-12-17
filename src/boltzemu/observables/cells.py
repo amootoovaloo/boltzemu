@@ -26,7 +26,10 @@ the shifted and the central redshift.
 
 Spectra: galaxy density and RSD trace cold dark matter and baryons (P_cb); lensing, magnification and
 intrinsic alignments trace all matter (P_m); cross terms use sqrt(P_cb P_m), exact in linear theory.
-Without massive neutrinos the two are the same. P is nonlinear (halofit) unless nonlinear=False. The
+Without massive neutrinos the two are the same. P is nonlinear (halofit) unless nonlinear=False, or
+any function power(cosmo, k, z) -> P of shape (n_z, n_k) (CCL's p_of_k_a): it is called with the
+cosmology of each spectrum (cosmo.with_matter("cb") and ("total")), so it can tell them apart; the
+baryon models of boltzemu.observables.baryons are such functions. The
 integral runs over CELL_N_Z redshifts from CELL_Z_MIN to the largest redshift of the tracers' n(z)
 (concrete arrays, so that the grid is known when the function is compiled).
 """
@@ -159,13 +162,18 @@ def _effective_kernel(kind, kernel, ell, grid):
     return -(lower - centre + upper) / grid.growth[None, :]
 
 
-def _power_tables(cosmo, grid, nonlinear):
+def default_power(nonlinear=True):
+    """The spectrum angular_cl uses unless told otherwise: halofit, or the linear spectrum."""
+    if nonlinear:
+        return lambda cosmo, k, z: cosmo.nonlinear_power(k, z)
+    return lambda cosmo, k, z: cosmo.linear_power(k, z)
+
+
+def _power_tables(cosmo, grid, power):
     """ln P on (z grid, _K) for each spectrum needed: "cb" and "total"."""
     tables = {}
     for matter in ("cb", "total"):
-        species = cosmo.with_matter(matter)
-        p = species.nonlinear_power(_K, grid.z) if nonlinear else species.linear_power(_K, grid.z)
-        tables[matter] = jnp.log(p)
+        tables[matter] = jnp.log(power(cosmo.with_matter(matter), _K, grid.z))
     if cosmo.n_massive_nu == 0:
         tables["total"] = tables["cb"]
     return tables
@@ -178,12 +186,13 @@ def _power_at(table, ell, grid):
         ln_k, table))
 
 
-def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True):
-    """C_ell for every pair of tracers: shape (n_tracers, n_tracers, n_ell), symmetric."""
+def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True, power=None):
+    """C_ell for every pair of tracers: shape (n_tracers, n_tracers, n_ell), symmetric. power: a function
+    (cosmo, k, z) -> P(k, z) of shape (n_z, n_k) in place of halofit (nonlinear) or the linear spectrum."""
     ell = jnp.asarray(ell, dtype=float)
     z_max = max(float(np.max(np.asarray(t.z))) for t in tracers)
     grid = _grid(cosmo, z_max)
-    tables = _power_tables(cosmo, grid, nonlinear)
+    tables = _power_tables(cosmo, grid, default_power(nonlinear) if power is None else power)
     power = {(s1, s2): None for s1 in ("cb", "total") for s2 in ("cb", "total")}
     for key in power:
         power[key] = jnp.sqrt(_power_at(tables[key[0]], ell, grid) * _power_at(tables[key[1]], ell, grid))
@@ -208,6 +217,6 @@ def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True):
     return jnp.stack([jnp.stack(r) for r in full])
 
 
-def angular_cl(cosmo, tracer1, tracer2, ell, nonlinear=True):
-    """C_ell of two tracers (Limber), shape (n_ell,)."""
-    return angular_cl_matrix(cosmo, [tracer1, tracer2], ell, nonlinear)[0, 1]
+def angular_cl(cosmo, tracer1, tracer2, ell, nonlinear=True, power=None):
+    """C_ell of two tracers (Limber), shape (n_ell,). power: as for angular_cl_matrix."""
+    return angular_cl_matrix(cosmo, [tracer1, tracer2], ell, nonlinear, power)[0, 1]

@@ -15,14 +15,18 @@ leading axis. The distance functions (boltzemu.observables.distances) already ha
 exported unchanged. The tracers take cosmo only for CCL's signature: boltzemu builds the kernels when the
 spectra are computed, so one tracer serves any cosmology.
 
-What differs from CCL: the spectrum is that of cosmo.matter ("cb" or "total") rather than a p_of_k_a
-argument; angular spectra are Limber only; correlation's "fftlog" method is an exact Bessel sum here.
+p_of_k_a, as in CCL, replaces the spectrum: a function (cosmo, k, z) -> P(k, z) of shape (n_z, n_k),
+such as a baryon model (BaryonsvanDaalen19, BaryonsSchneider15). It is called with the cosmology of each
+spectrum (cold dark matter and baryons, or all matter), which boltzemu keeps apart where CCL does not.
+
+What differs from CCL: angular spectra are Limber only; correlation's "fftlog" method is an exact Bessel
+sum here; P(k, z) is a function, not a Pk2D table.
 """
 
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.observables import cells, correlations, power
+from boltzemu.observables import baryons, cells, correlations, power
 
 
 def _at_a(values, a):
@@ -87,17 +91,42 @@ def NumberCountsTracer(cosmo, *, dndz, bias=None, mag_bias=None, has_rsd):
     return cells.NumberCounts(z, nz, _on(z, bias), _on(z, mag_bias), rsd=has_rsd)
 
 
+def _power_function(p_of_k_a):
+    """CCL's p_of_k_a: None or "delta_matter:delta_matter" (halofit), or a function (cosmo, k, z) -> P."""
+    if p_of_k_a is None or p_of_k_a == "delta_matter:delta_matter":
+        return None
+    if callable(p_of_k_a):
+        return p_of_k_a
+    raise ValueError("p_of_k_a must be 'delta_matter:delta_matter' or a function (cosmo, k, z) -> P(k, z)")
+
+
+def angular_cl(cosmo, tracer1, tracer2, ell, *, p_of_k_a=None, nonlinear=True):
+    """Limber C_ell of two tracers; p_of_k_a replaces halofit (see the module docstring), and
+    nonlinear=False (boltzemu's own option) gives the linear spectrum instead."""
+    return cells.angular_cl(cosmo, tracer1, tracer2, ell, nonlinear, power=_power_function(p_of_k_a))
+
+
+def BaryonsvanDaalen19(fbar=0.7, mass_def="500c"):  # CCL's name
+    """van Daalen et al. (2019): boltzemu.observables.baryons.VanDaalen19."""
+    return baryons.VanDaalen19(fbar=fbar, mass_def=mass_def)
+
+
+def BaryonsSchneider15(log10Mc=float(np.log10(1.2e14)), eta_b=0.5, k_s=55.0):  # CCL's names
+    """Schneider & Teyssier (2015): boltzemu.observables.baryons.Schneider15."""
+    return baryons.Schneider15(log10_mc=log10Mc, eta_b=eta_b, k_s=k_s)
+
+
 def correlation(cosmo, *, ell, C_ell, theta, type="NN", method="fftlog"):
     """Angular correlation function at theta (degrees) from C_ell at ell; type "NN", "NG", "GG+" or "GG-"."""
     methods = {"fftlog": "bessel", "bessel": "bessel", "legendre": "legendre"}
     return correlations.angular_correlation(ell, C_ell, theta, type, methods[method])
 
 
-def correlation_3d(cosmo, *, r, a):
-    """xi(r, a) of the nonlinear spectrum of cosmo.matter, r in Mpc."""
-    return _at_a(correlations.correlation_3d(cosmo, r, a), a)
+def correlation_3d(cosmo, *, r, a, p_of_k_a=None):
+    """xi(r, a) of the nonlinear spectrum of cosmo.matter (or p_of_k_a), r in Mpc."""
+    return _at_a(correlations.correlation_3d(cosmo, r, a, power=_power_function(p_of_k_a)), a)
 
 
-def correlation_multipole(cosmo, *, r, a, beta, ell):
+def correlation_multipole(cosmo, *, r, a, beta, ell, p_of_k_a=None):
     """Multipole ell (0, 2 or 4) of the Kaiser redshift-space correlation function, beta = f / b."""
-    return _at_a(correlations.correlation_multipole(cosmo, r, a, beta, ell), a)
+    return _at_a(correlations.correlation_multipole(cosmo, r, a, beta, ell, power=_power_function(p_of_k_a)), a)

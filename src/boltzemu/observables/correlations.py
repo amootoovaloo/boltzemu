@@ -98,21 +98,24 @@ def _hankel(p, r, order):
     return jax.vmap(lambda row: jnp.interp(ln_r, jnp.log(jnp.asarray(r_grid)), row))(g)
 
 
-def _power(cosmo, k, a, nonlinear):
+def _power(cosmo, k, a, nonlinear, power=None):
+    if power is not None:
+        return power(cosmo, k, 1 / jnp.atleast_1d(jnp.asarray(a, dtype=float)) - 1)
     return nonlinear_power(cosmo, k, a) if nonlinear else linear_power(cosmo, k, a)
 
 
-def correlation_3d(cosmo, r, a, nonlinear=True):
-    """xi(r, a) of the spectrum of cosmo.matter, r in Mpc. Shape (n_a, n_r)."""
+def correlation_3d(cosmo, r, a, nonlinear=True, power=None):
+    """xi(r, a) of the spectrum of cosmo.matter, r in Mpc. Shape (n_a, n_r). power: a function
+    (cosmo, k, z) -> P(k, z) in place of halofit or the linear spectrum (as for cells.angular_cl)."""
     r = jnp.atleast_1d(jnp.asarray(r, dtype=float))
-    return _hankel(_power(cosmo, _K, a, nonlinear), r, 0)
+    return _hankel(_power(cosmo, _K, a, nonlinear, power), r, 0)
 
 
-def correlation_multipole(cosmo, r, a, beta, ell, nonlinear=True):
+def correlation_multipole(cosmo, r, a, beta, ell, nonlinear=True, power=None):
     """Multipole ell (0, 2 or 4) of the Kaiser redshift-space correlation function, beta = f / b
-    (of P itself, without b^2, as in CCL). Shape (n_a, n_r)."""
+    (of P itself, without b^2, as in CCL). Shape (n_a, n_r). power: as for correlation_3d."""
     factors = {0: 1 + 2 * beta / 3 + beta**2 / 5, 2: 4 * beta / 3 + 4 * beta**2 / 7, 4: 8 * beta**2 / 35}
     if ell not in factors:
         raise ValueError("ell must be 0, 2 or 4")
     r = jnp.atleast_1d(jnp.asarray(r, dtype=float))
-    return (-1) ** (ell // 2) * factors[ell] * _hankel(_power(cosmo, _K, a, nonlinear), r, ell)
+    return (-1) ** (ell // 2) * factors[ell] * _hankel(_power(cosmo, _K, a, nonlinear, power), r, ell)
