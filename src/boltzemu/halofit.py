@@ -1,0 +1,117 @@
+"""Nonlinear matter power spectrum: halofit (Takahashi et al. 2012) with the massive-neutrino
+corrections of Bird et al. (2012), as implemented in CLASS (external/Halofit/halofit.c).
+
+From the linear Delta^2_L(k) = k^3 P_L(k) / (2 pi^2) at each redshift:
+
+* the nonlinear scale k_sigma = 1/R where sigma^2(R) = int Delta^2_L e^{-k^2 R^2} d ln k = 1 (bisection
+  in ln R, then one Newton step, so that its derivatives follow from the implicit function theorem),
+  the effective index n_eff = -3 + s2/s1 and the curvature C = s2^2/s1^2 + s3/s1 of ln sigma^2, with
+  s2 and s3 the integrals with the extra factors 2 x^2 and 4 x^2 (1 - x^2), x = kR;
+* Delta^2_NL = Delta^2_Q + Delta^2_H, the quasi-linear and halo terms of Takahashi's fit, with
+  Omega_m(z), Omega_de(z) and w(z) of the background (Omega_m counts the matter-like part of the
+  massive neutrinos, rho - 3p, as CLASS does);
+* for the total-matter spectrum, f_nu = Omega_nu / Omega_m today enters beta, the quasi-linear term
+  (through k in h/Mpc) and the halo term (1 + 0.977 f_nu); for cold dark matter and baryons f_nu = 0.
+
+Below k = HALOFIT_MIN_K_NONLINEAR, and at redshifts where sigma(R) < 1 even at the smallest R the k
+grid resolves, P_NL = P_L, as in CLASS. Pure JAX, so jit and grad apply.
+"""
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+
+from boltzemu.constants import (HALOFIT_BISECTION_STEPS, HALOFIT_K_MAX, HALOFIT_K_MIN, HALOFIT_MIN_K_NONLINEAR,
+                                HALOFIT_N_K, HALOFIT_SIGMA_PRECISION)
+
+K_GRID = jnp.logspace(np.log10(HALOFIT_K_MIN), np.log10(HALOFIT_K_MAX), HALOFIT_N_K)     # 1/Mpc
+_LN_K = jnp.log(K_GRID)
+
+
+def _integrals(delta2, ln_r):
+    """s1 = sigma^2(R), s2 and s3 (module docstring) for Delta^2 on K_GRID."""
+    x2 = (K_GRID * jnp.exp(ln_r)) ** 2
+    base = delta2 * jnp.exp(-x2)
+    integrate = lambda f: jnp.trapezoid(f, _LN_K)
+    return integrate(base), integrate(base * 2 * x2), integrate(base * 4 * x2 * (1 - x2))
+
+
+def nonlinear_scale(delta2):
+    """ln R with sigma(R) = 1, and whether it exists inside the range the k grid resolves."""
+    ln_r_min = np.log(np.sqrt(-np.log(HALOFIT_SIGMA_PRECISION)) / HALOFIT_K_MAX)
+    ln_r_max = np.log(1 / HALOFIT_MIN_K_NONLINEAR)
+    computable = _integrals(delta2, ln_r_min)[0] >= 1.0
+
+    def step(_, bounds):
+        lo, hi = bounds
+        mid = 0.5 * (lo + hi)
+        above = _integrals(delta2, mid)[0] > 1.0           # sigma decreases with R: the root lies above mid
+        return jnp.where(above, mid, lo), jnp.where(above, hi, mid)
+
+    lo, hi = jax.lax.fori_loop(0, HALOFIT_BISECTION_STEPS, step, (jnp.asarray(ln_r_min), jnp.asarray(ln_r_max)))
+    ln_r0 = jax.lax.stop_gradient(0.5 * (lo + hi))
+    s1, s2, _ = _integrals(delta2, ln_r0)
+    # Newton step on ln sigma^2(ln R) = 0: the value stays ln_r0, the derivative is the implicit one
+    return ln_r0 + jnp.log(s1) * s1 / s2, computable
+
+
+def halofit_delta2(delta2_grid, delta2, k, h, omega_m, omega_de, w, f_nu):
+    """Delta^2_NL at the wavenumbers k (1/Mpc) of one redshift, from Delta^2_L on K_GRID and at k."""
+    ln_r, computable = nonlinear_scale(delta2_grid)
+    s1, s2, s3 = _integrals(delta2_grid, ln_r)
+    n = -3 + s2 / s1                                        # rneff
+    c = s2**2 / s1**2 + s3 / s1                             # rncur
+    gam = 0.1971 - 0.0843 * n + 0.8460 * c
+    a = 10 ** (1.5222 + 2.8553 * n + 2.3706 * n**2 + 0.9903 * n**3 + 0.2250 * n**4 - 0.6038 * c
+               + 0.1749 * omega_de * (1 + w))
+    b = 10 ** (-0.5642 + 0.5864 * n + 0.5716 * n**2 - 1.5474 * c + 0.2279 * omega_de * (1 + w))
+    cc = 10 ** (0.3698 + 2.0404 * n + 0.8161 * n**2 + 0.5869 * c)
+    nu = 10 ** (5.2105 + 3.6902 * n)
+    alpha = jnp.abs(6.0835 + 1.3373 * n - 0.1959 * n**2 - 5.5274 * c)
+    beta = (2.0379 - 0.7354 * n + 0.3157 * n**2 + 1.2490 * n**3 + 0.3980 * n**4 - 0.1682 * c
+            + f_nu * (1.081 + 0.395 * n**2))
+    frac = omega_de / (1 - omega_m)
+    evolving = jnp.abs(1 - omega_m) > 0.01
+    f1 = jnp.where(evolving, frac * omega_m**-0.0307 + (1 - frac) * omega_m**-0.0732, 1.0)
+    f2 = jnp.where(evolving, frac * omega_m**-0.0585 + (1 - frac) * omega_m**-0.1423, 1.0)
+    f3 = jnp.where(evolving, frac * omega_m**0.0743 + (1 - frac) * omega_m**0.0725, 1.0)
+    y = k * jnp.exp(ln_r)                                   # k / k_sigma
+    halo = a * y ** (3 * f1) / (1 + b * y**f2 + (f3 * cc * y) ** (3 - gam))
+    halo = halo / (1 + nu / y**2) * (1 + 0.977 * f_nu)
+    kh2 = (k / h) ** 2
+    boosted = delta2 * (1 + f_nu * 47.48 * kh2 / (1 + 1.5 * kh2))
+    quasi = delta2 * (1 + boosted) ** beta / (1 + alpha * boosted) * jnp.exp(-y / 4 - y**2 / 8)
+    nonlinear = jnp.where(k > HALOFIT_MIN_K_NONLINEAR, quasi + halo, delta2)
+    return jnp.where(computable, nonlinear, delta2)
+
+
+def background_at(cosmo, z):
+    """Omega_m(z) (with the matter-like part of the massive neutrinos), Omega_de(z) and w(z)."""
+    expansion = cosmo.expansion
+    a = 1 / (1 + jnp.asarray(z, dtype=float))
+    e2 = expansion.hubble_ratio(a) ** 2
+    omega_m = (expansion.omega_cb * a**-3 + expansion.omega_nu_matter(a)) / e2
+    return omega_m, expansion.omega_de(a) / e2, expansion.w(a)
+
+
+def neutrino_fraction(cosmo):
+    """f_nu = Omega_nu / Omega_m today for the total-matter spectrum; 0 for cold dark matter and baryons."""
+    if cosmo.matter == "cb" or cosmo.n_massive_nu == 0:
+        return 0.0
+    omega_nu = cosmo.expansion.omega_nu(1.0)
+    return omega_nu / (cosmo.omega_m + omega_nu)
+
+
+def nonlinear_power(cosmo, k, z):
+    """P_NL(k, z) in Mpc^3 for the spectrum of cosmo.matter, k in 1/Mpc. Shape (n_z, *k.shape)."""
+    z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
+    k = jnp.asarray(k, dtype=float)
+    amplitude = cosmo.amplitude()
+    to_delta2 = lambda kk, p: kk**3 * p / (2 * jnp.pi**2)
+    grid = to_delta2(K_GRID, cosmo._power(K_GRID, z, amplitude))          # (n_z, n_grid)
+    at_k = to_delta2(k, cosmo._power(k, z, amplitude))                    # (n_z, *k.shape)
+    omega_m, omega_de, w = background_at(cosmo, z)
+    f_nu = neutrino_fraction(cosmo)
+    one = lambda g, d, om, ode, ww: halofit_delta2(g, d, k, cosmo.h, om, ode, ww, f_nu)
+    delta2_nl = jax.vmap(one)(grid, at_k, omega_m, omega_de, w)
+    return delta2_nl * 2 * jnp.pi**2 / k**3

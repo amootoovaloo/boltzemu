@@ -1,0 +1,37 @@
+[project]
+name = "boltzemu"
+version = "0.0.1"
+description = "Physics-informed neural emulation of the linear matter power spectrum"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "jax",
+    "equinox",
+    "optax",
+    "numpy",
+    "scipy>=1.17.1",
+    "pydantic>=2.14.4",
+]
+
+[project.optional-dependencies]
+class = [
+    "classy",
+]          # CLASS reference backend
+dev = [
+    "pytest",
+    "matplotlib",
+    "jupyter",
+    "nbclient",
+    "ipykernel",
+    "pyccl>=3.3.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/boltzemu"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

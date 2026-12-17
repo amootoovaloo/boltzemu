@@ -1,0 +1,63 @@
+"""All fixed numbers of boltzemu, in one place. Units: Mpc, km/s, K."""
+
+import math
+
+# physical constants and conventions
+C_KM_S = 299792.458          # speed of light, km/s
+T_CMB = 2.7255               # CMB temperature today, K
+N_EFF = 3.044                # effective number of (massless) neutrino species
+K_PIVOT = 0.05               # pivot scale of the primordial spectrum, 1/Mpc
+HUBBLE_TIME_GYR = 3.0856775814913673e19 / 100 / 3.15576e16   # 1 / (100 km/s/Mpc) in Gyr (Julian years)
+NEUTRINO_RATIO = 7 / 8 * (4 / 11) ** (4 / 3)   # rho_nu / rho_gamma per massless species
+
+# photon density omega_gamma = Omega_gamma h^2 from T_CMB: rho_gamma = (pi^2 / 15) (k_B T)^4 / (hbar c)^3,
+# rho_crit / h^2 = 3 (100 km/s/Mpc)^2 c^2 / (8 pi G); CODATA 2018 constants (SI)
+_K_B, _HBAR, _C, _G, _MPC = 1.380649e-23, 1.054571817e-34, 2.99792458e8, 6.67430e-11, 3.0856775814913673e22
+OMEGA_GAMMA_H2 = ((3.141592653589793**2 / 15) * (_K_B * T_CMB) ** 4 / (_HBAR * _C) ** 3
+                  / (3 * (1e5 / _MPC) ** 2 * _C**2 / (8 * 3.141592653589793 * _G)))
+
+# sigma8 integral, equation (5) of plan.md: log-spaced k grid, 1/Mpc
+SIGMA8_K_MIN = 1e-5
+SIGMA8_K_MAX = 50.0
+SIGMA8_N_K = 4000
+SIGMA8_R = 8.0               # top-hat radius, Mpc/h
+
+# growth factor without radiation, equation (4): Gauss-Legendre quadrature nodes (used to test the ODE solver)
+GROWTH_QUADRATURE_NODES = 64
+
+# growth factor with radiation: reference solution of equation (3), RK4 in ln a
+GROWTH_ODE_A_INITIAL = 1e-6          # start, deep in radiation domination (Meszaros growing mode)
+GROWTH_ODE_STEPS = 4000              # fixed RK4 steps from GROWTH_ODE_A_INITIAL to a = 1
+
+# CLASS reference runs
+CLASS_K_MAX = 60.0           # largest k computed, 1/Mpc (beyond SIGMA8_K_MAX)
+CLASS_Z_MAX = 10.0           # largest redshift computed
+CLASS_A_S = 2.1e-9           # fixed amplitude: Cosmology sets its own normalisation
+CLASS_K_NORM = 1e-5          # k where the CLASS transfer function is normalised to 1, 1/Mpc
+
+# growth network N1(a, Omega_m, h), work plan step 2
+GROWTH_A_INITIAL = 1e-3              # start of the domain, deep in matter domination
+GROWTH_X_INITIAL = math.log(GROWTH_A_INITIAL)   # the same, as x = ln a
+# (network size and training: config.GrowthConfig)
+
+# emulators of CLASS's transfer function, work plan steps 4 and 7 (grids, sizes and training: config.py)
+EMULATOR_N_MASSIVE_NU = 3            # degenerate massive neutrino species in the "nu" and "nu_w" emulators
+
+# massive neutrinos (background): Fermi-Dirac energy density by Gauss-Laguerre quadrature
+BOLTZMANN_EV = 8.617333262e-5        # k_B in eV / K
+NEUTRINO_QUADRATURE_NODES = 80
+# k_B T_nu today, for every neutrino species: (4/11)^(1/3) (N_EFF/3)^(1/4) T_CMB (see background.py)
+NEUTRINO_TEMPERATURE_EV = BOLTZMANN_EV * T_CMB * (4 / 11) ** (1 / 3) * (N_EFF / 3) ** 0.25
+
+# observables (distances.py, halofit.py, cells.py, correlations.py)
+DISTANCE_A_MIN = 1e-9                # the distance and age integrals start here (radiation domination)
+DISTANCE_N_A = 4096                  # log-spaced scale factors of the tables
+HALOFIT_K_MIN, HALOFIT_K_MAX = 1e-5, 1e3   # 1/Mpc: the sigma(R) integrals of halofit
+HALOFIT_N_K = 1600                   # log-spaced k (200 per decade)
+HALOFIT_SIGMA_PRECISION = 0.05       # smallest R: exp(-(k_max R)^2) = this (as in CLASS)
+HALOFIT_MIN_K_NONLINEAR = 1e-4       # 1/Mpc: below, P_NL = P_lin; sets the largest R of the bisection
+HALOFIT_BISECTION_STEPS = 60         # bisection in ln R for sigma(R) = 1, then one Newton step
+IA_C1_RHO_CRIT = 0.0134              # C1 rho_crit of the NLA intrinsic-alignment model (CCL's convention)
+CELL_N_Z = 600                       # redshifts of the Limber integral (uniform from CELL_Z_MIN)
+CELL_Z_MIN = 1e-3
+CELL_K_MIN, CELL_K_MAX, CELL_N_K = 1e-5, 1e3, 800   # 1/Mpc: the P(k, z) table of the Limber integral

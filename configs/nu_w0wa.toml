@@ -1,0 +1,13 @@
+# The 6D emulator (massive neutrinos, w0 and wa): a wider network and more patience than the defaults
+# of src/boltzemu/config.py, since its largest validation error falls slowly and unevenly.
+#     uv run --extra class python scripts/generate_class_data.py --config configs/nu_w0wa.toml
+#     uv run python scripts/train_emulator.py --config configs/nu_w0wa.toml
+
+[class_data]
+model = "nu_w0wa"
+
+[emulator]
+width = 256
+
+[emulator.early_stopping]
+patience = 50

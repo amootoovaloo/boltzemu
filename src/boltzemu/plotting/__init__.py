@@ -1,0 +1,71 @@
+"""boltzemu figure style and helpers (requires matplotlib).
+
+    from boltzemu.plotting import COLORS, LINES, use_style, ratio_axes, tolerance_band
+
+Each model keeps one colour and one line style in every figure, so curves are told apart
+by dash as well as colour (the orange and aqua slots are below 3:1 contrast on white).
+"""
+
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+from matplotlib.colors import LinearSegmentedColormap
+
+STYLE = Path(__file__).with_name("boltzemu.mplstyle")
+
+COLORS = {
+    "class": "#191919",          # reference solver: near-black
+    "pinn": "#257de0",           # boltzemu networks: blue
+    "eisenstein_hu": "#f47230",  # fitting formula: orange
+    "exact": "#00b894",          # exact (analytic) results: aqua
+    "fluid": "#6a4ce2",          # simplified perturbation equations, reference solver: violet
+    "ode": "#008a17",            # growth equation with radiation, ODE solution: green
+    "band": "#ececec",           # tolerance band
+    "zero": "#9c9c9c",           # zero line on ratio panels
+    "annotation": "#666666",     # secondary text
+}
+
+LINES = {
+    "class": dict(color=COLORS["class"], lw=2.6, ls="-", label="CLASS"),
+    "pinn": dict(color=COLORS["pinn"], lw=2.0, ls="-", label="boltzemu"),
+    "eisenstein_hu": dict(color=COLORS["eisenstein_hu"], lw=2.0, ls=(0, (6, 3)), label="Eisenstein–Hu"),
+    "exact": dict(color=COLORS["exact"], lw=2.0, ls=(0, (1.5, 2.5)), label="exact integral"),
+    "fluid": dict(color=COLORS["fluid"], lw=2.0, ls=(0, (8, 2, 1.5, 2)), label="fluid model"),
+    "ode": dict(color=COLORS["ode"], lw=2.0, ls=(0, (5, 2.5)), label="growth equation with radiation"),
+}
+
+
+# signed errors: blue (negative) - neutral grey - orange (positive)
+DIVERGING = LinearSegmentedColormap.from_list("boltzemu_diverging", ["#0d4a91", "#257de0", "#f0f0f0", "#f47230", "#a83c0c"])
+
+# ordered parameter values (e.g. three values of Omega_m): one hue, light to dark
+SEQUENTIAL_BLUES = ["#7fb2ee", "#257de0", "#0d4a91"]
+
+# five ordered values (e.g. redshifts), light to dark: ColorBrewer "Blues", OKLab lightness 0.82 -> 0.41
+SEQUENTIAL_BLUES_5 = ["#9ecae1", "#6baed6", "#4292c6", "#2171b5", "#084594"]
+
+
+def use_style():
+    """Apply the boltzemu style to all following figures."""
+    plt.style.use(STYLE)
+
+
+def ratio_axes(figsize=(7, 5.6), height_ratios=(2.6, 1)):
+    """A main panel above a ratio panel, sharing the x axis, with no gap between them."""
+    fig, (top, bottom) = plt.subplots(2, 1, figsize=figsize, sharex=True,
+                                      gridspec_kw=dict(height_ratios=height_ratios, hspace=0.0))
+    return fig, top, bottom
+
+
+def tolerance_band(ax, half_width, label=None):
+    """Shade +/- half_width around zero and draw the zero line, on a ratio panel."""
+    ax.axhspan(-half_width, half_width, color=COLORS["band"], lw=0, zorder=0)
+    ax.axhline(0, color=COLORS["zero"], lw=0.8, zorder=1)
+    if label:
+        ax.text(0.99, 0.04, label, transform=ax.transAxes, ha="right", va="bottom",
+                fontsize=10, color=COLORS["annotation"])
+
+
+def note(ax, text, loc=(0.03, 0.05), **kw):
+    """Small grey text in axes coordinates (parameters, captions inside the panel)."""
+    ax.text(*loc, text, transform=ax.transAxes, fontsize=10, color=COLORS["annotation"], **kw)

@@ -1,0 +1,39 @@
+"""Shared CLASS runs for the reference backends (optional dependency: classy).
+
+CLASS is run with the same universe as boltzemu's background (background.py): flat, T_CMB,
+N_EFF neutrino species of which n_massive are massive (degenerate, temperature
+(4/11)^(1/3) (N_EFF / 3)^(1/4) T_CMB each), and dark energy with w(a) = w0 + wa (1 - a). The
+amplitude is irrelevant here (Cosmology normalises P(k, z) itself), so A_s is fixed.
+"""
+
+from functools import lru_cache
+
+from boltzemu.constants import CLASS_A_S, CLASS_K_MAX, CLASS_Z_MAX, N_EFF, T_CMB
+
+
+def settings(omega_cdm, omega_b, h, n_s, A_s=CLASS_A_S, m_nu=0.0, n_massive=0, w0=-1.0, wa=0.0):
+    """The CLASS input dictionary for these parameters."""
+    s = {"output": "mPk", "omega_cdm": omega_cdm, "omega_b": omega_b, "h": h, "n_s": n_s, "A_s": A_s,
+         "T_cmb": T_CMB, "N_ur": N_EFF * (1 - n_massive / 3), "N_ncdm": n_massive, "P_k_max_1/Mpc": CLASS_K_MAX,
+         "z_max_pk": CLASS_Z_MAX}
+    if n_massive:
+        s["m_ncdm"] = ",".join([str(m_nu / n_massive)] * n_massive)
+        s["T_ncdm"] = ",".join([str((4 / 11) ** (1 / 3) * (N_EFF / 3) ** 0.25)] * n_massive)
+    if (w0, wa) != (-1.0, 0.0):
+        s.update({"Omega_Lambda": 0.0, "w0_fld": w0, "wa_fld": wa})
+    return s
+
+
+@lru_cache(maxsize=16)
+def run(omega_cdm, omega_b, h, n_s, A_s=CLASS_A_S, m_nu=0.0, n_massive=0, w0=-1.0, wa=0.0):
+    from classy import Class
+
+    c = Class()
+    c.set(settings(omega_cdm, omega_b, h, n_s, A_s, m_nu, n_massive, w0, wa))
+    c.compute()
+    return c
+
+
+def for_cosmology(cosmo, A_s=CLASS_A_S):
+    return run(float(cosmo.omega_cdm), float(cosmo.omega_b), float(cosmo.h), float(cosmo.n_s), A_s,
+               float(cosmo.m_nu), cosmo.n_massive_nu, float(cosmo.w0), float(cosmo.wa))

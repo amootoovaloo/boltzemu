@@ -1,0 +1,459 @@
+# boltzemu: neural emulation of the matter power spectrum and its observables, with physics-informed growth networks
+
+*Research plan, 17 December 2026. Status: background, four growth networks and four CLASS emulators
+(ΛCDM, $+\sum m_\nu$, $+w_0$, $+w_0 + w_a$), for cold dark matter and baryons and for all matter, at
+$0 \le z \le 10$, complete and tested; on top of them, distances, nonlinear $P(k)$, Limber angular
+spectra, correlation functions and Gaussian covariances (Section 3.4), all differentiable; next, an
+MCMC demonstration (Section 7).*
+
+## Abstract
+
+Bayesian inference in cosmology evaluates the linear matter power spectrum $P(k, z)$ at every step
+of a Markov chain Monte Carlo (MCMC) sampler, typically $10^5$–$10^6$ times per analysis. An
+Einstein–Boltzmann solver such as CLASS takes about one second per evaluation, which makes it the
+dominant cost. boltzemu replaces it with neural networks, written in JAX so that $P(k, z)$ is
+compiled and differentiable. The growth factor comes from physics-informed networks, trained on the
+growth equation alone (no solver runs), following the trial-solution approach of Lagaris et al.
+(1998). The transfer function comes from emulators of CLASS: a network predicts the principal
+components of the correction to Eisenstein–Hu over a joint (species, $z$, $k$) table. $n_s$ and
+$\sigma_8$ enter analytically. Each model, from ΛCDM to massive neutrinos with $w_0$ and $w_a$, has its
+own growth network and emulator, chosen from the cosmology. For ΛCDM, the emulated transfer function agrees with
+CLASS to 0.009% up to $z = 10$, and $P(k, z)$ takes 0.6 ms, about 700 times faster than CLASS; with
+massive neutrinos, $w_0$ and $w_a$ (six inputs), $P(k, z)$ agrees to about 0.06% for a typical
+cosmology and takes 1 ms, about 1200 times faster. On this spectrum boltzemu builds what CCL is used
+for: distances, halofit, angular power spectra of cosmic shear and galaxy clustering, correlation
+functions and Gaussian covariances, all in JAX, so that a 3×2pt data vector and its derivatives come
+from one compiled, differentiable function. A physics-informed transfer function was also explored:
+it reached about 1.5% on large scales but did not follow the acoustic oscillations (Section 5.6).
+
+## 1. Motivation
+
+Data-driven emulators of $P(k)$ are well established, using neural networks (CosmoPower, CONNECT),
+Gaussian processes or polynomial chaos expansions (emuPK, EuclidEmulator, BACCO). They evaluate in
+milliseconds but need $10^3$–$10^5$ solver runs for training. Physics-informed networks replace the
+training set by collocation points of the governing equations. boltzemu uses each where it works:
+equations for the growth factor, solver runs for the transfer function, and analytic dependence
+wherever the physics allows, so that the emulated part stays small, smooth and low-dimensional.
+
+## 2. The linear matter power spectrum
+
+In a flat universe and in linear theory, with $c = 1$ ($H_0 = h/2997.9$ Mpc⁻¹),
+
+$$P(k, z) = \frac{8\pi^2}{25}\,\frac{A_s}{\Omega_{cb}^2 H_0^4}\left(\frac{k}{k_*}\right)^{n_s - 1} k\; T^2(k, z)\; D^2(z), \qquad k_* = 0.05\ \text{Mpc}^{-1}. \tag{1}$$
+
+$D$ is the growth factor of cold dark matter and baryons. $T$ belongs to the chosen spectrum: cold
+dark matter and baryons ($P_{cb}$, normalised by $\sigma_{8,cb}$; what galaxy clustering uses) or all
+matter ($P_m$, with the massive neutrinos; what lensing sees). Both tend to 1 at small $k$; without
+massive neutrinos they are the same. $T$ depends on $z$ near the horizon, where CLASS's growth depends
+on scale, and, for $P_m$, wherever the neutrinos do not cluster; both effects are part of the
+emulator (Section 3.3).
+
+**Background.** For $n_\nu$ degenerate massive neutrinos and CPL dark energy,
+
+$$E^2(a) = \frac{H^2}{H_0^2} = \Omega_{cb}\,a^{-3} + \Omega_r\,a^{-4} + \Omega_\nu(a) + \Omega_{de}(a), \qquad w(a) = w_0 + w_a(1 - a). \tag{2}$$
+
+$\Omega_r$ holds photons and the massless neutrinos; $\Omega_\nu(a)$ is the full Fermi–Dirac integral
+(Gauss–Laguerre quadrature, 80 nodes) at temperature $(4/11)^{1/3}(N_\mathrm{eff}/3)^{1/4}T_\mathrm{CMB}$,
+so that massive and massless species together give $N_\mathrm{eff} = 3.044$; $\Omega_{de}$ follows
+from flatness. The photon density and the neutrino-to-photon ratio are computed from
+$T_\mathrm{CMB} = 2.7255$ K and CODATA constants.
+
+**Growth factor.** In $x = \ln a$, with primes $d/dx$,
+
+$$D'' + \left(2 + \frac{d\ln H}{d\ln a}\right) D' - \frac{3}{2}\,\Omega_{cb}(a)\,D = 0, \qquad D \to a + \tfrac{2}{3}a_\mathrm{eq}\ \text{early}, \tag{3}$$
+
+with $a_\mathrm{eq}$ the ratio of relativistic to clustering matter: the growing mode of the
+matter–radiation era (Mészáros). Only cold dark matter and baryons cluster, so with massive
+neutrinos (3) is the growth well below the free-streaming scale. The reference solution is RK4 in
+$\ln a$ from $a = 10^{-6}$ (4000 steps, cubic Hermite interpolation; the `"ode"` backend).
+
+**Normalisation.** Given $\sigma_8$ (of the chosen spectrum), the spectrum computed with an arbitrary
+$A_s$ is rescaled by $(\sigma_8/\sigma_8^{A_s})^2$, with
+
+$$\sigma_8^2 = \int_0^\infty \frac{k^2\, dk}{2\pi^2}\, P(k, 0)\, W^2(kR), \qquad W(x) = \frac{3(\sin x - x\cos x)}{x^3}, \quad R = 8\,h^{-1}\,\text{Mpc}. \tag{4}$$
+
+## 3. Method
+
+### 3.1 Models, inputs and priors
+
+$n_s$ and $\sigma_8$ (or $A_s$) enter equation (1) only as a tilt and an amplitude, so they are never
+network inputs. The remaining parameters and their prior box are defined once, in `priors.py`
+(Table 1). There are four models, each with its own growth network and emulator; `models.py` chooses
+the model from the cosmology. Each network's training range is derived from the box with a margin; a
+stored network records its range, refuses to load if the priors no longer fit inside it, and
+rejects parameters outside it, so an MCMC prior cannot silently extend beyond what a network has
+seen.
+
+*Table 1. Prior box and network inputs.*
+
+| Parameter | Prior | `lcdm` | `nu` | `nu_w` | `nu_w0wa` |
+|---|---|---|---|---|---|
+| $\omega_{cdm}$, $\omega_b$ | [0.10, 0.14], [0.020, 0.025] | ✓ | ✓ | ✓ | ✓ |
+| $h$ | [0.6, 0.8] | ✓ | ✓ | ✓ | ✓ |
+| $\sum m_\nu$ (3 degenerate species) | [0.06, 0.5] eV | | ✓ | ✓ | ✓ |
+| $w_0$ | [−1.3, −0.7] | | | ✓ | ✓ |
+| $w_a$ | [−1.5, 0.3] | | | | ✓ |
+| $n_s$, $\sigma_8$ | [0.9, 1.0], [0.6, 1.0] | analytic | analytic | analytic | analytic |
+
+Training ranges: the prior widened by 10% of its width on each side; for the growth networks, which
+see $\omega_{cdm}$ and $\omega_b$ only through $\Omega_{cb} = (\omega_{cdm} + \omega_b)/h^2$,
+$\Omega_{cb} \in [0.15, 0.5]$. The upper bound on $w_a$ keeps $w_0 + w_a < 0$ over the whole training
+box, so that dark energy never behaves like matter at early times.
+
+### 3.2 Growth networks (physics-informed)
+
+Write $D = u\,g$ with $u = a + \tfrac{2}{3}a_\mathrm{eq}$, so that $g = 1$ early on; on
+$s = (x - x_i)/(-x_i)$, from 0 at $a_i$ to 1 today, the trial solution
+
+$$g_t(s, \boldsymbol{\mu}) = 1 + s^2 N(s, \boldsymbol{\mu})$$
+
+meets $g = 1$ and $g' = 0$ at the start for any network $N$ (Lagaris et al. 1998), and equation (3)
+becomes $g'' + (2a/u + 2 + \epsilon)\,g' + ((3 + \epsilon)\,a/u - \tfrac{3}{2}\Omega_{cb}(a))\,g = 0$,
+$\epsilon = d\ln H/d\ln a$. Before $a_i$, $g = 1$. The inputs $\boldsymbol{\mu}$ are those of Table 1
+($\Omega_{cb}$ in place of $\omega_{cdm}$, $\omega_b$), scaled to $[-1, 1]$; $\sum m_\nu$ enters as
+$\ln\sum m_\nu$, since the neutrinos turn non-relativistic at $a \propto 1/m_\nu$, a moment that then
+moves linearly in $s$. Training minimises the squared residual with L-BFGS at scrambled Sobol
+collocation points in $(s, \boldsymbol{\mu})$, denser in $s$ near both ends; the coefficients of the
+equation depend only on the points and are computed once. Validation is the residual at 4096 other
+points. The growth rate $f = d\ln D/d\ln a$ follows by automatic differentiation. Backend
+`growth="pinn"`.
+
+*Table 2. The growth networks (`config.GROWTH_DEFAULTS`).*
+
+| Model | $a_i$ | Network | Collocation points | L-BFGS steps |
+|---|---|---|---|---|
+| `lcdm` | $10^{-3}$ | 2 × 32 | 32 768 | 20 000 |
+| `nu`, `nu_w` | $10^{-5}$ (neutrinos still relativistic) | 3 × 64 | 32 768 | 20 000 |
+| `nu_w0wa` | $10^{-5}$ | 3 × 64 | 65 536 | 50 000 (20 000, then continued) |
+
+### 3.3 Emulators of CLASS
+
+For each model, CLASS 3.4.5 runs on a scrambled Sobol design over the training box. The target is
+the correction to Eisenstein–Hu (1998, same $\omega_{cdm}$, $\omega_b$) and to the growth factor of
+equation (3), with the full background of each cosmology:
+
+$$y(k, z) = \ln\frac{T_\mathrm{CLASS}(k, z)}{T_\mathrm{EH}(k)} - \ln\frac{D(z)}{D(0)}, \qquad
+T_\mathrm{CLASS}(k, z) = \left[\frac{P_\mathrm{CLASS}(k, z)/k^{n_s}}{P_\mathrm{CLASS}(k_\mathrm{norm}, 0)/k_\mathrm{norm}^{n_s}}\right]^{1/2}, \tag{5}$$
+
+for each spectrum (with massive neutrinos, $P_{cb}$ and $P_m$). $y$ is small and smooth: the residual
+of Eisenstein–Hu, the neutrino suppression of small scales, and CLASS's scale-dependent growth near
+the horizon. It is tabulated on 51 redshifts ($0 \le z \le 10$) times 1000 log-spaced $k$ ($10^{-5}$
+to 50 Mpc⁻¹), for each spectrum. Species and redshift are outputs, not inputs: the table is
+flattened, one PCA is fitted over all of it (each component is a whole table; at most 8192 training
+cosmologies, through their Gram matrix), and the number of components is the smallest that
+compresses the validation set to $10^{-4}$ in $\ln T$. A tanh MLP (3 × 128; 3 × 256 for `nu_w0wa`)
+maps the scaled inputs to the standardised coefficients. The loss is the mean squared error of the
+reconstructed table; since the components are orthonormal, it is computed from the coefficients
+alone (scale-weighted), which never needs the training table itself. Training: Adam (cosine decay
+from $10^{-3}$, up to 20 000 steps), then full-batch L-BFGS (up to 20 000 steps) from the best Adam
+weights. Each stage stops once the largest validation error has not fallen by 1% over 20 checks
+(every 100 steps; 50 for `nu_w0wa`), and the weights with the lowest validation error are kept.
+
+Backend `transfer="emulator"`: $T(k, z) = T_\mathrm{EH}(k)\,e^{y(k, z)}$ for the spectrum of
+`Cosmology.matter`, interpolated linearly in $\ln k$ and $z$; the growth comes from the `"ode"` or
+`"pinn"` backend.
+
+### 3.4 Observables
+
+On top of $P(k, z)$, the modules below follow CCL's conventions and are checked against CLASS, CCL
+(given the same spectra) or brute-force calculations (Section 5.5). Each is written so that its
+derivatives are exact: fixed-grid quadrature, transforms whose weights do not depend on cosmology,
+and one root-finding (the nonlinear scale of halofit) differentiated through the implicit function
+theorem.
+
+- **Distances** (`distances`): $\chi(a) = (c/H_0)\int_a^1 da'/(a'^2 E)$ and the age, tabulated in $\ln a$
+  and interpolated with cubic Hermite polynomials using the exact derivatives; angular-diameter and
+  luminosity distances, distance modulus, volumes, lookback time, the inverse $a(\chi)$.
+- **Nonlinear spectrum** (`halofit`): Takahashi et al. (2012) with the neutrino terms of Bird et al.
+  (2012), as in CLASS: $f_\nu$ enters the total-matter spectrum only, and $\Omega_m(z)$ counts the
+  matter-like part $\rho - 3p$ of the neutrinos. The nonlinear scale, $\sigma(R) = 1$, is found by
+  bisection in $\ln R$ followed by one Newton step, whose derivative is the implicit one.
+- **Angular power spectra** (`cells`): Limber integrals over 600 redshifts. Tracers hold arrays only
+  ($n(z)$, $b(z)$, $A_\mathrm{IA}(z)$, $s(z)$), so derivatives reach the nuisance parameters too. Cosmic
+  shear with NLA intrinsic alignments; galaxy counts with linear bias, magnification and redshift-space
+  distortions, the latter by expanding $j_\ell''$ into $j_{\ell-2}$, $j_\ell$, $j_{\ell+2}$, each at its own
+  Limber distance (Padmanabhan et al. 2007). Galaxies use $P_{cb}$, lensing $P_m$, and their cross terms
+  $\sqrt{P_{cb} P_m}$.
+- **Correlation functions** (`correlations`): $w(\theta)$, $\gamma_t(\theta)$, $\xi_\pm(\theta)$ as flat-sky
+  Bessel sums over every integer $\ell$ (weights precomputed); $\xi(r)$ and the Kaiser multipoles
+  $\xi_{0,2,4}(r)$ by FFTLog (Hamilton 2000), with the kernel's Mellin transform precomputed.
+- **Covariances** (`covariances`): the Gaussian covariance of binned $C_\ell$ with shape and shot noise,
+  so that a Fisher matrix needs only `jax.jacfwd` of the data vector.
+
+## 4. Software design
+
+### 4.1 Interface
+
+Following the Core Cosmology Library (CCL), an immutable `Cosmology` holds the parameters, and the
+components are chosen by name:
+
+```python
+import boltzemu as bp
+
+cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
+                     m_nu=0.15, n_massive_nu=3, w0=-0.9, wa=-0.5,   # optional; default ΛCDM
+                     transfer="emulator",   # or "eisenstein_hu", "class", or a function
+                     growth="pinn",         # or "ode", "class"
+                     matter="cb")           # or "total"; sigma8 is that of this spectrum
+
+pk = cosmo.linear_power(k, z)      # equation (1), normalised with equation (4); shape (n_z, n_k)
+pnl = cosmo.nonlinear_power(k, z)  # halofit
+d_l = bp.distances.luminosity_distance(cosmo, a)
+
+shear = bp.WeakLensing(z_n, n_source, ia_amplitude=a_ia)               # arrays on z_n
+counts = bp.NumberCounts(z_n, n_lens, bias, magnification=s, rsd=True)
+cl = bp.angular_cl_matrix(cosmo, [counts, shear], ell)                 # (2, 2, n_ell)
+xi_plus = bp.correlations.angular_correlation(ell, cl[1, 1], theta, "GG+")
+```
+
+- **Interchangeable backends** with one interface; a backend that does not cover a cosmology
+  (e.g. Eisenstein–Hu with massive neutrinos) refuses it with a clear error.
+- **One implementation of equations (1) and (4)** in `Cosmology`; backends supply only $T$ and $D$.
+- **One model choice** (`models.py`) for the emulators and the growth networks; inside `jit`, an
+  unknown $w_0$ or $w_a$ selects the most general model that may be needed.
+- **Training separated from evaluation.** `growth.network`, `emulator` and `scripts/` train and store
+  the networks with their settings; the backends only load them.
+- **Three homes for numbers.** `constants.py`: physical constants and the definitions a trained
+  network depends on. `priors.py`: the parameter box and the training ranges. `config.py`: training
+  settings (CLASS grids and set sizes, network sizes, optimisers, early stopping) as frozen pydantic
+  models, overridden by a TOML file in `configs/`.
+
+### 4.2 Package layout
+
+```
+boltzemu/
+├── pyproject.toml          # independent of the channel's project
+├── plan.md
+├── src/boltzemu/
+│   ├── constants.py        # physical constants and definitions the trained networks depend on
+│   ├── priors.py           # prior box; models and their training ranges
+│   ├── models.py           # which model covers a cosmology
+│   ├── config.py           # training settings (pydantic)
+│   ├── paths.py            # where weights and data live
+│   ├── cosmology.py        # Cosmology: P(k, z), sigma8 normalisation
+│   ├── distances.py        # distances, volumes, times
+│   ├── power.py            # P(k) at a, sigma(R), sigma8(a), growth factor and rate, f sigma8
+│   ├── halofit.py          # nonlinear P(k)
+│   ├── cells.py            # tracers and Limber angular power spectra
+│   ├── correlations.py     # angular and 3D correlation functions
+│   ├── covariances.py      # Gaussian covariance, shape and shot noise
+│   ├── background.py       # Expansion: E(a), Omega_cb(a), massive neutrinos, CPL dark energy
+│   ├── class_runs.py       # CLASS settings and cached runs
+│   ├── networks.py         # the MLP shared by the networks
+│   ├── training.py         # early stopping, shared by every training task
+│   ├── growth/             # backends for D(z): ode.py, pinn.py, class_.py; network.py: the growth
+│   │                       #   networks (trial solution, training, storage); exact.py: for tests
+│   ├── transfer/           # backends for T(k, z): eisenstein_hu.py, class_.py, emulator.py
+│   ├── emulator/           # CLASS emulators: training data (data.py), PCA, network
+│   ├── plotting/           # figure style (boltzemu.mplstyle) and helpers
+│   └── weights/            # trained networks with their settings: growth/<model>, emulator/<model>
+├── configs/                # TOML files that override config.py for a run
+├── scripts/                # generate_class_data.py, train_emulator.py, train_growth.py (--model, --config)
+├── data/                   # CLASS sets per model: parameters, grids and y (float32; T rebuilt from y)
+├── tests/                  # against the ODE, CLASS and held-out cosmologies
+└── experiments/            # notebooks and figures for Section 5
+```
+
+### 4.3 Framework
+
+JAX in double precision, Equinox for the networks, Optax for Adam and L-BFGS. `Cosmology` is an
+Equinox module, so `jit`, `vmap` and `grad` apply to its parameters: batched evaluation over
+cosmologies, exact derivatives for the equation residuals, and gradients of $P(k, z)$ for
+gradient-based samplers (HMC, NUTS) through NumPyro or BlackJAX.
+
+## 5. Results
+
+Fiducial cosmology: $\omega_{cdm} = 0.12$, $\omega_b = 0.0224$, $h = 0.67$, $n_s = 0.965$; CLASS 3.4.5.
+Errors are relative; $P(k, z)$ is compared at the same $\sigma_8$ over $10^{-4} \le k \le 1$ Mpc⁻¹.
+For reference, Eisenstein–Hu with the exact growth is within 3.8% of CLASS (rms 1.5%).
+
+### 5.1 Background and growth equation
+
+*Table 3. Equations (2) and (3) against CLASS.*
+
+| Case | $E(a)$, $0 \le z \le 10^4$ | $D(z)/D(0)$, $0.5 \le z \le 5$ |
+|---|---|---|
+| ΛCDM | $6 \times 10^{-7}$ | $10^{-6}$ |
+| $\sum m_\nu = 0.06$ eV, one massive species | $4 \times 10^{-7}$ | $10^{-6}$ |
+| $\sum m_\nu = 0.3$ eV, three massive species | $8 \times 10^{-8}$ | $10^{-6}$ |
+| $w_0 = -0.9$, $w_a = 0.1$ | $6 \times 10^{-7}$ | $10^{-6}$ |
+| $\sum m_\nu = 0.1$ eV, $w_0 = -0.95$, $w_a = -0.2$ | $4 \times 10^{-7}$ | $< 10^{-5}$ |
+
+Radiation matters: without it, $D(z)/D(0)$ differs from CLASS by 0.08% at $z = 5$.
+
+### 5.2 Growth networks
+
+Notebook `experiments/01_growth.ipynb` (the `lcdm` network is trained there; the others with
+`scripts/train_growth.py`).
+
+*Table 4. The growth networks against the integration of equation (3).*
+
+| Test | `lcdm` | `nu` | `nu_w` | `nu_w0wa` |
+|---|---|---|---|---|
+| $D(a)$ over the training box, max | $7.4 \times 10^{-5}$ | $4.1 \times 10^{-4}$ | $5.3 \times 10^{-4}$ | $1.5 \times 10^{-3}$ |
+| Same, rms | $1.0 \times 10^{-5}$ | $0.7 \times 10^{-4}$ | $1.0 \times 10^{-4}$ | $1.6 \times 10^{-4}$ |
+| $D(z)/D(0)$, fiducial, $0 \le z \le 5$ | 0.001% | 0.001% | 0.006% | 0.004% |
+| $f(z)$, by automatic differentiation | 0.003% | 0.002% | 0.006% | 0.006% |
+| Training (for all but `lcdm`, alongside the CLASS runs) | 7 min | 55 min | 56 min | 3.7 h |
+
+Fiducial: $\sum m_\nu = 0.15$ eV, $w_0 = -0.9$, $w_a = -0.5$, as far as each model goes; $D(a)$ is checked
+for $a \ge a_i$ ($10^{-3}$ for ΛCDM, $10^{-5}$ otherwise) at 200 random points of the box (ΛCDM: a
+$241 \times 71 \times 25$ grid). For ΛCDM, $P(k, z)$ with the network agrees with the integration to
+0.002%; $\partial D(a = 1)/\partial\Omega_{cb}$ by automatic differentiation is 0.60112, against 0.60124
+by finite difference of the integration; $D$ at 100 redshifts takes 41 µs (integration: 620 µs). Two
+choices mattered for the neutrino models: $\ln \sum m_\nu$ as input (the largest error of `nu` fell
+from $1.1 \times 10^{-3}$ to $4.1 \times 10^{-4}$, with a 3 × 64 network and 20 000 steps), and longer
+training for `nu_w0wa` ($2.8 \to 1.5 \times 10^{-3}$).
+
+### 5.3 ΛCDM emulator
+
+Notebook `experiments/02_emulator.ipynb`; 1024 / 256 / 256 training / validation / test cosmologies.
+
+*Table 5. The `lcdm` emulator against CLASS.*
+
+| Test | Result |
+|---|---|
+| PCA over the $(z, k)$ table | 10 components (validation compression error $9.7 \times 10^{-5}$) |
+| $T(k, z)$, 256 held-out cosmologies, all $k$, $0 \le z \le 10$ | max 0.009%, rms 0.0005%; the same at every redshift |
+| Same, the 147 inside the prior | max 0.007% |
+| $P(k, z)$, emulator + growth network, fiducial, $z = 0$–4 | max 0.007–0.009% |
+| Time for $P(k)$ at 1000 $k$, compiled | 0.63 ms (CLASS: 0.43 s per run, 680 times slower) |
+| $\partial P(k = 0.1)/\partial\omega_{cdm}$ at fixed $\sigma_8$: autodiff vs finite difference of CLASS | 10349 vs 10392 Mpc³ (0.4%) |
+
+Emulating redshift as part of the output table matters: a first emulator at $z = 0$ only, combined
+with a scale-independent $D(z)$, was off by up to 0.56% at $k = 10^{-4}$ Mpc⁻¹ and $z = 4$, where
+CLASS's growth depends on scale. The joint $(z, k)$ PCA removed this error without adding an input,
+and extending the table from $z = 5$ to 10 added no components.
+
+### 5.4 Emulators with massive neutrinos and dark energy
+
+Notebook `experiments/03_emulator_extensions.ipynb`. CLASS on 24 cores: 4096 / 512 / 512 cosmologies
+for `nu` (22 min), 8192 / 1024 / 1024 for `nu_w` (53 min), 16 384 / 2048 / 2048 for `nu_w0wa`
+(109 min), each run giving both spectra.
+
+*Table 6. The extended emulators against CLASS.*
+
+| Test | `nu` | `nu_w` | `nu_w0wa` |
+|---|---|---|---|
+| Principal components | 21 | 39 | 50 |
+| $T(k, z)$, held-out cosmologies, all $k$, $0 \le z \le 10$, $P_{cb}$ / $P_m$: max | 512: 0.047% / 0.052% | 1024: 0.064% / 0.066% | 2048: 0.36% / 0.36% |
+| Same, rms | 0.002% / 0.003% | 0.003% / 0.003% | 0.007% / 0.008% |
+| Same, inside the prior: max | 252: 0.021% | 419: 0.029% | 690: 0.12% |
+| Errors below 0.02% | 99.9% | 99.8–99.9% | 97.7–97.9% |
+| $P_{cb}(k, z)$ vs CLASS, fiducial, $z = 0$–10: max | 0.017% | 0.032% | 0.060% ($P_m$: 0.057%) |
+| Time for $P(k)$ at 1000 $k$, compiled, with the growth network | | | 1.0 ms (CLASS: 1.2 s, 1200 times slower) |
+
+Fiducial: $\sum m_\nu = 0.15$ eV, $w_0 = -0.9$ (`nu_w`, `nu_w0wa`), $w_a = -0.5$ (`nu_w0wa`).
+
+Each added input roughly doubles the number of components and the error. `nu` and `nu_w` are about
+as accurate as before the extension to both spectra and $z \le 10$ (validation errors $4.9$ and
+$6.9 \times 10^{-4}$ in $\ln T$, against $5.0$ and $11 \times 10^{-4}$ before), helped by longer L-BFGS
+training and an early-stopping rule that counts slow but steady progress. For `nu_w0wa` the eight
+largest validation errors (0.21–0.26%) all sit where $-0.33 \le w_0 + w_a \le -0.22$, outside the
+prior, at $z \approx 0$ and $10^{-4} \lesssim k \lesssim 10^{-2}$ Mpc⁻¹: there dark energy is not
+negligible at early times, and its perturbations (CLASS's PPF treatment) likely matter on the
+largest scales. A wider network (3 × 256) did not change this
+corner, so more CLASS runs there are the likely remedy.
+
+### 5.5 Observables
+
+Notebook `experiments/04_observables.ipynb`, for $\sum m_\nu = 0.15$ eV, $w_0 = -0.9$, $w_a = -0.5$.
+
+*Table 7. The observables against CLASS, CCL (given the same spectra) and brute-force references.*
+
+| Quantity | Reference | Largest error |
+|---|---|---|
+| Angular-diameter and luminosity distances, $0.01 \le z \le 1000$ | CLASS | $1.6 \times 10^{-6}$ |
+| Age | CLASS | $10^{-6}$ |
+| Halofit, formula alone (CLASS's linear $P$ as input) | CLASS | $10^{-5}$ (ΛCDM, $\nu$), $7 \times 10^{-5}$ ($w_0 w_a$) |
+| Halofit on the emulator, $10^{-3} \le k \le 30$ Mpc⁻¹, $0 \le z \le 4$ | CLASS | 0.05% |
+| $C_\ell$: shear with IA, galaxy–galaxy lensing, clustering with magnification, $10 \le \ell \le 3000$ | CCL | 0.065% |
+| $C_\ell$ of clustering with RSD (Limber) | exact non-Limber $C_\ell$ (CCL, FKEM) | 1.3% at $\ell = 10$, 0.2% at $\ell = 20$ (CCL's Limber: 11%, 3%) |
+| $w(\theta)$, $\gamma_t(\theta)$, $\xi_\pm(\theta)$, 1′ to 5° | integer-$\ell$ sum with a cubic spline | $3 \times 10^{-4}$ of the largest value |
+| $\xi_{0,2,4}(r)$, $1 \le r \le 200$ Mpc | brute-force integral | $7 \times 10^{-5}$ of the largest value |
+| Derivatives of a 3×2pt data vector (5 parameters, under `jit`) | finite differences | $2 \times 10^{-8}$ |
+
+Against the brute-force references, boltzemu's angular correlation functions are more accurate than
+CCL's Bessel method (up to 3.5% off at 5°), and its three-dimensional ones as accurate as CCL's FFTLog.
+A 3×2pt data vector of seven tracers (three lens bins with RSD and magnification, four source bins with
+intrinsic alignments; 560 numbers) takes 0.13 s once compiled, and its Jacobian with respect to nine
+parameters about 7 s including compilation. The resulting Fisher forecast for 5000 deg² gives, for
+example, $\sigma(w_0) = 0.13$ and $\sigma(w_a) = 0.61$ with the other seven parameters marginalised.
+
+### 5.6 Physics-informed transfer function (set aside)
+
+Explored and abandoned; its code has since been removed, and only the findings are recorded here. The simplified perturbation equations (Newtonian gauge; cold dark
+matter, baryons, photons and massless neutrinos to $\ell = 6$; tight coupling; tanh recombination),
+solved with stiff ODE solvers, reproduce CLASS's $P(k, 0)$ to 3.2% (Eisenstein–Hu: 3.8%) at about
+70 s per cosmology. Networks trained on these equations alone, with time-marching over up to 38
+windows, scaled variables, the total photon–baryon momentum in place of the stiff photon velocity
+equation, and the radiation-streaming approximation after decoupling, reproduce $T(k)$ to about 1.5%
+for $k \lesssim 0.035$ Mpc⁻¹, but not the fast, damped acoustic oscillations before recombination
+(median error about 24% at those scales in the last design): the combination of stiffness,
+oscillations and long integration times is the known failure mode of physics-informed networks. This
+remains an open problem.
+
+## 6. Limitations
+
+- Three degenerate massive neutrinos only (no single massive species); dark energy other than a
+  cosmological constant only together with massive neutrinos ($\sum m_\nu \ge 0.06$ eV, the physical
+  minimum, is always present in the extended models).
+- $z \le 10$; no CMB lensing yet.
+- The angular power spectra use the Limber approximation (for clustering, 3% off at $\ell = 10$ and
+  0.1% at $\ell = 100$, against the exact result); galaxy bias is linear, intrinsic alignments follow
+  the NLA model, and the covariance is Gaussian only.
+- The nonlinear spectrum is halofit, itself accurate to a few percent against simulations on small
+  scales; there are no baryonic feedback models.
+- Accuracy is set by the number of CLASS runs and training steps, which grow with the number of
+  inputs: inside the prior, the six-input emulator is about 17 times less accurate than ΛCDM (0.12%
+  against 0.007% at worst), and the six-input growth network about 20 times; the emulator is weakest
+  where $w_0 + w_a$ approaches zero.
+
+## 7. Work plan
+
+Done: background with massive neutrinos and CPL dark energy; growth networks and emulators for four
+models, both spectra, $0 \le z \le 10$; distances, halofit, Limber $C_\ell$, correlation functions and
+Gaussian covariances; tests and notebooks 01–04. Next:
+
+1. MCMC demonstration of a 3×2pt analysis with a gradient-based sampler (HMC or NUTS), against CCL with
+   CLASS.
+2. Optionally, more CLASS runs for `nu_w0wa` near $w_0 + w_a \to 0$.
+3. Dissemination: Episode 03 of *AI for Science*, and possibly a journal article.
+
+## 8. Open questions
+
+- Is the primary output a channel episode or an article? This sets the target accuracy.
+- A single massive species (Planck's baseline) as an alternative to three degenerate ones.
+- CAMB as a second reference.
+- Which of CCL's remaining features to add: CMB lensing, non-Limber $C_\ell$ at low $\ell$, the halo model
+  (and with it non-Gaussian covariances), baryonic feedback.
+
+## References
+
+*Bibliographic details to be verified before any publication.*
+
+- Blas, D., Lesgourgues, J. & Tram, T. (2011). The Cosmic Linear Anisotropy Solving System (CLASS) II: approximation schemes. *JCAP* 07, 034.
+- Bird, S., Viel, M. & Haehnelt, M. G. (2012). Massive neutrinos and the non-linear matter power spectrum. *MNRAS* 420, 2551.
+- Chevallier, M. & Polarski, D. (2001). Accelerating universes with scaling dark matter. *Int. J. Mod. Phys. D* 10, 213.
+- Chisari, N. E. et al. (2019). Core Cosmology Library: precision cosmological predictions for LSST. *ApJS* 242, 2.
+- Dodelson, S. & Schmidt, F. (2020). *Modern Cosmology*, 2nd ed. Academic Press.
+- Eisenstein, D. J. & Hu, W. (1998). Baryonic features in the matter transfer function. *ApJ* 496, 605.
+- Hamilton, A. J. S. (2000). Uncorrelated modes of the non-linear power spectrum. *MNRAS* 312, 257.
+- Hu, W. & Sugiyama, N. (1996). Small-scale cosmological perturbations: an analytic approach. *ApJ* 471, 542.
+- Krishnapriyan, A. S., Gholami, A., Zhe, S., Kirby, R. M. & Mahoney, M. W. (2021). Characterizing possible failure modes in physics-informed neural networks. *NeurIPS* 34.
+- Lagaris, I. E., Likas, A. & Fotiadis, D. I. (1998). Artificial neural networks for solving ordinary and partial differential equations. *IEEE Trans. Neural Networks* 9(5), 987.
+- Lesgourgues, J. (2011). The Cosmic Linear Anisotropy Solving System (CLASS) I: overview. arXiv:1104.2932.
+- Lewis, A., Challinor, A. & Lasenby, A. (2000). Efficient computation of CMB anisotropies in closed FRW models. *ApJ* 538, 473.
+- Linder, E. V. (2003). Exploring the expansion history of the universe. *Phys. Rev. Lett.* 90, 091301.
+- Ma, C.-P. & Bertschinger, E. (1995). Cosmological perturbation theory in the synchronous and conformal Newtonian gauges. *ApJ* 455, 7.
+- Padmanabhan, N. et al. (2007). The clustering of luminous red galaxies in the Sloan Digital Sky Survey imaging data. *MNRAS* 378, 852.
+- Raissi, M., Perdikaris, P. & Karniadakis, G. E. (2019). Physics-informed neural networks. *J. Comput. Phys.* 378, 686.
+- Spurio Mancini, A. et al. (2022). CosmoPower: emulating cosmological power spectra for accelerated Bayesian inference. *MNRAS* 511, 1771.
+- Takahashi, R., Sato, M., Nishimichi, T., Taruya, A. & Oguri, M. (2012). Revising the halofit model for the nonlinear matter power spectrum. *ApJ* 761, 152.
+- Wight, C. L. & Zhao, J. (2020). Solving Allen–Cahn and Cahn–Hilliard equations using the adaptive physics informed neural networks. arXiv:2007.04542.
+- Emulators to cite: emuPK, EuclidEmulator, BACCO, CONNECT (details to add).
+
+---
+
+*Note.* For the commercial perspective on repeated-solve applications, see
+[../A2Zacademy/Founder/plan.md](../A2Zacademy/Founder/plan.md).

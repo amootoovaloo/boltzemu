@@ -1,0 +1,15 @@
+# The settings of the "nu_w" emulator (5 inputs). Values missing here keep the defaults of
+# src/boltzemu/config.py.
+#     uv run --extra class python scripts/generate_class_data.py --config configs/nu_w.toml
+#     uv run python scripts/train_emulator.py --config configs/nu_w.toml
+
+[class_data]
+model = "nu_w"
+sizes = [8192, 1024, 1024]
+
+[emulator]
+adam_steps = 20000
+lbfgs_steps = 20000
+
+[emulator.early_stopping]
+patience = 20

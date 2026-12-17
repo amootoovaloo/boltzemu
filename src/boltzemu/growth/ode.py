@@ -1,0 +1,77 @@
+"""Growth factor with radiation: the reference solution of the growth equation (3) of plan.md.
+
+In x = ln a, with primes d/dx,
+
+    D'' + (2 + d ln H / d ln a) D' - 3/2 Omega_cb(a) D = 0,
+
+with the full expansion history of background.Expansion (radiation, massive neutrinos, dark
+energy). Only cold dark matter and baryons cluster: for massive neutrinos this is the growth on
+scales well below their free-streaming length (scale-independent). It starts at
+GROWTH_ODE_A_INITIAL, deep in radiation domination, on the growing mode of the matter-radiation era
+(Meszaros), D = a + 2 a_eq / 3, a_eq = Omega_rel / Omega_cb (all relativistic species at that time),
+which tends to D = a in matter domination
+(before Lambda). Integrated with a fixed-step RK4 in JAX, so jit and grad apply; D at any a is
+interpolated (cubic Hermite) from the stored trajectory.
+"""
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+
+from boltzemu.background import Expansion
+from boltzemu.constants import GROWTH_ODE_A_INITIAL, GROWTH_ODE_STEPS
+
+_X = jnp.linspace(np.log(GROWTH_ODE_A_INITIAL), 0.0, GROWTH_ODE_STEPS + 1)
+
+
+def _rhs(x, y, expansion):
+    a = jnp.exp(x)
+    growth, growth_prime = y                                  # D and dD/dln a
+    return jnp.stack([growth_prime,
+                      -(2 + expansion.dlnh_dlna(a)) * growth_prime + 1.5 * expansion.omega_cb_of_a(a) * growth])
+
+
+def trajectory(omega_m, omega_r, expansion=None):
+    """D and dD/dln a on the grid _X (flat LCDM from omega_m and omega_r, or a general expansion)."""
+    expansion = Expansion(omega_cb=omega_m, omega_r=omega_r) if expansion is None else expansion
+    a0 = jnp.exp(_X[0])
+    # at a0 massive neutrinos are still relativistic: they count as radiation for the initial growing mode
+    relativistic = expansion.omega_r + expansion.omega_nu(a0) * a0**4
+    a_eq = relativistic / expansion.omega_cb
+    y0 = jnp.stack([a0 + 2 * a_eq / 3, a0])
+    step = _X[1] - _X[0]
+
+    def rk4(y, x):
+        k1 = _rhs(x, y, expansion)
+        k2 = _rhs(x + step / 2, y + step / 2 * k1, expansion)
+        k3 = _rhs(x + step / 2, y + step / 2 * k2, expansion)
+        k4 = _rhs(x + step, y + step * k3, expansion)
+        y_next = y + step / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+        return y_next, y_next
+
+    _, ys = jax.lax.scan(rk4, y0, _X[:-1])
+    return jnp.concatenate([y0[None], ys])
+
+
+def growth_of_a(a, omega_m, omega_r, expansion=None):
+    """D(a) for an array of scale factors a (cubic Hermite interpolation in ln a)."""
+    ys = trajectory(omega_m, omega_r, expansion)
+    x = jnp.log(jnp.atleast_1d(jnp.asarray(a, dtype=float)))
+    step = _X[1] - _X[0]
+    i = jnp.clip(((x - _X[0]) / step).astype(int), 0, GROWTH_ODE_STEPS - 1)
+    t = (x - _X[i]) / step
+    left, right = ys[i, 0], ys[i + 1, 0]                      # D at the grid points around x
+    slope_left, slope_right = ys[i, 1] * step, ys[i + 1, 1] * step
+    return ((2 * t**3 - 3 * t**2 + 1) * left + (t**3 - 2 * t**2 + t) * slope_left
+            + (-2 * t**3 + 3 * t**2) * right + (t**3 - t**2) * slope_right)
+
+
+def growth_rate(a, omega_m, omega_r, expansion=None):
+    """f = d ln D / d ln a for an array of scale factors (derivative of the interpolated solution)."""
+    log_d = lambda x: jnp.log(growth_of_a(jnp.exp(x), omega_m, omega_r, expansion)[0])
+    return jax.vmap(jax.grad(log_d))(jnp.log(jnp.atleast_1d(jnp.asarray(a, dtype=float))))
+
+
+def growth(cosmo, z):
+    """D(z) for a Cosmology, with its full expansion history."""
+    return growth_of_a(1.0 / (1.0 + jnp.asarray(z, dtype=float)), None, None, cosmo.expansion)
