@@ -7,9 +7,12 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
+from scipy.interpolate import CubicSpline
+from scipy.special import jv, spherical_jn
 
 import boltzemu as bp
-from boltzemu import cells, correlations, covariances, distances, halofit, power
+from boltzemu import class_runs, correlations, covariances, distances, halofit, power
+from boltzemu.class_runs import settings
 
 warnings.filterwarnings("ignore")
 H = 0.67
@@ -26,7 +29,6 @@ def cosmology(extended=False, **kw):
 
 def class_run(extended=False, nonlinear=False):
     classy = pytest.importorskip("classy")
-    from boltzemu.class_runs import settings
 
     s = settings(0.12, 0.0224, H, 0.965, **({"m_nu": 0.15, "n_massive": 3, "w0": -0.9, "wa": -0.5} if extended else {}))
     if nonlinear:
@@ -45,7 +47,8 @@ def test_distances_against_class(extended):
     assert np.allclose(distances.angular_diameter_distance(cosmo, a), [c.angular_distance(zi) for zi in z], rtol=5e-6)
     assert np.allclose(distances.luminosity_distance(cosmo, a), [c.luminosity_distance(zi) for zi in z], rtol=5e-6)
     assert np.isclose(float(distances.age_of_universe(cosmo)), c.age(), rtol=5e-6)
-    assert np.allclose(distances.scale_factor_of_chi(cosmo, distances.comoving_radial_distance(cosmo, a)), a, rtol=1e-10)
+    chi = distances.comoving_radial_distance(cosmo, a)
+    assert np.allclose(distances.scale_factor_of_chi(cosmo, chi), a, rtol=1e-10)
 
 
 @pytest.mark.parametrize("extended, matter", [(False, "cb"), (True, "cb"), (True, "total")])
@@ -53,10 +56,10 @@ def test_halofit_against_class(extended, matter):
     c = class_run(extended, nonlinear=True)
     use_cb = extended and matter == "cb"
     sigma8 = c.sigma8_cb() if use_cb else c.sigma8()
-    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=sigma8, transfer="emulator", matter=matter,
-                         **(EXTENDED if extended else {}))
+    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=sigma8, transfer="emulator",
+                         matter=matter, **(EXTENDED if extended else {}))
     k, z = np.logspace(-3, np.log10(30), 80), np.array([0.0, 1.0, 3.0])
-    reference = np.array([[(c.pk_cb if use_cb else c.pk)(ki, zi) for ki in k] for zi in z])
+    reference = np.array([class_runs.nonlinear_power(c, k, zi, cb=use_cb) for zi in z])
     assert np.max(np.abs(np.asarray(cosmo.nonlinear_power(k, z)) / reference - 1)) < 1e-3
 
 
@@ -67,11 +70,12 @@ def test_halofit_formula_with_class_linear_input():
     k = np.logspace(-3, np.log10(30), 80)
     grid_k = np.asarray(halofit.K_GRID)
     for z in (0.0, 2.0):
-        grid = np.array([c.pk_lin(x, z) if x < 59 else 0.0 for x in grid_k]) * grid_k**3 / (2 * np.pi**2)
-        at_k = np.array([c.pk_lin(x, z) for x in k]) * k**3 / (2 * np.pi**2)
+        linear = np.where(grid_k < 59, class_runs.linear_power(c, np.minimum(grid_k, 59), z), 0.0)   # CLASS: k < 59
+        grid = linear * grid_k**3 / (2 * np.pi**2)
+        at_k = class_runs.linear_power(c, k, z) * k**3 / (2 * np.pi**2)
         om, ode, w = (float(v) for v in halofit.background_at(cosmo, z))
         mine = halofit.halofit_delta2(jnp.asarray(grid), jnp.asarray(at_k), jnp.asarray(k), H, om, ode, w, 0.0)
-        assert np.max(np.abs(np.asarray(mine) * 2 * np.pi**2 / k**3 / [c.pk(x, z) for x in k] - 1)) < 1e-4
+        assert np.max(np.abs(np.asarray(mine) * 2 * np.pi**2 / k**3 / class_runs.nonlinear_power(c, k, z) - 1)) < 1e-4
 
 
 def test_sigma8_and_growth():
@@ -79,7 +83,8 @@ def test_sigma8_and_growth():
     assert np.isclose(float(power.sigma8(cosmo)[0]), 0.81, rtol=1e-6)
     c = class_run()
     z = np.array([0.5, 1.0, 2.0])
-    assert np.allclose(power.growth_rate(cosmo, 1 / (1 + z)), [c.scale_independent_growth_factor_f(zi) for zi in z], rtol=1e-4)
+    reference = [c.scale_independent_growth_factor_f(zi) for zi in z]
+    assert np.allclose(power.growth_rate(cosmo, 1 / (1 + z)), reference, rtol=1e-4)
 
 
 def _ccl_setup(cosmo):
@@ -88,8 +93,8 @@ def _ccl_setup(cosmo):
                        Neff=3.044, m_nu=0.0, transfer_function="eisenstein_hu")
     z_tab = np.linspace(0, 3.5, 120)[::-1]
     k_tab = np.logspace(-5, 3, 600)
-    pk = ccl.Pk2D(a_arr=1 / (1 + z_tab), lk_arr=np.log(k_tab), pk_arr=np.log(np.asarray(cosmo.nonlinear_power(k_tab, z_tab))),
-                  is_logp=True)
+    pk = ccl.Pk2D(a_arr=1 / (1 + z_tab), lk_arr=np.log(k_tab),
+                  pk_arr=np.log(np.asarray(cosmo.nonlinear_power(k_tab, z_tab))), is_logp=True)
     return ccl, cc, pk
 
 
@@ -99,7 +104,8 @@ def test_angular_cl_against_ccl():
     ccl, cc, pk = _ccl_setup(cosmo)
     ones = np.ones_like(Z)
     ours = {"shear": bp.WeakLensing(Z, NZ_SOURCE), "shear+IA": bp.WeakLensing(Z, NZ_SOURCE, ones),
-            "counts": bp.NumberCounts(Z, NZ_LENS, 1.5 * ones), "counts+mag": bp.NumberCounts(Z, NZ_LENS, 1.5 * ones, 0.4 * ones)}
+            "counts": bp.NumberCounts(Z, NZ_LENS, 1.5 * ones),
+            "counts+mag": bp.NumberCounts(Z, NZ_LENS, 1.5 * ones, 0.4 * ones)}
     theirs = {"shear": ccl.WeakLensingTracer(cc, dndz=(Z, NZ_SOURCE)),
               "shear+IA": ccl.WeakLensingTracer(cc, dndz=(Z, NZ_SOURCE), ia_bias=(Z, ones)),
               "counts": ccl.NumberCountsTracer(cc, has_rsd=False, dndz=(Z, NZ_LENS), bias=(Z, 1.5 * ones)),
@@ -120,8 +126,8 @@ def test_rsd_against_exact():
                        Neff=3.044, m_nu=0.0, transfer_function="eisenstein_hu")
     z_tab = np.linspace(0, 3.5, 120)[::-1]
     k_tab = np.logspace(-5, 3, 600)
-    pk = ccl.Pk2D(a_arr=1 / (1 + z_tab), lk_arr=np.log(k_tab), pk_arr=np.log(np.asarray(cosmo.linear_power(k_tab, z_tab))),
-                  is_logp=True)
+    pk = ccl.Pk2D(a_arr=1 / (1 + z_tab), lk_arr=np.log(k_tab),
+                  pk_arr=np.log(np.asarray(cosmo.linear_power(k_tab, z_tab))), is_logp=True)
     bias = 1.5 * np.ones_like(Z)
     theirs = ccl.NumberCountsTracer(cc, has_rsd=True, dndz=(Z, NZ_LENS), bias=(Z, bias))
     ell = np.array([20.0, 50.0, 100.0, 200.0])
@@ -133,8 +139,6 @@ def test_rsd_against_exact():
 
 def test_angular_correlations():
     # against the integer-ell sum with a cubic spline of C_ell, to theta from 1 arcmin to 5 degrees
-    from scipy.interpolate import CubicSpline
-    from scipy.special import jv
 
     cosmo = cosmology()
     tracers = [bp.NumberCounts(Z, NZ_LENS, 1.5 * np.ones_like(Z)), bp.WeakLensing(Z, NZ_SOURCE)]
@@ -145,12 +149,12 @@ def test_angular_correlations():
     for kind, (i, j), order in [("NN", (0, 0), 0), ("NG", (0, 1), 2), ("GG+", (1, 1), 0), ("GG-", (1, 1), 4)]:
         c_every = np.exp(CubicSpline(np.log(ell), np.log(cl[i, j]))(np.log(every)))
         reference = np.array([np.sum(every / (2 * np.pi) * c_every * jv(order, every * np.radians(t))) for t in theta])
-        assert np.max(np.abs(np.asarray(correlations.angular_correlation(ell, cl[i, j], theta, kind)) / reference - 1)) < 1e-3
+        mine = np.asarray(correlations.angular_correlation(ell, cl[i, j], theta, kind))
+        assert np.max(np.abs(mine / reference - 1)) < 1e-3
 
 
 def test_3d_correlations():
     # FFTLog against a brute-force integral of the linear spectrum on fine grids
-    from scipy.special import spherical_jn
 
     cosmo = cosmology()
     k = np.concatenate([np.logspace(-5, -1, 4000), np.arange(0.1, 300, 2e-4)[1:]])
@@ -184,8 +188,8 @@ def test_derivatives():
     ell = np.geomspace(20, 2000, 8)
 
     def data(omega_cdm, bias, a_ia, wa):
-        cosmo = bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, m_nu=0.15, n_massive_nu=3,
-                             w0=-0.9, wa=wa, transfer="emulator", growth="pinn")
+        cosmo = bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, m_nu=0.15,
+                             n_massive_nu=3, w0=-0.9, wa=wa, transfer="emulator", growth="pinn")
         tracers = [bp.NumberCounts(Z, NZ_LENS, bias * jnp.ones_like(Z), rsd=True),
                    bp.WeakLensing(Z, NZ_SOURCE, a_ia * jnp.ones_like(Z))]
         return covariances.data_vector(bp.angular_cl_matrix(cosmo, tracers, ell))

@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 import boltzemu as be
+from boltzemu import class_runs
 from boltzemu.emulation.transfer import data
 from boltzemu.models import choose_model
 from boltzemu.paths import EMULATOR_WEIGHTS as WEIGHTS
@@ -43,16 +44,15 @@ def test_power_against_class(matter):
     if not trained("nu_w0wa"):
         pytest.skip("'nu_w0wa' emulator not trained")
     pytest.importorskip("classy")
-    from boltzemu import class_runs
 
     c = class_runs.run(0.12, 0.0224, 0.67, 0.965, m_nu=0.15, n_massive=3, w0=-0.9, wa=-0.5)
-    sigma8, pk_class = (c.sigma8_cb(), c.pk_cb_lin) if matter == "cb" else (c.sigma8(), c.pk_lin)
+    sigma8 = c.sigma8_cb() if matter == "cb" else c.sigma8()
     cosmo = be.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=sigma8, m_nu=0.15,
                          n_massive_nu=3, w0=-0.9, wa=-0.5, transfer="emulator", matter=matter)
     k = np.logspace(-4, 0, 60)
     for z in (0.0, 2.0, 8.0):
         pk = np.asarray(cosmo.linear_power(k, z))[0]
-        assert np.max(np.abs(pk / np.array([pk_class(ki, z) for ki in k]) - 1)) < 2e-3
+        assert np.max(np.abs(pk / class_runs.linear_power(c, k, z, cb=matter == "cb") - 1)) < 2e-3
 
 
 def test_total_matter_is_lower():

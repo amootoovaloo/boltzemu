@@ -73,7 +73,8 @@ def _fftlog_kernel(order, q, n, step):
     """U_m = int t^(s_m - 1) j_order(t) dt, s_m = q + i eta_m, eta_m = 2 pi m / (n step), in FFT order."""
     m = np.fft.fftfreq(n) * n
     s = q + 2j * np.pi * m / (n * step)
-    u = 2 ** (s - 2) * np.sqrt(np.pi) * np.exp(special.loggamma((order + s) / 2) - special.loggamma((3 + order - s) / 2))
+    log_gamma_ratio = special.loggamma((order + s) / 2) - special.loggamma((3 + order - s) / 2)
+    u = 2 ** (s - 2) * np.sqrt(np.pi) * np.exp(log_gamma_ratio)
     u[n // 2] = u[n // 2].real                                         # Nyquist term: keep the result real
     return jnp.asarray(u)
 
@@ -89,7 +90,8 @@ def _hankel(p, r, order):
     r0 = 1 / (k0 * np.exp((size - 1) * step))                         # r grid: reciprocal of the (padded) k grid
     m = np.fft.fftfreq(size) * size
     phase = jnp.asarray(np.exp(-1j * 2 * np.pi * m / (size * step) * np.log(k0 * r0)))
-    coefficients = jnp.fft.fft(a, axis=-1) / size * phase[None, :] * _fftlog_kernel(order, FFTLOG_BIAS, size, step)[None, :]
+    kernel = _fftlog_kernel(order, FFTLOG_BIAS, size, step)
+    coefficients = jnp.fft.fft(a, axis=-1) / size * phase[None, :] * kernel[None, :]
     r_grid = r0 * np.exp(np.arange(size) * step)
     g = jnp.real(jnp.fft.fft(coefficients, axis=-1)) * jnp.asarray(r_grid) ** -FFTLOG_BIAS
     ln_r = jnp.log(jnp.asarray(r, dtype=float))

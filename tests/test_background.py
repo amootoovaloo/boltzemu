@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 import boltzemu as bp
+from boltzemu import class_runs
 from boltzemu.background import Expansion, fermi_dirac_ratio, hubble_ratio, radiation_density
 
 BASE = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.8)
@@ -27,7 +28,6 @@ def test_lcdm_limit():
 @pytest.mark.parametrize("extra", CASES)
 def test_expansion_against_class(extra):
     pytest.importorskip("classy")
-    from boltzemu import class_runs
 
     cosmo = bp.Cosmology(**BASE, **extra)
     c = class_runs.for_cosmology(cosmo)
@@ -39,7 +39,6 @@ def test_expansion_against_class(extra):
 @pytest.mark.parametrize("extra", CASES)
 def test_growth_against_class(extra):
     pytest.importorskip("classy")
-    from boltzemu import class_runs
 
     cosmo = bp.Cosmology(**BASE, **extra)
     c = class_runs.for_cosmology(cosmo)

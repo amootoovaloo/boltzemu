@@ -24,7 +24,8 @@ if __name__ == "__main__":
     parser.add_argument("--config", help="TOML file (defaults: src/boltzemu/config.py)")
     parser.add_argument("--model", choices=("lcdm", "nu", "nu_w", "nu_w0wa"))
     parser.add_argument("--batch-size", type=int, help="cosmologies per Adam step (default: all); L-BFGS uses all")
-    parser.add_argument("--patience", type=int, help="validation checks without improvement before a stage stops (0: never)")
+    parser.add_argument("--patience", type=int,
+                        help="validation checks without improvement before a stage stops (0: never)")
     arguments = parser.parse_args()
     overrides = {key: value for key, value in (("class_data.model", arguments.model),
                                                ("emulator.batch_size", arguments.batch_size),
@@ -33,8 +34,8 @@ if __name__ == "__main__":
     run = load_config(arguments.config, EmulatorRun, **overrides)
     model, config = run.class_data.model, run.emulator
     tr, va = data.load(model, "train"), data.load(model, "validation")
-    flat = lambda y: y.reshape(len(y), -1)              # (n, n_species, n_z, n_k) -> (n, n_species n_z n_k)
-    tr["y"], va["y"] = flat(tr["y"]), flat(va["y"])
+    tr["y"] = tr["y"].reshape(len(tr["y"]), -1)       # (n, n_species, n_z, n_k) -> (n, n_species n_z n_k)
+    va["y"] = va["y"].reshape(len(va["y"]), -1)
     pca, error = choose_components(tr["y"], va["y"], config.pca_tolerance, config.max_components,
                                    config.pca_max_samples)
     print(f"{model}: PCA {len(pca.scale)} components, validation compression error {error:.1e} "

@@ -37,12 +37,12 @@ import optax
 from scipy.stats import qmc
 
 from boltzemu.background import Expansion, radiation_density
-from boltzemu.emulation.config import GrowthConfig
 from boltzemu.constants import EMULATOR_N_MASSIVE_NU
+from boltzemu.emulation.config import GrowthConfig
 from boltzemu.emulation.networks import mlp
+from boltzemu.emulation.training import EarlyStopping
 from boltzemu.paths import GROWTH_WEIGHTS
 from boltzemu.priors import GROWTH_MODELS, GROWTH_RANGES
-from boltzemu.emulation.training import EarlyStopping
 
 
 def expansion(model, values):
@@ -74,7 +74,10 @@ def scale_inputs(model, values):
     """Inputs (..., n_inputs) scaled to [-1, 1] over the model's training ranges (m_nu in log)."""
     names = GROWTH_MODELS[model]
     log = jnp.array([p in LOG_INPUTS for p in names])
-    transform = lambda v: jnp.where(log, jnp.log(jnp.where(log, v, 1.0)), v)
+
+    def transform(v):
+        return jnp.where(log, jnp.log(jnp.where(log, v, 1.0)), v)
+
     lo = transform(jnp.array([GROWTH_RANGES[p][0] for p in names]))
     hi = transform(jnp.array([GROWTH_RANGES[p][1] for p in names]))
     return 2 * (transform(jnp.asarray(values)) - lo) / (hi - lo) - 1
@@ -107,7 +110,10 @@ def coefficients(model, a_initial, s, values):
 def residual(network, s, scaled, a_over_u, eps, omega_cb_a, a_initial):
     """Residual of the equation for g (module docstring) at one point."""
     scale = 1.0 / (-np.log(a_initial))                     # ds/dx
-    g = lambda s_: growth_ratio(network, s_, scaled)
+
+    def g(s_):
+        return growth_ratio(network, s_, scaled)
+
     dg = jax.grad(g)
     g0, g1, g2 = g(s), dg(s) * scale, jax.grad(dg)(s) * scale**2
     return g2 + (2 * a_over_u + 2 + eps) * g1 + ((3 + eps) * a_over_u - 1.5 * omega_cb_a) * g0
@@ -149,7 +155,9 @@ def train_growth(config=GrowthConfig(), network=None):
         r = jax.vmap(residual, in_axes=(None, 0, 0, 0, 0, 0, None))(net, *data, a_initial)
         return jnp.mean(r**2)
 
-    loss = lambda params: mean_square(params, train_points)
+    def loss(params):
+        return mean_square(params, train_points)
+
     validation = jax.jit(lambda params: mean_square(params, validation_points))
 
     optimiser = optax.lbfgs(memory_size=config.lbfgs_memory)

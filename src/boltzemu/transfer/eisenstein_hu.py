@@ -19,7 +19,11 @@ def _scales(omega_cdm, omega_b, t_cmb):
     b1 = 0.313 * om**-0.419 * (1 + 0.607 * om**0.674)
     b2 = 0.238 * om**0.223
     z_d = 1291 * om**0.251 / (1 + 0.659 * om**0.828) * (1 + b1 * omega_b**b2)
-    R = lambda z: 31.5 * omega_b * theta**-4 * (z / 1e3) ** -1     # EH98 symbols: R, equation (5)
+
+    def R(z):
+        """Baryon-to-photon momentum density ratio, EH98 equation (5)."""
+        return 31.5 * omega_b * theta**-4 * (z / 1e3) ** -1
+
     R_eq, R_d = R(z_eq), R(z_d)
     s = (2 / (3 * k_eq) * jnp.sqrt(6 / R_eq)
          * jnp.log((jnp.sqrt(1 + R_d) + jnp.sqrt(R_d + R_eq)) / (1 + jnp.sqrt(R_eq))))   # sound horizon, Mpc
@@ -60,7 +64,8 @@ def transfer_of_k(k, omega_cdm, omega_b, t_cmb=T_CMB):
     s_tilde = s / (1 + (beta_node / (k * s)) ** 3) ** (1 / 3)
     beta_b = 0.5 + fb + (3 - 2 * fb) * jnp.sqrt((17.2 * om) ** 2 + 1)
     T_b = (_t0(q, 1.0, 1.0) / (1 + (k * s / 5.2) ** 2)
-           + alpha_b / (1 + (beta_b / (k * s)) ** 3) * jnp.exp(-((k / p["k_silk"]) ** 1.4))) * jnp.sinc(k * s_tilde / jnp.pi)
+           + alpha_b / (1 + (beta_b / (k * s)) ** 3) * jnp.exp(-((k / p["k_silk"]) ** 1.4)))
+    T_b = T_b * jnp.sinc(k * s_tilde / jnp.pi)
 
     return fb * T_b + fc * T_c
 

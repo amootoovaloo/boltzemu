@@ -4,6 +4,9 @@ import numpy as np
 import pytest
 
 import boltzemu as bp
+from boltzemu import class_runs
+from boltzemu.background import radiation_density
+from boltzemu.growth import ode
 from boltzemu.growth.exact import growth_of_a
 from boltzemu.transfer.eisenstein_hu import transfer_no_wiggle_of_k, transfer_of_k
 
@@ -23,7 +26,6 @@ def test_growth_early_times():
 
 def test_ode_without_radiation():
     # the ODE solver reproduces the exact integral when Omega_r = 0
-    from boltzemu.growth import ode
     a = np.array([1e-3, 0.1, 0.5, 1.0])
     assert np.allclose(ode.growth_of_a(a, 0.3, 1e-12), growth_of_a(a, 0.3), rtol=1e-7)
 
@@ -31,9 +33,6 @@ def test_ode_without_radiation():
 def test_ode_against_class():
     # with radiation, the growth factor's redshift dependence matches CLASS
     pytest.importorskip("classy")
-    from boltzemu import class_runs
-    from boltzemu.background import radiation_density
-    from boltzemu.growth import ode
 
     c = class_runs.run(**PARAMS)
     z = np.array([0.5, 1.0, 2.0, 3.0])
@@ -55,11 +54,10 @@ def test_sigma8_normalisation():
 
 def test_against_class():
     pytest.importorskip("classy")
-    from boltzemu import class_runs
 
     c = class_runs.run(**PARAMS)
     k = np.logspace(-3, 0, 50)
-    pk_class = np.array([c.pk_lin(ki, 0.0) for ki in k])
+    pk_class = class_runs.linear_power(c, k, 0.0)
     # our equation (1) with CLASS's T and D reproduces CLASS
     cc = bp.Cosmology(**PARAMS, sigma8=c.sigma8(), transfer="class", growth="class")
     assert np.allclose(np.asarray(cc.linear_power(k, 0.0))[0], pk_class, rtol=1e-4)

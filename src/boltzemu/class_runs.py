@@ -8,6 +8,8 @@ amplitude is irrelevant here (Cosmology normalises P(k, z) itself), so A_s is fi
 
 from functools import lru_cache
 
+import numpy as np
+
 from boltzemu.constants import CLASS_A_S, CLASS_K_MAX, CLASS_Z_MAX, N_EFF, T_CMB
 
 
@@ -26,7 +28,7 @@ def settings(omega_cdm, omega_b, h, n_s, A_s=CLASS_A_S, m_nu=0.0, n_massive=0, w
 
 @lru_cache(maxsize=16)
 def run(omega_cdm, omega_b, h, n_s, A_s=CLASS_A_S, m_nu=0.0, n_massive=0, w0=-1.0, wa=0.0):
-    from classy import Class
+    from classy import Class  # noqa: PLC0415 (optional dependency)
 
     c = Class()
     c.set(settings(omega_cdm, omega_b, h, n_s, A_s, m_nu, n_massive, w0, wa))
@@ -37,3 +39,17 @@ def run(omega_cdm, omega_b, h, n_s, A_s=CLASS_A_S, m_nu=0.0, n_massive=0, w0=-1.
 def for_cosmology(cosmo, A_s=CLASS_A_S):
     return run(float(cosmo.omega_cdm), float(cosmo.omega_b), float(cosmo.h), float(cosmo.n_s), A_s,
                float(cosmo.m_nu), cosmo.n_massive_nu, float(cosmo.w0), float(cosmo.wa))
+
+
+def linear_power(c, k, z, cb=False):
+    """Linear P(k, z) in Mpc^3 from a computed CLASS run c, for k in 1/Mpc (a number or an array) and one
+    redshift: of cold dark matter and baryons if cb (only with massive neutrinos), otherwise of all matter."""
+    k = np.atleast_1d(np.asarray(k, dtype=float))
+    # "accurate": CLASS evaluates every k itself, as its per-point functions did (no interpolation)
+    return np.asarray(c.get_pk_all(k, float(z), pk_output="linear", cdmbar=cb, interpolation="accurate"))
+
+
+def nonlinear_power(c, k, z, cb=False):
+    """As linear_power, for the nonlinear P(k, z) of a CLASS run computed with "non linear" set."""
+    k = np.atleast_1d(np.asarray(k, dtype=float))
+    return np.asarray(c.get_pk_all(k, float(z), pk_output="non_linear", cdmbar=cb, interpolation="accurate"))

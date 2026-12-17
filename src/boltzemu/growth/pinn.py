@@ -36,7 +36,10 @@ def growth_of_a(a, *values, model="lcdm"):
 
 def growth_rate(a, *values, model="lcdm"):
     """f = d ln D / d ln a for an array of scale factors, by automatic differentiation of the network."""
-    log_d = lambda x: jnp.log(growth_of_a(jnp.exp(x), *values, model=model)[0])
+
+    def log_d(x):
+        return jnp.log(growth_of_a(jnp.exp(x), *values, model=model)[0])
+
     return jax.vmap(jax.grad(log_d))(jnp.log(jnp.atleast_1d(jnp.asarray(a, dtype=float))))
 
 

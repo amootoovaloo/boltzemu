@@ -24,17 +24,23 @@ T follows from it exactly, T = T_EH exp(y) D(z) / D(0) (load(..., transfer=True)
 """
 
 import os
+import warnings
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 
+import jax
+import jax.numpy as jnp
 import numpy as np
 from scipy.stats import qmc
 
-from boltzemu.emulation.config import ClassDataConfig
+from boltzemu import class_runs
+from boltzemu.background import Expansion, radiation_density
 from boltzemu.constants import CLASS_K_NORM, EMULATOR_N_MASSIVE_NU
+from boltzemu.emulation.config import ClassDataConfig
+from boltzemu.growth.ode import growth_of_a
 from boltzemu.paths import DATA
 from boltzemu.priors import EMULATOR_MODELS, EMULATOR_RANGES
-
+from boltzemu.transfer.eisenstein_hu import transfer_of_k
 
 
 def k_grid(config=ClassDataConfig()):
@@ -73,26 +79,23 @@ def class_options(model, params):
 def class_transfer(config, params):
     """T(k, z) on (z_grid(config), k_grid(config)) for one cosmology, for each species of the model,
     each normalised to its own P(k_norm, 0). Shape (n_species, n_z, n_k)."""
-    from classy import Class
-
-    from boltzemu.class_runs import settings
+    from classy import Class  # noqa: PLC0415 (optional dependency, imported once OMP_NUM_THREADS is set)
 
     options = class_options(config.model, params)
-    s = settings(**options, n_s=config.n_s)
+    s = class_runs.settings(**options, n_s=config.n_s)
     s["z_max_pk"] = config.z_max
     c = Class()
     c.set(s)
     c.compute()
     k, z = k_grid(config), z_grid(config)
-    spectra = {"cb": (c.get_pk_cb_array, c.pk_cb_lin), "total": (c.get_pk_array, c.pk_lin)}
-    if options.get("n_massive", 0) == 0:
-        spectra["cb"] = spectra["total"]            # no massive neutrinos: CLASS has only the matter spectrum
+    total, cdm_baryons = (np.asarray(p).reshape(len(z), len(k))           # rows: z
+                          for p in c.get_pk_arrays(k, z, len(k), len(z), False))
+    massive = options.get("n_massive", 0) > 0                               # without them CLASS has only P_m
+    spectra = {"cb": cdm_baryons if massive else total, "total": total}
     result = []
     for name in species(config.model):
-        get_array, pk_at = spectra[name]
-        pk = np.asarray(get_array(k, z, len(k), len(z), False)).reshape(len(z), len(k))   # rows: z
-        norm = pk_at(CLASS_K_NORM, 0.0) / CLASS_K_NORM**config.n_s
-        result.append(np.sqrt(pk / k**config.n_s / norm))
+        norm = class_runs.linear_power(c, CLASS_K_NORM, 0.0, cb=massive and name == "cb")[0] / CLASS_K_NORM**config.n_s
+        result.append(np.sqrt(spectra[name] / k**config.n_s / norm))
     c.struct_cleanup()
     return np.array(result)
 
@@ -100,16 +103,12 @@ def class_transfer(config, params):
 def baseline(model, k, z, params):
     """ln[T_EH(k)] + ln[D(z) / D(0)] for each cosmology, the part of ln T that y leaves out (D: growth of
     cold dark matter and baryons, the same for every species). Shape (n, n_z, n_k)."""
-    import jax
-    import jax.numpy as jnp
-
-    from boltzemu.background import Expansion, radiation_density
-    from boltzemu.growth.ode import growth_of_a
-    from boltzemu.transfer.eisenstein_hu import transfer_of_k
-
     options = [class_options(model, row) for row in params]
     n_massive = options[0].get("n_massive", 0)
-    column = lambda name, default: jnp.array([o.get(name, default) for o in options])
+
+    def column(name, default):
+        return jnp.array([o.get(name, default) for o in options])
+
     omega_cdm, omega_b, h = column("omega_cdm", 0.0), column("omega_b", 0.0), column("h", 0.0)
     m_nu, w0, wa = column("m_nu", 0.0), column("w0", -1.0), column("wa", 0.0)
     k, z = jnp.asarray(k), jnp.asarray(z)
@@ -153,8 +152,6 @@ def generate(config, name):
 
 def _one_thread():
     """Worker set-up: one thread per CLASS run (the pool runs them in parallel), no deprecation noise."""
-    import warnings
-
     os.environ["OMP_NUM_THREADS"] = "1"
     warnings.filterwarnings("ignore", category=FutureWarning)
 
@@ -166,8 +163,8 @@ def save(path, model, params, k, z, y):
 
 def load(model, name, transfer=False, rows=None):
     """One CLASS set: params (n, n_inputs), k, z, y (n, n_species, n_z, n_k), the parameter and species
-    names; with transfer=True, also CLASS's T(k, z) for each species, rebuilt from y (one growth integration per cosmology). rows
-    (a slice or indices) keeps only some cosmologies."""
+    names; with transfer=True, also CLASS's T(k, z) for each species, rebuilt from y (one growth integration
+    per cosmology). rows (a slice or indices) keeps only some cosmologies."""
     stored = dict(np.load(DATA / model / f"class_transfer_{name}.npz"))
     if rows is not None:
         stored["params"], stored["y"] = stored["params"][rows], stored["y"][rows]

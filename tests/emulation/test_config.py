@@ -4,8 +4,19 @@ import numpy as np
 import pydantic
 import pytest
 
-from boltzemu.emulation.config import (DEFAULT_SIZES, ClassDataConfig, EmulatorConfig, EmulatorRun, GrowthConfig,
-                             load_config)
+from boltzemu.emulation.config import (
+    DEFAULT_SIZES,
+    ClassDataConfig,
+    EarlyStoppingConfig,
+    EmulatorConfig,
+    EmulatorRun,
+    GrowthConfig,
+    load_config,
+)
+from boltzemu.emulation.growth import train_growth
+from boltzemu.emulation.training import EarlyStopping
+from boltzemu.emulation.transfer.network import train
+from boltzemu.emulation.transfer.pca import PCA
 
 
 def test_defaults():
@@ -42,8 +53,6 @@ def test_toml_and_overrides(tmp_path):
 
 
 def test_emulator_training_runs():
-    from boltzemu.emulation.transfer.network import train
-    from boltzemu.emulation.transfer.pca import PCA
 
     rng = np.random.default_rng(0)
     params = rng.uniform([0.1, 0.02, 0.6], [0.14, 0.025, 0.8], (64, 3))
@@ -56,7 +65,6 @@ def test_emulator_training_runs():
 
 
 def test_growth_training_runs():
-    from boltzemu.emulation.growth import train_growth
 
     config = GrowthConfig(model="nu_w0wa", width=4, depth=1, n_collocation=64, n_validation=16, max_steps=20,
                           log_every=0, early_stopping={"validation_every": 5})
@@ -65,8 +73,6 @@ def test_growth_training_runs():
 
 
 def test_early_stopping_counts_slow_progress():
-    from boltzemu.emulation.config import EarlyStoppingConfig
-    from boltzemu.emulation.training import EarlyStopping
 
     stopper = EarlyStopping(EarlyStoppingConfig(patience=5, min_improvement=0.01))
     for i in range(50):                                  # 0.5% better at every check: 1% every two checks

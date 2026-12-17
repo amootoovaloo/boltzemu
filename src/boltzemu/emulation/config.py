@@ -54,7 +54,8 @@ class ClassDataConfig(Settings):
     z_max: float = Field(10.0, gt=0)        # redshifts 0 to z_max ...
     n_z: int = Field(51, ge=2)              # ... in n_z - 1 equal steps (0.2)
     n_s: PositiveFloat = 0.965              # n_s of the CLASS runs (T(k) does not depend on it)
-    sizes: tuple[PositiveInt, PositiveInt, PositiveInt] | None = None   # training, validation, test; None: DEFAULT_SIZES
+    # training, validation and test set sizes; None: DEFAULT_SIZES
+    sizes: tuple[PositiveInt, PositiveInt, PositiveInt] | None = None
     seeds: tuple[int, int, int] = (1, 2, 3)
     workers: PositiveInt = 24               # CLASS runs in parallel (one thread each)
 

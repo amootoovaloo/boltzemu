@@ -33,7 +33,8 @@ if __name__ == "__main__":
           f"{config.n_collocation} collocation points", flush=True)
     start = time.perf_counter()
     network, history = train_growth(config, start_from)
-    print(f"training: {time.perf_counter() - start:.0f} s, {len(history)} steps, final loss {history[-1]:.2e}", flush=True)
+    print(f"training: {time.perf_counter() - start:.0f} s, {len(history)} steps, final loss {history[-1]:.2e}",
+          flush=True)
     save_growth(network, config)
     DATA.mkdir(exist_ok=True)
     np.save(DATA / f"growth_history_{config.model}.npy", np.array(history))

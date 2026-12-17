@@ -38,8 +38,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.observables import distances
 from boltzemu.constants import CELL_K_MAX, CELL_K_MIN, CELL_N_K, CELL_N_Z, CELL_Z_MIN, IA_C1_RHO_CRIT
+from boltzemu.observables import distances
 
 _K = jnp.logspace(np.log10(CELL_K_MIN), np.log10(CELL_K_MAX), CELL_N_K)
 
@@ -144,12 +144,18 @@ def _effective_kernel(kind, kernel, ell, grid):
     if kind != "rsd":
         return jnp.broadcast_to(kernel, (len(ell), len(grid.z)))
     nu = ell[:, None] + 0.5
-    l = ell[:, None]
-    at = lambda factor: jnp.interp(grid.chi[None, :] * factor, grid.chi, kernel, left=0.0, right=0.0)
-    lower = l * (l - 1) / ((2 * l - 1) * (2 * l + 1)) * jnp.sqrt(nu / jnp.clip(nu - 2, 0.5)) * at((nu - 2) / nu)
-    centre = (2 * l**2 + 2 * l - 1) / ((2 * l - 1) * (2 * l + 3)) * at(1.0)
-    upper = (l + 1) * (l + 2) / ((2 * l + 1) * (2 * l + 3)) * jnp.sqrt(nu / (nu + 2)) * at((nu + 2) / nu)
-    lower = jnp.where(l >= 2, lower, 0.0)
+    ell_col = ell[:, None]
+
+    def kernel_at(factor):
+        """The kernel at chi * factor (zero outside the grid)."""
+        return jnp.interp(grid.chi[None, :] * factor, grid.chi, kernel, left=0.0, right=0.0)
+
+    lower = (ell_col * (ell_col - 1) / ((2 * ell_col - 1) * (2 * ell_col + 1))
+             * jnp.sqrt(nu / jnp.clip(nu - 2, 0.5)) * kernel_at((nu - 2) / nu))
+    centre = (2 * ell_col**2 + 2 * ell_col - 1) / ((2 * ell_col - 1) * (2 * ell_col + 3)) * kernel_at(1.0)
+    upper = ((ell_col + 1) * (ell_col + 2) / ((2 * ell_col + 1) * (2 * ell_col + 3))
+             * jnp.sqrt(nu / (nu + 2)) * kernel_at((nu + 2) / nu))
+    lower = jnp.where(ell_col >= 2, lower, 0.0)
     return -(lower - centre + upper) / grid.growth[None, :]
 
 

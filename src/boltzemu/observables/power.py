@@ -50,7 +50,10 @@ def growth_factor(cosmo, a):
 
 def growth_rate(cosmo, a):
     """f(a) = d ln D / d ln a, by automatic differentiation of the growth backend (ode or pinn)."""
-    log_d = lambda ln_a: jnp.log(cosmo.growth_factor(jnp.atleast_1d(jnp.exp(-ln_a) - 1))[0])
+
+    def log_d(ln_a):
+        return jnp.log(cosmo.growth_factor(jnp.atleast_1d(jnp.exp(-ln_a) - 1))[0])
+
     return jax.vmap(jax.grad(log_d))(jnp.log(jnp.atleast_1d(jnp.asarray(a, dtype=float))))
 
 

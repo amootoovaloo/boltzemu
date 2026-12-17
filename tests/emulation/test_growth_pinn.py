@@ -4,10 +4,12 @@ import numpy as np
 import pytest
 
 import boltzemu as bp
+from boltzemu import class_runs
 from boltzemu.background import radiation_density
 from boltzemu.emulation import growth as growth_network
 from boltzemu.growth import ode, pinn
 from boltzemu.paths import GROWTH_WEIGHTS
+from boltzemu.priors import GROWTH_OMEGA_M_RANGE, omega_m_bounds
 
 
 def trained(model):
@@ -51,7 +53,6 @@ def test_backend_chooses_model():
 @lcdm_only
 def test_growth_rate_against_class():
     pytest.importorskip("classy")
-    from boltzemu import class_runs
 
     c = class_runs.run(0.12, 0.0224, 0.67, 0.965)
     z = np.array([0.0, 0.5, 1.0, 2.0, 3.0])
@@ -74,6 +75,5 @@ def test_outside_range():
 
 
 def test_priors_inside_training_range():
-    from boltzemu.priors import GROWTH_OMEGA_M_RANGE, omega_m_bounds
     lo, hi = omega_m_bounds()
     assert GROWTH_OMEGA_M_RANGE[0] <= lo and hi <= GROWTH_OMEGA_M_RANGE[1]

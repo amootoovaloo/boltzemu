@@ -21,8 +21,14 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.constants import (HALOFIT_BISECTION_STEPS, HALOFIT_K_MAX, HALOFIT_K_MIN, HALOFIT_MIN_K_NONLINEAR,
-                                HALOFIT_N_K, HALOFIT_SIGMA_PRECISION)
+from boltzemu.constants import (
+    HALOFIT_BISECTION_STEPS,
+    HALOFIT_K_MAX,
+    HALOFIT_K_MIN,
+    HALOFIT_MIN_K_NONLINEAR,
+    HALOFIT_N_K,
+    HALOFIT_SIGMA_PRECISION,
+)
 
 K_GRID = jnp.logspace(np.log10(HALOFIT_K_MIN), np.log10(HALOFIT_K_MAX), HALOFIT_N_K)     # 1/Mpc
 _LN_K = jnp.log(K_GRID)
@@ -32,7 +38,10 @@ def _integrals(delta2, ln_r):
     """s1 = sigma^2(R), s2 and s3 (module docstring) for Delta^2 on K_GRID."""
     x2 = (K_GRID * jnp.exp(ln_r)) ** 2
     base = delta2 * jnp.exp(-x2)
-    integrate = lambda f: jnp.trapezoid(f, _LN_K)
+
+    def integrate(f):
+        return jnp.trapezoid(f, _LN_K)
+
     return integrate(base), integrate(base * 2 * x2), integrate(base * 4 * x2 * (1 - x2))
 
 
@@ -107,11 +116,17 @@ def nonlinear_power(cosmo, k, z):
     z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
     k = jnp.asarray(k, dtype=float)
     amplitude = cosmo.amplitude()
-    to_delta2 = lambda kk, p: kk**3 * p / (2 * jnp.pi**2)
+
+    def to_delta2(kk, p):
+        return kk**3 * p / (2 * jnp.pi**2)
+
     grid = to_delta2(K_GRID, cosmo._power(K_GRID, z, amplitude))          # (n_z, n_grid)
     at_k = to_delta2(k, cosmo._power(k, z, amplitude))                    # (n_z, *k.shape)
     omega_m, omega_de, w = background_at(cosmo, z)
     f_nu = neutrino_fraction(cosmo)
-    one = lambda g, d, om, ode, ww: halofit_delta2(g, d, k, cosmo.h, om, ode, ww, f_nu)
+
+    def one(g, d, om, ode, ww):
+        return halofit_delta2(g, d, k, cosmo.h, om, ode, ww, f_nu)
+
     delta2_nl = jax.vmap(one)(grid, at_k, omega_m, omega_de, w)
     return delta2_nl * 2 * jnp.pi**2 / k**3

@@ -68,7 +68,10 @@ def growth_of_a(a, omega_m, omega_r, expansion=None):
 
 def growth_rate(a, omega_m, omega_r, expansion=None):
     """f = d ln D / d ln a for an array of scale factors (derivative of the interpolated solution)."""
-    log_d = lambda x: jnp.log(growth_of_a(jnp.exp(x), omega_m, omega_r, expansion)[0])
+
+    def log_d(x):
+        return jnp.log(growth_of_a(jnp.exp(x), omega_m, omega_r, expansion)[0])
+
     return jax.vmap(jax.grad(log_d))(jnp.log(jnp.atleast_1d(jnp.asarray(a, dtype=float))))
 
 

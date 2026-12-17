@@ -7,9 +7,10 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 
-from boltzemu.constants import C_KM_S, K_PIVOT, SIGMA8_K_MAX, SIGMA8_K_MIN, SIGMA8_N_K, SIGMA8_R
 from boltzemu.background import Expansion, radiation_density
+from boltzemu.constants import C_KM_S, K_PIVOT, SIGMA8_K_MAX, SIGMA8_K_MIN, SIGMA8_N_K, SIGMA8_R
 from boltzemu.growth import class_ as growth_class, ode as growth_ode, pinn as growth_pinn
+from boltzemu.observables import halofit
 from boltzemu.transfer import class_ as transfer_class, eisenstein_hu, emulator as transfer_emulator
 
 TRANSFER_BACKENDS = {"eisenstein_hu": eisenstein_hu.transfer, "emulator": transfer_emulator.transfer,
@@ -146,8 +147,7 @@ class Cosmology(eqx.Module):
     def nonlinear_power(self, k, z):
         """Nonlinear P(k, z) in Mpc^3 from halofit (boltzemu.observables.halofit), k in 1/Mpc.
         Shape (len(z), *k.shape)."""
-        from boltzemu.observables.halofit import nonlinear_power
-        return nonlinear_power(self, k, z)
+        return halofit.nonlinear_power(self, k, z)
 
     def with_matter(self, matter):
         """The same cosmology for another spectrum ("cb" or "total"), at the same primordial amplitude

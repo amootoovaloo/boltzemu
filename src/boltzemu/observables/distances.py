@@ -113,4 +113,5 @@ def scale_factor_of_chi(cosmo, chi):
     ln_a = jnp.interp(jnp.asarray(chi, dtype=float), values[::-1], _LN_A[::-1])
     a = jnp.exp(ln_a)
     # one Newton step on the Hermite interpolant: exact to its accuracy, and differentiable
-    return a * jnp.exp(-(comoving_radial_distance(cosmo, a) - chi) / (-hubble_distance(cosmo) / (a * h_over_h0(cosmo, a))))
+    dchi_dln_a = -hubble_distance(cosmo) / (a * h_over_h0(cosmo, a))
+    return a * jnp.exp(-(comoving_radial_distance(cosmo, a) - chi) / dchi_dln_a)

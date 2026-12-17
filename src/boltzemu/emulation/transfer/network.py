@@ -26,10 +26,9 @@ import numpy as np
 import optax
 
 from boltzemu.emulation.config import EmulatorConfig, EmulatorRun
+from boltzemu.emulation.training import EarlyStopping
 from boltzemu.paths import EMULATOR_WEIGHTS
 from boltzemu.priors import EMULATOR_MODELS, EMULATOR_RANGES
-from boltzemu.emulation.training import EarlyStopping
-
 
 
 def scale_inputs(model, params):
@@ -148,7 +147,8 @@ def save(model, network, pca_arrays, k, z, species, run=EmulatorRun()):
     eqx.tree_serialise_leaves(path / "network.eqx", network)
     np.savez(path / "pca.npz", k=k, z=z, **pca_arrays)
     (path / "settings.json").write_text(json.dumps(dict(
-        model=model, parameters=EMULATOR_MODELS[model], species=[str(name) for name in species], ranges={p: EMULATOR_RANGES[p] for p in EMULATOR_MODELS[model]},
+        model=model, parameters=EMULATOR_MODELS[model], species=[str(name) for name in species],
+        ranges={p: EMULATOR_RANGES[p] for p in EMULATOR_MODELS[model]},
         width=run.emulator.width, depth=run.emulator.depth, n_components=int(pca_arrays["components"].shape[0]),
         config=run.model_dump(mode="json")), indent=2))
 

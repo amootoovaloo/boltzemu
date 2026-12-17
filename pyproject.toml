@@ -35,3 +35,21 @@ packages = ["src/boltzemu"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+extend-include = ["*.ipynb"]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, import order, naming, no imports inside functions, no named lambdas
+select = ["E", "W", "F", "I", "N", "PLC0415", "E731", "E741"]
+# Physics symbols keep their usual capitals: A_s, H0, and the notation of Eisenstein & Hu (1998).
+pep8-naming.ignore-names = ["A_s", "H0", "Omega*", "T_*", "D", "T", "N_*"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/boltzemu/transfer/eisenstein_hu.py" = ["N802", "N806"]   # variables named as in Eisenstein & Hu (1998)
+"*.ipynb" = ["E402"]                                    # notebooks import after their markdown cells
+
+[tool.ruff.lint.isort]
+known-first-party = ["boltzemu"]
+combine-as-imports = true

@@ -15,8 +15,7 @@ from boltzemu.constants import CLASS_K_NORM
 def transfer(cosmo, k):
     c = class_runs.for_cosmology(cosmo)
     k = np.atleast_1d(np.asarray(k, dtype=float))
-    pk_at = c.pk_cb_lin if cosmo.n_massive_nu and cosmo.matter == "cb" else c.pk_lin
-    pk = lambda kk: np.array([pk_at(ki, 0.0) for ki in kk])
-    shape = pk(k) / k ** cosmo.n_s
-    norm = pk(np.array([CLASS_K_NORM]))[0] / CLASS_K_NORM ** cosmo.n_s
+    cb = bool(cosmo.n_massive_nu) and cosmo.matter == "cb"
+    shape = class_runs.linear_power(c, k, 0.0, cb) / k ** cosmo.n_s
+    norm = class_runs.linear_power(c, CLASS_K_NORM, 0.0, cb)[0] / CLASS_K_NORM ** cosmo.n_s
     return jnp.asarray(np.sqrt(shape / norm))

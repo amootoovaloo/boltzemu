@@ -20,8 +20,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.constants import (N_EFF, NEUTRINO_QUADRATURE_NODES, NEUTRINO_RATIO, NEUTRINO_TEMPERATURE_EV,
-                                OMEGA_GAMMA_H2)
+from boltzemu.constants import N_EFF, NEUTRINO_QUADRATURE_NODES, NEUTRINO_RATIO, NEUTRINO_TEMPERATURE_EV, OMEGA_GAMMA_H2
 
 _X, _W = (jnp.asarray(v) for v in np.polynomial.laguerre.laggauss(NEUTRINO_QUADRATURE_NODES))
 _F0 = 7 * np.pi**4 / 120                                  # Fermi-Dirac integral for a massless species

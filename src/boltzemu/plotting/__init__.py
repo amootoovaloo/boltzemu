@@ -36,7 +36,8 @@ LINES = {
 
 
 # signed errors: blue (negative) - neutral grey - orange (positive)
-DIVERGING = LinearSegmentedColormap.from_list("boltzemu_diverging", ["#0d4a91", "#257de0", "#f0f0f0", "#f47230", "#a83c0c"])
+DIVERGING = LinearSegmentedColormap.from_list("boltzemu_diverging",
+                                              ["#0d4a91", "#257de0", "#f0f0f0", "#f47230", "#a83c0c"])
 
 # ordered parameter values (e.g. three values of Omega_m): one hue, light to dark
 SEQUENTIAL_BLUES = ["#7fb2ee", "#257de0", "#0d4a91"]

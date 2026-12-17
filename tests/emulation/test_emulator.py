@@ -5,8 +5,11 @@ import numpy as np
 import pytest
 
 import boltzemu as bp
+from boltzemu import class_runs
 from boltzemu.emulation.transfer import data
+from boltzemu.growth import pinn
 from boltzemu.paths import EMULATOR_WEIGHTS as WEIGHTS
+from boltzemu.transfer import emulator
 
 pytestmark = pytest.mark.skipif(not (WEIGHTS / "lcdm" / "settings.json").exists(), reason="emulator not trained")
 
@@ -30,14 +33,13 @@ def test_held_out_cosmologies():
 def test_largest_scales_at_high_redshift():
     # the horizon-scale growth that a single D(z) cannot represent is reproduced
     pytest.importorskip("classy")
-    from boltzemu import class_runs
 
     c = class_runs.run(0.12, 0.0224, 0.67, 0.965)
     cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=c.sigma8(), transfer="emulator")
     k = np.logspace(-4, -2, 50)
     for z in (1.0, 4.0, 9.0):
         pk = np.asarray(cosmo.linear_power(k, z))[0]
-        assert np.max(np.abs(pk / np.array([c.pk_lin(ki, z) for ki in k]) - 1)) < 5e-4
+        assert np.max(np.abs(pk / class_runs.linear_power(c, k, z) - 1)) < 5e-4
 
 
 def test_gradient():
@@ -55,8 +57,6 @@ def test_outside_box():
 
 def test_first_call_under_jit():
     # the weights are loaded and cached on first use; inside jit they must still be concrete arrays
-    from boltzemu.growth import pinn
-    from boltzemu.transfer import emulator
 
     emulator.emulator.cache_clear()
     pinn.network.cache_clear()
