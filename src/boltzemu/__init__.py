@@ -4,7 +4,9 @@ built on it (distances, angular power spectra, correlation functions, covariance
 The top level follows CCL's names (boltzemu.ccl_style): bp.comoving_radial_distance(cosmo, a),
 bp.linear_matter_power(cosmo, k, a), bp.WeakLensingTracer(cosmo, dndz=(z, n)), bp.angular_cl(...).
 The submodules (bp.distances, bp.power, bp.cells, bp.correlations, bp.covariances, bp.halofit) hold the
-same functions with boltzemu's own conventions (an axis for a even when it is a number)."""
+same functions with boltzemu's own conventions (an axis for a even when it is a number).
+
+bp.set_device("cpu" | "gpu" | "auto") or BOLTZEMU_DEVICE chooses where to compute (boltzemu.device)."""
 
 import jax
 
@@ -24,6 +26,7 @@ from boltzemu.ccl_style import (  # noqa: E402
     sigmaR,
 )
 from boltzemu.cosmology import Cosmology  # noqa: E402
+from boltzemu.device import _from_environment, device, on_device, set_device  # noqa: E402
 from boltzemu.observables import cells, correlations, covariances, distances, halofit, power  # noqa: E402
 from boltzemu.observables.cells import NumberCounts, WeakLensing, angular_cl, angular_cl_matrix  # noqa: E402
 from boltzemu.observables.distances import (  # noqa: E402
@@ -46,6 +49,8 @@ __all__ = [
     "Cosmology", "NumberCounts", "WeakLensing", "angular_cl", "angular_cl_matrix",
     # submodules
     "cells", "correlations", "covariances", "distances", "halofit", "power",
+    # where to compute
+    "device", "on_device", "set_device",
     # CCL's names
     "NumberCountsTracer", "WeakLensingTracer", "age_of_universe", "angular_diameter_distance",
     "comoving_angular_distance", "comoving_radial_distance", "comoving_volume", "comoving_volume_element",
@@ -53,3 +58,5 @@ __all__ = [
     "h_over_h0", "hubble_distance", "linear_matter_power", "lookback_time", "luminosity_distance",
     "nonlin_matter_power", "scale_factor_of_chi", "sigma8", "sigmaR",
 ]
+
+_from_environment()   # BOLTZEMU_DEVICE=cpu|gpu|auto

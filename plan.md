@@ -237,6 +237,7 @@ boltzemu/
 │   ├── class_runs.py       # CLASS settings and cached runs
 │   ├── cosmology.py        # Cosmology: P(k, z), sigma8 normalisation
 │   ├── ccl_style.py        # CCL's names and signatures for the functions below
+│   ├── device.py           # CPU or GPU: set_device, on_device, BOLTZEMU_DEVICE
 │   ├── background.py       # Expansion: E(a), Omega_cb(a), massive neutrinos, CPL dark energy
 │   ├── growth/             # backends for D(z): ode.py, pinn.py, class_.py; exact.py: for tests
 │   ├── transfer/           # backends for T(k, z): eisenstein_hu.py, class_.py, emulator.py
@@ -256,7 +257,8 @@ boltzemu/
 │   │   └── covariances.py  # Gaussian covariance, shape and shot noise
 │   └── plotting/           # figure style (boltzemu.mplstyle) and helpers
 ├── configs/                # TOML files that override emulation/config.py for a run
-├── scripts/                # generate_class_data.py, train_emulator.py, train_growth.py (--model, --config)
+├── scripts/                # generate_class_data.py, train_emulator.py, train_growth.py (--model, --config);
+│                           #   benchmark.py (CPU or GPU timings)
 ├── data/                   # CLASS sets per model: parameters, grids and y (float32; T rebuilt from y)
 ├── tests/                  # core at the top; emulation/ and observables/: against the ODE, CLASS, CCL
 │                           #   and held-out cosmologies
@@ -269,6 +271,13 @@ JAX in double precision, Equinox for the networks, Optax for Adam and L-BFGS. `C
 Equinox module, so `jit`, `vmap` and `grad` apply to its parameters: batched evaluation over
 cosmologies, exact derivatives for the equation residuals, and gradients of $P(k, z)$ for
 gradient-based samplers (HMC, NUTS) through NumPyro or BlackJAX.
+
+CPU or GPU: `bp.set_device("cpu" | "gpu" | "auto")` sets JAX's default device (also after JAX has
+started), `bp.on_device` does so for one block, and `BOLTZEMU_DEVICE` without code; the weights are not
+tied to a device. The `gpu` extra installs JAX for CUDA 12. Batching over cosmologies is `jax.vmap` over
+the parameters; without massive neutrinos a traced $w_0$, $w_a$ selects `lcdm`, checked at run time
+(`models.check_lambda`). Double precision is kept: fast on data-centre GPUs (A100, H100), slow on consumer
+ones; whether float32 keeps the accuracy is open (Section 8). Not yet run on a GPU: `scripts/benchmark.py`.
 
 ## 5. Results
 
@@ -431,6 +440,7 @@ Gaussian covariances; tests and notebooks 01–04. Next:
 
 ## 8. Open questions
 
+- Float32 on GPUs: do the networks and observables keep their accuracy (consumer GPUs, Apple)?
 - Is the primary output a channel episode or an article? This sets the target accuracy.
 - A single massive species (Planck's baseline) as an alternative to three degenerate ones.
 - CAMB as a second reference.

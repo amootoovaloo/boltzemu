@@ -12,7 +12,7 @@ import jax
 import jax.numpy as jnp
 
 from boltzemu.emulation import growth as growth_network
-from boltzemu.models import choose_model, concrete
+from boltzemu.models import check_lambda, choose_model, concrete
 from boltzemu.paths import GROWTH_WEIGHTS
 from boltzemu.priors import GROWTH_MODELS, GROWTH_RANGES, check_range
 
@@ -56,4 +56,5 @@ def inputs(cosmo, model):
 def growth(cosmo, z):
     """D(z) for a Cosmology; its parameters must lie in the training ranges."""
     model = choose_model(cosmo)
-    return growth_of_a(1.0 / (1.0 + jnp.asarray(z, dtype=float)), *inputs(cosmo, model), model=model)
+    d = growth_of_a(1.0 / (1.0 + jnp.asarray(z, dtype=float)), *inputs(cosmo, model), model=model)
+    return check_lambda(cosmo, model, d)

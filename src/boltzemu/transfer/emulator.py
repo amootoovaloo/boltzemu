@@ -15,7 +15,7 @@ import jax
 import jax.numpy as jnp
 
 from boltzemu.emulation.transfer.network import load, predict
-from boltzemu.models import choose_model, concrete
+from boltzemu.models import check_lambda, choose_model, concrete
 from boltzemu.paths import EMULATOR_WEIGHTS
 from boltzemu.priors import EMULATOR_MODELS, EMULATOR_RANGES, check_range
 from boltzemu.transfer.eisenstein_hu import transfer_of_k
@@ -52,7 +52,7 @@ def correction(cosmo, k, z, model=None):
     k = jnp.asarray(k, dtype=float)
     in_k = jax.vmap(lambda row: jnp.interp(jnp.log(k.ravel()), jnp.log(grid_k), row))(table)   # (n_grid_z, n_k)
     in_kz = jax.vmap(lambda column: jnp.interp(z, grid_z, column), in_axes=1, out_axes=1)(in_k)  # (n_z, n_k)
-    return in_kz.reshape((len(z),) + k.shape)
+    return check_lambda(cosmo, model, in_kz.reshape((len(z),) + k.shape))
 
 
 def transfer(cosmo, k, z=0.0):
