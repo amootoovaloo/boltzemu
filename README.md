@@ -19,14 +19,22 @@ cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0
                      m_nu=0.15, n_massive_nu=3, w0=-0.9, wa=-0.5,
                      transfer="emulator", growth="pinn", matter="total")
 
-# observables: distances, nonlinear P(k), tracers and angular spectra, correlation functions
-d_l = bp.distances.luminosity_distance(cosmo, a)
-pnl = cosmo.nonlinear_power(k, z)
-tracers = [bp.NumberCounts(z_n, n_lens, bias, rsd=True), bp.WeakLensing(z_n, n_source, ia_amplitude=a_ia)]
-cl = bp.angular_cl_matrix(cosmo, tracers, ell)                      # (2, 2, n_ell); jax.jacfwd works on it
-xi_plus = bp.correlations.angular_correlation(ell, cl[1, 1], theta_deg, "GG+")
+# observables, with CCL's names and signatures (code written for CCL runs with bp in place of ccl)
+cosmo = bp.Cosmology(Omega_c=0.27, Omega_b=0.05, h=0.67, n_s=0.965, sigma8=0.81,   # or omega_cdm, omega_b (Omega h^2)
+                     transfer="emulator", growth="pinn")
+d_l = bp.luminosity_distance(cosmo, a)
+pnl = bp.nonlin_matter_power(cosmo, k, a)
+shear = bp.WeakLensingTracer(cosmo, dndz=(z_n, n_source), ia_bias=(z_n, a_ia))
+counts = bp.NumberCountsTracer(cosmo, has_rsd=True, dndz=(z_n, n_lens), bias=(z_n, bias))
+cl = bp.angular_cl(cosmo, counts, shear, ell)
+xi_plus = bp.correlation(cosmo, ell=ell, C_ell=bp.angular_cl(cosmo, shear, shear, ell), theta=theta_deg, type="GG+")
+
+# boltzemu's own forms: all tracer pairs at once (jax.jacfwd works on it)
+cl_matrix = bp.angular_cl_matrix(cosmo, [counts, shear], ell)        # (2, 2, n_ell)
 ```
 
+- Differences from CCL: flat cosmologies; the spectrum is that of `matter` ("cb" or "total") rather than a
+  `p_of_k_a` argument; Limber angular spectra only; `Cosmology` methods take z, the functions take a.
 - `src/boltzemu/`: the package; `emulation/` trains and stores the networks, `observables/` holds what is built on `Cosmology` (following CCL). `experiments/` (notebooks) and `tests/` are split the same way. Tests: `uv run --extra dev --extra class pytest` (CCL and CLASS are the references). Lint (package, tests, scripts and notebooks; settings in `pyproject.toml`): `uvx ruff check`.
 - Emulators (`--model lcdm`, `nu`, `nu_w` or `nu_w0wa`): `uv run --extra class python scripts/generate_class_data.py --model nu`,
   then `uv run python scripts/train_emulator.py --model nu`. Growth networks: `uv run python scripts/train_growth.py --model nu`.

@@ -206,6 +206,11 @@ cl = bp.angular_cl_matrix(cosmo, [counts, shear], ell)                 # (2, 2, 
 xi_plus = bp.correlations.angular_correlation(ell, cl[1, 1], theta, "GG+")
 ```
 
+- **CCL's names and signatures at the top level** (`ccl_style.py`): the distance functions,
+  `linear_matter_power`, `nonlin_matter_power`, `sigmaR`, `sigma8`, `growth_factor`, `growth_rate`,
+  `WeakLensingTracer`, `NumberCountsTracer`, `angular_cl`, `correlation`, `correlation_3d`,
+  `correlation_multipole`; `Cosmology` also accepts CCL's `Omega_c` and `Omega_b`. Code written for CCL
+  runs with `bp` in place of `ccl` (tested against CCL).
 - **Interchangeable backends** with one interface; a backend that does not cover a cosmology
   (e.g. Eisenstein–Hu with massive neutrinos) refuses it with a clear error.
 - **One implementation of equations (1) and (4)** in `Cosmology`; backends supply only $T$ and $D$.
@@ -231,6 +236,7 @@ boltzemu/
 │   ├── paths.py            # where weights and data live
 │   ├── class_runs.py       # CLASS settings and cached runs
 │   ├── cosmology.py        # Cosmology: P(k, z), sigma8 normalisation
+│   ├── ccl_style.py        # CCL's names and signatures for the functions below
 │   ├── background.py       # Expansion: E(a), Omega_cb(a), massive neutrinos, CPL dark energy
 │   ├── growth/             # backends for D(z): ode.py, pinn.py, class_.py; exact.py: for tests
 │   ├── transfer/           # backends for T(k, z): eisenstein_hu.py, class_.py, emulator.py

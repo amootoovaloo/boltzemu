@@ -56,6 +56,23 @@ class Cosmology(eqx.Module):
     growth: str = eqx.field(static=True, default="ode")
     matter: str = eqx.field(static=True, default="cb")
 
+    def __init__(self, omega_cdm=None, omega_b=None, h=None, n_s=None, sigma8=None, A_s=None, m_nu=0.0, w0=-1.0,
+                 wa=0.0, n_massive_nu=0, transfer="eisenstein_hu", growth="ode", matter="cb", *,
+                 Omega_c=None, Omega_b=None):  # noqa: N803 (CCL's names)
+        """The densities are physical, omega = Omega h^2 (omega_cdm, omega_b). CCL's density parameters
+        Omega_c and Omega_b are accepted instead and converted with h."""
+        if h is None or n_s is None:
+            raise TypeError("h and n_s are required")
+        for physical, fraction, name in ((omega_cdm, Omega_c, "cdm"), (omega_b, Omega_b, "b")):
+            if (physical is None) == (fraction is None):
+                pair = ("omega_cdm", "Omega_c") if name == "cdm" else ("omega_b", "Omega_b")
+                raise TypeError(f"give exactly one of {pair[0]} (physical, Omega h^2) or {pair[1]} (as in CCL)")
+        self.omega_cdm = omega_cdm if omega_cdm is not None else Omega_c * h**2
+        self.omega_b = omega_b if omega_b is not None else Omega_b * h**2
+        self.h, self.n_s, self.sigma8, self.A_s = h, n_s, sigma8, A_s
+        self.m_nu, self.w0, self.wa, self.n_massive_nu = m_nu, w0, wa, n_massive_nu
+        self.transfer, self.growth, self.matter = transfer, growth, matter
+
     def __check_init__(self):
         if not callable(self.transfer) and self.transfer not in TRANSFER_BACKENDS:
             raise ValueError(f"transfer must be one of {tuple(TRANSFER_BACKENDS)}, or a function (cosmo, k) -> T")
