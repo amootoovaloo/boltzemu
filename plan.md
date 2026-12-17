@@ -173,12 +173,24 @@ theorem.
   shear with NLA intrinsic alignments; galaxy counts with linear bias, magnification and redshift-space
   distortions, the latter by expanding $j_\ell''$ into $j_{\ell-2}$, $j_\ell$, $j_{\ell+2}$, each at its own
   Limber distance (Padmanabhan et al. 2007). Galaxies use $P_{cb}$, lensing $P_m$, and their cross terms
-  $\sqrt{P_{cb} P_m}$.
+  $\sqrt{P_{cb} P_m}$. CMB lensing (a source plane at $z_* = 1100$) and the integrated Sachs–Wolfe effect:
+  the grid continues in $\ln(1 + z)$ past the galaxies, and above $z = 10$, where the emulator ends,
+  $P(k, z) = P(k, 10)\,[D(z)/D(10)]^2$. Any $P(k, z)$ can replace halofit (`power=`, CCL's `p_of_k_a`).
+- **Baryonic feedback** (`baryons`): boosts of the nonlinear spectrum from van Daalen et al. (2019) and
+  Schneider & Teyssier (2015), as Equinox modules usable as `power=` and differentiable in their parameters.
+- **Halo model** (`halos`): mass definitions ($\Delta$ times the critical or matter density, virial);
+  mass functions of Tinker et al. (2008, 2010), Sheth & Tormen (1999) and Press & Schechter (1974); halo
+  bias of Tinker et al. (2010) and Sheth & Tormen; the concentration of Duffy et al. (2008); the truncated
+  NFW profile in Fourier space (analytic, with Si and Ci); integrals over $\log_{10} M$ with CCL's Simpson
+  rule and low-mass correction; the halo-model $P(k)$, the 1-halo trispectrum and the super-sample response.
+  The halos' matter is that of `cosmo.matter` (CCL uses all matter).
 - **Correlation functions** (`correlations`): $w(\theta)$, $\gamma_t(\theta)$, $\xi_\pm(\theta)$ as flat-sky
   Bessel sums over every integer $\ell$ (weights precomputed); $\xi(r)$ and the Kaiser multipoles
   $\xi_{0,2,4}(r)$ by FFTLog (Hamilton 2000), with the kernel's Mellin transform precomputed.
 - **Covariances** (`covariances`): the Gaussian covariance of binned $C_\ell$ with shape and shot noise,
-  so that a Fisher matrix needs only `jax.jacfwd` of the data vector.
+  so that a Fisher matrix needs only `jax.jacfwd` of the data vector; the connected non-Gaussian and
+  super-sample covariances in the Limber approximation, from trispectra tabulated as `Tk3D` (the halo
+  model's, interpolated in $\ln T$), with $\sigma_B^2$ of a disc whose window is precomputed.
 
 ## 4. Software design
 
@@ -254,7 +266,9 @@ boltzemu/
 │   │   ├── halofit.py      # nonlinear P(k)
 │   │   ├── cells.py        # tracers and Limber angular power spectra
 │   │   ├── correlations.py # angular and 3D correlation functions
-│   │   └── covariances.py  # Gaussian covariance, shape and shot noise
+│   │   ├── covariances.py  # Gaussian, connected non-Gaussian and super-sample covariances; Tk3D
+│   │   ├── baryons.py      # baryonic feedback: van Daalen et al. (2019), Schneider & Teyssier (2015)
+│   │   └── halos.py        # halo model: mass functions, bias, concentration, NFW, P(k), trispectrum
 │   └── plotting/           # figure style (boltzemu.mplstyle) and helpers
 ├── configs/                # TOML files that override emulation/config.py for a run
 ├── scripts/                # generate_class_data.py, train_emulator.py, train_growth.py (--model, --config);
@@ -432,7 +446,8 @@ remains an open problem.
 Done: background with massive neutrinos and CPL dark energy; growth networks and emulators for four
 models, both spectra, $0 \le z \le 10$; distances, halofit, Limber $C_\ell$, correlation functions and
 Gaussian covariances; tests and notebooks 01–04; package split into `emulation/` and `observables/`;
-CCL's names and signatures at the top level; CPU or GPU (`set_device`). Next:
+CCL's names and signatures at the top level; CPU or GPU (`set_device`); user-supplied $P(k, z)$, baryonic
+feedback, CMB lensing and ISW, the halo model and the non-Gaussian covariances (Section 3.4). Next:
 
 1. More of CCL (Section 8), starting with what reuses existing pieces.
 2. A first run of `scripts/benchmark.py` on a GPU.
@@ -447,8 +462,12 @@ Deferred (17 December 2026): the MCMC demonstration of a 3×2pt analysis with a 
 - Is the primary output a channel episode or an article? This sets the target accuracy.
 - A single massive species (Planck's baseline) as an alternative to three degenerate ones.
 - CAMB as a second reference.
-- Which of CCL's remaining features to add: CMB lensing, non-Limber $C_\ell$ at low $\ell$, the halo model
-  (and with it non-Gaussian covariances), baryonic feedback.
+- ISW with massive neutrinos: boltzemu's growth rate is that of cold dark matter and baryons; on the
+  very large scales of the ISW the neutrinos cluster too (CCL's choice), which changes $1 - f$ by up to
+  tens of percent at $z \gtrsim 2$ and the ISW cross-spectra by a few percent.
+- Which of CCL's remaining features to add: non-Limber $C_\ell$ at low $\ell$, perturbation theory, halo
+  profiles of galaxies (HOD) and gas (tSZ), and with them the number-counts terms of the super-sample
+  covariance; more mass functions and concentrations.
 
 ## References
 

@@ -26,7 +26,7 @@ sum here; P(k, z) is a function, not a Pk2D table.
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.observables import baryons, cells, correlations, power
+from boltzemu.observables import baryons, cells, correlations, halos, power
 
 
 def _at_a(values, a):
@@ -47,6 +47,12 @@ def nonlin_matter_power(cosmo, k, a):
 def sigmaR(cosmo, R, a=1.0):
     """sigma(R, a) of the linear spectrum, top-hat radius R in Mpc."""
     return _at_a(power.sigma_r(cosmo, R, a), a)
+
+
+def sigmaM(cosmo, M, a):  # noqa: N802 (CCL's names)
+    """sigma(M, a) of the linear spectrum at the Lagrangian radius of mass M (M_sun)."""
+    values = halos.sigma_m(cosmo, jnp.atleast_1d(jnp.asarray(M, dtype=float)), a)
+    return values[0] if np.ndim(M) == 0 else values
 
 
 def sigma8(cosmo):

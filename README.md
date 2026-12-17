@@ -29,6 +29,19 @@ counts = bp.NumberCountsTracer(cosmo, has_rsd=True, dndz=(z_n, n_lens), bias=(z_
 cl = bp.angular_cl(cosmo, counts, shear, ell)
 xi_plus = bp.correlation(cosmo, ell=ell, C_ell=bp.angular_cl(cosmo, shear, shear, ell), theta=theta_deg, type="GG+")
 
+# a spectrum of one's own or baryonic feedback, CMB lensing, ISW
+cl_kk = bp.angular_cl(cosmo, bp.CMBLensingTracer(cosmo), shear, ell, p_of_k_a=bp.BaryonsvanDaalen19(fbar=0.7))
+
+# halo model and non-Gaussian covariances (masses in M_sun)
+hmc = bp.halos.HMCalculator(mass_function=bp.halos.MassFuncTinker08(mass_def="200m"),
+                            halo_bias=bp.halos.HaloBiasTinker10(mass_def="200m"), mass_def="200m")
+nfw = bp.halos.HaloProfileNFW(mass_def="200m", concentration=bp.halos.ConcentrationDuffy08(mass_def="200m"))
+p_hm = bp.halos.halomod_power_spectrum(cosmo, hmc, k, a, nfw)
+cov_cng = bp.angular_cl_cov_cNG(cosmo, shear, shear, ell=ell, t_of_kk_a=bp.halos.halomod_Tk3D_1h(cosmo, hmc, nfw),
+                                fsky=0.3)
+cov_ssc = bp.angular_cl_cov_SSC(cosmo, shear, shear, ell=ell, t_of_kk_a=bp.halos.halomod_Tk3D_SSC(cosmo, hmc, nfw),
+                                fsky=0.3)
+
 # boltzemu's own forms: all tracer pairs at once (jax.jacfwd works on it)
 cl_matrix = bp.angular_cl_matrix(cosmo, [counts, shear], ell)        # (2, 2, n_ell)
 ```

@@ -57,6 +57,11 @@ HALOFIT_N_K = 1600                   # log-spaced k (200 per decade)
 HALOFIT_SIGMA_PRECISION = 0.05       # smallest R: exp(-(k_max R)^2) = this (as in CLASS)
 HALOFIT_MIN_K_NONLINEAR = 1e-4       # 1/Mpc: below, P_NL = P_lin; sets the largest R of the bisection
 HALOFIT_BISECTION_STEPS = 60         # bisection in ln R for sigma(R) = 1, then one Newton step
+# critical density today for h = 1, M_sun / Mpc^3: 3 (100 km/s/Mpc)^2 / (8 pi G) (CCL's constants)
+SOLAR_MASS_KG = 1.988409871e30
+RHO_CRITICAL_H2 = 3 * (1e5 / _MPC) ** 2 / (8 * 3.141592653589793 * _G) * _MPC**3 / SOLAR_MASS_KG
+DELTA_C_EDS = 1.68647019984          # linear collapse threshold, Einstein-de Sitter: (3/20) (12 pi)^(2/3)
+HALO_LOG10_M_MIN, HALO_LOG10_M_MAX, HALO_N_M = 8.0, 16.0, 128      # mass grid of the halo-model integrals
 IA_C1_RHO_CRIT = 0.0134              # C1 rho_crit of the NLA intrinsic-alignment model (CCL's convention)
 CELL_N_Z = 600                       # redshifts of the Limber integral (uniform from CELL_Z_MIN)
 CELL_Z_MIN = 1e-3
