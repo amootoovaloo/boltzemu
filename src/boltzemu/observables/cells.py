@@ -38,7 +38,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu import distances
+from boltzemu.observables import distances
 from boltzemu.constants import CELL_K_MAX, CELL_K_MIN, CELL_N_K, CELL_N_Z, CELL_Z_MIN, IA_C1_RHO_CRIT
 
 _K = jnp.logspace(np.log10(CELL_K_MIN), np.log10(CELL_K_MAX), CELL_N_K)

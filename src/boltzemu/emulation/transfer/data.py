@@ -30,7 +30,7 @@ from functools import partial
 import numpy as np
 from scipy.stats import qmc
 
-from boltzemu.config import ClassDataConfig
+from boltzemu.emulation.config import ClassDataConfig
 from boltzemu.constants import CLASS_K_NORM, EMULATOR_N_MASSIVE_NU
 from boltzemu.paths import DATA
 from boltzemu.priors import EMULATOR_MODELS, EMULATOR_RANGES

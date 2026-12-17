@@ -2,7 +2,7 @@
 
 The networks are only valid inside their training ranges, and those are derived from PRIORS
 here. If PRIORS change, the derived ranges change too, and the stored networks refuse to load
-until they are retrained (see boltzemu.growth.network), so a prior can never silently reach
+until they are retrained (see boltzemu.emulation.growth), so a prior can never silently reach
 outside what a network has seen.
 """
 
@@ -42,7 +42,7 @@ GROWTH_H_RANGE = (round(PRIORS["h"][0] - 0.1 * (PRIORS["h"][1] - PRIORS["h"][0])
 
 # the emulators and their inputs: LCDM (3D), massive neutrinos (4D), massive neutrinos and a constant w (5D),
 # massive neutrinos and w(a) = w0 + wa (1 - a) (6D). n_s and sigma8 (or A_s) are never inputs: they act
-# analytically. The growth networks have one model each too (inputs: see boltzemu.growth.network).
+# analytically. The growth networks have one model each too (inputs: see boltzemu.emulation.growth).
 EMULATOR_MODELS = {
     "lcdm": ("omega_cdm", "omega_b", "h"),
     "nu": ("omega_cdm", "omega_b", "h", "m_nu"),

@@ -14,7 +14,7 @@ from functools import cache
 import jax
 import jax.numpy as jnp
 
-from boltzemu.emulator.network import load, predict
+from boltzemu.emulation.transfer.network import load, predict
 from boltzemu.models import choose_model, concrete
 from boltzemu.paths import EMULATOR_WEIGHTS
 from boltzemu.priors import EMULATOR_MODELS, EMULATOR_RANGES, check_range

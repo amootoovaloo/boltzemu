@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 import boltzemu as be
-from boltzemu.emulator import data
+from boltzemu.emulation.transfer import data
 from boltzemu.models import choose_model
 from boltzemu.paths import EMULATOR_WEIGHTS as WEIGHTS
 from boltzemu.priors import EMULATOR_MODELS

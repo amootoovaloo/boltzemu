@@ -2,7 +2,7 @@
 
 One network per model (boltzemu.models.choose_model: "lcdm", "nu", "nu_w", "nu_w0wa"), with the inputs
 of priors.GROWTH_MODELS: Omega_cb and h, then m_nu, w0 and wa. u is the matter-radiation growing mode
-(see boltzemu.growth.network), so D has the same normalisation as the ODE backend. Each network is
+(see boltzemu.emulation.growth), so D has the same normalisation as the ODE backend. Each network is
 loaded once from paths.GROWTH_WEIGHTS. Pure JAX, so jit and grad apply.
 """
 
@@ -11,7 +11,7 @@ from functools import cache
 import jax
 import jax.numpy as jnp
 
-from boltzemu.growth import network as growth_network
+from boltzemu.emulation import growth as growth_network
 from boltzemu.models import choose_model, concrete
 from boltzemu.paths import GROWTH_WEIGHTS
 from boltzemu.priors import GROWTH_MODELS, GROWTH_RANGES, check_range

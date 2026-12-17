@@ -37,12 +37,12 @@ import optax
 from scipy.stats import qmc
 
 from boltzemu.background import Expansion, radiation_density
-from boltzemu.config import GrowthConfig
+from boltzemu.emulation.config import GrowthConfig
 from boltzemu.constants import EMULATOR_N_MASSIVE_NU
-from boltzemu.networks import mlp
+from boltzemu.emulation.networks import mlp
 from boltzemu.paths import GROWTH_WEIGHTS
 from boltzemu.priors import GROWTH_MODELS, GROWTH_RANGES
-from boltzemu.training import EarlyStopping
+from boltzemu.emulation.training import EarlyStopping
 
 
 def expansion(model, values):

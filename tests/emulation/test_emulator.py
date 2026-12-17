@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 import boltzemu as bp
-from boltzemu.emulator import data
+from boltzemu.emulation.transfer import data
 from boltzemu.paths import EMULATOR_WEIGHTS as WEIGHTS
 
 pytestmark = pytest.mark.skipif(not (WEIGHTS / "lcdm" / "settings.json").exists(), reason="emulator not trained")

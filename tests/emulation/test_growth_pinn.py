@@ -5,7 +5,8 @@ import pytest
 
 import boltzemu as bp
 from boltzemu.background import radiation_density
-from boltzemu.growth import network as growth_network, ode, pinn
+from boltzemu.emulation import growth as growth_network
+from boltzemu.growth import ode, pinn
 from boltzemu.paths import GROWTH_WEIGHTS
 
 

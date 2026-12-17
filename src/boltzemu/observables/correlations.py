@@ -32,7 +32,7 @@ import jax.numpy as jnp
 import numpy as np
 from scipy import special
 
-from boltzemu.power import linear_power, nonlinear_power
+from boltzemu.observables.power import linear_power, nonlinear_power
 
 ORDERS = {"NN": 0, "GG+": 0, "NG": 2, "GG-": 4}
 FFTLOG_K_MIN, FFTLOG_K_MAX, FFTLOG_N = 1e-5, 1e4, 2048   # 1/Mpc

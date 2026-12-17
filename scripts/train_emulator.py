@@ -13,10 +13,10 @@ import time
 
 import numpy as np
 
-from boltzemu.config import EmulatorRun, load_config
-from boltzemu.emulator import data
-from boltzemu.emulator.network import predict, save, train
-from boltzemu.emulator.pca import choose_components
+from boltzemu.emulation.config import EmulatorRun, load_config
+from boltzemu.emulation.transfer import data
+from boltzemu.emulation.transfer.network import predict, save, train
+from boltzemu.emulation.transfer.pca import choose_components
 from boltzemu.paths import DATA
 
 if __name__ == "__main__":

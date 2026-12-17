@@ -2,7 +2,7 @@
 
 import math
 
-from boltzemu.config import EarlyStoppingConfig
+from boltzemu.emulation.config import EarlyStoppingConfig
 
 
 class EarlyStopping:

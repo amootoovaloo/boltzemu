@@ -10,8 +10,8 @@ import argparse
 import time
 import warnings
 
-from boltzemu.config import EmulatorRun, load_config
-from boltzemu.emulator.data import generate
+from boltzemu.emulation.config import EmulatorRun, load_config
+from boltzemu.emulation.transfer.data import generate
 
 warnings.filterwarnings("ignore")
 

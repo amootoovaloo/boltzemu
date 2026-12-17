@@ -25,10 +25,10 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 
-from boltzemu.config import EmulatorConfig, EmulatorRun
+from boltzemu.emulation.config import EmulatorConfig, EmulatorRun
 from boltzemu.paths import EMULATOR_WEIGHTS
 from boltzemu.priors import EMULATOR_MODELS, EMULATOR_RANGES
-from boltzemu.training import EarlyStopping
+from boltzemu.emulation.training import EarlyStopping
 
 
 

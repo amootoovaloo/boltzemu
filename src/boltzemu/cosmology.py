@@ -144,8 +144,9 @@ class Cosmology(eqx.Module):
         return self._power(k, z, self.amplitude())
 
     def nonlinear_power(self, k, z):
-        """Nonlinear P(k, z) in Mpc^3 from halofit (boltzemu.halofit), k in 1/Mpc. Shape (len(z), *k.shape)."""
-        from boltzemu.halofit import nonlinear_power
+        """Nonlinear P(k, z) in Mpc^3 from halofit (boltzemu.observables.halofit), k in 1/Mpc.
+        Shape (len(z), *k.shape)."""
+        from boltzemu.observables.halofit import nonlinear_power
         return nonlinear_power(self, k, z)
 
     def with_matter(self, matter):

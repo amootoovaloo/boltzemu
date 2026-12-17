@@ -211,10 +211,10 @@ xi_plus = bp.correlations.angular_correlation(ell, cl[1, 1], theta, "GG+")
 - **One implementation of equations (1) and (4)** in `Cosmology`; backends supply only $T$ and $D$.
 - **One model choice** (`models.py`) for the emulators and the growth networks; inside `jit`, an
   unknown $w_0$ or $w_a$ selects the most general model that may be needed.
-- **Training separated from evaluation.** `growth.network`, `emulator` and `scripts/` train and store
+- **Training separated from evaluation.** `emulation/` and `scripts/` train and store
   the networks with their settings; the backends only load them.
 - **Three homes for numbers.** `constants.py`: physical constants and the definitions a trained
-  network depends on. `priors.py`: the parameter box and the training ranges. `config.py`: training
+  network depends on. `priors.py`: the parameter box and the training ranges. `emulation/config.py`: training
   settings (CLASS grids and set sizes, network sizes, optimisers, early stopping) as frozen pydantic
   models, overridden by a TOML file in `configs/`.
 
@@ -228,30 +228,33 @@ boltzemu/
 │   ├── constants.py        # physical constants and definitions the trained networks depend on
 │   ├── priors.py           # prior box; models and their training ranges
 │   ├── models.py           # which model covers a cosmology
-│   ├── config.py           # training settings (pydantic)
 │   ├── paths.py            # where weights and data live
-│   ├── cosmology.py        # Cosmology: P(k, z), sigma8 normalisation
-│   ├── distances.py        # distances, volumes, times
-│   ├── power.py            # P(k) at a, sigma(R), sigma8(a), growth factor and rate, f sigma8
-│   ├── halofit.py          # nonlinear P(k)
-│   ├── cells.py            # tracers and Limber angular power spectra
-│   ├── correlations.py     # angular and 3D correlation functions
-│   ├── covariances.py      # Gaussian covariance, shape and shot noise
-│   ├── background.py       # Expansion: E(a), Omega_cb(a), massive neutrinos, CPL dark energy
 │   ├── class_runs.py       # CLASS settings and cached runs
-│   ├── networks.py         # the MLP shared by the networks
-│   ├── training.py         # early stopping, shared by every training task
-│   ├── growth/             # backends for D(z): ode.py, pinn.py, class_.py; network.py: the growth
-│   │                       #   networks (trial solution, training, storage); exact.py: for tests
+│   ├── cosmology.py        # Cosmology: P(k, z), sigma8 normalisation
+│   ├── background.py       # Expansion: E(a), Omega_cb(a), massive neutrinos, CPL dark energy
+│   ├── growth/             # backends for D(z): ode.py, pinn.py, class_.py; exact.py: for tests
 │   ├── transfer/           # backends for T(k, z): eisenstein_hu.py, class_.py, emulator.py
-│   ├── emulator/           # CLASS emulators: training data (data.py), PCA, network
-│   ├── plotting/           # figure style (boltzemu.mplstyle) and helpers
-│   └── weights/            # trained networks with their settings: growth/<model>, emulator/<model>
-├── configs/                # TOML files that override config.py for a run
+│   ├── emulation/          # training and storing the networks (the backends only load them)
+│   │   ├── config.py       # training settings (pydantic)
+│   │   ├── networks.py     # the MLP shared by the networks
+│   │   ├── training.py     # early stopping, shared by every training task
+│   │   ├── growth.py       # the growth networks: trial solution, training, storage
+│   │   ├── transfer/       # CLASS emulators: training data (data.py), PCA, network
+│   │   └── weights/        # trained networks with their settings: growth/<model>, emulator/<model>
+│   ├── observables/        # following CCL, built on Cosmology
+│   │   ├── distances.py    # distances, volumes, times
+│   │   ├── power.py        # P(k) at a, sigma(R), sigma8(a), growth factor and rate, f sigma8
+│   │   ├── halofit.py      # nonlinear P(k)
+│   │   ├── cells.py        # tracers and Limber angular power spectra
+│   │   ├── correlations.py # angular and 3D correlation functions
+│   │   └── covariances.py  # Gaussian covariance, shape and shot noise
+│   └── plotting/           # figure style (boltzemu.mplstyle) and helpers
+├── configs/                # TOML files that override emulation/config.py for a run
 ├── scripts/                # generate_class_data.py, train_emulator.py, train_growth.py (--model, --config)
 ├── data/                   # CLASS sets per model: parameters, grids and y (float32; T rebuilt from y)
-├── tests/                  # against the ODE, CLASS and held-out cosmologies
-└── experiments/            # notebooks and figures for Section 5
+├── tests/                  # core at the top; emulation/ and observables/: against the ODE, CLASS, CCL
+│                           #   and held-out cosmologies
+└── experiments/            # notebooks and figures for Section 5: emulation/ (01-03), observables/ (04)
 ```
 
 ### 4.3 Framework
@@ -283,7 +286,7 @@ Radiation matters: without it, $D(z)/D(0)$ differs from CLASS by 0.08% at $z = 5
 
 ### 5.2 Growth networks
 
-Notebook `experiments/01_growth.ipynb` (the `lcdm` network is trained there; the others with
+Notebook `experiments/emulation/01_growth.ipynb` (the `lcdm` network is trained there; the others with
 `scripts/train_growth.py`).
 
 *Table 4. The growth networks against the integration of equation (3).*
@@ -307,7 +310,7 @@ training for `nu_w0wa` ($2.8 \to 1.5 \times 10^{-3}$).
 
 ### 5.3 ΛCDM emulator
 
-Notebook `experiments/02_emulator.ipynb`; 1024 / 256 / 256 training / validation / test cosmologies.
+Notebook `experiments/emulation/02_emulator.ipynb`; 1024 / 256 / 256 training / validation / test cosmologies.
 
 *Table 5. The `lcdm` emulator against CLASS.*
 
@@ -327,7 +330,7 @@ and extending the table from $z = 5$ to 10 added no components.
 
 ### 5.4 Emulators with massive neutrinos and dark energy
 
-Notebook `experiments/03_emulator_extensions.ipynb`. CLASS on 24 cores: 4096 / 512 / 512 cosmologies
+Notebook `experiments/emulation/03_emulator_extensions.ipynb`. CLASS on 24 cores: 4096 / 512 / 512 cosmologies
 for `nu` (22 min), 8192 / 1024 / 1024 for `nu_w` (53 min), 16 384 / 2048 / 2048 for `nu_w0wa`
 (109 min), each run giving both spectra.
 
@@ -357,7 +360,7 @@ corner, so more CLASS runs there are the likely remedy.
 
 ### 5.5 Observables
 
-Notebook `experiments/04_observables.ipynb`, for $\sum m_\nu = 0.15$ eV, $w_0 = -0.9$, $w_a = -0.5$.
+Notebook `experiments/observables/04_observables.ipynb`, for $\sum m_\nu = 0.15$ eV, $w_0 = -0.9$, $w_a = -0.5$.
 
 *Table 7. The observables against CLASS, CCL (given the same spectra) and brute-force references.*
 

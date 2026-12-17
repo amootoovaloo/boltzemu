@@ -10,7 +10,7 @@ import jax.numpy as jnp
 
 from boltzemu.constants import SIGMA8_K_MAX, SIGMA8_K_MIN, SIGMA8_N_K, SIGMA8_R
 from boltzemu.cosmology import top_hat
-from boltzemu.halofit import nonlinear_power as _halofit
+from boltzemu.observables.halofit import nonlinear_power as _halofit
 
 
 def _z(a):

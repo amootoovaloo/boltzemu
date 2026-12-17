@@ -14,8 +14,8 @@ import time
 
 import numpy as np
 
-from boltzemu.config import GrowthConfig, load_config
-from boltzemu.growth.network import load_growth, save_growth, train_growth
+from boltzemu.emulation.config import GrowthConfig, load_config
+from boltzemu.emulation.growth import load_growth, save_growth, train_growth
 from boltzemu.paths import DATA
 
 if __name__ == "__main__":

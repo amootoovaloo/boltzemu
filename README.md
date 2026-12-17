@@ -27,7 +27,7 @@ cl = bp.angular_cl_matrix(cosmo, tracers, ell)                      # (2, 2, n_e
 xi_plus = bp.correlations.angular_correlation(ell, cl[1, 1], theta_deg, "GG+")
 ```
 
-- `src/boltzemu/`: the package. `experiments/`: notebooks. `tests/`: `uv run --extra dev --extra class pytest` (CCL and CLASS are the references).
+- `src/boltzemu/`: the package; `emulation/` trains and stores the networks, `observables/` holds what is built on `Cosmology` (following CCL). `experiments/` (notebooks) and `tests/` are split the same way. Tests: `uv run --extra dev --extra class pytest` (CCL and CLASS are the references).
 - Emulators (`--model lcdm`, `nu`, `nu_w` or `nu_w0wa`): `uv run --extra class python scripts/generate_class_data.py --model nu`,
   then `uv run python scripts/train_emulator.py --model nu`. Growth networks: `uv run python scripts/train_growth.py --model nu`.
-  Training settings: `src/boltzemu/config.py` (pydantic), overridden by a TOML file with `--config configs/nu_w0wa.toml`.
+  Training settings: `src/boltzemu/emulation/config.py` (pydantic), overridden by a TOML file with `--config configs/nu_w0wa.toml`.
