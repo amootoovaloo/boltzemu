@@ -1,0 +1,96 @@
+"""CMB lensing and ISW tracers against CCL, given the same P(k, z) for z <= 10 (CCL extrapolates above with
+its growth factor, boltzemu with its own)."""
+
+import warnings
+
+import jax
+import numpy as np
+import pytest
+
+import boltzemu as bp
+from boltzemu.observables import cells
+
+warnings.filterwarnings("ignore")
+H = 0.67
+Z = np.linspace(0, 3, 600)
+NZ = np.exp(-0.5 * ((Z - 1.0) / 0.2) ** 2)
+NEUTRINOS = dict(m_nu=0.1, w0=-0.9, wa=-0.3)
+
+
+def cosmologies(extended):
+    ccl = pytest.importorskip("pyccl")
+    ours = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer="emulator",
+                        **(dict(NEUTRINOS, n_massive_nu=3) if extended else {}))
+    theirs = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=2.7255,
+                           Neff=3.044, transfer_function="eisenstein_hu",
+                           **(dict(NEUTRINOS, mass_split="equal") if extended else {}))
+    theirs.compute_growth()                                   # CCL extrapolates P above z = 10 with it
+    return ccl, ours, theirs
+
+
+def table(ccl, cosmo, nonlinear):
+    """Our P(k, z) of all matter on 0 <= z <= 10, as a CCL Pk2D."""
+    z, k = np.linspace(0, 10, 300)[::-1], np.logspace(-5, 3, 600)
+    total = cosmo.with_matter("total")
+    p = total.nonlinear_power(k, z) if nonlinear else total.linear_power(k, z)
+    return ccl.Pk2D(a_arr=1 / (1 + z), lk_arr=np.log(k), pk_arr=np.log(np.asarray(p)), is_logp=True)
+
+
+@pytest.mark.parametrize("extended", [False, True])
+def test_cmb_lensing_against_ccl(extended):
+    ccl, cosmo, cc = cosmologies(extended)
+    pk = table(ccl, cosmo, nonlinear=True)
+    ell = np.geomspace(2, 3000, 15)
+    kappa, shear = bp.CMBLensingTracer(cosmo), bp.WeakLensingTracer(cosmo, dndz=(Z, NZ))
+    kappa_c, shear_c = ccl.CMBLensingTracer(cc, z_source=1100), ccl.WeakLensingTracer(cc, dndz=(Z, NZ))
+    tolerance = 2e-3 if extended else 5e-4
+    for ours, theirs in [((kappa, kappa), (kappa_c, kappa_c)), ((kappa, shear), (kappa_c, shear_c))]:
+        mine = np.asarray(bp.angular_cl(cosmo, *ours, ell))
+        assert np.max(np.abs(mine / ccl.angular_cl(cc, *theirs, ell, p_of_k_a=pk) - 1)) < tolerance
+
+
+def test_isw_against_ccl():
+    # without massive neutrinos, where boltzemu's growth rate and CCL's agree (see cells.py)
+    ccl, cosmo, cc = cosmologies(extended=False)
+    pk = table(ccl, cosmo, nonlinear=False)
+    ell = np.geomspace(2, 300, 10)
+    counts = bp.NumberCountsTracer(cosmo, has_rsd=False, dndz=(Z, NZ), bias=(Z, 1.5 + 0 * Z))
+    counts_c = ccl.NumberCountsTracer(cc, has_rsd=False, dndz=(Z, NZ), bias=(Z, 1.5 + 0 * Z))
+    isw, isw_c = bp.ISWTracer(cosmo), ccl.ISWTracer(cc)
+    for ours, theirs in [((isw, counts), (isw_c, counts_c)), ((isw, isw), (isw_c, isw_c))]:
+        mine = np.asarray(cells.angular_cl(cosmo, *ours, ell, nonlinear=False))
+        assert np.max(np.abs(mine / ccl.angular_cl(cc, *theirs, ell, p_of_k_a=pk) - 1)) < 5e-4
+
+
+def test_power_function_only_below_z_10():
+    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer="emulator")
+
+    def power(c, k, z):
+        assert np.max(np.asarray(z)) <= 10.0, "called above z = 10"
+        return 1.01 * c.nonlinear_power(k, z)
+
+    kappa, ell = cells.CMBLensing(), np.geomspace(10, 1000, 5)
+    assert np.allclose(cells.angular_cl(cosmo, kappa, kappa, ell, power=power),
+                       1.01 * cells.angular_cl(cosmo, kappa, kappa, ell), rtol=1e-10)
+
+
+def test_galaxy_spectra_unchanged_by_a_cmb_tracer():
+    # adding a CMB tracer extends the grid beyond the galaxies, which must not change galaxy-only spectra
+    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer="emulator")
+    shear, ell = bp.WeakLensing(Z, NZ), np.geomspace(10, 2000, 8)
+    alone = bp.angular_cl(cosmo, shear, shear, ell)
+    together = bp.angular_cl_matrix(cosmo, [shear, cells.CMBLensing()], ell)[0, 0]
+    assert np.allclose(together, alone, rtol=2e-4)
+
+
+def test_cmb_lensing_derivative():
+    kappa, ell = cells.CMBLensing(), np.geomspace(10, 1000, 6)
+
+    def total(omega_cdm):
+        cosmo = bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer="emulator",
+                             growth="pinn")
+        return bp.angular_cl(cosmo, kappa, kappa, ell).sum()
+
+    step = 1e-4
+    numerical = (total(0.12 + step) - total(0.12 - step)) / (2 * step)
+    assert np.isclose(jax.grad(total)(0.12), numerical, rtol=1e-4)

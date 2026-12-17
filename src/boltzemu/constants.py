@@ -60,4 +60,6 @@ HALOFIT_BISECTION_STEPS = 60         # bisection in ln R for sigma(R) = 1, then 
 IA_C1_RHO_CRIT = 0.0134              # C1 rho_crit of the NLA intrinsic-alignment model (CCL's convention)
 CELL_N_Z = 600                       # redshifts of the Limber integral (uniform from CELL_Z_MIN)
 CELL_Z_MIN = 1e-3
+CELL_N_Z_HIGH = 300                  # extra redshifts, uniform in ln(1 + z), up to a CMB source (z ~ 1100)
+CELL_Z_POWER = 10.0                  # above it P(k, z) = P(k, CELL_Z_POWER) [D(z) / D(CELL_Z_POWER)]^2
 CELL_K_MIN, CELL_K_MAX, CELL_N_K = 1e-5, 1e3, 800   # 1/Mpc: the P(k, z) table of the Limber integral

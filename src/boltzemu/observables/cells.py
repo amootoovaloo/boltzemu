@@ -32,6 +32,18 @@ cosmology of each spectrum (cosmo.with_matter("cb") and ("total")), so it can te
 baryon models of boltzemu.observables.baryons are such functions. The
 integral runs over CELL_N_Z redshifts from CELL_Z_MIN to the largest redshift of the tracers' n(z)
 (concrete arrays, so that the grid is known when the function is compiled).
+
+CMB lensing and ISW (CCL's CMBLensingTracer, ISWTracer) reach beyond the galaxies:
+
+    CMB lensing         W = (3/2) H0^2 Omega_m (chi / a) (1 - chi / chi_s)                f_ell = ell (ell + 1) / nu^2
+    ISW                 W = 3 T_CMB H0^3 Omega_cb E(z) chi^2 (1 - f(z))  (z <= z_max)    f_ell = 1 / nu^2
+
+(ISW in kelvin, from the linear Poisson equation and scale-independent growth, as in CCL. With massive
+neutrinos, f is the growth rate of cold dark matter and baryons, where CCL lets the neutrinos cluster with
+them: as 1 - f is small, ISW then differs from CCL by a few percent.) The grid then
+continues past the galaxies with CELL_N_Z_HIGH redshifts uniform in ln(1 + z). Above CELL_Z_POWER = 10,
+where the emulator ends, P(k, z) is P(k, 10) scaled by [D(z) / D(10)]^2: structure there is linear, and
+a power function of one's own is only ever called at z <= 10.
 """
 
 from typing import Optional
@@ -41,7 +53,17 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.constants import CELL_K_MAX, CELL_K_MIN, CELL_N_K, CELL_N_Z, CELL_Z_MIN, IA_C1_RHO_CRIT
+from boltzemu.constants import (
+    CELL_K_MAX,
+    CELL_K_MIN,
+    CELL_N_K,
+    CELL_N_Z,
+    CELL_N_Z_HIGH,
+    CELL_Z_MIN,
+    CELL_Z_POWER,
+    IA_C1_RHO_CRIT,
+    T_CMB,
+)
 from boltzemu.observables import distances
 
 _K = jnp.logspace(np.log10(CELL_K_MIN), np.log10(CELL_K_MAX), CELL_N_K)
@@ -67,6 +89,39 @@ class NumberCounts(eqx.Module):
     rsd: bool = eqx.field(static=True, default=False)
 
 
+class CMBLensing(eqx.Module):
+    """Lensing convergence of the CMB (or any single source plane at z_source)."""
+
+    z_source: float = eqx.field(static=True, default=1100.0)
+
+
+class ISW(eqx.Module):
+    """The integrated Sachs-Wolfe temperature anisotropy, in kelvin, from structure at z <= z_max."""
+
+    z_max: float = eqx.field(static=True, default=6.0)
+
+
+def _extent(tracer):
+    """The largest redshift a tracer reaches."""
+    if isinstance(tracer, CMBLensing):
+        return tracer.z_source
+    if isinstance(tracer, ISW):
+        return tracer.z_max
+    return float(np.max(np.asarray(tracer.z)))
+
+
+def _grid_redshifts(tracers):
+    """The redshifts of the Limber integral (numpy, known when compiling): uniform up to the galaxies,
+    then uniform in ln(1 + z) up to the farthest tracer."""
+    galaxies = [_extent(t) for t in tracers if not isinstance(t, (CMBLensing, ISW))]
+    z_far = max(_extent(t) for t in tracers)
+    z_near = max(galaxies) if galaxies else min(z_far, 3.0)
+    z = np.linspace(CELL_Z_MIN, z_near, CELL_N_Z)
+    if z_far > z_near:
+        z = np.concatenate([z, np.expm1(np.linspace(np.log1p(z_near), np.log1p(z_far), CELL_N_Z_HIGH + 1))[1:]])
+    return z
+
+
 class _Grid(eqx.Module):
     """Everything the kernels need on the redshift grid of the Limber integral."""
 
@@ -79,8 +134,8 @@ class _Grid(eqx.Module):
     h0: jax.Array               # H0 in 1/Mpc
 
 
-def _grid(cosmo, z_max):
-    z = jnp.linspace(CELL_Z_MIN, z_max, CELL_N_Z)
+def _grid(cosmo, z):
+    z = jnp.asarray(z)
     a = 1 / (1 + z)
     d = cosmo.growth_factor(jnp.concatenate([jnp.zeros(1), z]))
     growth = d[1:] / d[0]
@@ -119,8 +174,21 @@ def _unit_prefactor(ell):
     return jnp.ones_like(ell)
 
 
-def _terms(tracer, grid):
+def _isw_prefactor(ell):
+    return 1 / (ell + 0.5) ** 2
+
+
+def _terms(tracer, grid, cosmo):
     """(kind, W on the grid, ell prefactor function, spectrum) for each term of a tracer."""
+    if isinstance(tracer, CMBLensing):
+        chi_source = distances.comoving_radial_distance(cosmo, 1 / (1 + tracer.z_source))
+        kernel = (1.5 * grid.h0**2 * grid.omega_m * grid.chi * (1 + grid.z)
+                  * jnp.clip(1 - grid.chi / chi_source, 0.0))
+        return [("cmb_lensing", kernel, _magnification_prefactor, "total")]
+    if isinstance(tracer, ISW):
+        e = grid.hubble / grid.h0
+        kernel = 3 * T_CMB * grid.h0**3 * cosmo.omega_m * e * grid.chi**2 * (1 - grid.rate)
+        return [("isw", jnp.where(grid.z <= tracer.z_max, kernel, 0.0), _isw_prefactor, "total")]
     nz = _normalised(tracer, grid)
     if isinstance(tracer, WeakLensing):
         terms = [("shear", _lensing_kernel(nz, grid), _shear_prefactor, "total")]
@@ -169,11 +237,21 @@ def default_power(nonlinear=True):
     return lambda cosmo, k, z: cosmo.linear_power(k, z)
 
 
-def _power_tables(cosmo, grid, power):
-    """ln P on (z grid, _K) for each spectrum needed: "cb" and "total"."""
+def _power_tables(cosmo, grid, power, z):
+    """ln P on (z grid, _K) for each spectrum needed: "cb" and "total". power is called at z <= CELL_Z_POWER
+    only; above, P(k, CELL_Z_POWER) is scaled by the growth factor squared (module docstring)."""
+    n_low = int(np.sum(z <= CELL_Z_POWER))
     tables = {}
     for matter in ("cb", "total"):
-        tables[matter] = jnp.log(power(cosmo.with_matter(matter), _K, grid.z))
+        species = cosmo.with_matter(matter)
+        if n_low == len(z):
+            tables[matter] = jnp.log(power(species, _K, grid.z))
+            continue
+        low = jnp.log(power(species, _K, grid.z[:n_low]))
+        edge = jnp.log(power(species, _K, jnp.array([CELL_Z_POWER])))[0]
+        d = species.growth_factor(jnp.concatenate([jnp.array([CELL_Z_POWER]), grid.z[n_low:]]))
+        high = edge[None, :] + 2 * jnp.log(d[1:] / d[0])[:, None]
+        tables[matter] = jnp.concatenate([low, high])
     if cosmo.n_massive_nu == 0:
         tables["total"] = tables["cb"]
     return tables
@@ -190,14 +268,14 @@ def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True, power=None):
     """C_ell for every pair of tracers: shape (n_tracers, n_tracers, n_ell), symmetric. power: a function
     (cosmo, k, z) -> P(k, z) of shape (n_z, n_k) in place of halofit (nonlinear) or the linear spectrum."""
     ell = jnp.asarray(ell, dtype=float)
-    z_max = max(float(np.max(np.asarray(t.z))) for t in tracers)
-    grid = _grid(cosmo, z_max)
-    tables = _power_tables(cosmo, grid, default_power(nonlinear) if power is None else power)
+    z = _grid_redshifts(tracers)
+    grid = _grid(cosmo, z)
+    tables = _power_tables(cosmo, grid, default_power(nonlinear) if power is None else power, z)
     power = {(s1, s2): None for s1 in ("cb", "total") for s2 in ("cb", "total")}
     for key in power:
         power[key] = jnp.sqrt(_power_at(tables[key[0]], ell, grid) * _power_at(tables[key[1]], ell, grid))
     terms = [[(prefactor(ell)[:, None] * _effective_kernel(kind, kernel, ell, grid), species)
-              for kind, kernel, prefactor, species in _terms(t, grid)] for t in tracers]
+              for kind, kernel, prefactor, species in _terms(t, grid, cosmo)] for t in tracers]
     weight = 1 / (grid.hubble * grid.chi**2)                                # dchi / chi^2 = dz / (H chi^2)
     n = len(tracers)
     rows = []

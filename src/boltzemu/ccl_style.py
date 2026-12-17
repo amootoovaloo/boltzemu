@@ -64,6 +64,16 @@ def growth_rate(cosmo, a):
     return _at_a(power.growth_rate(cosmo, a), a)
 
 
+def CMBLensingTracer(cosmo, *, z_source=1100.0):  # CCL's name
+    """Lensing convergence of a source plane at z_source (the CMB by default)."""
+    return cells.CMBLensing(z_source=float(z_source))
+
+
+def ISWTracer(cosmo, *, z_max=6.0):  # CCL's name
+    """The integrated Sachs-Wolfe temperature anisotropy (kelvin) from structure at z <= z_max."""
+    return cells.ISW(z_max=float(z_max))
+
+
 def _on(z, pair):
     """CCL's (z, values) pair interpolated onto the redshifts z of dndz; None stays None."""
     if pair is None:

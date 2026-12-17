@@ -15,6 +15,8 @@ jax.config.update("jax_enable_x64", True)   # percent-level accuracy needs doubl
 from boltzemu.ccl_style import (  # noqa: E402
     BaryonsSchneider15,
     BaryonsvanDaalen19,
+    CMBLensingTracer,
+    ISWTracer,
     NumberCountsTracer,
     WeakLensingTracer,
     angular_cl,
@@ -31,7 +33,7 @@ from boltzemu.ccl_style import (  # noqa: E402
 from boltzemu.cosmology import Cosmology  # noqa: E402
 from boltzemu.device import _from_environment, device, on_device, set_device  # noqa: E402
 from boltzemu.observables import baryons, cells, correlations, covariances, distances, halofit, power  # noqa: E402
-from boltzemu.observables.cells import NumberCounts, WeakLensing, angular_cl_matrix  # noqa: E402
+from boltzemu.observables.cells import ISW, CMBLensing, NumberCounts, WeakLensing, angular_cl_matrix  # noqa: E402
 from boltzemu.observables.distances import (  # noqa: E402
     age_of_universe,
     angular_diameter_distance,
@@ -49,17 +51,17 @@ from boltzemu.observables.distances import (  # noqa: E402
 
 __all__ = [
     # the cosmology, and boltzemu's own tracers and spectra
-    "Cosmology", "NumberCounts", "WeakLensing", "angular_cl", "angular_cl_matrix",
+    "CMBLensing", "Cosmology", "ISW", "NumberCounts", "WeakLensing", "angular_cl", "angular_cl_matrix",
     # submodules
     "baryons", "cells", "correlations", "covariances", "distances", "halofit", "power",
     # where to compute
     "device", "on_device", "set_device",
     # CCL's names
-    "BaryonsSchneider15", "BaryonsvanDaalen19", "NumberCountsTracer", "WeakLensingTracer", "age_of_universe",
-    "angular_diameter_distance", "comoving_angular_distance", "comoving_radial_distance", "comoving_volume",
-    "comoving_volume_element", "correlation", "correlation_3d", "correlation_multipole", "distance_modulus",
-    "growth_factor", "growth_rate", "h_over_h0", "hubble_distance", "linear_matter_power", "lookback_time",
-    "luminosity_distance", "nonlin_matter_power", "scale_factor_of_chi", "sigma8", "sigmaR",
+    "age_of_universe", "angular_diameter_distance", "BaryonsSchneider15", "BaryonsvanDaalen19", "CMBLensingTracer",
+    "comoving_angular_distance", "comoving_radial_distance", "comoving_volume", "comoving_volume_element",
+    "correlation", "correlation_3d", "correlation_multipole", "distance_modulus", "growth_factor", "growth_rate",
+    "h_over_h0", "hubble_distance", "ISWTracer", "linear_matter_power", "lookback_time", "luminosity_distance",
+    "nonlin_matter_power", "NumberCountsTracer", "scale_factor_of_chi", "sigma8", "sigmaR", "WeakLensingTracer",
 ]
 
 _from_environment()   # BOLTZEMU_DEVICE=cpu|gpu|auto
