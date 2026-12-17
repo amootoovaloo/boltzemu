@@ -431,12 +431,15 @@ remains an open problem.
 
 Done: background with massive neutrinos and CPL dark energy; growth networks and emulators for four
 models, both spectra, $0 \le z \le 10$; distances, halofit, Limber $C_\ell$, correlation functions and
-Gaussian covariances; tests and notebooks 01–04. Next:
+Gaussian covariances; tests and notebooks 01–04; package split into `emulation/` and `observables/`;
+CCL's names and signatures at the top level; CPU or GPU (`set_device`). Next:
 
-1. MCMC demonstration of a 3×2pt analysis with a gradient-based sampler (HMC or NUTS), against CCL with
-   CLASS.
-2. Optionally, more CLASS runs for `nu_w0wa` near $w_0 + w_a \to 0$.
-3. Dissemination: Episode 03 of *AI for Science*, and possibly a journal article.
+1. More of CCL (Section 8), starting with what reuses existing pieces.
+2. A first run of `scripts/benchmark.py` on a GPU.
+3. Optionally, more CLASS runs for `nu_w0wa` near $w_0 + w_a \to 0$.
+4. Dissemination: Episode 03 of *AI for Science*, and possibly a journal article.
+
+Deferred (17 December 2026): the MCMC demonstration of a 3×2pt analysis with a gradient-based sampler.
 
 ## 8. Open questions
 
