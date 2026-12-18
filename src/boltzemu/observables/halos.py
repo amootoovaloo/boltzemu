@@ -6,6 +6,12 @@ and the halo-model power spectrum, trispectrum and super-sample response.
     nfw = bp.halos.HaloProfileNFW(mass_def="200m", concentration=bp.halos.ConcentrationDuffy08(mass_def="200m"))
     pk = bp.halos.halomod_power_spectrum(cosmo, hmc, k, a, nfw)
     tk = bp.halos.halomod_Tk3D_1h(cosmo, hmc, nfw)                   # for bp.angular_cl_cov_cNG(..., t_of_kk_a=tk)
+    hod = bp.halos.HaloProfileHOD(mass_def="200m", concentration=bp.halos.ConcentrationDuffy08(mass_def="200m"))
+    p_gg = bp.halos.halomod_Pk2D(cosmo, hmc, hod)                     # for bp.angular_cl(..., p_of_k_a=p_gg)
+
+Galaxies (HaloProfileHOD) pair with themselves through their variance <N_g (N_g - 1)> u^2 by default, which CCL
+gives only with prof_2pt=Profile2ptHOD() (its default is the plain product u^2); prof_2pt, prof12_2pt and
+prof34_2pt take Profile2pt or Profile2ptHOD, as in CCL.
 
 Mass definitions are MassDef objects or their names ("200m", "200c", "500c", "vir"), as in CCL.
 
@@ -33,7 +39,7 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
-from jax.scipy.special import gammainc, gammaln, sici
+from jax.scipy.special import erf, gammainc, gammaln, sici
 
 from boltzemu.constants import (
     DELTA_C_EDS,
@@ -401,6 +407,8 @@ class ConcentrationDuffy08(eqx.Module):
 class _MatterProfile(eqx.Module):
     """A matter profile: fourier(cosmo, k, m, a) in M_sun, shape (n_m, n_k), normalised by rho_m."""
 
+    is_number_counts = False
+
     def get_normalization(self, cosmo, a, hmc=None):
         """The matter density that turns the profile into a density contrast (CCL's normalisation)."""
         return rho_m(cosmo)
@@ -505,6 +513,89 @@ class HaloProfileEinasto(_MatterProfile):
             transform = jax.vmap(lambda row, qq: jnp.interp(jnp.log(qq), jnp.log(jnp.asarray(_EINASTO_Q)), row))(
                 table, q)
         return (m / mass_within)[:, None] * transform
+
+
+class HaloProfileHOD(_MatterProfile):
+    """Galaxies of a halo occupation distribution (Zheng et al. 2005, as CCL's HaloProfileHOD): centrals
+    N_c = [1 + erf(ln(M / M_min) / sigma_lnM)] / 2 at the centre (a fraction fc of them), satellites
+    N_s = ((M - M0) / M1)^alpha for M > M0 in an NFW profile with scale radius bg r_s, truncated at bmax R.
+    Each parameter p evolves as p_0 + p_p (a - a_pivot); log10 masses in M_sun. ns_independent: satellites need
+    no central. Normalised by the mean galaxy density n_g = int n(M) <N_g>(M), so fourier gives the galaxy
+    count profile; the parameters are differentiable."""
+
+    mass_def: MassDef = eqx.field(static=True, converter=_mass_def)
+    concentration: Callable = eqx.field(static=True)
+    log10Mmin_0: float = 12.0  # noqa: N815 (CCL's names)
+    log10Mmin_p: float = 0.0  # noqa: N815
+    siglnM_0: float = 0.4  # noqa: N815
+    siglnM_p: float = 0.0  # noqa: N815
+    log10M0_0: float = 7.0  # noqa: N815
+    log10M0_p: float = 0.0  # noqa: N815
+    log10M1_0: float = 13.3  # noqa: N815
+    log10M1_p: float = 0.0  # noqa: N815
+    alpha_0: float = 1.0
+    alpha_p: float = 0.0
+    fc_0: float = 1.0
+    fc_p: float = 0.0
+    bg_0: float = 1.0
+    bg_p: float = 0.0
+    bmax_0: float = 1.0
+    bmax_p: float = 0.0
+    a_pivot: float = 1.0
+    ns_independent: bool = eqx.field(static=True, default=False)
+
+    is_number_counts = True
+
+    def _at(self, name, a):
+        return getattr(self, name + "_0") + getattr(self, name + "_p") * (a - self.a_pivot)
+
+    def n_centrals(self, m, a):
+        return 0.5 * (1 + erf(jnp.log(m / 10.0 ** self._at("log10Mmin", a)) / self._at("siglnM", a)))
+
+    def n_satellites(self, m, a):
+        m0, m1 = 10.0 ** self._at("log10M0", a), 10.0 ** self._at("log10M1", a)
+        return jnp.where(m >= m0, (jnp.abs(m - m0) / m1) ** self._at("alpha", a), 0.0)
+
+    def _satellite_fourier(self, cosmo, k, m, a):
+        """The satellites' normalised NFW profile, shape (n_m, n_k)."""
+        m, _, c, r_s = self._scale(cosmo, m, a)
+        k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
+        bg, bmax = self._at("bg", a), self._at("bmax", a)
+        c = c * bmax / bg
+        x = k[None, :] * (r_s * bg)[:, None]
+        si1, ci1 = sici((1 + c[:, None]) * x)
+        si2, ci2 = sici(x)
+        p2 = jnp.sin(x) * (si1 - si2) + jnp.cos(x) * (ci1 - ci2)
+        p3 = jnp.sin(c[:, None] * x) / ((1 + c[:, None]) * x)
+        return (p2 - p3) / _nfw_mass(c)[:, None]
+
+    def _occupation(self, m, a):
+        m = jnp.atleast_1d(jnp.asarray(m, dtype=float))
+        return self.n_centrals(m, a)[:, None], self.n_satellites(m, a)[:, None], self._at("fc", a)
+
+    def fourier(self, cosmo, k, m, a):
+        n_c, n_s, fc = self._occupation(m, a)
+        u = self._satellite_fourier(cosmo, k, m, a)
+        return n_c * fc + n_s * u if self.ns_independent else n_c * (fc + n_s * u)
+
+    def fourier_variance(self, cosmo, k, m, a):
+        """<N_g (N_g - 1)> u^2: the galaxy pairs of one halo (CCL's Profile2ptHOD), shape (n_m, n_k)."""
+        n_c, n_s, fc = self._occupation(m, a)
+        satellites = n_s * self._satellite_fourier(cosmo, k, m, a)
+        if self.ns_independent:
+            return 2 * n_c * fc * satellites + satellites**2
+        return n_c * (2 * fc * satellites + satellites**2)
+
+    def get_normalization(self, cosmo, a, hmc=None):
+        """The mean galaxy density n_g (1/Mpc^3), from the mass function of hmc."""
+        if hmc is None:
+            raise ValueError("the HOD's normalisation, the mean galaxy density, needs a halo-model calculator (hmc)")
+
+        def mean_number(m):
+            n_c, n_s, fc = self.n_centrals(m, a), self.n_satellites(m, a), self._at("fc", a)
+            return n_c * fc + n_s if self.ns_independent else n_c * (fc + n_s)
+
+        return hmc.integrate_over_massfunc(mean_number, cosmo, a)
 
 
 # ------------------------------------------------------------------------------------------------------------
@@ -689,6 +780,28 @@ class ConcentrationIshiyama21(eqx.Module):
         return (1 - c_alpha * (1 - alpha_eff)) * _solve_increasing(g_of_x, target, np.log(0.05), np.log(200.0))
 
 
+class Profile2pt(eqx.Module):
+    """The one-halo two-point profile <u1 u2> = (1 + r_corr) u1 u2 (CCL's Profile2pt): r_corr correlates the
+    two profiles' scatter at fixed mass."""
+
+    r_corr: float = 0.0
+
+    def fourier_2pt(self, cosmo, k, m, a, prof, prof2=None):
+        u1 = prof.fourier(cosmo, k, m, a)
+        u2 = u1 if prof2 is None or prof2 is prof else prof2.fourier(cosmo, k, m, a)
+        return (1 + self.r_corr) * u1 * u2
+
+
+class Profile2ptHOD(Profile2pt):
+    """<N_g (N_g - 1)> u^2 of a galaxy profile with itself, without central-central self-pairs (CCL's
+    Profile2ptHOD); for two different profiles, the plain product."""
+
+    def fourier_2pt(self, cosmo, k, m, a, prof, prof2=None):
+        if prof2 is None or prof2 is prof:
+            return prof.fourier_variance(cosmo, k, m, a)
+        return super().fourier_2pt(cosmo, k, m, a, prof, prof2)
+
+
 # ------------------------------------------------------------------------------------------------------------
 # integrals over the mass function
 
@@ -756,27 +869,33 @@ class HMCalculator(eqx.Module):
         mf, _, bf, mbf0 = self.ingredients(cosmo, a)
         return self._over_mf(prof.fourier(cosmo, k, self.mass, a).T, mf * bf, mbf0)
 
-    def I_0_2(self, cosmo, k, a, prof, prof2=None):  # noqa: N802
-        """int n(M) u1(k|M) u2(k|M) dlog10 M."""
+    def I_0_2(self, cosmo, k, a, prof, prof2=None, prof_2pt=None):  # noqa: N802
+        """int n(M) <u1 u2>(k|M) dlog10 M (prof_2pt: see Profile2pt)."""
         mf, mf0, _, _ = self.ingredients(cosmo, a)
-        return self._over_mf(self._product(cosmo, k, a, prof, prof2), mf, mf0)
+        return self._over_mf(self._product(cosmo, k, a, prof, prof2, prof_2pt), mf, mf0)
 
-    def I_1_2(self, cosmo, k, a, prof, prof2=None):  # noqa: N802
-        """int n(M) b(M) u1(k|M) u2(k|M) dlog10 M."""
+    def I_1_2(self, cosmo, k, a, prof, prof2=None, prof_2pt=None):  # noqa: N802
+        """int n(M) b(M) <u1 u2>(k|M) dlog10 M."""
         mf, _, bf, mbf0 = self.ingredients(cosmo, a)
-        return self._over_mf(self._product(cosmo, k, a, prof, prof2), mf * bf, mbf0)
+        return self._over_mf(self._product(cosmo, k, a, prof, prof2, prof_2pt), mf * bf, mbf0)
 
-    def I_0_22(self, cosmo, k, a, prof, prof2=None, prof3=None, prof4=None):  # noqa: N802
-        """int n(M) u1(k1|M) u2(k1|M) u3(k2|M) u4(k2|M) dlog10 M, shape (n_k2, n_k1) as CCL."""
+    def I_0_22(self, cosmo, k, a, prof, prof2=None, prof3=None, prof4=None, prof12_2pt=None,  # noqa: N802
+               prof34_2pt=None):
+        """int n(M) <u1 u2>(k1|M) <u3 u4>(k2|M) dlog10 M, shape (n_k2, n_k1) as CCL."""
         mf, mf0, _, _ = self.ingredients(cosmo, a)
         prof3 = prof if prof3 is None else prof3
-        u12 = self._product(cosmo, k, a, prof, prof2)                         # (n_k, n_M)
-        u34 = self._product(cosmo, k, a, prof3, prof4 if prof4 is not None else prof2)
+        u12 = self._product(cosmo, k, a, prof, prof2, prof12_2pt)              # (n_k, n_M)
+        u34 = self._product(cosmo, k, a, prof3, prof4 if prof4 is not None else prof2,
+                            prof12_2pt if prof34_2pt is None else prof34_2pt)
         return self._over_mf(u12[None, :, :] * u34[:, None, :], mf, mf0)
 
-    def _product(self, cosmo, k, a, prof, prof2):
-        u1 = prof.fourier(cosmo, k, self.mass, a).T                             # (n_k, n_M)
-        return u1 * u1 if prof2 is None or prof2 == prof else u1 * prof2.fourier(cosmo, k, self.mass, a).T
+    def _product(self, cosmo, k, a, prof, prof2, prof_2pt=None):
+        """<u1 u2>(k|M), shape (n_k, n_M): prof_2pt's, or by default the HOD's variance for a galaxy profile with
+        itself and the plain product otherwise."""
+        prof2 = prof if prof2 is None else prof2
+        if prof_2pt is None:
+            prof_2pt = Profile2ptHOD() if prof2 is prof and hasattr(prof, "fourier_variance") else Profile2pt()
+        return prof_2pt.fourier_2pt(cosmo, k, self.mass, a, prof, prof2).T
 
 
 # ------------------------------------------------------------------------------------------------------------
@@ -802,8 +921,8 @@ def _each_a(function, a):
     return jax.jit(lambda values: jax.lax.map(function, values))(jnp.asarray(a, dtype=float))
 
 
-def halomod_power_spectrum(cosmo, hmc, k, a, prof, *, prof2=None, p_of_k_a=None, get_1h=True, get_2h=True,
-                           smooth_transition=None, suppress_1h=None):
+def halomod_power_spectrum(cosmo, hmc, k, a, prof, *, prof2=None, prof_2pt=None, p_of_k_a=None, get_1h=True,
+                           get_2h=True, smooth_transition=None, suppress_1h=None):
     """P(k, a) of the halo model: [I_1_1(prof) I_1_1(prof2) P_lin + I_0_2] / (rho1 rho2). smooth_transition
     (alpha(a)) and suppress_1h (k_star(a)) are CCL's options. Shape (n_a, n_k), or (n_k,) for a number a."""
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
@@ -811,15 +930,15 @@ def halomod_power_spectrum(cosmo, hmc, k, a, prof, *, prof2=None, p_of_k_a=None,
     spectrum = _spectrum(p_of_k_a)
 
     def one(a):
-        norm = prof.get_normalization(cosmo, a) * prof2.get_normalization(cosmo, a)
+        norm = prof.get_normalization(cosmo, a, hmc) * prof2.get_normalization(cosmo, a, hmc)
         two_halo = 0.0
         if get_2h:
             i11 = hmc.I_1_1(cosmo, k, a, prof)
-            i11_2 = i11 if prof2 == prof else hmc.I_1_1(cosmo, k, a, prof2)
+            i11_2 = i11 if prof2 is prof else hmc.I_1_1(cosmo, k, a, prof2)
             two_halo = spectrum(cosmo, k, a) * i11 * i11_2
         one_halo = 0.0
         if get_1h:
-            one_halo = hmc.I_0_2(cosmo, k, a, prof, prof2)
+            one_halo = hmc.I_0_2(cosmo, k, a, prof, prof2, prof_2pt)
             if suppress_1h is not None:
                 k_star = suppress_1h(a)
                 one_halo = one_halo * (k / k_star) ** 4 / (1 + (k / k_star) ** 4)
@@ -831,7 +950,8 @@ def halomod_power_spectrum(cosmo, hmc, k, a, prof, *, prof2=None, p_of_k_a=None,
     return _each_a(one, a)
 
 
-def halomod_trispectrum_1h(cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, prof4=None):
+def halomod_trispectrum_1h(cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, prof4=None, prof12_2pt=None,
+                           prof34_2pt=None):
     """The 1-halo trispectrum T(k1, k2) = I_0_22 / (rho1 rho2 rho3 rho4): shape (n_a, n_k, n_k)."""
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
     prof2 = prof if prof2 is None else prof2
@@ -841,26 +961,35 @@ def halomod_trispectrum_1h(cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, pr
     def one(a):
         norm = 1.0
         for p in (prof, prof2, prof3, prof4):
-            norm = norm * p.get_normalization(cosmo, a)
-        return hmc.I_0_22(cosmo, k, a, prof, prof2, prof3, prof4) / norm
+            norm = norm * p.get_normalization(cosmo, a, hmc)
+        return hmc.I_0_22(cosmo, k, a, prof, prof2, prof3, prof4, prof12_2pt, prof34_2pt) / norm
 
     return _each_a(one, a)
 
 
-def halomod_ssc_response(cosmo, hmc, k, a, prof, *, prof2=None, p_of_k_a=None):
+def halomod_ssc_response(cosmo, hmc, k, a, prof, *, prof2=None, prof_2pt=None, p_of_k_a=None):
     """dP/d delta_b of the halo model (super-sample response), [(47/21 - (1/3) dlnP/dlnk) I_1_1 I_1_1 P + I_1_2]
-    / (rho1 rho2), for matter profiles: shape (n_a, n_k)."""
+    / (rho1 rho2): shape (n_a, n_k). For number-count profiles (the HOD), CCL's counterterm -(b1 + b2) P, with
+    b the profile's large-scale bias I_1_1 / n, accounts for the response of the mean number density."""
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
     prof2 = prof if prof2 is None else prof2
     spectrum = _spectrum(p_of_k_a)
 
     def one(a):
-        norm = prof.get_normalization(cosmo, a) * prof2.get_normalization(cosmo, a)
+        norm = prof.get_normalization(cosmo, a, hmc) * prof2.get_normalization(cosmo, a, hmc)
         i11 = hmc.I_1_1(cosmo, k, a, prof)
         i11_2 = i11 if prof2 == prof else hmc.I_1_1(cosmo, k, a, prof2)
         ln_k = jnp.log(k)
         ln_p, slope = jax.jvp(lambda x: jnp.log(spectrum(cosmo, jnp.exp(x), a)), (ln_k,), (jnp.ones_like(ln_k),))
-        return ((47 / 21 - slope / 3) * i11 * i11_2 * jnp.exp(ln_p) + hmc.I_1_2(cosmo, k, a, prof, prof2)) / norm
+        p = jnp.exp(ln_p)
+        response = ((47 / 21 - slope / 3) * i11 * i11_2 * p + hmc.I_1_2(cosmo, k, a, prof, prof2, prof_2pt)) / norm
+        if prof.is_number_counts or prof2.is_number_counts:
+            n1, n2 = prof.get_normalization(cosmo, a, hmc), prof2.get_normalization(cosmo, a, hmc)
+            b1 = i11 / n1 if prof.is_number_counts else 0.0
+            b2 = i11_2 / n2 if prof2.is_number_counts else 0.0
+            spectrum_12 = (p * i11 * i11_2 + hmc.I_0_2(cosmo, k, a, prof, prof2, prof_2pt)) / (n1 * n2)
+            response = response - (b1 + b2) * spectrum_12
+        return response
 
     return _each_a(one, a)
 
@@ -874,24 +1003,61 @@ def _tk3d_grids(lk_arr, a_arr):
     return a, np.asarray(lk_arr, dtype=float)
 
 
-def halomod_Tk3D_1h(cosmo, hmc, prof, *, prof2=None, prof3=None, prof4=None, lk_arr=None, a_arr=None):  # noqa: N802
+def halomod_Tk3D_1h(cosmo, hmc, prof, *, prof2=None, prof3=None, prof4=None, prof12_2pt=None,  # noqa: N802
+                    prof34_2pt=None, lk_arr=None, a_arr=None):
     """The 1-halo trispectrum as a Tk3D (for covariances.angular_cl_cov_cNG), interpolated in ln T."""
     a, ln_k = _tk3d_grids(lk_arr, a_arr)
-    table = halomod_trispectrum_1h(cosmo, hmc, np.exp(ln_k), a, prof, prof2=prof2, prof3=prof3, prof4=prof4)
+    table = halomod_trispectrum_1h(cosmo, hmc, np.exp(ln_k), a, prof, prof2=prof2, prof3=prof3, prof4=prof4,
+                                   prof12_2pt=prof12_2pt, prof34_2pt=prof34_2pt)
     return covariances.Tk3D(a=jnp.asarray(a), ln_k=jnp.asarray(ln_k), table=jnp.log(jnp.swapaxes(table, 1, 2)),
                             is_log=True)
 
 
-def halomod_Tk3D_SSC(cosmo, hmc, prof, *, prof2=None, prof3=None, prof4=None, p_of_k_a=None, lk_arr=None,  # noqa: N802
-                     a_arr=None):
+def halomod_Tk3D_SSC(cosmo, hmc, prof, *, prof2=None, prof3=None, prof4=None, prof12_2pt=None,  # noqa: N802
+                     prof34_2pt=None, p_of_k_a=None, lk_arr=None, a_arr=None):
     """The super-sample response product dP12/d delta_b dP34/d delta_b as a factorised Tk3D (for
-    covariances.angular_cl_cov_SSC), interpolated in ln (dP/d delta_b); matter profiles."""
+    covariances.angular_cl_cov_SSC). Interpolated in ln (dP/d delta_b) for matter profiles, whose response is
+    positive; linearly when a profile counts galaxies (with the counterterm the response changes sign)."""
     a, ln_k = _tk3d_grids(lk_arr, a_arr)
     k = np.exp(ln_k)
-    response12 = halomod_ssc_response(cosmo, hmc, k, a, prof, prof2=prof2, p_of_k_a=p_of_k_a)
+    response12 = halomod_ssc_response(cosmo, hmc, k, a, prof, prof2=prof2, prof_2pt=prof12_2pt, p_of_k_a=p_of_k_a)
     prof3 = prof if prof3 is None else prof3
     prof4 = (prof2 if prof2 is not None else prof3) if prof4 is None else prof4
-    same = prof3 == prof and prof4 == (prof if prof2 is None else prof2)
-    response34 = response12 if same else halomod_ssc_response(cosmo, hmc, k, a, prof3, prof2=prof4, p_of_k_a=p_of_k_a)
+    same = prof3 is prof and prof4 is (prof if prof2 is None else prof2)
+    two34 = prof12_2pt if prof34_2pt is None else prof34_2pt
+    response34 = response12 if same and prof34_2pt is None else halomod_ssc_response(
+        cosmo, hmc, k, a, prof3, prof2=prof4, prof_2pt=two34, p_of_k_a=p_of_k_a)
+    counts = any(p is not None and p.is_number_counts for p in (prof, prof2, prof3, prof4))
+    if counts:
+        return covariances.Tk3D(a=jnp.asarray(a), ln_k=jnp.asarray(ln_k), pk1=response12, pk2=response34)
     return covariances.Tk3D(a=jnp.asarray(a), ln_k=jnp.asarray(ln_k), pk1=jnp.log(response12),
                             pk2=jnp.log(response34), is_log=True)
+
+
+
+class HaloModelPk2D(eqx.Module):
+    """A halo-model P(k, a) tabulated on (a, ln k) and interpolated (linearly in ln P, a and ln k): a function
+    (cosmo, k, z) -> P(k, z) for angular_cl(..., power=) or p_of_k_a=. The table belongs to the cosmology it was
+    computed for; the cosmo argument is ignored."""
+
+    a: jax.Array
+    ln_k: jax.Array
+    ln_p: jax.Array
+
+    def __call__(self, cosmo, k, z):
+        z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
+        ln_k = jnp.log(jnp.asarray(k, dtype=float))
+        at_a = jax.vmap(lambda column: jnp.interp(1 / (1 + z), self.a, column), in_axes=1, out_axes=1)(self.ln_p)
+        values = jax.vmap(lambda row: jnp.interp(ln_k.ravel(), self.ln_k, row))(at_a)
+        return jnp.exp(values).reshape(z.shape + ln_k.shape)
+
+
+def halomod_Pk2D(cosmo, hmc, prof, *, prof2=None, prof_2pt=None, p_of_k_a=None, get_1h=True, get_2h=True,  # noqa: N802
+                 lk_arr=None, a_arr=None, smooth_transition=None, suppress_1h=None):
+    """The halo-model P(k, a) of halomod_power_spectrum as a HaloModelPk2D (CCL's halomod_Pk2D), on the grids of
+    the Tk3D tables unless given."""
+    a, ln_k = _tk3d_grids(lk_arr, a_arr)
+    p = halomod_power_spectrum(cosmo, hmc, np.exp(ln_k), a, prof, prof2=prof2, prof_2pt=prof_2pt, p_of_k_a=p_of_k_a,
+                               get_1h=get_1h,
+                               get_2h=get_2h, smooth_transition=smooth_transition, suppress_1h=suppress_1h)
+    return HaloModelPk2D(a=jnp.asarray(a), ln_k=jnp.asarray(ln_k), ln_p=jnp.log(p))
