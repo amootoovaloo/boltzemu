@@ -35,7 +35,7 @@ from scipy.stats import qmc
 
 from boltzemu import class_runs
 from boltzemu.background import Expansion, radiation_density
-from boltzemu.constants import CLASS_K_NORM, EMULATOR_N_MASSIVE_NU
+from boltzemu.constants import BASELINE_BATCH, CLASS_K_NORM, CLASS_RUNS_PER_CHUNK, EMULATOR_N_MASSIVE_NU
 from boltzemu.emulation.config import ClassDataConfig
 from boltzemu.growth.ode import growth_of_a
 from boltzemu.paths import DATA
@@ -120,8 +120,9 @@ def baseline(model, k, z, params):
         return jnp.log(transfer_of_k(k, omega_cdm, omega_b))[None, :] + jnp.log(d / d[0])[:, None]
 
     batched = jax.jit(jax.vmap(one))
-    return np.concatenate([np.asarray(batched(*(v[i:i + 256] for v in (omega_cdm, omega_b, h, m_nu, w0, wa))))
-                           for i in range(0, len(options), 256)])
+    return np.concatenate([np.asarray(batched(*(v[i:i + BASELINE_BATCH] for v in (omega_cdm, omega_b, h, m_nu, w0,
+                                                                                 wa))))
+                           for i in range(0, len(options), BASELINE_BATCH)])
 
 
 def target(model, k, z, transfer, params):
@@ -137,7 +138,7 @@ def generate(config, name):
     params = design(model, n, seed)
     k, z = k_grid(config), z_grid(config)
     y = np.empty((n, len(species(model)), len(z), len(k)), dtype=np.float32)
-    chunk = 1024                                    # CLASS runs between two growth integrations, to bound memory
+    chunk = CLASS_RUNS_PER_CHUNK                    # CLASS runs between two growth integrations, to bound memory
     with ProcessPoolExecutor(max_workers=config.workers, initializer=_one_thread) as pool:
         for start in range(0, n, chunk):
             rows = params[start:start + chunk]

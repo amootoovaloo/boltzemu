@@ -15,7 +15,7 @@ Everything is JAX, so jit and grad apply.
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.constants import C_KM_S, DISTANCE_A_MIN, DISTANCE_N_A, HUBBLE_TIME_GYR
+from boltzemu.constants import DISTANCE_A_MIN, DISTANCE_N_A, HUBBLE_TIME_GYR
 
 _LN_A = jnp.linspace(np.log(DISTANCE_A_MIN), 0.0, DISTANCE_N_A)
 
@@ -32,7 +32,7 @@ def _tables(cosmo):
     the derivatives are those of the integrals from ln a to 0, i.e. minus the integrands)."""
     a = jnp.exp(_LN_A)
     e = cosmo.expansion.hubble_ratio(a)
-    hubble_distance = C_KM_S / (100 * cosmo.h)                         # c / H0, Mpc
+    hubble_distance = 1 / cosmo.H0                         # c / H0, Mpc
     chi_rate = hubble_distance / (a * e)                               # d chi = c da / (a^2 H) = c dlna / (a H)
     time_rate = HUBBLE_TIME_GYR / cosmo.h / e                          # dt = da / (a H) = dlna / H
     return (_cumulative_from_today(chi_rate), -chi_rate), (_cumulative_from_today(time_rate), -time_rate)
@@ -56,7 +56,7 @@ def h_over_h0(cosmo, a):
 
 def hubble_distance(cosmo):
     """c / H0 in Mpc."""
-    return C_KM_S / (100 * cosmo.h)
+    return 1 / cosmo.H0
 
 
 def comoving_radial_distance(cosmo, a):

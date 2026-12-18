@@ -47,7 +47,8 @@ EMULATOR_N_MASSIVE_NU = 3            # degenerate massive neutrino species in th
 BOLTZMANN_EV = 8.617333262e-5        # k_B in eV / K
 NEUTRINO_QUADRATURE_NODES = 80
 # k_B T_nu today, for every neutrino species: (4/11)^(1/3) (N_EFF/3)^(1/4) T_CMB (see background.py)
-NEUTRINO_TEMPERATURE_EV = BOLTZMANN_EV * T_CMB * (4 / 11) ** (1 / 3) * (N_EFF / 3) ** 0.25
+NEUTRINO_TEMPERATURE_RATIO = (4 / 11) ** (1 / 3) * (N_EFF / 3) ** 0.25   # T_nu / T_CMB (CLASS's T_ncdm)
+NEUTRINO_TEMPERATURE_EV = BOLTZMANN_EV * T_CMB * NEUTRINO_TEMPERATURE_RATIO
 
 # observables (distances.py, halofit.py, cells.py, correlations.py)
 DISTANCE_A_MIN = 1e-9                # the distance and age integrals start here (radiation domination)
@@ -68,3 +69,16 @@ CELL_Z_MIN = 1e-3
 CELL_N_Z_HIGH = 300                  # extra redshifts, uniform in ln(1 + z), up to a CMB source (z ~ 1100)
 CELL_Z_POWER = 10.0                  # above it P(k, z) = P(k, CELL_Z_POWER) [D(z) / D(CELL_Z_POWER)]^2
 CELL_K_MIN, CELL_K_MAX, CELL_N_K = 1e-5, 1e3, 800   # 1/Mpc: the P(k, z) table of the Limber integral
+
+# numerical grids of the observables (independent of cosmology)
+FFTLOG_K_MIN, FFTLOG_K_MAX, FFTLOG_N = 1e-5, 1e4, 2048   # 1/Mpc: the k grid of xi(r) and its multipoles
+FFTLOG_BIAS = 1.5                                         # q: k^3 P k^-q decays at both ends of the grid
+DISC_X_MIN, DISC_X_MAX, DISC_N_X = 1e-4, 1e4, 4000        # x = k R of the disc window of sigma_B^2
+TK3D_A_MIN, TK3D_N_A = 0.1, 64                            # default trispectrum tables: a in [0.1, 1] (z <= 9)
+TK3D_K_MIN, TK3D_K_MAX, TK3D_N_K = 1e-4, 1e2, 160         # ... and k in 1/Mpc, log-spaced
+Z_CMB_SOURCE = 1100.0                                     # default source plane of CMB lensing
+ISW_Z_MAX = 6.0                                           # default largest redshift of the ISW kernel
+
+# memory bounds of the training-data generation (data.py)
+CLASS_RUNS_PER_CHUNK = 1024                               # CLASS runs between two growth integrations
+BASELINE_BATCH = 256                                      # cosmologies per vmapped growth integration

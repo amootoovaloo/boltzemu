@@ -26,6 +26,7 @@ sum here; P(k, z) is a function, not a Pk2D table.
 import jax.numpy as jnp
 import numpy as np
 
+from boltzemu.constants import ISW_Z_MAX, Z_CMB_SOURCE
 from boltzemu.observables import baryons, cells, correlations, halos, power
 
 
@@ -70,12 +71,12 @@ def growth_rate(cosmo, a):
     return _at_a(power.growth_rate(cosmo, a), a)
 
 
-def CMBLensingTracer(cosmo, *, z_source=1100.0):  # CCL's name
+def CMBLensingTracer(cosmo, *, z_source=Z_CMB_SOURCE):  # CCL's name
     """Lensing convergence of a source plane at z_source (the CMB by default)."""
     return cells.CMBLensing(z_source=float(z_source))
 
 
-def ISWTracer(cosmo, *, z_max=6.0):  # CCL's name
+def ISWTracer(cosmo, *, z_max=ISW_Z_MAX):  # CCL's name
     """The integrated Sachs-Wolfe temperature anisotropy (kelvin) from structure at z <= z_max."""
     return cells.ISW(z_max=float(z_max))
 
@@ -122,12 +123,12 @@ def angular_cl(cosmo, tracer1, tracer2, ell, *, p_of_k_a=None, nonlinear=True):
     return cells.angular_cl(cosmo, tracer1, tracer2, ell, nonlinear, power=_power_function(p_of_k_a))
 
 
-def BaryonsvanDaalen19(fbar=0.7, mass_def="500c"):  # CCL's name
+def BaryonsvanDaalen19(fbar=baryons.FBAR, mass_def="500c"):  # CCL's name
     """van Daalen et al. (2019): boltzemu.observables.baryons.VanDaalen19."""
     return baryons.VanDaalen19(fbar=fbar, mass_def=mass_def)
 
 
-def BaryonsSchneider15(log10Mc=float(np.log10(1.2e14)), eta_b=0.5, k_s=55.0):  # CCL's names
+def BaryonsSchneider15(log10Mc=baryons.LOG10_MC, eta_b=baryons.ETA_B, k_s=baryons.K_S):  # CCL's names
     """Schneider & Teyssier (2015): boltzemu.observables.baryons.Schneider15."""
     return baryons.Schneider15(log10_mc=log10Mc, eta_b=eta_b, k_s=k_s)
 

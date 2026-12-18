@@ -27,6 +27,7 @@ import jax.numpy as jnp
 import numpy as np
 from scipy import special
 
+from boltzemu.constants import DISC_N_X, DISC_X_MAX, DISC_X_MIN
 from boltzemu.observables import cells, distances
 
 ARCMIN2_PER_STERADIAN = (180 * 60 / np.pi) ** 2
@@ -118,7 +119,7 @@ class Tk3D(eqx.Module):
 # ------------------------------------------------------------------------------------------------------------
 # super-sample variance
 
-_DISC_LN_X = np.linspace(np.log(1e-4), np.log(1e4), 4000)     # x = k R
+_DISC_LN_X = np.linspace(np.log(DISC_X_MIN), np.log(DISC_X_MAX), DISC_N_X)     # x = k R
 _DISC_X = np.exp(_DISC_LN_X)
 _DISC_WINDOW2 = (2 * special.j1(_DISC_X) / _DISC_X) ** 2          # independent of cosmology: computed once
 
@@ -128,7 +129,7 @@ def sigma2_B_disc(cosmo, a, fsky=1.0):  # noqa: N802 (CCL's name)
     sigma_B^2 = (1 / 2 pi) int dk k P_lin(k, a) [2 J1(k R) / (k R)]^2, R = chi(a) arccos(1 - 2 fsky)."""
     a = jnp.atleast_1d(jnp.asarray(a, dtype=float))
     radius = distances.comoving_radial_distance(cosmo, a) * np.arccos(1 - 2 * fsky)
-    k = cells._K
+    k = cells.K_LIMBER
     p = cosmo.linear_power(k, 1 / a - 1)                                        # (n_a, n_K)
     ln_x = jnp.log(k)[None, :] + jnp.log(jnp.maximum(radius, 1e-30))[:, None]
     window2 = jnp.interp(ln_x, jnp.asarray(_DISC_LN_X), jnp.asarray(_DISC_WINDOW2), left=1.0, right=0.0)
@@ -142,8 +143,8 @@ def sigma2_B_disc(cosmo, a, fsky=1.0):  # noqa: N802 (CCL's name)
 def _kernels(cosmo, tracer, ell, grid):
     """K(ell, chi): every term of the tracer, with its ell prefactor; shape (n_ell, n_z)."""
     total = 0.0
-    for kind, kernel, prefactor, _ in cells._terms(tracer, grid, cosmo):
-        total = total + prefactor(ell)[:, None] * cells._effective_kernel(kind, kernel, ell, grid)
+    for kind, kernel, prefactor, _ in cells.tracer_terms(tracer, grid, cosmo):
+        total = total + prefactor(ell)[:, None] * cells.effective_kernel(kind, kernel, ell, grid)
     return total
 
 
@@ -151,8 +152,8 @@ def _projected(cosmo, tracers, ell, ell2, chi_power, weight_of_a, t_of_kk_a):
     tracer1, tracer2, tracer3, tracer4 = tracers
     ell = jnp.atleast_1d(jnp.asarray(ell, dtype=float))
     ell2 = ell if ell2 is None else jnp.atleast_1d(jnp.asarray(ell2, dtype=float))
-    z = cells._grid_redshifts(list(tracers))
-    grid = cells._grid(cosmo, z)
+    z = cells.grid_redshifts(list(tracers))
+    grid = cells.limber_grid(cosmo, z)
     a = 1 / (1 + grid.z)
     k1 = (ell[None, :] + 0.5) / grid.chi[:, None]                               # (n_z, n_ell)
     k2 = (ell2[None, :] + 0.5) / grid.chi[:, None]

@@ -10,7 +10,7 @@ from functools import lru_cache
 
 import numpy as np
 
-from boltzemu.constants import CLASS_A_S, CLASS_K_MAX, CLASS_Z_MAX, N_EFF, T_CMB
+from boltzemu.constants import CLASS_A_S, CLASS_K_MAX, CLASS_Z_MAX, N_EFF, NEUTRINO_TEMPERATURE_RATIO, T_CMB
 
 
 def settings(omega_cdm, omega_b, h, n_s, A_s=CLASS_A_S, m_nu=0.0, n_massive=0, w0=-1.0, wa=0.0):
@@ -20,7 +20,7 @@ def settings(omega_cdm, omega_b, h, n_s, A_s=CLASS_A_S, m_nu=0.0, n_massive=0, w
          "z_max_pk": CLASS_Z_MAX}
     if n_massive:
         s["m_ncdm"] = ",".join([str(m_nu / n_massive)] * n_massive)
-        s["T_ncdm"] = ",".join([str((4 / 11) ** (1 / 3) * (N_EFF / 3) ** 0.25)] * n_massive)
+        s["T_ncdm"] = ",".join([str(NEUTRINO_TEMPERATURE_RATIO)] * n_massive)
     if (w0, wa) != (-1.0, 0.0):
         s.update({"Omega_Lambda": 0.0, "w0_fld": w0, "wa_fld": wa})
     return s

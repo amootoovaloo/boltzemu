@@ -21,6 +21,10 @@ import equinox as eqx
 import jax.numpy as jnp
 import numpy as np
 
+# default parameters, as CCL's: halo baryon fraction (van Daalen et al.); gas-ejection mass (M_sun), ratio of
+# escape to ejection radii and stellar scale (h/Mpc) of Schneider & Teyssier
+FBAR, LOG10_MC, ETA_B, K_S = 0.7, float(np.log10(1.2e14)), 0.5, 55.0
+
 # van Daalen et al. (2019), Table 2 (fits of the suppression at z = 0), as in CCL: (a, b, c, d, e)
 _VAN_DAALEN_19 = {"500c": (2.215, 0.1276, 1.309, -5.99, -0.5107), "200c": (2.111, 0.0038, 1.371, -5.816, -0.4005)}
 
@@ -49,7 +53,7 @@ class VanDaalen19(_Baryons):
     """f(k) = 1 - A exp(d fbar + e) / ((k/h)^-a + (k/h)^-b (c fbar)^(b - a)), A = 2^a + 2^b (c fbar)^(b - a):
     fbar is the halo baryon fraction in units of Omega_b / Omega_m; mass_def "500c" or "200c"."""
 
-    fbar: float = 0.7
+    fbar: float = FBAR
     mass_def: str = eqx.field(static=True, default="500c")
     base: Optional[Callable] = eqx.field(static=True, default=None)
 
@@ -72,9 +76,9 @@ class Schneider15(_Baryons):
     with B(z) = (0.105 log10_mc - 1.27) / (1 + (z / 2.3)^2.5) and k_g = 0.7 (1 - B)^4 eta_b^-1.6 (k in h/Mpc):
     log10_mc the mass scale of gas ejection (M_sun), eta_b the ratio of escape to ejection radii, k_s in h/Mpc."""
 
-    log10_mc: float = float(np.log10(1.2e14))
-    eta_b: float = 0.5
-    k_s: float = 55.0
+    log10_mc: float = LOG10_MC
+    eta_b: float = ETA_B
+    k_s: float = K_S
     base: Optional[Callable] = eqx.field(static=True, default=None)
 
     def boost_factor(self, cosmo, k, z):

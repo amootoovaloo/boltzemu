@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 import boltzemu as bp
+from boltzemu.constants import N_EFF, T_CMB
 from boltzemu.observables import baryons, cells, correlations
 
 warnings.filterwarnings("ignore")
@@ -59,8 +60,8 @@ def test_angular_cl_with_baryons_against_ccl(name):
     ours, arguments = MODELS[name]
     theirs = (ccl.BaryonsSchneider15 if name == "Schneider15" else ccl.BaryonsvanDaalen19)(**arguments)
     cosmo = cosmology()
-    cc = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=2.7255,
-                       Neff=3.044, m_nu=0.1, mass_split="equal", transfer_function="eisenstein_hu")
+    cc = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=T_CMB,
+                       Neff=N_EFF, m_nu=0.1, mass_split="equal", transfer_function="eisenstein_hu")
     z_tab, k_tab = np.linspace(0, 3.5, 120)[::-1], np.logspace(-5, 3, 600)
     pk = ccl.Pk2D(a_arr=1 / (1 + z_tab), lk_arr=np.log(k_tab),
                   pk_arr=np.log(np.asarray(cosmo.with_matter("total").nonlinear_power(k_tab, z_tab))),

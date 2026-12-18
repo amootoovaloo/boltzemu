@@ -41,6 +41,11 @@ from boltzemu.constants import (
     HALO_LOG10_M_MIN,
     HALO_N_M,
     RHO_CRITICAL_H2,
+    TK3D_A_MIN,
+    TK3D_K_MAX,
+    TK3D_K_MIN,
+    TK3D_N_A,
+    TK3D_N_K,
 )
 from boltzemu.observables import covariances, power
 
@@ -510,11 +515,12 @@ def halomod_ssc_response(cosmo, hmc, k, a, prof, *, prof2=None, p_of_k_a=None):
 
 
 def _tk3d_grids(lk_arr, a_arr):
-    """Default grids of the Tk3D tables: 64 scale factors 0.1 <= a <= 1 (z <= 9), 160 wavenumbers 1e-4 <= k <= 1e2
-    1/Mpc (covariances within 0.5% of CCL's with finer grids)."""
-    a = np.linspace(0.1, 1.0, 64) if a_arr is None else np.sort(np.asarray(a_arr, dtype=float))
-    ln_k = np.log(np.logspace(-4, 2, 160)) if lk_arr is None else np.asarray(lk_arr, dtype=float)
-    return a, ln_k
+    """Default grids of the Tk3D tables (constants.TK3D_*: 64 scale factors 0.1 <= a <= 1, 160 wavenumbers
+    1e-4 <= k <= 1e2 1/Mpc; covariances within 0.5% of CCL's with finer grids)."""
+    a = np.linspace(TK3D_A_MIN, 1.0, TK3D_N_A) if a_arr is None else np.sort(np.asarray(a_arr, dtype=float))
+    if lk_arr is None:
+        return a, np.log(np.logspace(np.log10(TK3D_K_MIN), np.log10(TK3D_K_MAX), TK3D_N_K))
+    return a, np.asarray(lk_arr, dtype=float)
 
 
 def halomod_Tk3D_1h(cosmo, hmc, prof, *, prof2=None, prof3=None, prof4=None, lk_arr=None, a_arr=None):  # noqa: N802

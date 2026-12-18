@@ -62,12 +62,14 @@ from boltzemu.constants import (
     CELL_Z_MIN,
     CELL_Z_POWER,
     IA_C1_RHO_CRIT,
+    ISW_Z_MAX,
     T_CMB,
+    Z_CMB_SOURCE,
 )
 from boltzemu.growth import ode
 from boltzemu.observables import distances
 
-_K = jnp.logspace(np.log10(CELL_K_MIN), np.log10(CELL_K_MAX), CELL_N_K)
+K_LIMBER = jnp.logspace(np.log10(CELL_K_MIN), np.log10(CELL_K_MAX), CELL_N_K)
 
 
 class WeakLensing(eqx.Module):
@@ -93,13 +95,13 @@ class NumberCounts(eqx.Module):
 class CMBLensing(eqx.Module):
     """Lensing convergence of the CMB (or any single source plane at z_source)."""
 
-    z_source: float = eqx.field(static=True, default=1100.0)
+    z_source: float = eqx.field(static=True, default=Z_CMB_SOURCE)
 
 
 class ISW(eqx.Module):
     """The integrated Sachs-Wolfe temperature anisotropy, in kelvin, from structure at z <= z_max."""
 
-    z_max: float = eqx.field(static=True, default=6.0)
+    z_max: float = eqx.field(static=True, default=ISW_Z_MAX)
 
 
 def _extent(tracer):
@@ -111,7 +113,7 @@ def _extent(tracer):
     return float(np.max(np.asarray(tracer.z)))
 
 
-def _grid_redshifts(tracers):
+def grid_redshifts(tracers):
     """The redshifts of the Limber integral (numpy, known when compiling): uniform up to the galaxies,
     then uniform in ln(1 + z) up to the farthest tracer."""
     galaxies = [_extent(t) for t in tracers if not isinstance(t, (CMBLensing, ISW))]
@@ -135,7 +137,7 @@ class _Grid(eqx.Module):
     h0: jax.Array               # H0 in 1/Mpc
 
 
-def _grid(cosmo, z):
+def limber_grid(cosmo, z):
     z = jnp.asarray(z)
     a = 1 / (1 + z)
     d = cosmo.growth_factor(jnp.concatenate([jnp.zeros(1), z]))
@@ -179,7 +181,7 @@ def _isw_prefactor(ell):
     return 1 / (ell + 0.5) ** 2
 
 
-def _terms(tracer, grid, cosmo):
+def tracer_terms(tracer, grid, cosmo):
     """(kind, W on the grid, ell prefactor function, spectrum) for each term of a tracer."""
     if isinstance(tracer, CMBLensing):
         chi_source = distances.comoving_radial_distance(cosmo, 1 / (1 + tracer.z_source))
@@ -211,7 +213,7 @@ def _terms(tracer, grid, cosmo):
     raise TypeError(f"unknown tracer {type(tracer).__name__}")
 
 
-def _effective_kernel(kind, kernel, ell, grid):
+def effective_kernel(kind, kernel, ell, grid):
     """W_a at (ell, chi_j), shape (n_ell, n_z). For RSD, the Limber form of -f n H j_ell'' (module
     docstring); its kernel carries f D, divided here by the D of the central redshift."""
     if kind != "rsd":
@@ -240,17 +242,17 @@ def default_power(nonlinear=True):
 
 
 def _power_tables(cosmo, grid, power, z):
-    """ln P on (z grid, _K) for each spectrum needed: "cb" and "total". power is called at z <= CELL_Z_POWER
+    """ln P on (z grid, K_LIMBER) for each spectrum needed: "cb" and "total". power is called at z <= CELL_Z_POWER
     only; above, P(k, CELL_Z_POWER) is scaled by the growth factor squared (module docstring)."""
     n_low = int(np.sum(z <= CELL_Z_POWER))
     tables = {}
     for matter in ("cb", "total"):
         species = cosmo.with_matter(matter)
         if n_low == len(z):
-            tables[matter] = jnp.log(power(species, _K, grid.z))
+            tables[matter] = jnp.log(power(species, K_LIMBER, grid.z))
             continue
-        low = jnp.log(power(species, _K, grid.z[:n_low]))
-        edge = jnp.log(power(species, _K, jnp.array([CELL_Z_POWER])))[0]
+        low = jnp.log(power(species, K_LIMBER, grid.z[:n_low]))
+        edge = jnp.log(power(species, K_LIMBER, jnp.array([CELL_Z_POWER])))[0]
         d = species.growth_factor(jnp.concatenate([jnp.array([CELL_Z_POWER]), grid.z[n_low:]]))
         high = edge[None, :] + 2 * jnp.log(d[1:] / d[0])[:, None]
         tables[matter] = jnp.concatenate([low, high])
@@ -262,7 +264,7 @@ def _power_tables(cosmo, grid, power, z):
 def _power_at(table, ell, grid):
     """P(nu / chi_j, z_j) from a ln P table, shape (n_ell, n_z)."""
     ln_k = jnp.log((ell[:, None] + 0.5) / grid.chi[None, :])
-    return jnp.exp(jax.vmap(lambda column, row: jnp.interp(column, jnp.log(_K), row), in_axes=(1, 0), out_axes=1)(
+    return jnp.exp(jax.vmap(lambda column, row: jnp.interp(column, jnp.log(K_LIMBER), row), in_axes=(1, 0), out_axes=1)(
         ln_k, table))
 
 
@@ -270,14 +272,14 @@ def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True, power=None):
     """C_ell for every pair of tracers: shape (n_tracers, n_tracers, n_ell), symmetric. power: a function
     (cosmo, k, z) -> P(k, z) of shape (n_z, n_k) in place of halofit (nonlinear) or the linear spectrum."""
     ell = jnp.asarray(ell, dtype=float)
-    z = _grid_redshifts(tracers)
-    grid = _grid(cosmo, z)
+    z = grid_redshifts(tracers)
+    grid = limber_grid(cosmo, z)
     tables = _power_tables(cosmo, grid, default_power(nonlinear) if power is None else power, z)
     power = {(s1, s2): None for s1 in ("cb", "total") for s2 in ("cb", "total")}
     for key in power:
         power[key] = jnp.sqrt(_power_at(tables[key[0]], ell, grid) * _power_at(tables[key[1]], ell, grid))
-    terms = [[(prefactor(ell)[:, None] * _effective_kernel(kind, kernel, ell, grid), species)
-              for kind, kernel, prefactor, species in _terms(t, grid, cosmo)] for t in tracers]
+    terms = [[(prefactor(ell)[:, None] * effective_kernel(kind, kernel, ell, grid), species)
+              for kind, kernel, prefactor, species in tracer_terms(t, grid, cosmo)] for t in tracers]
     weight = 1 / (grid.hubble * grid.chi**2)                                # dchi / chi^2 = dz / (H chi^2)
     n = len(tracers)
     rows = []

@@ -13,6 +13,7 @@ from scipy.special import jv, spherical_jn
 import boltzemu as bp
 from boltzemu import class_runs, correlations, covariances, distances, halofit, power
 from boltzemu.class_runs import settings
+from boltzemu.constants import N_EFF, T_CMB
 
 warnings.filterwarnings("ignore")
 H = 0.67
@@ -89,8 +90,8 @@ def test_sigma8_and_growth():
 
 def _ccl_setup(cosmo):
     ccl = pytest.importorskip("pyccl")
-    cc = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=2.7255,
-                       Neff=3.044, m_nu=0.0, transfer_function="eisenstein_hu")
+    cc = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=T_CMB,
+                       Neff=N_EFF, m_nu=0.0, transfer_function="eisenstein_hu")
     z_tab = np.linspace(0, 3.5, 120)[::-1]
     k_tab = np.logspace(-5, 3, 600)
     pk = ccl.Pk2D(a_arr=1 / (1 + z_tab), lk_arr=np.log(k_tab),
@@ -122,8 +123,8 @@ def test_rsd_against_exact():
     # Limber RSD against CCL's exact (non-Limber, FKEM) C_ell, with the linear spectrum
     cosmo = cosmology()
     ccl = pytest.importorskip("pyccl")
-    cc = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=2.7255,
-                       Neff=3.044, m_nu=0.0, transfer_function="eisenstein_hu")
+    cc = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=T_CMB,
+                       Neff=N_EFF, m_nu=0.0, transfer_function="eisenstein_hu")
     z_tab = np.linspace(0, 3.5, 120)[::-1]
     k_tab = np.logspace(-5, 3, 600)
     pk = ccl.Pk2D(a_arr=1 / (1 + z_tab), lk_arr=np.log(k_tab),

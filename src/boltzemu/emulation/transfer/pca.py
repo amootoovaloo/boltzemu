@@ -55,7 +55,7 @@ def decompose(y_train, n_max, max_samples=None):
     return mean, np.concatenate([singular, np.sqrt(np.maximum(np.sort(values)[::-1][n_max:], 0.0))]), vt, u
 
 
-def choose_components(y_train, y_validation, tolerance, n_max=80, max_samples=8192):
+def choose_components(y_train, y_validation, tolerance, n_max, max_samples):
     """Smallest number of components whose largest compression error on the validation set is below
     tolerance (one decomposition, truncated at increasing n)."""
     decomposition = decompose(y_train, n_max, max_samples)
