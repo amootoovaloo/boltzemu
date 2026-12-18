@@ -180,15 +180,19 @@ theorem.
   the massive neutrinos cluster with the rest.
 - **Baryonic feedback** (`baryons`): boosts of the nonlinear spectrum from van Daalen et al. (2019) and
   Schneider & Teyssier (2015), as Equinox modules usable as `power=` and differentiable in their parameters.
-- **Halo model** (`halos`): mass definitions ($\Delta$ times the critical or matter density, virial);
-  mass functions of Tinker et al. (2008, 2010), Sheth & Tormen (1999) and Press & Schechter (1974); halo
-  bias of Tinker et al. (2010) and Sheth & Tormen; the concentration of Duffy et al. (2008); the truncated
-  NFW profile in Fourier space (analytic, with Si and Ci); integrals over $\log_{10} M$ with CCL's Simpson
-  rule and low-mass correction; the halo-model $P(k)$, the 1-halo trispectrum and the super-sample response.
-  The halos' matter is that of `cosmo.matter` (CCL uses all matter).
-- **Correlation functions** (`correlations`): $w(\theta)$, $\gamma_t(\theta)$, $\xi_\pm(\theta)$ as flat-sky
-  Bessel sums over every integer $\ell$ (weights precomputed); $\xi(r)$ and the Kaiser multipoles
-  $\xi_{0,2,4}(r)$ by FFTLog (Hamilton 2000), with the kernel's Mellin transform precomputed.
+- **Halo model** (`halos`): mass definitions ($\Delta$ times the critical or matter density, virial,
+  friends-of-friends) and the conversion between them; mass functions of Tinker et al. (2008, 2010),
+  Sheth & Tormen (1999), Press & Schechter (1974), Watson et al. (2013), Despali et al. (2016) and Bocquet
+  et al. (2016); halo bias of Tinker et al. (2010) and Sheth & Tormen; concentrations of Duffy et al.
+  (2008), Klypin et al. (2011), Prada et al. (2012), Bhattacharya et al. (2013), Diemer & Kravtsov (2015)
+  and Ishiyama et al. (2021); NFW and Hernquist profiles (analytic transforms), Einasto (FFTLog or
+  Gauss–Legendre, checked against brute force); galaxies by a halo occupation distribution (HOD); integrals
+  over $\log_{10} M$ with CCL's Simpson rule and low-mass correction; the halo-model $P(k)$, the 1-halo
+  trispectrum and the super-sample response with the number-counts counterterm. Root-finding (Ishiyama et
+  al., the mass conversion) ends with a Newton step, so derivatives are exact. The halos' matter is that of
+  `cosmo.matter` (CCL uses all matter).
+- **Smaller functions**: densities of each species, the critical surface density, $\sigma_V$, $k_\mathrm{NL}$,
+  the radial kernels, and $\xi(r, \mu)$, $\xi(\pi, \sigma)$ of the Kaiser model.
 - **Covariances** (`covariances`): the Gaussian covariance of binned $C_\ell$ with shape and shot noise,
   so that a Fisher matrix needs only `jax.jacfwd` of the data vector; the connected non-Gaussian and
   super-sample covariances in the Limber approximation, from trispectra tabulated as `Tk3D` (the halo
@@ -449,7 +453,8 @@ Done: background with massive neutrinos and CPL dark energy; growth networks and
 models, both spectra, $0 \le z \le 10$; distances, halofit, Limber $C_\ell$, correlation functions and
 Gaussian covariances; tests and notebooks 01–05 (05: the later features against CCL); package split into `emulation/` and `observables/`;
 CCL's names and signatures at the top level; CPU or GPU (`set_device`); user-supplied $P(k, z)$, baryonic
-feedback, CMB lensing and ISW, the halo model and the non-Gaussian covariances (Section 3.4). Next:
+feedback, CMB lensing and ISW, the halo model with galaxies (HOD) and the non-Gaussian covariances, and
+CCL's smaller functions (Section 3.4). Next:
 
 1. More of CCL (Section 8), starting with what reuses existing pieces.
 2. A first run of `scripts/benchmark.py` on a GPU.
@@ -464,9 +469,8 @@ Deferred (17 December 2026): the MCMC demonstration of a 3×2pt analysis with a 
 - Is the primary output a channel episode or an article? This sets the target accuracy.
 - A single massive species (Planck's baseline) as an alternative to three degenerate ones.
 - CAMB as a second reference.
-- Which of CCL's remaining features to add: non-Limber $C_\ell$ at low $\ell$, perturbation theory, halo
-  profiles of galaxies (HOD) and gas (tSZ), and with them the number-counts terms of the super-sample
-  covariance; more mass functions and concentrations.
+- Which of CCL's remaining features to add: non-Limber $C_\ell$ at low $\ell$, perturbation theory (CCL's
+  `nl_pt`), gas and pressure profiles (tSZ) and the CIB, intrinsic-alignment halo models.
 
 ## References
 

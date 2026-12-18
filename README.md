@@ -32,7 +32,7 @@ xi_plus = bp.correlation(cosmo, ell=ell, C_ell=bp.angular_cl(cosmo, shear, shear
 # a spectrum of one's own or baryonic feedback, CMB lensing, ISW
 cl_kk = bp.angular_cl(cosmo, bp.CMBLensingTracer(cosmo), shear, ell, p_of_k_a=bp.BaryonsvanDaalen19(fbar=0.7))
 
-# halo model and non-Gaussian covariances (masses in M_sun)
+# halo model and non-Gaussian covariances (masses in M_sun); galaxies with bp.halos.HaloProfileHOD
 hmc = bp.halos.HMCalculator(mass_function=bp.halos.MassFuncTinker08(mass_def="200m"),
                             halo_bias=bp.halos.HaloBiasTinker10(mass_def="200m"), mass_def="200m")
 nfw = bp.halos.HaloProfileNFW(mass_def="200m", concentration=bp.halos.ConcentrationDuffy08(mass_def="200m"))
@@ -49,6 +49,7 @@ cl_matrix = bp.angular_cl_matrix(cosmo, [counts, shear], ell)        # (2, 2, n_
 - CPU or GPU: `bp.set_device("cpu" | "gpu" | "auto")` (default "auto": the GPU if there is one), `bp.on_device(...)`
   for one block, or `BOLTZEMU_DEVICE=cpu` without changing code. A GPU needs `uv sync --extra gpu` (CUDA 12, Linux).
   Batch cosmologies with `jax.vmap`; `uv run python scripts/benchmark.py --device gpu --batch 1 64 1024 8192` times it.
+- Every feature is compared with CCL in `experiments/observables/05_ccl_comparison.ipynb` and in the tests.
 - Differences from CCL: flat cosmologies; the spectrum is that of `matter` ("cb" or "total") rather than a
   `p_of_k_a` argument; Limber angular spectra only; `Cosmology` methods take z, the functions take a.
 - `src/boltzemu/`: the package; `emulation/` trains and stores the networks, `observables/` holds what is built on `Cosmology` (following CCL). `experiments/` (notebooks) and `tests/` are split the same way. Tests: `uv run --extra dev --extra class pytest` (CCL and CLASS are the references). Lint (package, tests, scripts and notebooks; settings in `pyproject.toml`): `uvx ruff check`.
