@@ -36,7 +36,8 @@ from boltzemu.constants import FFTLOG_BIAS, FFTLOG_K_MAX, FFTLOG_K_MIN, FFTLOG_N
 from boltzemu.observables.power import linear_power, nonlinear_power
 
 ORDERS = {"NN": 0, "GG+": 0, "NG": 2, "GG-": 4}
-_K = jnp.logspace(np.log10(FFTLOG_K_MIN), np.log10(FFTLOG_K_MAX), FFTLOG_N)
+FFTLOG_GRID = jnp.logspace(np.log10(FFTLOG_K_MIN), np.log10(FFTLOG_K_MAX), FFTLOG_N)
+_K = FFTLOG_GRID
 
 
 @lru_cache(maxsize=32)
@@ -78,7 +79,7 @@ def _fftlog_kernel(order, q, n, step):
     return jnp.asarray(u)
 
 
-def _hankel(p, r, order):
+def hankel(p, r, order):
     """int dk k^2 / (2 pi^2) p(k) j_order(kr) by FFTLog, for p on _K (shape (n_a, n_k)): shape (n_a, n_r)."""
     n, pad = FFTLOG_N, FFTLOG_N // 2
     step = float(np.log(_K[1] / _K[0]))
@@ -107,7 +108,7 @@ def correlation_3d(cosmo, r, a, nonlinear=True, power=None):
     """xi(r, a) of the spectrum of cosmo.matter, r in Mpc. Shape (n_a, n_r). power: a function
     (cosmo, k, z) -> P(k, z) in place of halofit or the linear spectrum (as for cells.angular_cl)."""
     r = jnp.atleast_1d(jnp.asarray(r, dtype=float))
-    return _hankel(_power(cosmo, _K, a, nonlinear, power), r, 0)
+    return hankel(_power(cosmo, _K, a, nonlinear, power), r, 0)
 
 
 def correlation_multipole(cosmo, r, a, beta, ell, nonlinear=True, power=None):
@@ -117,7 +118,7 @@ def correlation_multipole(cosmo, r, a, beta, ell, nonlinear=True, power=None):
     if ell not in factors:
         raise ValueError("ell must be 0, 2 or 4")
     r = jnp.atleast_1d(jnp.asarray(r, dtype=float))
-    return (-1) ** (ell // 2) * factors[ell] * _hankel(_power(cosmo, _K, a, nonlinear, power), r, ell)
+    return (-1) ** (ell // 2) * factors[ell] * hankel(_power(cosmo, _K, a, nonlinear, power), r, ell)
 
 
 def correlation_3d_rsd(cosmo, r, a, mu, beta, nonlinear=True, power=None):

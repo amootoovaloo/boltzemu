@@ -33,10 +33,14 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
-from jax.scipy.special import sici
+from jax.scipy.special import gammainc, gammaln, sici
 
 from boltzemu.constants import (
     DELTA_C_EDS,
+    EINASTO_GAUSS_NODES,
+    EINASTO_N_Q,
+    EINASTO_Q_MAX,
+    EINASTO_Q_MIN,
     HALO_LOG10_M_MAX,
     HALO_LOG10_M_MIN,
     HALO_N_M,
@@ -47,7 +51,7 @@ from boltzemu.constants import (
     TK3D_N_A,
     TK3D_N_K,
 )
-from boltzemu.observables import covariances, power
+from boltzemu.observables import correlations, covariances, power
 
 # ------------------------------------------------------------------------------------------------------------
 # densities of the halos' matter
@@ -78,7 +82,8 @@ def omega_m_of_a(cosmo, a):
 
 class MassDef(eqx.Module):
     """A spherical-overdensity mass definition: Delta times the critical or matter density ("critical" or
-    "matter"), or Delta = "vir" (Bryan & Norman 1998)."""
+    "matter"), or Delta = "vir" (Bryan & Norman 1998); or friends-of-friends masses (Delta = "fof"), which
+    have no overdensity and serve only to label mass functions fitted to them."""
 
     delta: Union[float, str] = eqx.field(static=True)
     rho_type: str = eqx.field(static=True)
@@ -86,21 +91,27 @@ class MassDef(eqx.Module):
     def __check_init__(self):
         if self.rho_type not in ("critical", "matter"):
             raise ValueError("rho_type must be 'critical' or 'matter'")
-        if isinstance(self.delta, str) and self.delta != "vir":
-            raise ValueError("delta must be a number or 'vir'")
+        if isinstance(self.delta, str) and self.delta not in ("vir", "fof"):
+            raise ValueError("delta must be a number, 'vir' or 'fof'")
 
     @property
     def name(self):
-        return "vir" if self.delta == "vir" else f"{int(self.delta)}{self.rho_type[0]}"
+        return self.delta if isinstance(self.delta, str) else f"{int(self.delta)}{self.rho_type[0]}"
 
-    def get_delta(self, cosmo, a):
-        """Delta with respect to this definition's density."""
-        if self.delta != "vir":
-            return self.delta
+    def get_delta_vir(self, cosmo, a):
+        """Bryan & Norman's (1998) virial overdensity, with respect to this definition's density."""
         om = omega_m_of_a(cosmo, a)
         x = om - 1
         delta = 18 * np.pi**2 + 82 * x - 39 * x**2
         return delta / om if self.rho_type == "matter" else delta
+
+    def get_delta(self, cosmo, a):
+        """Delta with respect to this definition's density."""
+        if self.delta == "fof":
+            raise ValueError("friends-of-friends masses have no overdensity")
+        if self.delta == "vir":
+            return self.get_delta_vir(cosmo, a)
+        return self.delta
 
     def delta_m(self, cosmo, a):
         """Delta with respect to the matter density at a."""
@@ -126,13 +137,14 @@ MassDef200m = MassDef(200.0, "matter")
 MassDef200c = MassDef(200.0, "critical")
 MassDef500c = MassDef(500.0, "critical")
 MassDefVir = MassDef("vir", "critical")
+MassDefFof = MassDef("fof", "matter")
 
 
 def _mass_def(value):
     """A MassDef from itself or a name ("200m", "200c", "500c", "vir")."""
     if isinstance(value, MassDef):
         return value
-    names = {"200m": MassDef200m, "200c": MassDef200c, "500c": MassDef500c, "vir": MassDefVir}
+    names = {"200m": MassDef200m, "200c": MassDef200c, "500c": MassDef500c, "vir": MassDefVir, "fof": MassDefFof}
     if value not in names:
         raise ValueError(f"unknown mass definition {value!r}; use one of {tuple(names)} or a MassDef")
     return names[value]
@@ -166,12 +178,13 @@ def _sigma_and_slope(cosmo, m, a):
 class _MassFunction(eqx.Module):
     """dn/dlog10 M (1/Mpc^3) from a multiplicity function f(sigma); subclasses define fsigma."""
 
-    def fsigma(self, cosmo, sigma, a):
+    def fsigma(self, cosmo, sigma, a, ln_m):
         raise NotImplementedError
 
     def __call__(self, cosmo, m, a):
         sigma, slope = _sigma_and_slope(cosmo, m, a)
-        return self.fsigma(cosmo, sigma, a) * rho_m(cosmo) * -slope / jnp.asarray(m)
+        ln_m = jnp.log(jnp.asarray(m, dtype=float))
+        return self.fsigma(cosmo, sigma, a, ln_m) * rho_m(cosmo) * -slope / jnp.asarray(m)
 
 
 _TINKER_DELTA = np.log10([200.0, 300.0, 400.0, 600.0, 800.0, 1200.0, 1600.0, 2400.0, 3200.0])
@@ -186,7 +199,7 @@ class MassFuncTinker08(_MassFunction):
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
 
-    def fsigma(self, cosmo, sigma, a):
+    def fsigma(self, cosmo, sigma, a, ln_m=None):
         ld = jnp.log10(self.mass_def.delta_m(cosmo, a))
         big_a = _tinker([0.186, 0.2, 0.212, 0.218, 0.248, 0.255, 0.26, 0.26, 0.26], ld) * a**0.14
         small_a = _tinker([1.47, 1.52, 1.56, 1.61, 1.87, 2.13, 2.3, 2.53, 2.66], ld) * a**0.06
@@ -202,7 +215,7 @@ class MassFuncTinker10(_MassFunction):
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
     norm_all_z: bool = eqx.field(static=True, default=False)
 
-    def fsigma(self, cosmo, sigma, a):
+    def fsigma(self, cosmo, sigma, a, ln_m=None):
         ld = jnp.log10(self.mass_def.delta_m(cosmo, a))
         nu = 1.686 / sigma                                         # CCL's 'EdS_approx' threshold
         a_fit = jnp.clip(a, 0.25, 1.0)
@@ -232,7 +245,7 @@ class MassFuncSheth99(_MassFunction):
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
     use_delta_c_fit: bool = eqx.field(static=True, default=False)
 
-    def fsigma(self, cosmo, sigma, a):
+    def fsigma(self, cosmo, sigma, a, ln_m=None):
         nu = _delta_c(cosmo, a, self.use_delta_c_fit) / sigma
         return nu * 0.21615998645 * (1 + (0.707 * nu**2) ** -0.3) * jnp.exp(-0.707 * nu**2 / 2)
 
@@ -242,9 +255,84 @@ class MassFuncPress74(_MassFunction):
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
 
-    def fsigma(self, cosmo, sigma, a):
+    def fsigma(self, cosmo, sigma, a, ln_m=None):
         nu = DELTA_C_EDS / sigma
         return np.sqrt(2 / np.pi) * nu * jnp.exp(-0.5 * nu**2)
+
+
+class MassFuncWatson13(_MassFunction):
+    """Watson et al. (2013): friends-of-friends (mass_def "fof") or spherical overdensity."""
+
+    mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
+
+    def fsigma(self, cosmo, sigma, a, ln_m=None):
+        if self.mass_def.delta == "fof":
+            return 0.282 * ((1.406 / sigma) ** 2.163 + 1.0) * jnp.exp(-1.21 / sigma**2)
+        om = omega_m_of_a(cosmo, a)
+        early = a < 1 / 7
+        today = a == 1.0
+        big_a = jnp.where(today, 0.194, jnp.where(early, 0.563, om * (1.097 * a**3.216 + 0.074)))
+        small_a = jnp.where(today, 1.805, jnp.where(early, 3.81, om * (5.907 * a**3.058 + 2.349)))
+        b = jnp.where(today, 2.267, jnp.where(early, 0.874, om * (3.136 * a**3.599 + 2.344)))
+        c = jnp.where(today, 1.287, jnp.where(early, 1.453, 1.318))
+        f_178 = big_a * ((b / sigma) ** small_a + 1.0) * jnp.exp(-c / sigma**2)
+        delta_178 = self.mass_def.delta / 178                     # Delta itself, as in CCL
+        gamma = (jnp.exp(0.023 * (delta_178 - 1.0)) * delta_178 ** (-0.456 * om - 0.139)
+                 * jnp.exp(0.072 * (1.0 - delta_178) / sigma**2.13))
+        return f_178 * gamma
+
+
+_DESPALI_16 = {True: (0.3953, -0.1768, 0.7057, 0.2125, 0.3268, 0.2206, 0.1937, -0.0457),
+               False: (0.3292, -0.1362, 0.7665, 0.2263, 0.4332, 0.2488, 0.2554, -0.1151)}
+
+
+class MassFuncDespali16(_MassFunction):
+    """Despali et al. (2016), for any overdensity; ellipsoidal: their fit with ellipsoidal halo finding."""
+
+    mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
+    ellipsoidal: bool = eqx.field(static=True, default=False)
+
+    def fsigma(self, cosmo, sigma, a, ln_m=None):
+        a0, a1, b0, b1, b2, p0, p1, p2 = _DESPALI_16[self.ellipsoidal]
+        x = jnp.log10(self.mass_def.get_delta(cosmo, a) / self.mass_def.get_delta_vir(cosmo, a))
+        big_a, small_a, p = a0 + a1 * x, b0 + b1 * x + b2 * x**2, p0 + p1 * x + p2 * x**2
+        nu_p = small_a * (_delta_c(cosmo, a, True) / sigma) ** 2
+        return 2.0 * big_a * jnp.sqrt(nu_p / 2.0 / np.pi) * jnp.exp(-0.5 * nu_p) * (1.0 + nu_p ** (-p))
+
+
+_BOCQUET_16 = {(True, "200m"): (0.228, 2.15, 1.69, 1.3, 0.285, -0.058, -0.366, -0.045),
+               (False, "200m"): (0.175, 1.53, 2.55, 1.19, -0.012, -0.04, -0.194, -0.021),
+               (True, "200c"): (0.202, 2.21, 2.0, 1.57, 1.147, 0.375, -1.074, -0.196),
+               (False, "200c"): (0.222, 1.71, 2.24, 1.46, 0.269, 0.321, -0.621, -0.153),
+               (True, "500c"): (0.18, 2.29, 2.44, 1.97, 1.088, 0.15, -1.008, -0.322),
+               (False, "500c"): (0.241, 2.18, 2.35, 2.02, 0.37, 0.251, -0.698, -0.31)}
+
+
+class MassFuncBocquet16(_MassFunction):
+    """Bocquet et al. (2016), for 200m, 200c or 500c masses; hydro: their hydrodynamical simulations."""
+
+    mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
+    hydro: bool = eqx.field(static=True, default=True)
+
+    def __check_init__(self):
+        if self.mass_def.name not in ("200m", "200c", "500c"):
+            raise ValueError("Bocquet et al. (2016) is defined for 200m, 200c and 500c masses only")
+
+    def fsigma(self, cosmo, sigma, a, ln_m=None):
+        a0, s0, b0, c0, az, sz, bz, cz = _BOCQUET_16[(self.hydro, self.mass_def.name)]
+        zp1 = 1 / a
+        f = (a0 * zp1**az * ((sigma / (b0 * zp1**bz)) ** (-s0 * zp1**sz) + 1.0)
+             * jnp.exp(-c0 * zp1**cz / sigma**2))
+        z, om = 1 / a - 1, omega_m_of_a(cosmo, a)
+        if self.mass_def.name == "200c":
+            gamma = 0.0354 + om**0.09 + (0.0456 + 0.0268 / om) * jnp.exp(-(((0.721 + 0.035 / om) - z)
+                                                                              / (0.628 + 0.164 / om)) ** 2)
+            f = f * (gamma + (-0.0167 + 0.0218 * om + (0.00652 - 0.00686 * om) * z) * ln_m)
+        elif self.mass_def.name == "500c":
+            alpha2 = -0.365 + 0.254 / om
+            alpha = (0.88 + 0.329 * om) * ((1.0 + 0.0431 / om) * z + alpha2) / (z + alpha2)
+            f = f * (alpha + (-0.017 + 0.00374 * om) * ln_m)
+        return f
 
 
 # ------------------------------------------------------------------------------------------------------------
@@ -310,7 +398,22 @@ class ConcentrationDuffy08(eqx.Module):
         return self.fc_bar * big_a * (jnp.asarray(m) * cosmo.h * 5e-13) ** big_b * a ** (-big_c)
 
 
-class HaloProfileNFW(eqx.Module):
+class _MatterProfile(eqx.Module):
+    """A matter profile: fourier(cosmo, k, m, a) in M_sun, shape (n_m, n_k), normalised by rho_m."""
+
+    def get_normalization(self, cosmo, a, hmc=None):
+        """The matter density that turns the profile into a density contrast (CCL's normalisation)."""
+        return rho_m(cosmo)
+
+    def _scale(self, cosmo, m, a):
+        """(m, comoving halo radius, concentration, scale radius) as arrays."""
+        m = jnp.atleast_1d(jnp.asarray(m, dtype=float))
+        radius = self.mass_def.get_radius(cosmo, m, a) / a
+        c = self.concentration(cosmo, m, a)
+        return m, radius, c, radius / c
+
+
+class HaloProfileNFW(_MatterProfile):
     """The Navarro-Frenk-White matter profile; truncated at the halo radius (the default, as CCL) or not.
     fourier(cosmo, k, m, a) is its Fourier transform in M_sun (analytic, with Si and Ci), shape (n_m, n_k)."""
 
@@ -333,9 +436,257 @@ class HaloProfileNFW(eqx.Module):
             return p1[:, None] * (p2 - p3)
         return p1[:, None] * (jnp.sin(x) * (0.5 * np.pi - si2) - jnp.cos(x) * ci2)
 
-    def get_normalization(self, cosmo, a, hmc=None):
-        """The matter density that turns the profile into a density contrast (CCL's normalisation)."""
-        return rho_m(cosmo)
+
+class HaloProfileHernquist(_MatterProfile):
+    """The Hernquist (1990) profile, rho = rho_s / (x (1 + x)^3), truncated at the halo radius (the default, as
+    CCL) or not; its Fourier transform is analytic (with Si and Ci)."""
+
+    mass_def: MassDef = eqx.field(static=True, converter=_mass_def)
+    concentration: Callable = eqx.field(static=True)
+    truncated: bool = eqx.field(static=True, default=True)
+
+    def fourier(self, cosmo, k, m, a):
+        m, _, c, r_s = self._scale(cosmo, m, a)
+        k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
+        x = k[None, :] * r_s[:, None]
+        si2, ci2 = sici(x)
+        p1 = m / ((c / (c + 1)) ** 2 / 2)
+        if self.truncated:
+            cp1 = c[:, None] + 1
+            si1, ci1 = sici(cp1 * x)
+            p2 = x * jnp.sin(x) * (ci1 - ci2) - x * jnp.cos(x) * (si1 - si2)
+            p3 = -1 + jnp.sin(c[:, None] * x) / (cp1**2 * x) + cp1 * jnp.cos(c[:, None] * x) / cp1**2
+            return p1[:, None] * (p2 - p3) / 2
+        p2 = (-x * (2 * jnp.sin(x) * ci2 + np.pi * jnp.cos(x)) + 2 * x * jnp.cos(x) * si2 + 2) / 4
+        return p1[:, None] * p2
+
+
+_EINASTO_Q = np.logspace(np.log10(EINASTO_Q_MIN), np.log10(EINASTO_Q_MAX), EINASTO_N_Q)   # k r_s (untruncated)
+_GAUSS_X, _GAUSS_W = np.polynomial.legendre.leggauss(EINASTO_GAUSS_NODES)
+
+
+class HaloProfileEinasto(_MatterProfile):
+    """The Einasto (1965) profile, rho = rho_s exp(-2 (x^alpha - 1) / alpha), x = r / r_s, normalised to M within
+    the halo radius; untruncated (the default, as CCL) or truncated there. alpha a number, or "cosmo": the fit
+    of Gao et al. (2008), alpha = 0.155 + 0.0095 nu^2 with nu of the virial mass. The Fourier transform is
+    numerical: FFTLog in x (untruncated) or Gauss-Legendre quadrature over the halo (truncated)."""
+
+    mass_def: MassDef = eqx.field(static=True, converter=_mass_def)
+    concentration: Callable = eqx.field(static=True)
+    truncated: bool = eqx.field(static=True, default=False)
+    alpha: Union[float, str] = eqx.field(static=True, default="cosmo")
+
+    def get_alpha(self, cosmo, m, a):
+        m = jnp.atleast_1d(jnp.asarray(m, dtype=float))
+        if self.alpha != "cosmo":
+            return jnp.full_like(m, float(self.alpha))
+        m_vir = mass_translator(mass_in=self.mass_def, mass_out=MassDef("vir", "matter"),
+                                concentration=self.concentration)(cosmo, m, a)
+        nu = 1.686 / sigma_m(cosmo, m_vir, a)
+        return 0.155 + 0.0095 * nu**2
+
+    def fourier(self, cosmo, k, m, a):
+        m, _, c, r_s = self._scale(cosmo, m, a)
+        k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
+        alpha = self.get_alpha(cosmo, m, a)
+        s = 3 / alpha
+        mass_within = (np.pi * 2 ** (2 - s) * alpha ** (s - 1) * jnp.exp(2 / alpha) * jnp.exp(gammaln(s))
+                       * gammainc(s, 2 / alpha * c**alpha))                    # M / (rho_s r_s^3)
+        q = k[None, :] * r_s[:, None]                                              # (n_m, n_k)
+        if self.truncated:
+            x = (jnp.asarray(_GAUSS_X)[None, :] + 1) / 2 * c[:, None]               # nodes on [0, c]
+            w = jnp.asarray(_GAUSS_W)[None, :] * c[:, None] / 2
+            shape = x**2 * jnp.exp(-2 * (x ** alpha[:, None] - 1) / alpha[:, None]) * w   # (n_m, n_nodes)
+            transform = 4 * np.pi * jnp.einsum("mn,mkn->mk", shape, jnp.sinc(q[:, :, None] * x[:, None, :] / np.pi))
+        else:
+            grid = correlations.FFTLOG_GRID                                         # dimensionless x
+            profile = jnp.exp(-2 * (grid[None, :] ** alpha[:, None] - 1) / alpha[:, None])
+            table = (2 * np.pi) ** 3 * correlations.hankel(profile, jnp.asarray(_EINASTO_Q), 0)      # (n_m, n_q)
+            transform = jax.vmap(lambda row, qq: jnp.interp(jnp.log(qq), jnp.log(jnp.asarray(_EINASTO_Q)), row))(
+                table, q)
+        return (m / mass_within)[:, None] * transform
+
+
+# ------------------------------------------------------------------------------------------------------------
+# concentrations beyond Duffy et al. and the conversion between mass definitions
+
+
+def _nfw_mass(c):
+    return jnp.log(1 + c) - c / (1 + c)
+
+
+def _solve_increasing(function, target, ln_low, ln_high, steps=60):
+    """x > 0 with function(x) = target (function increasing), by bisection in ln x and one Newton step (whose
+    derivative is the implicit one, as halofit's nonlinear scale)."""
+    target = jnp.asarray(target, dtype=float)
+
+    def step(_, bounds):
+        low, high = bounds
+        middle = (low + high) / 2
+        above = function(jnp.exp(middle)) > target
+        return jnp.where(above, low, middle), jnp.where(above, middle, high)
+
+    low, high = jax.lax.fori_loop(0, steps, step, (jnp.full_like(target, ln_low), jnp.full_like(target, ln_high)))
+    x = jax.lax.stop_gradient(jnp.exp((low + high) / 2))
+    value, slope = jax.jvp(function, (x,), (jnp.ones_like(x),))
+    return x - (value - target) / slope
+
+
+def convert_concentration(cosmo, *, c_old, Delta_old, Delta_new):  # noqa: N803 (CCL's names)
+    """NFW concentration for overdensity delta_new of a halo with c_old at delta_old (both with respect to the
+    same density): delta c^3 / m(c) is the same for both, m(c) = ln(1 + c) - c / (1 + c)."""
+    c_old = jnp.asarray(c_old, dtype=float)
+    target = Delta_old * c_old**3 / _nfw_mass(c_old) / Delta_new
+    return _solve_increasing(lambda c: c**3 / _nfw_mass(c), target, np.log(1e-3), np.log(1e4))
+
+
+def mass_translator(*, mass_in, mass_out, concentration):
+    """A function (cosmo, m, a) -> the mass in mass_out of halos of mass m in mass_in, for NFW profiles with
+    the given concentration (CCL's mass_translator)."""
+    mass_in, mass_out = _mass_def(mass_in), _mass_def(mass_out)
+
+    def overdensity(mass_def, cosmo, a):
+        """Delta with respect to the critical density."""
+        delta = mass_def.get_delta(cosmo, a)
+        return delta if mass_def.rho_type == "critical" else delta * omega_m_of_a(cosmo, a)
+
+    def translate(cosmo, m, a):
+        if mass_in == mass_out:
+            return jnp.asarray(m, dtype=float)
+        c_in = concentration(cosmo, m, a)
+        delta_in, delta_out = overdensity(mass_in, cosmo, a), overdensity(mass_out, cosmo, a)
+        c_out = convert_concentration(cosmo, c_old=c_in, Delta_old=delta_in, Delta_new=delta_out)
+        return jnp.asarray(m, dtype=float) * delta_out / delta_in * (c_out / c_in) ** 3
+
+    return translate
+
+
+class ConcentrationConstant(eqx.Module):
+    """c(M) = c for every mass."""
+
+    c: float = 1.0
+    mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def)
+
+    def __call__(self, cosmo, m, a):
+        return jnp.full_like(jnp.asarray(m, dtype=float), self.c)
+
+
+class ConcentrationKlypin11(eqx.Module):
+    """c(M) = 9.6 (M h / 10^12 M_sun)^-0.075 of Klypin et al. (2011), for virial masses."""
+
+    mass_def: MassDef = eqx.field(static=True, default=MassDefVir, converter=_mass_def)
+
+    def __check_init__(self):
+        if self.mass_def.name != "vir":
+            raise ValueError("Klypin et al. (2011) is defined for virial masses only")
+
+    def __call__(self, cosmo, m, a):
+        return 9.6 * (jnp.asarray(m) * cosmo.h * 1e-12) ** -0.075
+
+
+_BHATTACHARYA_13 = {"vir": (7.7, 0.9, -0.29), "200m": (9.0, 1.15, -0.29), "200c": (5.9, 0.54, -0.35)}
+
+
+class ConcentrationBhattacharya13(eqx.Module):
+    """c(M) = A D(a)^B nu^C of Bhattacharya et al. (2013), for "vir", "200m" or "200c" masses."""
+
+    mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def)
+
+    def __check_init__(self):
+        if self.mass_def.name not in _BHATTACHARYA_13:
+            raise ValueError(f"Bhattacharya et al. (2013) is defined for {tuple(_BHATTACHARYA_13)} masses only")
+
+    def __call__(self, cosmo, m, a):
+        big_a, big_b, big_c = _BHATTACHARYA_13[self.mass_def.name]
+        nu = _delta_c(cosmo, a, True) / sigma_m(cosmo, m, a)
+        return big_a * power.growth_factor(cosmo, a)[0] ** big_b * nu**big_c
+
+
+class ConcentrationPrada12(eqx.Module):
+    """Prada et al. (2012), for 200c masses."""
+
+    mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def)
+
+    def __check_init__(self):
+        if self.mass_def.name != "200c":
+            raise ValueError("Prada et al. (2012) is defined for 200c masses only")
+
+    @staticmethod
+    def _form(x, x0, v0, v1, v2):
+        return v0 + (v1 - v0) * (jnp.arctan(v2 * (x - x0)) / np.pi + 0.5)
+
+    def __call__(self, cosmo, m, a):
+        def c_min(x):
+            return self._form(x, 0.424, 3.681, 5.033, 6.948)
+
+        def i_min(x):
+            return self._form(x, 0.526, 1.047, 1.646, 7.386)
+
+        x = a * (cosmo.expansion.omega_de(1.0) / _omega_m0(cosmo)) ** (1 / 3)
+        b0, b1 = c_min(x) / c_min(1.393), i_min(x) / i_min(1.393)
+        sigma = b1 * sigma_m(cosmo, m, a)
+        return b0 * 2.881 * ((sigma / 1.257) ** 1.022 + 1) * jnp.exp(0.06 / sigma**2)
+
+
+class ConcentrationDiemer15(eqx.Module):
+    """Diemer & Kravtsov (2015), for 200c masses: from nu and the slope n of P_lin at k = 2 pi / R_L."""
+
+    mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def)
+
+    def __check_init__(self):
+        if self.mass_def.name != "200c":
+            raise ValueError("Diemer & Kravtsov (2015) is defined for 200c masses only")
+
+    def __call__(self, cosmo, m, a):
+        ln_k = jnp.log(2 * np.pi / lagrangian_radius(cosmo, m))
+        _, n = jax.jvp(lambda x: jnp.log(power.linear_power(cosmo, jnp.exp(x), a)[0]), (ln_k,), (jnp.ones_like(ln_k),))
+        nu = DELTA_C_EDS / sigma_m(cosmo, m, a)
+        floor, nu0 = 6.58 + 1.27 * n, 7.28 + 1.56 * n
+        return 0.5 * floor * ((nu0 / nu) ** 1.08 + (nu / nu0) ** 1.77)
+
+
+_ISHIYAMA_21 = {(True, True, 200): (1.79, 2.15, 2.06, 0.88, 9.24, 0.51),
+                (True, False, 200): (1.1, 2.3, 1.64, 1.72, 3.6, 0.32),
+                (False, True, 200): (0.6, 2.14, 2.63, 1.69, 6.36, 0.37),
+                (False, False, 200): (1.19, 2.54, 1.33, 4.04, 1.21, 0.22),
+                (True, True, "vir"): (2.4, 2.27, 1.8, 0.56, 13.24, 0.079),
+                (True, False, "vir"): (0.76, 2.34, 1.82, 1.83, 3.52, -0.18),
+                (False, True, "vir"): (1.22, 2.52, 1.87, 2.13, 4.19, -0.017),
+                (False, False, "vir"): (1.64, 2.67, 1.23, 3.92, 1.3, -0.19),
+                (False, True, 500): (0.38, 1.44, 3.41, 2.86, 2.99, 0.42),
+                (False, False, 500): (1.83, 1.95, 1.17, 3.57, 0.91, 0.26)}
+
+
+class ConcentrationIshiyama21(eqx.Module):
+    """Ishiyama et al. (2021), for "vir", "200c" or "500c" masses (500c not with Vmax); relaxed halos only, or
+    the concentration from the maximum circular velocity (Vmax), as in CCL."""
+
+    mass_def: MassDef = eqx.field(static=True, default=MassDef500c, converter=_mass_def)
+    relaxed: bool = eqx.field(static=True, default=False)
+    Vmax: bool = eqx.field(static=True, default=False)  # noqa: N815 (CCL's name)
+
+    def _key(self):
+        delta = self.mass_def.delta if isinstance(self.mass_def.delta, str) else int(self.mass_def.delta)
+        return (self.Vmax, self.relaxed, delta)
+
+    def __check_init__(self):
+        if self.mass_def.name not in ("vir", "200c", "500c") or self._key() not in _ISHIYAMA_21:
+            raise ValueError("Ishiyama et al. (2021) is defined for vir, 200c and 500c masses (500c not with Vmax)")
+
+    def __call__(self, cosmo, m, a):
+        kappa, a0, a1, b0, b1, c_alpha = _ISHIYAMA_21[self._key()]
+        m = jnp.asarray(m, dtype=float)
+        nu = 1.686 / sigma_m(cosmo, m, a)
+        _, slope = _sigma_and_slope(cosmo, kappa**3 * m, a)                  # d ln sigma / d log10 M
+        n_eff = -2 * 3 * slope / np.log(10) - 3                                # -2 d ln sigma / d ln R - 3
+        alpha_eff = power.growth_rate(cosmo, a)[0]
+        big_a, big_b = a0 * (1 + a1 * (n_eff + 3)), b0 * (1 + b1 * (n_eff + 3))
+        target = big_a / nu * (1 + nu**2 / big_b)
+
+        def g_of_x(x):
+            return x / _nfw_mass(x) ** ((5 + n_eff) / 6)
+
+        return (1 - c_alpha * (1 - alpha_eff)) * _solve_increasing(g_of_x, target, np.log(0.05), np.log(200.0))
 
 
 # ------------------------------------------------------------------------------------------------------------
