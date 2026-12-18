@@ -61,9 +61,9 @@ def trajectory(omega_m, omega_r, expansion=None, clustering="cb"):
     return jnp.concatenate([y0[None], ys])
 
 
-def growth_of_a(a, omega_m, omega_r, expansion=None):
-    """D(a) for an array of scale factors a (cubic Hermite interpolation in ln a)."""
-    ys = trajectory(omega_m, omega_r, expansion)
+def growth_of_a(a, omega_m, omega_r, expansion=None, clustering="cb"):
+    """D(a) for an array of scale factors a (cubic Hermite interpolation in ln a); clustering as for trajectory."""
+    ys = trajectory(omega_m, omega_r, expansion, clustering)
     x = jnp.log(jnp.atleast_1d(jnp.asarray(a, dtype=float)))
     step = _X[1] - _X[0]
     i = jnp.clip(((x - _X[0]) / step).astype(int), 0, GROWTH_ODE_STEPS - 1)

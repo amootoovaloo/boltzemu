@@ -43,7 +43,9 @@ rate of all matter, massive neutrinos included, from the growth equation (growth
 on the very large scales of the ISW the neutrinos cluster with the rest of the matter.) The grid then
 continues past the galaxies with CELL_N_Z_HIGH redshifts uniform in ln(1 + z). Above CELL_Z_POWER = 10,
 where the emulator ends, P(k, z) is P(k, 10) scaled by [D(z) / D(10)]^2: structure there is linear, and
-a power function of one's own is only ever called at z <= 10.
+a power function of one's own is only ever called at z <= 10. D is the growth of the spectrum's matter:
+cold dark matter and baryons for "cb" (the growth backend), all matter for "total" (growth.ode with
+clustering="matter", the neutrinos clustering, as CCL extrapolates).
 """
 
 from typing import Optional
@@ -253,7 +255,11 @@ def _power_tables(cosmo, grid, power, z):
             continue
         low = jnp.log(power(species, K_LIMBER, grid.z[:n_low]))
         edge = jnp.log(power(species, K_LIMBER, jnp.array([CELL_Z_POWER])))[0]
-        d = species.growth_factor(jnp.concatenate([jnp.array([CELL_Z_POWER]), grid.z[n_low:]]))
+        z_high = jnp.concatenate([jnp.array([CELL_Z_POWER]), grid.z[n_low:]])
+        if matter == "total" and cosmo.n_massive_nu:
+            d = ode.growth_of_a(1 / (1 + z_high), None, None, cosmo.expansion, clustering="matter")
+        else:
+            d = species.growth_factor(z_high)
         high = edge[None, :] + 2 * jnp.log(d[1:] / d[0])[:, None]
         tables[matter] = jnp.concatenate([low, high])
     if cosmo.n_massive_nu == 0:

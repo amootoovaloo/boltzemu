@@ -45,7 +45,7 @@ def test_cmb_lensing_against_ccl(extended):
     ell = np.geomspace(2, 3000, 15)
     kappa, shear = bp.CMBLensingTracer(cosmo), bp.WeakLensingTracer(cosmo, dndz=(Z, NZ))
     kappa_c, shear_c = ccl.CMBLensingTracer(cc, z_source=Z_CMB_SOURCE), ccl.WeakLensingTracer(cc, dndz=(Z, NZ))
-    tolerance = 2e-3 if extended else 5e-4
+    tolerance = 5e-4
     for ours, theirs in [((kappa, kappa), (kappa_c, kappa_c)), ((kappa, shear), (kappa_c, shear_c))]:
         mine = np.asarray(bp.angular_cl(cosmo, *ours, ell))
         assert np.max(np.abs(mine / ccl.angular_cl(cc, *theirs, ell, p_of_k_a=pk) - 1)) < tolerance
