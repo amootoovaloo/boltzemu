@@ -27,7 +27,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from boltzemu.constants import ISW_Z_MAX, Z_CMB_SOURCE
-from boltzemu.observables import baryons, cells, correlations, halos, power
+from boltzemu.observables import baryons, cells, correlations, distances, halos, power
 
 
 def _at_a(values, a):
@@ -147,3 +147,77 @@ def correlation_3d(cosmo, *, r, a, p_of_k_a=None):
 def correlation_multipole(cosmo, *, r, a, beta, ell, p_of_k_a=None):
     """Multipole ell (0, 2 or 4) of the Kaiser redshift-space correlation function, beta = f / b."""
     return _at_a(correlations.correlation_multipole(cosmo, r, a, beta, ell, power=_power_function(p_of_k_a)), a)
+
+
+# ------------------------------------------------------------------------------------------------------------
+# small functions of CCL's background, power, tracers and correlations modules
+
+
+def sigmaV(cosmo, R, a=1.0):  # noqa: N802
+    """rms linear displacement in a top-hat sphere of radius R (Mpc), in Mpc."""
+    return _at_a(power.sigma_v(cosmo, R, a), a)
+
+
+def kNL(cosmo, a):  # noqa: N802
+    """Nonlinear scale k_NL of Lagrangian perturbation theory, 1/Mpc."""
+    return _at_a(power.k_nl(cosmo, a), a)
+
+
+def growth_factor_unnorm(cosmo, a):
+    """Growth factor normalised to the scale factor at early times."""
+    return _at_a(power.growth_factor_unnorm(cosmo, a), a)
+
+
+def omega_x(cosmo, a, species):
+    """Density fraction of a species at a (see boltzemu.observables.distances.SPECIES)."""
+    return distances.omega_x(cosmo, a, species)
+
+
+def rho_x(cosmo, a, species, *, is_comoving=False):
+    """Density of a species at a, M_sun / Mpc^3, physical or comoving."""
+    return distances.rho_x(cosmo, a, species, is_comoving)
+
+
+def sigma_critical(cosmo, *, a_lens, a_source):
+    """Critical surface density of lensing, M_sun / Mpc^2."""
+    return distances.sigma_critical(cosmo, a_lens, a_source)
+
+
+def _resampled(chi, kernel, n_chi):
+    """(chi, W) on n_chi distances uniform from 0 to the largest chi (CCL's sampling), or as computed."""
+    if n_chi is None:
+        return chi, kernel
+    uniform = jnp.linspace(0.0, chi[-1], int(n_chi))
+    return uniform, jnp.interp(uniform, chi, kernel, left=0.0, right=0.0)
+
+
+def get_lensing_kernel(cosmo, *, dndz, mag_bias=None, n_chi=None):
+    """(chi, W) of lensing for dndz = (z, n(z)), with mag_bias = (z, s(z)) as CCL (times -2 for magnification)."""
+    z, nz = dndz
+    s = None if mag_bias is None else _on(jnp.asarray(z, dtype=float), mag_bias)
+    return _resampled(*cells.lensing_kernel(cosmo, z, nz, s), n_chi)
+
+
+def get_density_kernel(cosmo, *, dndz):
+    """(chi, W) of galaxy clustering, W = p(z) H(z)."""
+    return cells.density_kernel(cosmo, *dndz)
+
+
+def get_kappa_kernel(cosmo, *, z_source, n_samples=100):
+    """(chi, W) of lensing by a source plane at z_source, on n_samples distances uniform in chi (as CCL)."""
+    return _resampled(*cells.kappa_kernel(cosmo, z_source), n_samples)
+
+
+def correlation_3dRsd(cosmo, *, r, a, mu, beta, p_of_k_a=None):  # noqa: N802
+    """xi(r, mu) of the Kaiser model from its multipoles."""
+    return _at_a(correlations.correlation_3d_rsd(cosmo, r, a, mu, beta, power=_power_function(p_of_k_a)), a)
+
+
+def correlation_3dRsd_avgmu(cosmo, *, r, a, beta, p_of_k_a=None):  # noqa: N802
+    """xi(r) of the Kaiser model averaged over mu (the monopole)."""
+    return _at_a(correlations.correlation_3d_rsd_avgmu(cosmo, r, a, beta, power=_power_function(p_of_k_a)), a)
+
+
+def correlation_pi_sigma(cosmo, *, pi, sigma, a, beta, p_of_k_a=None):
+    """xi(pi, sigma) of the Kaiser model."""
+    return _at_a(correlations.correlation_pi_sigma(cosmo, pi, sigma, a, beta, power=_power_function(p_of_k_a)), a)

@@ -42,6 +42,30 @@ def sigma8(cosmo, a=1.0):
     return sigma_r(cosmo, SIGMA8_R / cosmo.h, a)
 
 
+def sigma_v(cosmo, radius, a=1.0):
+    """rms of the linear displacement in a top-hat sphere of radius R (Mpc), in Mpc:
+    sigma_V^2 = (1 / 6 pi^2) int dk P(k) W(kR)^2. Shape (n_a, *R.shape)."""
+    k = jnp.logspace(jnp.log10(SIGMA8_K_MIN), jnp.log10(SIGMA8_K_MAX), SIGMA8_N_K)
+    radius = jnp.asarray(radius, dtype=float)
+    p = linear_power(cosmo, k, a)
+    window = top_hat(k * radius[..., None]) ** 2
+    integrand = k / (6 * jnp.pi**2) * p.reshape((p.shape[0],) + (1,) * radius.ndim + (-1,)) * window
+    return jnp.sqrt(jnp.trapezoid(integrand, jnp.log(k), axis=-1))
+
+
+def k_nl(cosmo, a):
+    """Nonlinear scale of Lagrangian perturbation theory, the inverse rms displacement,
+    k_NL = [(1 / 6 pi^2) int dk P_lin(k)]^(-1/2), in 1/Mpc. Shape (n_a,)."""
+    k = jnp.logspace(jnp.log10(SIGMA8_K_MIN), jnp.log10(SIGMA8_K_MAX), SIGMA8_N_K)
+    p = linear_power(cosmo, k, a)
+    return jnp.trapezoid(k * p / (6 * jnp.pi**2), jnp.log(k), axis=-1) ** -0.5
+
+
+def growth_factor_unnorm(cosmo, a):
+    """D(a) as the growth backend gives it, normalised to D = a deep in matter domination."""
+    return cosmo.growth_factor(_z(a))
+
+
 def growth_factor(cosmo, a):
     """D(a) / D(1)."""
     z = _z(a)

@@ -118,3 +118,29 @@ def correlation_multipole(cosmo, r, a, beta, ell, nonlinear=True, power=None):
         raise ValueError("ell must be 0, 2 or 4")
     r = jnp.atleast_1d(jnp.asarray(r, dtype=float))
     return (-1) ** (ell // 2) * factors[ell] * _hankel(_power(cosmo, _K, a, nonlinear, power), r, ell)
+
+
+def correlation_3d_rsd(cosmo, r, a, mu, beta, nonlinear=True, power=None):
+    """xi(r, mu) of the Kaiser model, sum over ell = 0, 2, 4 of xi_ell(r) P_ell(mu); mu a number or an array
+    broadcast with r. Shape (n_a, *r.shape)."""
+    r = jnp.asarray(r, dtype=float)
+    mu = jnp.broadcast_to(jnp.asarray(mu, dtype=float), r.shape)
+    legendre = {0: jnp.ones_like(mu), 2: (3 * mu**2 - 1) / 2, 4: (35 * mu**4 - 30 * mu**2 + 3) / 8}
+    total = 0.0
+    for ell, p_ell in legendre.items():
+        xi = correlation_multipole(cosmo, r.ravel(), a, beta, ell, nonlinear, power)        # (n_a, n_r)
+        total = total + xi.reshape((-1,) + r.shape) * p_ell
+    return total
+
+
+def correlation_3d_rsd_avgmu(cosmo, r, a, beta, nonlinear=True, power=None):
+    """xi(r) of the Kaiser model averaged over mu: the monopole. Shape (n_a, n_r)."""
+    return correlation_multipole(cosmo, r, a, beta, 0, nonlinear, power)
+
+
+def correlation_pi_sigma(cosmo, pi, sigma, a, beta, nonlinear=True, power=None):
+    """xi(pi, sigma) = xi(r = sqrt(pi^2 + sigma^2), mu = pi / r) of the Kaiser model; pi and sigma broadcast.
+    Shape (n_a, *broadcast shape)."""
+    pi, sigma = jnp.broadcast_arrays(jnp.asarray(pi, dtype=float), jnp.asarray(sigma, dtype=float))
+    r = jnp.sqrt(pi**2 + sigma**2)
+    return correlation_3d_rsd(cosmo, r, a, pi / r, beta, nonlinear, power)

@@ -15,7 +15,14 @@ Everything is JAX, so jit and grad apply.
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.constants import DISTANCE_A_MIN, DISTANCE_N_A, HUBBLE_TIME_GYR
+from boltzemu.constants import (
+    DISTANCE_A_MIN,
+    DISTANCE_N_A,
+    HUBBLE_TIME_GYR,
+    OMEGA_GAMMA_H2,
+    RHO_CRITICAL_H2,
+    SIGMA_CRIT_PREFACTOR,
+)
 
 _LN_A = jnp.linspace(np.log(DISTANCE_A_MIN), 0.0, DISTANCE_N_A)
 
@@ -69,9 +76,12 @@ def comoving_angular_distance(cosmo, a):
     return comoving_radial_distance(cosmo, a)
 
 
-def angular_diameter_distance(cosmo, a):
-    """a chi(a), Mpc."""
-    return jnp.asarray(a, dtype=float) * comoving_radial_distance(cosmo, a)
+def angular_diameter_distance(cosmo, a, a2=None):
+    """a chi(a) in Mpc; with a2 (behind a, a2 <= a), the distance from a to a2: a2 [chi(a2) - chi(a)] (flat)."""
+    if a2 is None:
+        return jnp.asarray(a, dtype=float) * comoving_radial_distance(cosmo, a)
+    a2 = jnp.asarray(a2, dtype=float)
+    return a2 * (comoving_radial_distance(cosmo, a2) - comoving_radial_distance(cosmo, a))
 
 
 def luminosity_distance(cosmo, a):
@@ -115,3 +125,48 @@ def scale_factor_of_chi(cosmo, chi):
     # one Newton step on the Hermite interpolant: exact to its accuracy, and differentiable
     dchi_dln_a = -hubble_distance(cosmo) / (a * h_over_h0(cosmo, a))
     return a * jnp.exp(-(comoving_radial_distance(cosmo, a) - chi) / dchi_dln_a)
+
+
+# ------------------------------------------------------------------------------------------------------------
+# densities of each species (CCL's omega_x and rho_x)
+
+SPECIES = ("matter", "dark_energy", "radiation", "neutrinos_rel", "neutrinos_massive", "curvature", "critical")
+
+
+def _density(cosmo, a, species):
+    """rho_x(a) / rho_crit,0 for one species."""
+    a = jnp.asarray(a, dtype=float)
+    expansion = cosmo.expansion
+    photons = OMEGA_GAMMA_H2 / cosmo.h**2 * a**-4
+    values = {"matter": expansion.omega_cb * a**-3 + expansion.omega_nu(a),
+              "dark_energy": expansion.omega_de(a),
+              "radiation": photons,
+              "neutrinos_rel": expansion.omega_r * a**-4 - photons,
+              "neutrinos_massive": expansion.omega_nu(a),
+              "curvature": 0.0 * a,
+              "critical": expansion.hubble_ratio(a) ** 2}
+    if species not in values:
+        raise ValueError(f"species must be one of {SPECIES}")
+    return values[species]
+
+
+def omega_x(cosmo, a, species):
+    """Density fraction of a species at a: 'matter' (cold dark matter, baryons, massive neutrinos),
+    'dark_energy', 'radiation' (photons), 'neutrinos_rel' (massless neutrinos), 'neutrinos_massive',
+    'curvature' (0: flat) or 'critical' (1)."""
+    return _density(cosmo, a, species) / cosmo.expansion.hubble_ratio(jnp.asarray(a, dtype=float)) ** 2
+
+
+def rho_x(cosmo, a, species, is_comoving=False):
+    """Density of a species at a in M_sun / Mpc^3, physical or comoving (times a^3)."""
+    a = jnp.asarray(a, dtype=float)
+    rho = RHO_CRITICAL_H2 * cosmo.h**2 * _density(cosmo, a, species)
+    return rho * a**3 if is_comoving else rho
+
+
+def sigma_critical(cosmo, a_lens, a_source):
+    """Critical surface density of lensing, c^2 / (4 pi G) D_s / (D_l D_ls), in M_sun / Mpc^2."""
+    d_l = angular_diameter_distance(cosmo, a_lens)
+    d_s = angular_diameter_distance(cosmo, a_source)
+    d_ls = angular_diameter_distance(cosmo, a_lens, a_source)
+    return SIGMA_CRIT_PREFACTOR * d_s / (d_l * d_ls)

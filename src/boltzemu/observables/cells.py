@@ -308,3 +308,34 @@ def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True, power=None):
 def angular_cl(cosmo, tracer1, tracer2, ell, nonlinear=True, power=None):
     """C_ell of two tracers (Limber), shape (n_ell,). power: as for angular_cl_matrix."""
     return angular_cl_matrix(cosmo, [tracer1, tracer2], ell, nonlinear, power)[0, 1]
+
+
+# ------------------------------------------------------------------------------------------------------------
+# the radial kernels themselves (CCL's get_lensing_kernel, get_density_kernel, get_kappa_kernel)
+
+
+def lensing_kernel(cosmo, z, nz, mag_bias=None):
+    """(chi, W) of lensing: W = q[n (1 - 5 s / 2)](chi) for the redshift distribution nz(z) (normalised here),
+    with magnification bias s(z) if given (CCL's convention: times -2 for the magnification term). On the
+    redshifts of the Limber integral."""
+    tracer = WeakLensing(jnp.asarray(z, dtype=float), jnp.asarray(nz, dtype=float))
+    grid = limber_grid(cosmo, grid_redshifts([tracer]))
+    weight = _normalised(tracer, grid)
+    if mag_bias is not None:
+        weight = weight * (1 - 2.5 * _on_grid(z, mag_bias, grid))
+    return grid.chi, _lensing_kernel(weight, grid)
+
+
+def density_kernel(cosmo, z, nz):
+    """(chi, W) of galaxy clustering: W = p(z) H(z), p the normalised redshift distribution."""
+    tracer = NumberCounts(jnp.asarray(z, dtype=float), jnp.asarray(nz, dtype=float), jnp.ones_like(jnp.asarray(z)))
+    grid = limber_grid(cosmo, grid_redshifts([tracer]))
+    return grid.chi, _normalised(tracer, grid) * grid.hubble
+
+
+def kappa_kernel(cosmo, z_source=Z_CMB_SOURCE):
+    """(chi, W) of lensing by a source plane at z_source (CMB lensing by default)."""
+    tracer = CMBLensing(z_source=float(z_source))
+    grid = limber_grid(cosmo, grid_redshifts([tracer]))
+    (_, kernel, _, _), = tracer_terms(tracer, grid, cosmo)
+    return grid.chi, kernel
