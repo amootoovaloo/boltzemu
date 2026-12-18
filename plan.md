@@ -176,6 +176,8 @@ theorem.
   $\sqrt{P_{cb} P_m}$. CMB lensing (a source plane at $z_* = 1100$) and the integrated Sachs–Wolfe effect:
   the grid continues in $\ln(1 + z)$ past the galaxies, and above $z = 10$, where the emulator ends,
   $P(k, z) = P(k, 10)\,[D(z)/D(10)]^2$. Any $P(k, z)$ can replace halofit (`power=`, CCL's `p_of_k_a`).
+  ISW uses the growth rate of all matter (`growth.ode`, `clustering="matter"`): on its very large scales
+  the massive neutrinos cluster with the rest.
 - **Baryonic feedback** (`baryons`): boosts of the nonlinear spectrum from van Daalen et al. (2019) and
   Schneider & Teyssier (2015), as Equinox modules usable as `power=` and differentiable in their parameters.
 - **Halo model** (`halos`): mass definitions ($\Delta$ times the critical or matter density, virial);
@@ -462,9 +464,6 @@ Deferred (17 December 2026): the MCMC demonstration of a 3×2pt analysis with a 
 - Is the primary output a channel episode or an article? This sets the target accuracy.
 - A single massive species (Planck's baseline) as an alternative to three degenerate ones.
 - CAMB as a second reference.
-- ISW with massive neutrinos: boltzemu's growth rate is that of cold dark matter and baryons; on the
-  very large scales of the ISW the neutrinos cluster too (CCL's choice), which changes $1 - f$ by up to
-  tens of percent at $z \gtrsim 2$ and the ISW cross-spectra by a few percent.
 - Which of CCL's remaining features to add: non-Limber $C_\ell$ at low $\ell$, perturbation theory, halo
   profiles of galaxies (HOD) and gas (tSZ), and with them the number-counts terms of the super-sample
   covariance; more mass functions and concentrations.

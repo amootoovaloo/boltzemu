@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 import boltzemu as bp
+from boltzemu.growth import ode
 from boltzemu.observables import cells
 
 warnings.filterwarnings("ignore")
@@ -49,17 +50,36 @@ def test_cmb_lensing_against_ccl(extended):
         assert np.max(np.abs(mine / ccl.angular_cl(cc, *theirs, ell, p_of_k_a=pk) - 1)) < tolerance
 
 
-def test_isw_against_ccl():
-    # without massive neutrinos, where boltzemu's growth rate and CCL's agree (see cells.py)
-    ccl, cosmo, cc = cosmologies(extended=False)
-    pk = table(ccl, cosmo, nonlinear=False)
+@pytest.mark.parametrize("extended", [False, True])
+def test_isw_against_ccl(extended):
+    # ISW with the growth rate of all matter (neutrinos clustering, as CCL); counts trace cdm + baryons, so the
+    # cross term uses sqrt(P_cb P_m) in both codes
+    ccl, cosmo, cc = cosmologies(extended)
+    z, k = np.linspace(0, 10, 300)[::-1], np.logspace(-5, 3, 600)
+    p_cb, p_m = (np.asarray(cosmo.with_matter(m).linear_power(k, z)) for m in ("cb", "total"))
+
+    def table(p):
+        return ccl.Pk2D(a_arr=1 / (1 + z), lk_arr=np.log(k), pk_arr=np.log(p), is_logp=True)
+
     ell = np.geomspace(2, 300, 10)
     counts = bp.NumberCountsTracer(cosmo, has_rsd=False, dndz=(Z, NZ), bias=(Z, 1.5 + 0 * Z))
     counts_c = ccl.NumberCountsTracer(cc, has_rsd=False, dndz=(Z, NZ), bias=(Z, 1.5 + 0 * Z))
     isw, isw_c = bp.ISWTracer(cosmo), ccl.ISWTracer(cc)
-    for ours, theirs in [((isw, counts), (isw_c, counts_c)), ((isw, isw), (isw_c, isw_c))]:
+    for ours, theirs, pk in [((isw, counts), (isw_c, counts_c), table(np.sqrt(p_cb * p_m))),
+                             ((isw, isw), (isw_c, isw_c), table(p_m))]:
         mine = np.asarray(cells.angular_cl(cosmo, *ours, ell, nonlinear=False))
         assert np.max(np.abs(mine / ccl.angular_cl(cc, *theirs, ell, p_of_k_a=pk) - 1)) < 5e-4
+
+
+def test_growth_rate_of_all_matter_against_ccl():
+    ccl, cosmo, cc = cosmologies(extended=True)
+    a = 1 / (1 + np.array([0.1, 0.5, 1.0, 2.0, 4.0]))
+    f_matter = np.asarray(ode.rate_of_a(a, cosmo.expansion, clustering="matter"))
+    f_ccl = ccl.growth_rate(cc, a)
+    assert np.allclose(1 - f_matter, 1 - f_ccl, rtol=2e-4)
+    f_cb = np.asarray(ode.rate_of_a(a, cosmo.expansion))                     # neutrinos do not cluster: slower
+    assert np.all(f_cb < f_matter)
+    assert np.allclose(f_cb, ode.growth_rate(a, None, None, cosmo.expansion), rtol=1e-5)
 
 
 def test_power_function_only_below_z_10():

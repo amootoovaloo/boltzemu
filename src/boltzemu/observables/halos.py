@@ -62,11 +62,9 @@ def rho_m(cosmo):
 
 def omega_m_of_a(cosmo, a):
     """Omega_m(a) of cosmo.matter."""
-    expansion = cosmo.expansion
-    density = cosmo.omega_m * a**-3
     if cosmo.matter == "total" and cosmo.n_massive_nu:
-        density = density + expansion.omega_nu(a)
-    return density / expansion.hubble_ratio(a) ** 2
+        return cosmo.expansion.omega_matter_of_a(a)
+    return cosmo.expansion.omega_cb_of_a(a)
 
 
 # ------------------------------------------------------------------------------------------------------------

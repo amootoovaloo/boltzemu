@@ -38,9 +38,9 @@ CMB lensing and ISW (CCL's CMBLensingTracer, ISWTracer) reach beyond the galaxie
     CMB lensing         W = (3/2) H0^2 Omega_m (chi / a) (1 - chi / chi_s)                f_ell = ell (ell + 1) / nu^2
     ISW                 W = 3 T_CMB H0^3 Omega_cb E(z) chi^2 (1 - f(z))  (z <= z_max)    f_ell = 1 / nu^2
 
-(ISW in kelvin, from the linear Poisson equation and scale-independent growth, as in CCL. With massive
-neutrinos, f is the growth rate of cold dark matter and baryons, where CCL lets the neutrinos cluster with
-them: as 1 - f is small, ISW then differs from CCL by a few percent.) The grid then
+(ISW in kelvin, from the linear Poisson equation and scale-independent growth, as in CCL. f is the growth
+rate of all matter, massive neutrinos included, from the growth equation (growth.ode, clustering="matter"):
+on the very large scales of the ISW the neutrinos cluster with the rest of the matter.) The grid then
 continues past the galaxies with CELL_N_Z_HIGH redshifts uniform in ln(1 + z). Above CELL_Z_POWER = 10,
 where the emulator ends, P(k, z) is P(k, 10) scaled by [D(z) / D(10)]^2: structure there is linear, and
 a power function of one's own is only ever called at z <= 10.
@@ -64,6 +64,7 @@ from boltzemu.constants import (
     IA_C1_RHO_CRIT,
     T_CMB,
 )
+from boltzemu.growth import ode
 from boltzemu.observables import distances
 
 _K = jnp.logspace(np.log10(CELL_K_MIN), np.log10(CELL_K_MAX), CELL_N_K)
@@ -187,7 +188,8 @@ def _terms(tracer, grid, cosmo):
         return [("cmb_lensing", kernel, _magnification_prefactor, "total")]
     if isinstance(tracer, ISW):
         e = grid.hubble / grid.h0
-        kernel = 3 * T_CMB * grid.h0**3 * cosmo.omega_m * e * grid.chi**2 * (1 - grid.rate)
+        rate = ode.rate_of_a(1 / (1 + grid.z), cosmo.expansion, clustering="matter")    # neutrinos cluster too
+        kernel = 3 * T_CMB * grid.h0**3 * cosmo.omega_m * e * grid.chi**2 * (1 - rate)
         return [("isw", jnp.where(grid.z <= tracer.z_max, kernel, 0.0), _isw_prefactor, "total")]
     nz = _normalised(tracer, grid)
     if isinstance(tracer, WeakLensing):

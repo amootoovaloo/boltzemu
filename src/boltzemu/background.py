@@ -100,6 +100,11 @@ class Expansion(eqx.Module):
         """Fraction of the critical density in clustering matter (CDM and baryons) at a."""
         return self.omega_cb * a**-3 / self.hubble_ratio(a) ** 2
 
+    def omega_matter_of_a(self, a):
+        """Fraction of the critical density in all matter at a: CDM, baryons and the massive neutrinos (their
+        full density, as CCL counts them)."""
+        return (self.omega_cb * a**-3 + self.omega_nu(a)) / self.hubble_ratio(a) ** 2
+
 
 # flat LCDM with radiation, in the form the growth network and the exact integral use
 def hubble_ratio(a, omega_m, omega_r=0.0):
