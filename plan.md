@@ -447,7 +447,7 @@ remains an open problem.
 
 Done: background with massive neutrinos and CPL dark energy; growth networks and emulators for four
 models, both spectra, $0 \le z \le 10$; distances, halofit, Limber $C_\ell$, correlation functions and
-Gaussian covariances; tests and notebooks 01–04; package split into `emulation/` and `observables/`;
+Gaussian covariances; tests and notebooks 01–05 (05: the later features against CCL); package split into `emulation/` and `observables/`;
 CCL's names and signatures at the top level; CPU or GPU (`set_device`); user-supplied $P(k, z)$, baryonic
 feedback, CMB lensing and ISW, the halo model and the non-Gaussian covariances (Section 3.4). Next:
 
