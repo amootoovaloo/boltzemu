@@ -7,7 +7,7 @@ import jax.numpy as jnp
 from boltzemu.constants import (
     DELTA_C_EDS,
 )
-from boltzemu.jaxccl.halos.massdef import MassDef, MassDef200m, _delta_c, _mass_def, sigma_m
+from boltzemu.jaxccl.halos.massdef import MassDef, MassDef200m, MassDefFof, _delta_c, _mass_def, sigma_m
 
 # ------------------------------------------------------------------------------------------------------------
 # halo bias
@@ -49,3 +49,26 @@ class HaloBiasSheth99(_HaloBias):
         delta_c = _delta_c(cosmo, a, self.use_delta_c_fit)
         anu2 = 0.707 * (delta_c / sigma) ** 2
         return 1 + (anu2 - 1 + 2 * 0.3 / (1 + anu2**0.3)) / delta_c
+
+
+class HaloBiasSheth01(_HaloBias):
+    """Sheth, Mo & Tormen (2001), for friends-of-friends masses."""
+
+    mass_def: MassDef = eqx.field(static=True, default=MassDefFof, converter=_mass_def)
+
+    def bsigma(self, cosmo, sigma, a):
+        anu2 = 0.707 * (DELTA_C_EDS / sigma) ** 2
+        anu2c = anu2**0.6
+        t1 = 0.5 * (1.0 - 0.6) * (1.0 - 0.5 * 0.6)
+        sqrt_a = 0.84083292038
+        return 1 + (sqrt_a * anu2 * (1 + 0.5 / anu2c) - anu2c / (anu2c + t1)) / (sqrt_a * DELTA_C_EDS)
+
+
+class HaloBiasBhattacharya11(_HaloBias):
+    """Bhattacharya et al. (2011), for friends-of-friends masses."""
+
+    mass_def: MassDef = eqx.field(static=True, default=MassDefFof, converter=_mass_def)
+
+    def bsigma(self, cosmo, sigma, a):
+        anu2 = 0.788 * a**0.01 * (DELTA_C_EDS / sigma) ** 2
+        return 1 + (anu2 - 1.795 + 2 * 0.807 / (1 + anu2**0.807)) / DELTA_C_EDS

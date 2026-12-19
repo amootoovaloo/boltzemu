@@ -13,7 +13,7 @@ Galaxies (HaloProfileHOD) pair with themselves through their variance <N_g (N_g 
 gives only with prof_2pt=Profile2ptHOD() (its default is the plain product u^2); prof_2pt, prof12_2pt and
 prof34_2pt take Profile2pt or Profile2ptHOD, as in CCL.
 
-Mass definitions are MassDef objects or their names ("200m", "200c", "500c", "vir"), as in CCL.
+Mass definitions are MassDef objects or their names ("200m", "200c", "500c", "vir", "fof"), as in CCL.
 
 Units and conventions are CCL's: masses in M_sun (not M_sun/h), k in 1/Mpc, comoving distances in Mpc.
 The mass function is dn/dlog10 M (1/Mpc^3),
@@ -53,12 +53,16 @@ from boltzemu.jaxccl.halos.concentration import (  # noqa: F401
     mass_translator,
 )
 from boltzemu.jaxccl.halos.hbias import (  # noqa: F401
+    HaloBiasBhattacharya11,
+    HaloBiasSheth01,
     HaloBiasSheth99,
     HaloBiasTinker10,
 )
 from boltzemu.jaxccl.halos.hmfunc import (  # noqa: F401
+    MassFuncAngulo12,
     MassFuncBocquet16,
     MassFuncDespali16,
+    MassFuncJenkins01,
     MassFuncPress74,
     MassFuncSheth99,
     MassFuncTinker08,
@@ -105,6 +109,8 @@ __all__ = [
     "ConcentrationKlypin11",
     "ConcentrationPrada12",
     "convert_concentration",
+    "HaloBiasBhattacharya11",
+    "HaloBiasSheth01",
     "HaloBiasSheth99",
     "HaloBiasTinker10",
     "halomod_Pk2D",
@@ -127,8 +133,10 @@ __all__ = [
     "MassDef500c",
     "MassDefFof",
     "MassDefVir",
+    "MassFuncAngulo12",
     "MassFuncBocquet16",
     "MassFuncDespali16",
+    "MassFuncJenkins01",
     "MassFuncPress74",
     "MassFuncSheth99",
     "MassFuncTinker08",

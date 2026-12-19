@@ -11,6 +11,7 @@ from boltzemu.constants import (
 from boltzemu.jaxccl.halos.massdef import (
     MassDef,
     MassDef200m,
+    MassDefFof,
     _delta_c,
     _mass_def,
     _sigma_and_slope,
@@ -174,3 +175,21 @@ class MassFuncBocquet16(_MassFunction):
             alpha = (0.88 + 0.329 * om) * ((1.0 + 0.0431 / om) * z + alpha2) / (z + alpha2)
             f = f * (alpha + (-0.017 + 0.00374 * om) * ln_m)
         return f
+
+
+class MassFuncAngulo12(_MassFunction):
+    """Angulo et al. (2012), for friends-of-friends masses."""
+
+    mass_def: MassDef = eqx.field(static=True, default=MassDefFof, converter=_mass_def)
+
+    def fsigma(self, cosmo, sigma, a, ln_m=None):
+        return 0.201 * ((2.08 / sigma) ** 1.7 + 1.0) * jnp.exp(-1.172 / sigma**2)
+
+
+class MassFuncJenkins01(_MassFunction):
+    """Jenkins et al. (2001), for friends-of-friends masses."""
+
+    mass_def: MassDef = eqx.field(static=True, default=MassDefFof, converter=_mass_def)
+
+    def fsigma(self, cosmo, sigma, a, ln_m=None):
+        return 0.315 * jnp.exp(-jnp.abs(0.61 - jnp.log(sigma)) ** 3.8)

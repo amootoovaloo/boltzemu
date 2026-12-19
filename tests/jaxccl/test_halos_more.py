@@ -154,3 +154,16 @@ def test_derivatives_through_root_finding():
         step = 1e-4
         numerical = (concentration(0.12 + step, model) - concentration(0.12 - step, model)) / (2 * step)
         assert np.isclose(jax.grad(concentration)(0.12, model), numerical, rtol=1e-4)
+
+
+@pytest.mark.parametrize("a", [1.0, 0.5])
+def test_friends_of_friends_ingredients_against_ccl(setup, a):
+    # Angulo et al. (2012) and Jenkins et al. (2001) mass functions; Sheth et al. (2001) and Bhattacharya et al.
+    # (2011) biases; all for friends-of-friends masses
+    ccl, cosmo, cc = setup
+    pairs = [(halos.MassFuncAngulo12(), ccl.halos.MassFuncAngulo12(), 2e-4),
+             (halos.MassFuncJenkins01(), ccl.halos.MassFuncJenkins01(), 2e-4),
+             (halos.HaloBiasSheth01(), ccl.halos.HaloBiasSheth01(), 2e-5),
+             (halos.HaloBiasBhattacharya11(), ccl.halos.HaloBiasBhattacharya11(), 2e-5)]
+    for ours, theirs, rtol in pairs:
+        assert np.allclose(ours(cosmo, M, a), theirs(cc, M, a), rtol=rtol), type(ours).__name__
