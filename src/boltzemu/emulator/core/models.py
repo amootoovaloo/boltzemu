@@ -14,6 +14,8 @@ neutrinos.
 
 import equinox as eqx
 import jax
+import jax.numpy as jnp
+import numpy as np
 
 from boltzemu.constants import EMULATOR_N_MASSIVE_NU
 
@@ -68,9 +70,32 @@ def available_model(cosmo, models):
                               f"has only {sorted(models)}")
 
 
-def check_range(name, value, bounds):
-    """Raise a clear error if a value lies outside the range a network was trained on."""
-    lo, hi = bounds
-    if not lo <= float(value) <= hi:
-        raise ValueError(f"{name} = {float(value):.4g} is outside the training range [{lo}, {hi}] of this emulator; "
-                         "train one on a wider box (emulator/core/priors.py is the recipe) and pass it to Cosmology")
+OUTSIDE_BOX = ("error", "nan")
+_TRACED_MESSAGE = ("a parameter or redshift is outside the training box of this emulator (bp.emulator.describe shows "
+                   "it); train one on a wider box, or load it with outside_box='nan' to get NaN there instead")
+
+
+def guard_box(result, checks, outside_box="error"):
+    """result, guarded by its emulator's box. checks: (label, value, lower, upper) per input, value a number or an
+    array (redshifts). Outside the box: with outside_box="error" a ValueError naming the value (or, inside jit,
+    vmap or grad, a run-time error from eqx.error_if); with "nan", NaN where it is outside (only the offending
+    points under vmap), so that a sampler rejects them."""
+    if outside_box not in OUTSIDE_BOX:
+        raise ValueError(f"outside_box must be one of {OUTSIDE_BOX}")
+    outside, traced = jnp.asarray(False), False
+    for label, value, lower, upper in checks:
+        value = jnp.asarray(value)
+        bad = jnp.any((value < lower) | (value > upper))
+        if concrete(value):
+            if outside_box == "error" and bool(bad):
+                offending = np.unique(np.asarray(value)[(np.asarray(value) < lower) | (np.asarray(value) > upper)])
+                shown = ", ".join(f"{v:.4g}" for v in offending[:3]) + (", ..." if len(offending) > 3 else "")
+                raise ValueError(f"{label} = {shown} is outside the training range [{lower:g}, {upper:g}] of this "
+                                 "emulator; train one on a wider box (emulator/core/priors.py is the recipe) and pass "
+                                 "it to Cosmology")
+        else:
+            traced = True
+        outside = outside | bad
+    if outside_box == "nan":
+        return jnp.where(outside, jnp.nan, result)
+    return eqx.error_if(result, outside, _TRACED_MESSAGE) if traced else result

@@ -14,7 +14,7 @@ from pathlib import Path
 import jax
 import jax.numpy as jnp
 
-from boltzemu.emulator.core.models import available_model, check_lambda, check_range, concrete
+from boltzemu.emulator.core.models import available_model, check_lambda, guard_box
 from boltzemu.emulator.core.paths import GROWTH_WEIGHTS
 from boltzemu.emulator.growth import network as growth_network
 
@@ -44,17 +44,20 @@ def _models(folder):
 
 class GrowthNetworks:
     """A family of growth networks (one folder per model, or one model's folder), as a Cosmology backend:
-    growth=GrowthNetworks(folder), or bp.emulator.load(name). Equal for the same folder."""
+    growth=GrowthNetworks(folder), or bp.emulator.load(name). outside_box: "error" (the default) or "nan"
+    (core.models.guard_box). Equal for the same folder and outside_box."""
 
-    def __init__(self, folder):
+    def __init__(self, folder, outside_box="error"):
         self.folder = Path(folder).resolve()
+        self.outside_box = outside_box
         self.models = _models(self.folder) if self.folder.exists() else {}
 
     def __eq__(self, other):
-        return isinstance(other, GrowthNetworks) and other.folder == self.folder
+        return (isinstance(other, GrowthNetworks) and other.folder == self.folder
+                and other.outside_box == self.outside_box)
 
     def __hash__(self):
-        return hash(("growth", self.folder))
+        return hash(("growth", self.folder, self.outside_box))
 
     def __repr__(self):
         return f"GrowthNetworks({str(self.folder)!r}, models={sorted(self.models)})"
@@ -71,20 +74,19 @@ class GrowthNetworks:
                                           description["parameters"], description["ranges"])
 
     def inputs(self, cosmo, name):
-        """The network inputs of a Cosmology, checked against the training ranges where they are known."""
-        description = self.model(name)[1]
+        """The network inputs of a Cosmology, in the order of the model's description."""
         fields = {"omega_cb": cosmo.omega_m, "h": cosmo.h, "m_nu": cosmo.m_nu, "w0": cosmo.w0, "wa": cosmo.wa}
-        values = [fields[p] for p in description["parameters"]]
-        for p, value in zip(description["parameters"], values):
-            if concrete(value):                                      # values are unknown inside jit
-                check_range("Omega_cb" if p == "omega_cb" else p, value, description["ranges"][p])
-        return values
+        return [fields[p] for p in self.model(name)[1]["parameters"]]
 
     def __call__(self, cosmo, z):
-        """D(z) for a Cosmology; its parameters must lie in the training ranges."""
+        """D(z) for a Cosmology; its parameters must lie in the training ranges (outside_box otherwise)."""
         name = available_model(cosmo, self.models)
-        d = self.growth_of_a(1.0 / (1.0 + jnp.asarray(z, dtype=float)), self.inputs(cosmo, name), name)
-        return check_lambda(cosmo, name, d)
+        description = self.model(name)[1]
+        values = self.inputs(cosmo, name)
+        d = check_lambda(cosmo, name, self.growth_of_a(1.0 / (1.0 + jnp.asarray(z, dtype=float)), values, name))
+        checks = [("Omega_cb" if p == "omega_cb" else p, value, *description["ranges"][p])
+                  for p, value in zip(description["parameters"], values)]
+        return guard_box(d, checks, self.outside_box)
 
 
 DEFAULT = GrowthNetworks(GROWTH_WEIGHTS)

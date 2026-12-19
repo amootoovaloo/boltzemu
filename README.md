@@ -62,6 +62,10 @@ cl_matrix = bp.angular_cl_matrix(cosmo, [counts, shear], ell)        # (2, 2, n_
   source (`bp.emulator.train("linear_power", inputs={...}, k=k, z=z, values=p)`); `p_of_k_a=` passes one per call.
   `bp.emulator.describe(name)` lists what an emulator covers. Names are found in the package's sets and in
   `BOLTZEMU_EMULATORS`.
+- Outside an emulator's training box (parameters, or z beyond its grid) it refuses, also inside `jit`, `vmap` and
+  `grad`: a `ValueError` naming the value, or a run-time error when traced. For a sampler, load it with
+  `bp.emulator.load("default/transfer", outside_box="nan")` (also `"default/growth"`, or
+  `PowerEmulator.with_outside_box("nan")`): only the offending points become NaN, so the sampler rejects them.
 - Training boltzemu's own (`--model lcdm`, `nu`, `nu_w` or `nu_w0wa`; `--set` names where they go, never the default
   set unless `--overwrite-default`): `uv run --extra class boltzemu-emulator transfer generate --model nu`, then
   `uv run boltzemu-emulator transfer train --model nu --set wide-box`; growth networks:

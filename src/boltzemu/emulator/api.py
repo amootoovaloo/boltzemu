@@ -23,17 +23,18 @@ _FAMILIES = {"transfer": TransferEmulators, "growth": GrowthNetworks}
 class EmulatorSet:
     """A folder of emulators of several kinds: each sub-folder, loaded on access (set.transfer, set["name"])."""
 
-    def __init__(self, folder):
+    def __init__(self, folder, outside_box="error"):
         self.folder = Path(folder).resolve()
+        self.outside_box = outside_box
         self.names = sorted(path.name for path in self.folder.iterdir() if path.is_dir() and _holds_emulators(path))
 
     def __getitem__(self, name):
         if name not in self.names:
             raise KeyError(f"{self.folder} holds {self.names}, not {name!r}")
-        return _load(self.folder / name)
+        return _load(self.folder / name, self.outside_box)
 
     def __getattr__(self, name):
-        if name.startswith("_") or name in ("folder", "names"):
+        if name.startswith("_") or name in ("folder", "names", "outside_box"):
             raise AttributeError(name)
         try:
             return self[name]
@@ -49,22 +50,25 @@ def _holds_emulators(folder):
                                                         for child in folder.iterdir() if child.is_dir())
 
 
-def _load(folder):
+def _load(folder, outside_box="error"):
     folder = Path(folder)
     if (folder / descriptions.FILE).exists():
         kind = descriptions.read(folder)["kind"]
-        return _FAMILIES[kind](folder) if kind in _FAMILIES else PowerEmulator.load(folder)
+        if kind in _FAMILIES:
+            return _FAMILIES[kind](folder, outside_box)
+        return PowerEmulator.load(folder).with_outside_box(outside_box)
     kinds = {descriptions.read(child)["kind"] for child in folder.iterdir() if (child / descriptions.FILE).exists()}
     if len(kinds) == 1 and next(iter(kinds)) in _FAMILIES:
-        return _FAMILIES[next(iter(kinds))](folder)
+        return _FAMILIES[next(iter(kinds))](folder, outside_box)
     if kinds:
         raise ValueError(f"{folder} holds emulators of kinds {sorted(kinds)}: load them one at a time")
-    return EmulatorSet(folder)
+    return EmulatorSet(folder, outside_box)
 
 
-def load(name):
-    """An emulator, a family of them (transfer or growth) or a set, by name or path."""
-    return _load(resolve(name))
+def load(name, outside_box="error"):
+    """An emulator, a family of them (transfer or growth) or a set, by name or path. outside_box: what a cosmology
+    outside the training box gives, "error" (also inside jit) or "nan" (for samplers; core.models.guard_box)."""
+    return _load(resolve(name), outside_box)
 
 
 def describe(name):

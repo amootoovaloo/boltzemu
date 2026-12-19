@@ -10,7 +10,7 @@ import numpy as np
 
 from boltzemu.emulator.core import description as descriptions, inputs as cosmology_inputs, table
 from boltzemu.emulator.core.config import EmulatorConfig
-from boltzemu.emulator.core.models import check_range, concrete
+from boltzemu.emulator.core.models import guard_box
 from boltzemu.emulator.core.pca import choose_components
 from boltzemu.emulator.core.registry import guard
 
@@ -30,12 +30,19 @@ class PowerEmulator:
 
     redshift_dependent = True                 # as a transfer= backend, it is called with z
 
-    def __init__(self, network, arrays, description, folder=None):
+    def __init__(self, network, arrays, description, folder=None, outside_box="error"):
         if description.get("kind") not in KINDS:
             raise ValueError(f"not a power-spectrum emulator (kind {description.get('kind')!r})")
         cosmology_inputs.check(description["parameters"])
         self.network, self.arrays, self.description = network, arrays, description
         self.folder = None if folder is None else Path(folder).resolve()
+        self.outside_box = outside_box
+
+    def with_outside_box(self, outside_box):
+        """The same emulator, with outside_box "error" or "nan" (core.models.guard_box)."""
+        if outside_box == self.outside_box:
+            return self
+        return PowerEmulator(self.network, self.arrays, self.description, self.folder, outside_box)
 
     @property
     def kind(self):
@@ -56,13 +63,11 @@ class PowerEmulator:
     def __call__(self, cosmo, k, z=0.0):
         names, ranges = self.parameters, self.description["ranges"]
         values = cosmology_inputs.values(cosmo, names)
-        for name, value in zip(names, values):
-            if concrete(value):                                     # values are unknown inside jit
-                check_range(name, value, ranges[name])
         grid_k, grid_z = self.arrays["k"], self.arrays["z"]
         z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
-        if concrete(z) and (float(z.min()) < float(grid_z[0]) - 1e-12 or float(z.max()) > float(grid_z[-1]) + 1e-12):
-            raise ValueError(f"this emulator covers {float(grid_z[0]):g} <= z <= {float(grid_z[-1]):g}")
+        checks = [(name, value, *ranges[name]) for name, value in zip(names, values)]
+        lower, upper = np.asarray(grid_z)[[0, -1]].tolist()                     # concrete, also under jit
+        checks.append(("z", z, lower - 1e-12, upper + 1e-12))
         flat = table.predict(names, ranges, self.network, self.arrays,
                              jnp.stack([jnp.asarray(v, dtype=float) for v in values]))[0]
         species = self.description.get("species", ["total"])
@@ -75,7 +80,7 @@ class PowerEmulator:
             in_kz = jnp.broadcast_to(in_k, (len(z), in_k.shape[1]))
         else:
             in_kz = jax.vmap(lambda column: jnp.interp(z, grid_z, column), in_axes=1, out_axes=1)(in_k)
-        return jnp.exp(in_kz).reshape((len(z),) + k.shape)
+        return guard_box(jnp.exp(in_kz).reshape((len(z),) + k.shape), checks, self.outside_box)
 
     def save(self, folder, overwrite=False, overwrite_default=False):
         """Store the emulator in folder: network.eqx, pca.npz (with the grids) and description.json."""

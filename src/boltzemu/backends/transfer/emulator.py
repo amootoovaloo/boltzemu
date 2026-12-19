@@ -16,9 +16,10 @@ from pathlib import Path
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 from boltzemu.backends.transfer.eisenstein_hu import transfer_of_k
-from boltzemu.emulator.core.models import available_model, check_lambda, check_range, concrete
+from boltzemu.emulator.core.models import available_model, check_lambda, guard_box
 from boltzemu.emulator.core.paths import EMULATOR_WEIGHTS
 from boltzemu.emulator.transfer.network import load, predict
 
@@ -50,19 +51,22 @@ def _models(folder):
 
 class TransferEmulators:
     """A family of transfer emulators (one folder per model, or one model's folder), as a Cosmology backend:
-    transfer=TransferEmulators(folder), or bp.emulator.load(name). Equal for the same folder."""
+    transfer=TransferEmulators(folder), or bp.emulator.load(name). outside_box: "error" (the default) or "nan"
+    (core.models.guard_box). Equal for the same folder and outside_box."""
 
     redshift_dependent = True
 
-    def __init__(self, folder):
+    def __init__(self, folder, outside_box="error"):
         self.folder = Path(folder).resolve()
+        self.outside_box = outside_box
         self.models = _models(self.folder) if self.folder.exists() else {}
 
     def __eq__(self, other):
-        return isinstance(other, TransferEmulators) and other.folder == self.folder
+        return (isinstance(other, TransferEmulators) and other.folder == self.folder
+                and other.outside_box == self.outside_box)
 
     def __hash__(self):
-        return hash(("transfer", self.folder))
+        return hash(("transfer", self.folder, self.outside_box))
 
     def __repr__(self):
         return f"TransferEmulators({str(self.folder)!r}, models={sorted(self.models)})"
@@ -78,13 +82,10 @@ class TransferEmulators:
         network, arrays, description = self.model(name)
         names, ranges = description["parameters"], description["ranges"]
         values = [getattr(cosmo, p) for p in names]
-        for p, value in zip(names, values):
-            if concrete(value):                                     # values are unknown inside jit
-                check_range(p, value, ranges[p])
         grid_z, grid_k = arrays["z"], arrays["k"]
         z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
-        if concrete(z) and (float(z.min()) < float(grid_z[0]) or float(z.max()) > float(grid_z[-1])):
-            raise ValueError(f"the '{name}' emulator covers {float(grid_z[0]):g} <= z <= {float(grid_z[-1]):g}")
+        checks = [(p, value, *ranges[p]) for p, value in zip(names, values)]
+        checks.append(("z", z, *np.asarray(grid_z)[[0, -1]].tolist()))          # concrete bounds, also under jit
         table = predict(description, network, arrays, jnp.stack([jnp.asarray(v, dtype=float) for v in values]))[0]
         species = description.get("species", ["cb"])
         index = species.index(cosmo.matter) if cosmo.matter in species else 0    # without neutrinos: one spectrum
@@ -92,7 +93,8 @@ class TransferEmulators:
         k = jnp.asarray(k, dtype=float)
         in_k = jax.vmap(lambda row: jnp.interp(jnp.log(k.ravel()), jnp.log(grid_k), row))(table)   # (n_grid_z, n_k)
         in_kz = jax.vmap(lambda column: jnp.interp(z, grid_z, column), in_axes=1, out_axes=1)(in_k)  # (n_z, n_k)
-        return check_lambda(cosmo, name, in_kz.reshape((len(z),) + k.shape))
+        result = check_lambda(cosmo, name, in_kz.reshape((len(z),) + k.shape))
+        return guard_box(result, checks, self.outside_box)
 
     def __call__(self, cosmo, k, z=0.0):
         return transfer_of_k(jnp.asarray(k, dtype=float), cosmo.omega_cdm, cosmo.omega_b) * jnp.exp(

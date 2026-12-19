@@ -81,8 +81,9 @@ network inputs. The remaining parameters and their prior box are defined once, i
 (Table 1). There are four models, each with its own growth network and emulator; `emulator/core/models.py` chooses
 the model from the cosmology. Each network's training range is derived from the box with a margin; a
 stored network records its range, refuses to load if the priors no longer fit inside it, and
-rejects parameters outside it, so an MCMC prior cannot silently extend beyond what a network has
-seen.
+rejects parameters (and redshifts beyond its grid) outside it, so an MCMC prior cannot silently extend beyond
+what a network has seen. The refusal holds inside `jit`, `vmap` and `grad` (`eqx.error_if`, in
+`core/models.guard_box`); a handle loaded with `outside_box="nan"` returns NaN at the offending points instead.
 
 *Table 1. Prior box and network inputs.*
 

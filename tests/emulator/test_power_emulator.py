@@ -80,7 +80,7 @@ def test_inputs_box_and_redshifts_are_checked(emulators):
     linear, _ = emulators
     with pytest.raises(ValueError, match="training range"):
         reference(0.15, 0.67, 0.81, transfer=linear).linear_power(K, Z)
-    with pytest.raises(ValueError, match="covers"):
+    with pytest.raises(ValueError, match="z = 3 is outside the training range"):
         reference(0.12, 0.67, 0.81, transfer=linear).linear_power(K, 3.0)
     with pytest.raises(ValueError, match="takes sigma8"):
         bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, A_s=2.1e-9, transfer=linear).linear_power(K, Z)
@@ -97,3 +97,16 @@ def test_derivatives_through_the_emulator(emulators):
     step = 1e-4
     numerical = (total(0.81 + step) - total(0.81 - step)) / (2 * step)
     assert np.isclose(jax.grad(total)(0.81), numerical, rtol=1e-4)
+
+
+def test_outside_the_box_inside_jit(emulators):
+    linear, _ = emulators
+
+    def p(omega_cdm, emulator):
+        return reference(omega_cdm, 0.67, 0.81, transfer=emulator).linear_power(K, Z)
+
+    with pytest.raises(Exception, match="outside the training box"):
+        jax.block_until_ready(jax.jit(lambda oc: p(oc, linear))(0.15))
+    nan_version = linear.with_outside_box("nan")
+    assert np.all(np.isnan(jax.jit(lambda oc: p(oc, nan_version))(0.15)))
+    assert linear.with_outside_box("error") is linear
