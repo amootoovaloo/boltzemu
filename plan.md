@@ -142,7 +142,7 @@ the horizon. It is tabulated on 51 redshifts ($0 \le z \le 10$) times 1000 log-s
 to 50 Mpc⁻¹), for each spectrum. Species and redshift are outputs, not inputs: the table is
 flattened, one PCA is fitted over all of it (each component is a whole table; at most 8192 training
 cosmologies, through their Gram matrix), and the number of components is the smallest that
-compresses the validation set to $10^{-4}$ in $\ln T$. A tanh MLP (3 × 128; 3 × 256 for `nu_w0wa`)
+compresses the validation set to 0.01% in $T$. A tanh MLP (3 × 128; 3 × 256 for `nu_w0wa`)
 maps the scaled inputs to the standardised coefficients. The loss is the mean squared error of the
 reconstructed table; since the components are orthonormal, it is computed from the coefficients
 alone (scale-weighted), which never needs the training table itself. Training: Adam (cosine decay
@@ -331,7 +331,8 @@ ones; whether float32 keeps the accuracy is open (Section 8). Not yet run on a G
 ## 5. Results
 
 Fiducial cosmology: $\omega_{cdm} = 0.12$, $\omega_b = 0.0224$, $h = 0.67$, $n_s = 0.965$; CLASS 3.4.5.
-Errors are relative; $P(k, z)$ is compared at the same $\sigma_8$ over $10^{-4} \le k \le 1$ Mpc⁻¹.
+Errors are relative and given in per cent; $P(k, z)$ is compared at the same $\sigma_8$ over
+$10^{-4} \le k \le 1$ Mpc⁻¹.
 For reference, Eisenstein–Hu with the exact growth is within 3.8% of CLASS (rms 1.5%).
 
 ### 5.1 Background and growth equation
@@ -340,25 +341,25 @@ For reference, Eisenstein–Hu with the exact growth is within 3.8% of CLASS (rm
 
 | Case | $E(a)$, $0 \le z \le 10^4$ | $D(z)/D(0)$, $0.5 \le z \le 5$ |
 |---|---|---|
-| ΛCDM | $6 \times 10^{-7}$ | $10^{-6}$ |
-| $\sum m_\nu = 0.06$ eV, one massive species | $4 \times 10^{-7}$ | $10^{-6}$ |
-| $\sum m_\nu = 0.3$ eV, three massive species | $8 \times 10^{-8}$ | $10^{-6}$ |
-| $w_0 = -0.9$, $w_a = 0.1$ | $6 \times 10^{-7}$ | $10^{-6}$ |
-| $\sum m_\nu = 0.1$ eV, $w_0 = -0.95$, $w_a = -0.2$ | $4 \times 10^{-7}$ | $< 10^{-5}$ |
+| ΛCDM | 0.00006% | 0.0001% |
+| $\sum m_\nu = 0.06$ eV, one massive species | 0.00004% | 0.0001% |
+| $\sum m_\nu = 0.3$ eV, three massive species | 0.000008% | 0.0001% |
+| $w_0 = -0.9$, $w_a = 0.1$ | 0.00006% | 0.0001% |
+| $\sum m_\nu = 0.1$ eV, $w_0 = -0.95$, $w_a = -0.2$ | 0.00004% | < 0.001% |
 
 Radiation matters: without it, $D(z)/D(0)$ differs from CLASS by 0.08% at $z = 5$.
 
 ### 5.2 Growth networks
 
-Notebook `tutorials/emulation/01_growth.ipynb` (the `lcdm` network is trained there; the others with
-`boltzemu-emulator growth train`).
+Notebook `tutorials/emulation/01_growth.ipynb` checks the published networks (`TRAIN = True` there retrains
+`lcdm`, in 7 minutes; all of them with `boltzemu-emulator growth train`).
 
 *Table 4. The growth networks against the integration of equation (3).*
 
 | Test | `lcdm` | `nu` | `nu_w` | `nu_w0wa` |
 |---|---|---|---|---|
-| $D(a)$ over the training box, max | $7.4 \times 10^{-5}$ | $4.1 \times 10^{-4}$ | $5.3 \times 10^{-4}$ | $1.5 \times 10^{-3}$ |
-| Same, rms | $1.0 \times 10^{-5}$ | $0.7 \times 10^{-4}$ | $1.0 \times 10^{-4}$ | $1.6 \times 10^{-4}$ |
+| $D(a)$ over the training box, max | 0.0074% | 0.041% | 0.053% | 0.15% |
+| Same, rms | 0.001% | 0.007% | 0.01% | 0.016% |
 | $D(z)/D(0)$, fiducial, $0 \le z \le 5$ | 0.001% | 0.001% | 0.006% | 0.004% |
 | $f(z)$, by automatic differentiation | 0.003% | 0.002% | 0.006% | 0.006% |
 | Training (for all but `lcdm`, alongside the CLASS runs) | 7 min | 55 min | 56 min | 3.7 h |
@@ -369,8 +370,8 @@ $241 \times 71 \times 25$ grid). For ΛCDM, $P(k, z)$ with the network agrees wi
 0.002%; $\partial D(a = 1)/\partial\Omega_{cb}$ by automatic differentiation is 0.60112, against 0.60124
 by finite difference of the integration; $D$ at 100 redshifts takes 41 µs (integration: 620 µs). Two
 choices mattered for the neutrino models: $\ln \sum m_\nu$ as input (the largest error of `nu` fell
-from $1.1 \times 10^{-3}$ to $4.1 \times 10^{-4}$, with a 3 × 64 network and 20 000 steps), and longer
-training for `nu_w0wa` ($2.8 \to 1.5 \times 10^{-3}$).
+from 0.11% to 0.041%, with a 3 × 64 network and 20 000 steps), and longer
+training for `nu_w0wa` (0.28% $\to$ 0.15%).
 
 ### 5.3 ΛCDM emulator
 
@@ -380,7 +381,7 @@ Notebook `tutorials/emulation/02_emulator.ipynb`; 1024 / 256 / 256 training / va
 
 | Test | Result |
 |---|---|
-| PCA over the $(z, k)$ table | 10 components (validation compression error $9.7 \times 10^{-5}$) |
+| PCA over the $(z, k)$ table | 10 components (validation compression error 0.0097%) |
 | $T(k, z)$, 256 held-out cosmologies, all $k$, $0 \le z \le 10$ | max 0.009%, rms 0.0005%; the same at every redshift |
 | Same, the 147 inside the prior | max 0.007% |
 | $P(k, z)$, emulator + growth network, fiducial, $z = 0$–4 | max 0.007–0.009% |
@@ -413,8 +414,8 @@ for `nu` (22 min), 8192 / 1024 / 1024 for `nu_w` (53 min), 16 384 / 2048 / 2048 
 Fiducial: $\sum m_\nu = 0.15$ eV, $w_0 = -0.9$ (`nu_w`, `nu_w0wa`), $w_a = -0.5$ (`nu_w0wa`).
 
 Each added input roughly doubles the number of components and the error. `nu` and `nu_w` are about
-as accurate as before the extension to both spectra and $z \le 10$ (validation errors $4.9$ and
-$6.9 \times 10^{-4}$ in $\ln T$, against $5.0$ and $11 \times 10^{-4}$ before), helped by longer L-BFGS
+as accurate as before the extension to both spectra and $z \le 10$ (validation errors 0.049% and
+0.069%, against 0.050% and 0.11% before), helped by longer L-BFGS
 training and an early-stopping rule that counts slow but steady progress. For `nu_w0wa` the eight
 largest validation errors (0.21–0.26%) all sit where $-0.33 \le w_0 + w_a \le -0.22$, outside the
 prior, at $z \approx 0$ and $10^{-4} \lesssim k \lesssim 10^{-2}$ Mpc⁻¹: there dark energy is not
@@ -430,15 +431,15 @@ Notebook `tutorials/jaxccl/04_observables.ipynb`, for $\sum m_\nu = 0.15$ eV, $w
 
 | Quantity | Reference | Largest error |
 |---|---|---|
-| Angular-diameter and luminosity distances, $0.01 \le z \le 1000$ | CLASS | $1.6 \times 10^{-6}$ |
-| Age | CLASS | $10^{-6}$ |
-| Halofit, formula alone (CLASS's linear $P$ as input) | CLASS | $10^{-5}$ (ΛCDM, $\nu$), $7 \times 10^{-5}$ ($w_0 w_a$) |
+| Angular-diameter and luminosity distances, $0.01 \le z \le 1000$ | CLASS | 0.00016% |
+| Age | CLASS | 0.0001% |
+| Halofit, formula alone (CLASS's linear $P$ as input) | CLASS | 0.001% (ΛCDM, $\nu$), 0.007% ($w_0 w_a$) |
 | Halofit on the emulator, $10^{-3} \le k \le 30$ Mpc⁻¹, $0 \le z \le 4$ | CLASS | 0.05% |
 | $C_\ell$: shear with IA, galaxy–galaxy lensing, clustering with magnification, $10 \le \ell \le 3000$ | CCL | 0.065% |
 | $C_\ell$ of clustering with RSD (Limber) | exact non-Limber $C_\ell$ (CCL, FKEM) | 1.3% at $\ell = 10$, 0.2% at $\ell = 20$ (CCL's Limber: 11%, 3%) |
-| $w(\theta)$, $\gamma_t(\theta)$, $\xi_\pm(\theta)$, 1′ to 5° | integer-$\ell$ sum with a cubic spline | $3 \times 10^{-4}$ of the largest value |
-| $\xi_{0,2,4}(r)$, $1 \le r \le 200$ Mpc | brute-force integral | $7 \times 10^{-5}$ of the largest value |
-| Derivatives of a 3×2pt data vector (5 parameters, under `jit`) | finite differences | $2 \times 10^{-8}$ |
+| $w(\theta)$, $\gamma_t(\theta)$, $\xi_\pm(\theta)$, 1′ to 5° | integer-$\ell$ sum with a cubic spline | 0.03% of the largest value |
+| $\xi_{0,2,4}(r)$, $1 \le r \le 200$ Mpc | brute-force integral | 0.007% of the largest value |
+| Derivatives of a 3×2pt data vector (5 parameters, under `jit`) | finite differences | 0.000002% |
 
 Against the brute-force references, boltzemu's angular correlation functions are more accurate than
 CCL's Bessel method (up to 3.5% off at 5°), and its three-dimensional ones as accurate as CCL's FFTLog.
