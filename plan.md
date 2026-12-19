@@ -292,7 +292,8 @@ boltzemu/
 ├── data/                   # CLASS sets per model: parameters, grids and y (float32; T rebuilt from y)
 ├── tests/                  # core at the top (with test_architecture.py); emulator/ and jaxccl/: against
 │                           #   the ODE, CLASS, CCL and held-out cosmologies
-└── experiments/            # notebooks and figures for Section 5: emulation/ (01-03), jaxccl/ (04-05)
+└── tutorials/            # notebooks (and their figures) for users and for Section 5: emulation/ (01-03),
+                            #   jaxccl/ (04-05); tutorials/README.md says what each needs
 ```
 
 **Emulators.** An emulator is one folder: its network, its compression where it has one, and
@@ -349,7 +350,7 @@ Radiation matters: without it, $D(z)/D(0)$ differs from CLASS by 0.08% at $z = 5
 
 ### 5.2 Growth networks
 
-Notebook `experiments/emulation/01_growth.ipynb` (the `lcdm` network is trained there; the others with
+Notebook `tutorials/emulation/01_growth.ipynb` (the `lcdm` network is trained there; the others with
 `boltzemu-emulator growth train`).
 
 *Table 4. The growth networks against the integration of equation (3).*
@@ -373,7 +374,7 @@ training for `nu_w0wa` ($2.8 \to 1.5 \times 10^{-3}$).
 
 ### 5.3 ΛCDM emulator
 
-Notebook `experiments/emulation/02_emulator.ipynb`; 1024 / 256 / 256 training / validation / test cosmologies.
+Notebook `tutorials/emulation/02_emulator.ipynb`; 1024 / 256 / 256 training / validation / test cosmologies.
 
 *Table 5. The `lcdm` emulator against CLASS.*
 
@@ -393,7 +394,7 @@ and extending the table from $z = 5$ to 10 added no components.
 
 ### 5.4 Emulators with massive neutrinos and dark energy
 
-Notebook `experiments/emulation/03_emulator_extensions.ipynb`. CLASS on 24 cores: 4096 / 512 / 512 cosmologies
+Notebook `tutorials/emulation/03_emulator_extensions.ipynb`. CLASS on 24 cores: 4096 / 512 / 512 cosmologies
 for `nu` (22 min), 8192 / 1024 / 1024 for `nu_w` (53 min), 16 384 / 2048 / 2048 for `nu_w0wa`
 (109 min), each run giving both spectra.
 
@@ -423,7 +424,7 @@ corner, so more CLASS runs there are the likely remedy.
 
 ### 5.5 Observables
 
-Notebook `experiments/jaxccl/04_observables.ipynb`, for $\sum m_\nu = 0.15$ eV, $w_0 = -0.9$, $w_a = -0.5$.
+Notebook `tutorials/jaxccl/04_observables.ipynb`, for $\sum m_\nu = 0.15$ eV, $w_0 = -0.9$, $w_a = -0.5$.
 
 *Table 7. The observables against CLASS, CCL (given the same spectra) and brute-force references.*
 
