@@ -29,7 +29,7 @@ intrinsic alignments trace all matter (P_m); cross terms use sqrt(P_cb P_m), exa
 Without massive neutrinos the two are the same. P is nonlinear (halofit) unless nonlinear=False, or
 any function power(cosmo, k, z) -> P of shape (n_z, n_k) (CCL's p_of_k_a): it is called with the
 cosmology of each spectrum (cosmo.with_matter("cb") and ("total")), so it can tell them apart; the
-baryon models of boltzemu.observables.baryons are such functions. The
+baryon models of boltzemu.jaxccl.baryons are such functions. The
 integral runs over CELL_N_Z redshifts from CELL_Z_MIN to the largest redshift of the tracers' n(z)
 (concrete arrays, so that the grid is known when the function is compiled).
 
@@ -69,7 +69,7 @@ from boltzemu.constants import (
     T_CMB,
     Z_CMB_SOURCE,
 )
-from boltzemu.observables import distances
+from boltzemu.jaxccl import distances
 
 K_LIMBER = jnp.logspace(np.log10(CELL_K_MIN), np.log10(CELL_K_MAX), CELL_N_K)
 

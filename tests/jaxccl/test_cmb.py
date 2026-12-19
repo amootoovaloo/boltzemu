@@ -10,7 +10,7 @@ import pytest
 import boltzemu as bp
 from boltzemu.backends.growth import ode
 from boltzemu.constants import N_EFF, T_CMB, Z_CMB_SOURCE
-from boltzemu.observables import cells
+from boltzemu.jaxccl import cells
 
 warnings.filterwarnings("ignore")
 H = 0.67

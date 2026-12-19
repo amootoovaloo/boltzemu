@@ -10,7 +10,7 @@ import pytest
 
 import boltzemu as bp
 from boltzemu.constants import N_EFF, T_CMB
-from boltzemu.observables import halos
+from boltzemu.jaxccl import halos
 
 warnings.filterwarnings("ignore")
 H = 0.67

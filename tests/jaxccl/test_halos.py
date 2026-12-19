@@ -9,7 +9,7 @@ import pytest
 
 import boltzemu as bp
 from boltzemu.constants import N_EFF, T_CMB
-from boltzemu.observables import covariances, halos
+from boltzemu.jaxccl import covariances, halos
 
 warnings.filterwarnings("ignore")
 H = 0.67

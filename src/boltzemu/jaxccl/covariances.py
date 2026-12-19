@@ -28,7 +28,7 @@ import numpy as np
 from scipy import special
 
 from boltzemu.constants import DISC_N_X, DISC_X_MAX, DISC_X_MIN
-from boltzemu.observables import cells, distances
+from boltzemu.jaxccl import cells, distances
 
 ARCMIN2_PER_STERADIAN = (180 * 60 / np.pi) ** 2
 

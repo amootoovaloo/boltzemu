@@ -1,4 +1,4 @@
-"""CCL's names and signatures (boltzemu.ccl_style): code written for CCL runs with boltzemu in its place."""
+"""CCL's names and signatures (boltzemu.jaxccl.names): code written for CCL runs with boltzemu in its place."""
 
 import warnings
 
@@ -7,7 +7,7 @@ import pytest
 
 import boltzemu as bp
 from boltzemu.constants import N_EFF, T_CMB
-from boltzemu.observables import correlations, power
+from boltzemu.jaxccl import correlations, power
 
 warnings.filterwarnings("ignore")
 H = 0.67

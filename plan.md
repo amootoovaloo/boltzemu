@@ -164,7 +164,7 @@ theorem.
 - **Distances** (`distances`): $\chi(a) = (c/H_0)\int_a^1 da'/(a'^2 E)$ and the age, tabulated in $\ln a$
   and interpolated with cubic Hermite polynomials using the exact derivatives; angular-diameter and
   luminosity distances, distance modulus, volumes, lookback time, the inverse $a(\chi)$.
-- **Nonlinear spectrum** (`halofit`): Takahashi et al. (2012) with the neutrino terms of Bird et al.
+- **Nonlinear spectrum** (`backends/nonlinear/halofit.py`, `Cosmology`'s `matter_power_spectrum="halofit"`): Takahashi et al. (2012) with the neutrino terms of Bird et al.
   (2012), as in CLASS: $f_\nu$ enters the total-matter spectrum only, and $\Omega_m(z)$ counts the
   matter-like part $\rho - 3p$ of the neutrinos. The nonlinear scale, $\sigma(R) = 1$, is found by
   bisection in $\ln R$ followed by one Newton step, whose derivative is the implicit one.
@@ -180,7 +180,8 @@ theorem.
   the massive neutrinos cluster with the rest.
 - **Baryonic feedback** (`baryons`): boosts of the nonlinear spectrum from van Daalen et al. (2019) and
   Schneider & Teyssier (2015), as Equinox modules usable as `power=` and differentiable in their parameters.
-- **Halo model** (`halos`): mass definitions ($\Delta$ times the critical or matter density, virial,
+- **Halo model** (`jaxccl/halos/`, laid out as CCL's `halos`: massdef, hmfunc, hbias, concentration, profiles,
+  calculator, pk): mass definitions ($\Delta$ times the critical or matter density, virial,
   friends-of-friends) and the conversion between them; mass functions of Tinker et al. (2008, 2010),
   Sheth & Tormen (1999), Press & Schechter (1974), Watson et al. (2013), Despali et al. (2016) and Bocquet
   et al. (2016); halo bias of Tinker et al. (2010) and Sheth & Tormen; concentrations of Duffy et al.
@@ -224,7 +225,8 @@ cl = bp.angular_cl_matrix(cosmo, [counts, shear], ell)                 # (2, 2, 
 xi_plus = bp.correlations.angular_correlation(ell, cl[1, 1], theta, "GG+")
 ```
 
-- **CCL's names and signatures at the top level** (`ccl_style.py`): the distance functions,
+- **CCL's names and signatures** (`jaxccl/`, also at the top level; `from boltzemu import jaxccl as ccl` reads
+  like CCL code): the distance functions,
   `linear_matter_power`, `nonlin_matter_power`, `sigmaR`, `sigma8`, `growth_factor`, `growth_rate`,
   `WeakLensingTracer`, `NumberCountsTracer`, `angular_cl`, `correlation`, `correlation_3d`,
   `correlation_multipole`; `Cosmology` also accepts CCL's `Omega_c` and `Omega_b`. Code written for CCL
@@ -258,11 +260,11 @@ boltzemu/
 │   ├── constants.py        # physical constants and definitions the trained networks depend on
 │   ├── cosmology.py        # Cosmology: P(k, z), sigma8 normalisation; transfer=, growth=, matter_power_spectrum=
 │   ├── background.py       # Expansion: E(a), Omega_cb(a), massive neutrinos, CPL dark energy
-│   ├── ccl_style.py        # CCL's names and signatures for the functions below
 │   ├── device.py           # CPU or GPU: set_device, on_device, BOLTZEMU_DEVICE
 │   ├── backends/           # how Cosmology computes P(k, z)
 │   │   ├── class_runs.py   # CLASS settings and cached runs (the reference backends and the emulator recipes)
 │   │   ├── growth/         # D(z): ode.py, pinn.py (GrowthNetworks), class_.py; exact.py: for tests
+│   │   ├── nonlinear/      # the nonlinear P(k, z) of matter_power_spectrum=: halofit.py
 │   │   └── transfer/       # T(k, z): eisenstein_hu.py, emulator.py (TransferEmulators), class_.py
 │   ├── emulator/           # trained networks, each a self-describing folder
 │   │   ├── core/           # shared: description.py, registry.py, inputs.py, table.py (PCA + MLP), pca.py,
@@ -273,22 +275,23 @@ boltzemu/
 │   │   ├── sets/default/   # the published networks: transfer/<model>/, growth/<model>/
 │   │   ├── api.py          # bp.emulator.load, describe, train; EmulatorSet
 │   │   └── cli.py          # boltzemu-emulator: generate, train, describe
-│   ├── observables/        # following CCL, built on Cosmology
-│   │   ├── distances.py    # distances, volumes, times, densities, critical surface density
+│   ├── jaxccl/             # the CCL port, built on Cosmology; __init__.py carries CCL's names (with names.py)
+│   │   ├── distances.py    # distances, volumes, times, densities, critical surface density (CCL's background)
 │   │   ├── power.py        # P(k) at a, sigma(R), sigma_V, k_NL, sigma8(a), growth factor and rate, f sigma8
-│   │   ├── halofit.py      # nonlinear P(k)
 │   │   ├── cells.py        # tracers, kernels and Limber angular power spectra
 │   │   ├── correlations.py # angular, 3D and redshift-space correlation functions
 │   │   ├── covariances.py  # Gaussian, connected non-Gaussian and super-sample covariances; Tk3D
 │   │   ├── baryons.py      # baryonic feedback: van Daalen et al. (2019), Schneider & Teyssier (2015)
-│   │   └── halos.py        # halo model: mass functions, bias, concentration, profiles, HOD, P(k), trispectrum
+│   │   ├── names.py        # CCL-named wrappers (a scalar a gives arrays shaped like k)
+│   │   └── halos/          # the halo model, as ccl.halos: massdef, hmfunc, hbias, concentration, profiles
+│   │                       #   (NFW, Hernquist, Einasto, HOD), calculator (HMCalculator), pk
 │   └── plotting/           # figure style (boltzemu.mplstyle) and helpers
 ├── configs/                # TOML files that override emulator/core/config.py for a run
 ├── scripts/                # benchmark.py (CPU or GPU timings); wrappers of boltzemu-emulator kept for habit
 ├── data/                   # CLASS sets per model: parameters, grids and y (float32; T rebuilt from y)
-├── tests/                  # core at the top (with test_architecture.py); emulator/ and observables/: against
+├── tests/                  # core at the top (with test_architecture.py); emulator/ and jaxccl/: against
 │                           #   the ODE, CLASS, CCL and held-out cosmologies
-└── experiments/            # notebooks and figures for Section 5: emulation/ (01-03), observables/ (04-05)
+└── experiments/            # notebooks and figures for Section 5: emulation/ (01-03), jaxccl/ (04-05)
 ```
 
 **Emulators.** An emulator is one folder: its network, its compression where it has one, and
@@ -304,7 +307,8 @@ never into `sets/default` unless asked (`--overwrite-default`). A new kind needs
 (what it learns, how its data are made, how its output is compressed), its description fields and, if it is
 public, a thin module (as `cmb.py` would be).
 
-**Dependencies** (checked by `tests/test_architecture.py`): `observables/` never imports `emulator/`;
+**Dependencies** (checked by `tests/test_architecture.py`): `jaxccl/` never imports `emulator/`, and
+`cosmology.py` and `backends/` never import `jaxccl/` (it sits on top of them);
 `emulator/core/` imports no kind; a kind imports no other kind; `backends/` use a kind only through its
 `network.py`.
 
@@ -418,7 +422,7 @@ corner, so more CLASS runs there are the likely remedy.
 
 ### 5.5 Observables
 
-Notebook `experiments/observables/04_observables.ipynb`, for $\sum m_\nu = 0.15$ eV, $w_0 = -0.9$, $w_a = -0.5$.
+Notebook `experiments/jaxccl/04_observables.ipynb`, for $\sum m_\nu = 0.15$ eV, $w_0 = -0.9$, $w_a = -0.5$.
 
 *Table 7. The observables against CLASS, CCL (given the same spectra) and brute-force references.*
 
@@ -474,7 +478,7 @@ remains an open problem.
 
 Done: background with massive neutrinos and CPL dark energy; growth networks and emulators for four
 models, both spectra, $0 \le z \le 10$; distances, halofit, Limber $C_\ell$, correlation functions and
-Gaussian covariances; tests and notebooks 01–05 (05: the later features against CCL); package split into `backends/`, `emulator/` (self-describing networks, sets, P(k) emulators) and `observables/`;
+Gaussian covariances; tests and notebooks 01–05 (05: the later features against CCL); package split into `backends/`, `jaxccl/` (the CCL port) and `emulator/` (self-describing networks, sets, P(k) emulators);
 CCL's names and signatures at the top level; CPU or GPU (`set_device`); user-supplied $P(k, z)$, baryonic
 feedback, CMB lensing and ISW, the halo model with galaxies (HOD) and the non-Gaussian covariances, and
 CCL's smaller functions (Section 3.4). Next:

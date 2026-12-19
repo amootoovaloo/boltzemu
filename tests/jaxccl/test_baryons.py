@@ -9,7 +9,7 @@ import pytest
 
 import boltzemu as bp
 from boltzemu.constants import N_EFF, T_CMB
-from boltzemu.observables import baryons, cells, correlations
+from boltzemu.jaxccl import baryons, cells, correlations
 
 warnings.filterwarnings("ignore")
 H = 0.67

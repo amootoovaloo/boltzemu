@@ -8,10 +8,10 @@ import jax
 import jax.numpy as jnp
 
 from boltzemu.backends.growth import class_ as growth_class, ode as growth_ode, pinn as growth_pinn
+from boltzemu.backends.nonlinear import halofit
 from boltzemu.backends.transfer import class_ as transfer_class, eisenstein_hu, emulator as transfer_emulator
 from boltzemu.background import Expansion, radiation_density
 from boltzemu.constants import C_KM_S, K_PIVOT, SIGMA8_K_MAX, SIGMA8_K_MIN, SIGMA8_N_K, SIGMA8_R
-from boltzemu.observables import halofit
 
 TRANSFER_BACKENDS = {"eisenstein_hu": eisenstein_hu.transfer, "emulator": transfer_emulator.transfer,
                      "class": transfer_class.transfer}
@@ -189,8 +189,8 @@ class Cosmology(eqx.Module):
         return self._power(k, z, self.amplitude())
 
     def nonlinear_power(self, k, z):
-        """Nonlinear P(k, z) in Mpc^3, k in 1/Mpc, from matter_power_spectrum: halofit (boltzemu.observables.halofit,
-        on the linear spectrum) or an emulator. Shape (len(z), *k.shape)."""
+        """Nonlinear P(k, z) in Mpc^3, k in 1/Mpc, from matter_power_spectrum: halofit (on the linear spectrum;
+        boltzemu.backends.nonlinear.halofit) or an emulator. Shape (len(z), *k.shape)."""
         if callable(self.matter_power_spectrum):
             return self.matter_power_spectrum(self, k, jnp.atleast_1d(jnp.asarray(z, dtype=float)))
         return halofit.nonlinear_power(self, k, z)

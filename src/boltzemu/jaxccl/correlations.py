@@ -33,7 +33,7 @@ import numpy as np
 from scipy import special
 
 from boltzemu.constants import FFTLOG_BIAS, FFTLOG_K_MAX, FFTLOG_K_MIN, FFTLOG_N
-from boltzemu.observables.power import linear_power, nonlinear_power
+from boltzemu.jaxccl.power import linear_power, nonlinear_power
 
 ORDERS = {"NN": 0, "GG+": 0, "NG": 2, "GG-": 4}
 FFTLOG_GRID = jnp.logspace(np.log10(FFTLOG_K_MIN), np.log10(FFTLOG_K_MAX), FFTLOG_N)

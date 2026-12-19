@@ -11,7 +11,7 @@
     xi = bp.correlation(cosmo, ell=ell, C_ell=cl, theta=theta, type="NG")
 
 As in CCL, a scalar scale factor a gives an array shaped like k (or R, or r); an array of a adds a
-leading axis. The distance functions (boltzemu.observables.distances) already have CCL's names and are
+leading axis. The distance functions (boltzemu.jaxccl.distances) already have CCL's names and are
 exported unchanged. The tracers take cosmo only for CCL's signature: boltzemu builds the kernels when the
 spectra are computed, so one tracer serves any cosmology.
 
@@ -27,7 +27,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from boltzemu.constants import ISW_Z_MAX, Z_CMB_SOURCE
-from boltzemu.observables import baryons, cells, correlations, distances, halos, power
+from boltzemu.jaxccl import baryons, cells, correlations, distances, halos, power
 
 
 def _at_a(values, a):
@@ -124,12 +124,12 @@ def angular_cl(cosmo, tracer1, tracer2, ell, *, p_of_k_a=None, nonlinear=True):
 
 
 def BaryonsvanDaalen19(fbar=baryons.FBAR, mass_def="500c"):  # CCL's name
-    """van Daalen et al. (2019): boltzemu.observables.baryons.VanDaalen19."""
+    """van Daalen et al. (2019): boltzemu.jaxccl.baryons.VanDaalen19."""
     return baryons.VanDaalen19(fbar=fbar, mass_def=mass_def)
 
 
 def BaryonsSchneider15(log10Mc=baryons.LOG10_MC, eta_b=baryons.ETA_B, k_s=baryons.K_S):  # CCL's names
-    """Schneider & Teyssier (2015): boltzemu.observables.baryons.Schneider15."""
+    """Schneider & Teyssier (2015): boltzemu.jaxccl.baryons.Schneider15."""
     return baryons.Schneider15(log10_mc=log10Mc, eta_b=eta_b, k_s=k_s)
 
 
@@ -169,7 +169,7 @@ def growth_factor_unnorm(cosmo, a):
 
 
 def omega_x(cosmo, a, species):
-    """Density fraction of a species at a (see boltzemu.observables.distances.SPECIES)."""
+    """Density fraction of a species at a (see boltzemu.jaxccl.distances.SPECIES)."""
     return distances.omega_x(cosmo, a, species)
 
 

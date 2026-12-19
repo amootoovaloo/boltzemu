@@ -1,0 +1,140 @@
+"""Mass definitions, the densities of the halos' matter, sigma(M) and the collapse threshold (see the halos
+package docstring)."""
+
+from typing import Union
+
+import equinox as eqx
+import jax
+import jax.numpy as jnp
+import numpy as np
+
+from boltzemu.constants import (
+    DELTA_C_EDS,
+    RHO_CRITICAL_H2,
+)
+from boltzemu.jaxccl import power
+
+# ------------------------------------------------------------------------------------------------------------
+# densities of the halos' matter
+
+
+def _omega_m0(cosmo):
+    """Omega_m today of cosmo.matter: cold dark matter and baryons, plus the massive neutrinos for "total"."""
+    if cosmo.matter == "total" and cosmo.n_massive_nu:
+        return cosmo.omega_m + cosmo.expansion.omega_nu(1.0)
+    return cosmo.omega_m
+
+
+def rho_m(cosmo):
+    """Comoving matter density today, M_sun / Mpc^3."""
+    return RHO_CRITICAL_H2 * cosmo.h**2 * _omega_m0(cosmo)
+
+
+def omega_m_of_a(cosmo, a):
+    """Omega_m(a) of cosmo.matter."""
+    if cosmo.matter == "total" and cosmo.n_massive_nu:
+        return cosmo.expansion.omega_matter_of_a(a)
+    return cosmo.expansion.omega_cb_of_a(a)
+
+
+# ------------------------------------------------------------------------------------------------------------
+# mass definitions
+
+
+class MassDef(eqx.Module):
+    """A spherical-overdensity mass definition: Delta times the critical or matter density ("critical" or
+    "matter"), or Delta = "vir" (Bryan & Norman 1998); or friends-of-friends masses (Delta = "fof"), which
+    have no overdensity and serve only to label mass functions fitted to them."""
+
+    delta: Union[float, str] = eqx.field(static=True)
+    rho_type: str = eqx.field(static=True)
+
+    def __check_init__(self):
+        if self.rho_type not in ("critical", "matter"):
+            raise ValueError("rho_type must be 'critical' or 'matter'")
+        if isinstance(self.delta, str) and self.delta not in ("vir", "fof"):
+            raise ValueError("delta must be a number, 'vir' or 'fof'")
+
+    @property
+    def name(self):
+        return self.delta if isinstance(self.delta, str) else f"{int(self.delta)}{self.rho_type[0]}"
+
+    def get_delta_vir(self, cosmo, a):
+        """Bryan & Norman's (1998) virial overdensity, with respect to this definition's density."""
+        om = omega_m_of_a(cosmo, a)
+        x = om - 1
+        delta = 18 * np.pi**2 + 82 * x - 39 * x**2
+        return delta / om if self.rho_type == "matter" else delta
+
+    def get_delta(self, cosmo, a):
+        """Delta with respect to this definition's density."""
+        if self.delta == "fof":
+            raise ValueError("friends-of-friends masses have no overdensity")
+        if self.delta == "vir":
+            return self.get_delta_vir(cosmo, a)
+        return self.delta
+
+    def delta_m(self, cosmo, a):
+        """Delta with respect to the matter density at a."""
+        delta = self.get_delta(cosmo, a)
+        return delta if self.rho_type == "matter" else delta / omega_m_of_a(cosmo, a)
+
+    def density(self, cosmo, a):
+        """The reference density at a (physical, M_sun / Mpc^3)."""
+        if self.rho_type == "critical":
+            return RHO_CRITICAL_H2 * cosmo.h**2 * cosmo.expansion.hubble_ratio(a) ** 2
+        return rho_m(cosmo) * a**-3
+
+    def get_radius(self, cosmo, m, a):
+        """The physical radius (Mpc) enclosing mass m (M_sun) at a."""
+        return (jnp.asarray(m) / (4 / 3 * np.pi * self.get_delta(cosmo, a) * self.density(cosmo, a))) ** (1 / 3)
+
+    def get_mass(self, cosmo, r, a):
+        """The mass (M_sun) within physical radius r (Mpc) at a."""
+        return 4 / 3 * np.pi * self.get_delta(cosmo, a) * self.density(cosmo, a) * jnp.asarray(r) ** 3
+
+
+MassDef200m = MassDef(200.0, "matter")
+MassDef200c = MassDef(200.0, "critical")
+MassDef500c = MassDef(500.0, "critical")
+MassDefVir = MassDef("vir", "critical")
+MassDefFof = MassDef("fof", "matter")
+
+
+def _mass_def(value):
+    """A MassDef from itself or a name ("200m", "200c", "500c", "vir")."""
+    if isinstance(value, MassDef):
+        return value
+    names = {"200m": MassDef200m, "200c": MassDef200c, "500c": MassDef500c, "vir": MassDefVir, "fof": MassDefFof}
+    if value not in names:
+        raise ValueError(f"unknown mass definition {value!r}; use one of {tuple(names)} or a MassDef")
+    return names[value]
+
+
+# ------------------------------------------------------------------------------------------------------------
+# sigma(M)
+
+
+def lagrangian_radius(cosmo, m):
+    """R = (3 m / 4 pi rho_m)^(1/3), comoving Mpc."""
+    return (3 * jnp.asarray(m) / (4 * np.pi * rho_m(cosmo))) ** (1 / 3)
+
+
+def sigma_m(cosmo, m, a):
+    """sigma(M, a) of the linear spectrum of cosmo.matter, for an array of masses at one scale factor."""
+    return power.sigma_r(cosmo, lagrangian_radius(cosmo, m), a)[0]
+
+
+def _sigma_and_slope(cosmo, m, a):
+    """sigma(M) and d ln sigma / d log10 M (negative), for an array of masses at one scale factor."""
+    ln_m = jnp.log(jnp.asarray(m, dtype=float))
+    ln_sigma, slope = jax.jvp(lambda x: jnp.log(sigma_m(cosmo, jnp.exp(x), a)), (ln_m,), (jnp.ones_like(ln_m),))
+    return jnp.exp(ln_sigma), slope * np.log(10.0)
+
+
+
+def _delta_c(cosmo, a, fit):
+    """Collapse threshold: Einstein-de Sitter, or Nakamura & Suto (1997) if fit."""
+    if not fit:
+        return DELTA_C_EDS
+    return DELTA_C_EDS * (1 + 0.012299 * jnp.log10(omega_m_of_a(cosmo, a)))

@@ -50,7 +50,7 @@ NEUTRINO_QUADRATURE_NODES = 80
 NEUTRINO_TEMPERATURE_RATIO = (4 / 11) ** (1 / 3) * (N_EFF / 3) ** 0.25   # T_nu / T_CMB (CLASS's T_ncdm)
 NEUTRINO_TEMPERATURE_EV = BOLTZMANN_EV * T_CMB * NEUTRINO_TEMPERATURE_RATIO
 
-# observables (distances.py, halofit.py, cells.py, correlations.py)
+# the CCL port (jaxccl/: distances.py, cells.py, correlations.py) and halofit (backends/nonlinear/halofit.py)
 DISTANCE_A_MIN = 1e-9                # the distance and age integrals start here (radiation domination)
 DISTANCE_N_A = 4096                  # log-spaced scale factors of the tables
 HALOFIT_K_MIN, HALOFIT_K_MAX = 1e-5, 1e3   # 1/Mpc: the sigma(R) integrals of halofit

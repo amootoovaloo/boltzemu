@@ -1,6 +1,7 @@
 """Which parts of boltzemu may import which (read from the source with ast), so that the structure holds:
 
-    the CCL port (observables) never imports the emulators: it builds on Cosmology only
+    the CCL port (jaxccl) never imports the emulators: it builds on Cosmology and the backends
+    Cosmology and the backends never import the CCL port (it sits on top of them)
     emulator.core imports no kind of emulator, nor the public api or the command line
     a kind of emulator imports no other kind (each is self-contained; the backends it needs are allowed)
     the backends use an emulator kind only through its storage and evaluation module (network.py)
@@ -36,7 +37,12 @@ def offending(folder, forbidden):
 
 
 def test_the_ccl_port_does_not_import_the_emulators():
-    assert offending("observables", ("boltzemu.emulator",)) == {}
+    assert offending("jaxccl", ("boltzemu.emulator",)) == {}
+
+
+def test_cosmology_and_backends_do_not_import_the_ccl_port():
+    assert offending("backends", ("boltzemu.jaxccl",)) == {}
+    assert not any(name.startswith("boltzemu.jaxccl") for name in imports(PACKAGE / "cosmology.py"))
 
 
 def test_emulator_core_imports_no_kind():
