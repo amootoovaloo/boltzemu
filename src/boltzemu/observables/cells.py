@@ -55,6 +55,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from boltzemu.backends.growth import ode
 from boltzemu.constants import (
     CELL_K_MAX,
     CELL_K_MIN,
@@ -68,7 +69,6 @@ from boltzemu.constants import (
     T_CMB,
     Z_CMB_SOURCE,
 )
-from boltzemu.growth import ode
 from boltzemu.observables import distances
 
 K_LIMBER = jnp.logspace(np.log10(CELL_K_MIN), np.log10(CELL_K_MAX), CELL_N_K)

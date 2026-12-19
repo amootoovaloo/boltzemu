@@ -11,8 +11,9 @@ from scipy.interpolate import CubicSpline
 from scipy.special import jv, spherical_jn
 
 import boltzemu as bp
-from boltzemu import class_runs, correlations, covariances, distances, halofit, power
-from boltzemu.class_runs import settings
+from boltzemu import correlations, covariances, distances, halofit, power
+from boltzemu.backends import class_runs
+from boltzemu.backends.class_runs import settings
 from boltzemu.constants import N_EFF, T_CMB
 
 warnings.filterwarnings("ignore")

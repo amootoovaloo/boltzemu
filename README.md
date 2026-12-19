@@ -52,7 +52,18 @@ cl_matrix = bp.angular_cl_matrix(cosmo, [counts, shear], ell)        # (2, 2, n_
 - Every feature is compared with CCL in `experiments/observables/05_ccl_comparison.ipynb` and in the tests.
 - Differences from CCL: flat cosmologies; the spectrum is that of `matter` ("cb" or "total") rather than a
   `p_of_k_a` argument; Limber angular spectra only; `Cosmology` methods take z, the functions take a.
-- `src/boltzemu/`: the package; `emulation/` trains and stores the networks, `observables/` holds what is built on `Cosmology` (following CCL). `experiments/` (notebooks) and `tests/` are split the same way. Tests: `uv run --extra dev --extra class pytest` (CCL and CLASS are the references). Lint (package, tests, scripts and notebooks; settings in `pyproject.toml`): `uvx ruff check`.
-- Emulators (`--model lcdm`, `nu`, `nu_w` or `nu_w0wa`): `uv run --extra class python scripts/generate_class_data.py --model nu`,
-  then `uv run python scripts/train_emulator.py --model nu`. Growth networks: `uv run python scripts/train_growth.py --model nu`.
-  Training settings: `src/boltzemu/emulation/config.py` (pydantic), overridden by a TOML file with `--config configs/nu_w0wa.toml`.
+- `src/boltzemu/`: the package; `backends/` compute P(k, z) for `Cosmology`, `emulator/` holds the trained networks
+  (each a self-describing folder; the published ones in `emulator/sets/default`), `observables/` holds what is built
+  on `Cosmology` (following CCL). `experiments/` (notebooks) and `tests/` are split the same way. Tests:
+  `uv run --extra dev --extra class pytest` (CCL and CLASS are the references). Lint (package, tests, scripts and
+  notebooks; settings in `pyproject.toml`): `uvx ruff check`.
+- Emulators, as CCL has them: `Cosmology(transfer=..., matter_power_spectrum=...)` take a backend name, another trained
+  family (`bp.emulator.load("my-set/transfer")`), or an emulator of P(k, z) itself, trained from arrays from any
+  source (`bp.emulator.train("linear_power", inputs={...}, k=k, z=z, values=p)`); `p_of_k_a=` passes one per call.
+  `bp.emulator.describe(name)` lists what an emulator covers. Names are found in the package's sets and in
+  `BOLTZEMU_EMULATORS`.
+- Training boltzemu's own (`--model lcdm`, `nu`, `nu_w` or `nu_w0wa`; `--set` names where they go, never the default
+  set unless `--overwrite-default`): `uv run --extra class boltzemu-emulator transfer generate --model nu`, then
+  `uv run boltzemu-emulator transfer train --model nu --set wide-box`; growth networks:
+  `uv run boltzemu-emulator growth train --model nu --set wide-box`. The recipe: `src/boltzemu/emulator/core/priors.py`
+  (box) and `config.py` (settings, overridden by a TOML file with `--config configs/nu_w0wa.toml`).

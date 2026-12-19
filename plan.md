@@ -77,8 +77,8 @@ $$\sigma_8^2 = \int_0^\infty \frac{k^2\, dk}{2\pi^2}\, P(k, 0)\, W^2(kR), \qquad
 ### 3.1 Models, inputs and priors
 
 $n_s$ and $\sigma_8$ (or $A_s$) enter equation (1) only as a tilt and an amplitude, so they are never
-network inputs. The remaining parameters and their prior box are defined once, in `priors.py`
-(Table 1). There are four models, each with its own growth network and emulator; `models.py` chooses
+network inputs. The remaining parameters and their prior box are defined once, in `emulator/core/priors.py`
+(Table 1). There are four models, each with its own growth network and emulator; `emulator/core/models.py` chooses
 the model from the cosmology. Each network's training range is derived from the box with a margin; a
 stored network records its range, refuses to load if the priors no longer fit inside it, and
 rejects parameters outside it, so an MCMC prior cannot silently extend beyond what a network has
@@ -231,59 +231,82 @@ xi_plus = bp.correlations.angular_correlation(ell, cl[1, 1], theta, "GG+")
   runs with `bp` in place of `ccl` (tested against CCL).
 - **Interchangeable backends** with one interface; a backend that does not cover a cosmology
   (e.g. Eisenstein–Hu with massive neutrinos) refuses it with a clear error.
-- **One implementation of equations (1) and (4)** in `Cosmology`; backends supply only $T$ and $D$.
-- **One model choice** (`models.py`) for the emulators and the growth networks; inside `jit`, an
-  unknown $w_0$ or $w_a$ selects the most general model that may be needed.
-- **Training separated from evaluation.** `emulation/` and `scripts/` train and store
-  the networks with their settings; the backends only load them.
+- **One implementation of equations (1) and (4)** in `Cosmology`; backends supply only $T$ and $D$, unless
+  `transfer=` is an emulator of the linear $P(k, z)$ itself.
+- **Emulators as CCL has them.** `transfer=` (CCL's `transfer_function=`) takes a backend name, a trained
+  family of transfer emulators, or an emulator of the linear $P(k, z)$; `matter_power_spectrum=` takes
+  `"halofit"` or an emulator of the nonlinear $P(k, z)$; `p_of_k_a=` passes a spectrum per call (CCL's
+  `Pk2D` route).
+- **Self-describing emulators.** At run time only an emulator's description is read (Section 4.2), never
+  the training recipe, so changing `emulator/core/priors.py` affects the next emulator trained only.
+- **One model choice** (`emulator/core/models.py`) for boltzemu's emulators and growth networks; inside
+  `jit`, an unknown $w_0$ or $w_a$ selects the most general model that may be needed, and a family without
+  the exact model uses the most specific more general one it has.
 - **Three homes for numbers.** `constants.py`: physical constants and the definitions a trained
-  network depends on. `priors.py`: the parameter box and the training ranges. `emulation/config.py`: training
-  settings (CLASS grids and set sizes, network sizes, optimisers, early stopping) as frozen pydantic
-  models, overridden by a TOML file in `configs/`.
+  network depends on (recorded in each description as its conventions). `emulator/core/priors.py`: the
+  parameter box and the training ranges (the recipe). `emulator/core/config.py`: training settings (CLASS
+  grids and set sizes, network sizes, optimisers, early stopping) as frozen pydantic models, overridden by
+  a TOML file in `configs/`.
 
 ### 4.2 Package layout
 
 ```
 boltzemu/
-├── pyproject.toml          # independent of the channel's project
+├── pyproject.toml          # independent of the channel's project; the boltzemu-emulator command
 ├── plan.md
 ├── src/boltzemu/
 │   ├── constants.py        # physical constants and definitions the trained networks depend on
-│   ├── priors.py           # prior box; models and their training ranges
-│   ├── models.py           # which model covers a cosmology
-│   ├── paths.py            # where weights and data live
-│   ├── class_runs.py       # CLASS settings and cached runs
-│   ├── cosmology.py        # Cosmology: P(k, z), sigma8 normalisation
+│   ├── cosmology.py        # Cosmology: P(k, z), sigma8 normalisation; transfer=, growth=, matter_power_spectrum=
+│   ├── background.py       # Expansion: E(a), Omega_cb(a), massive neutrinos, CPL dark energy
 │   ├── ccl_style.py        # CCL's names and signatures for the functions below
 │   ├── device.py           # CPU or GPU: set_device, on_device, BOLTZEMU_DEVICE
-│   ├── background.py       # Expansion: E(a), Omega_cb(a), massive neutrinos, CPL dark energy
-│   ├── growth/             # backends for D(z): ode.py, pinn.py, class_.py; exact.py: for tests
-│   ├── transfer/           # backends for T(k, z): eisenstein_hu.py, class_.py, emulator.py
-│   ├── emulation/          # training and storing the networks (the backends only load them)
-│   │   ├── config.py       # training settings (pydantic)
-│   │   ├── networks.py     # the MLP shared by the networks
-│   │   ├── training.py     # early stopping, shared by every training task
-│   │   ├── growth.py       # the growth networks: trial solution, training, storage
-│   │   ├── transfer/       # CLASS emulators: training data (data.py), PCA, network
-│   │   └── weights/        # trained networks with their settings: growth/<model>, emulator/<model>
+│   ├── backends/           # how Cosmology computes P(k, z)
+│   │   ├── class_runs.py   # CLASS settings and cached runs (the reference backends and the emulator recipes)
+│   │   ├── growth/         # D(z): ode.py, pinn.py (GrowthNetworks), class_.py; exact.py: for tests
+│   │   └── transfer/       # T(k, z): eisenstein_hu.py, emulator.py (TransferEmulators), class_.py
+│   ├── emulator/           # trained networks, each a self-describing folder
+│   │   ├── core/           # shared: description.py, registry.py, inputs.py, table.py (PCA + MLP), pca.py,
+│   │   │                   #   training.py, networks.py; the recipe: priors.py, models.py, config.py, paths.py
+│   │   ├── transfer/       # kind: CLASS's transfer function (data.py: CLASS sets; network.py)
+│   │   ├── growth/         # kind: the physics-informed growth networks (network.py)
+│   │   ├── power/          # kind: P(k, z) itself, linear or nonlinear, trained from arrays
+│   │   ├── sets/default/   # the published networks: transfer/<model>/, growth/<model>/
+│   │   ├── api.py          # bp.emulator.load, describe, train; EmulatorSet
+│   │   └── cli.py          # boltzemu-emulator: generate, train, describe
 │   ├── observables/        # following CCL, built on Cosmology
-│   │   ├── distances.py    # distances, volumes, times
-│   │   ├── power.py        # P(k) at a, sigma(R), sigma8(a), growth factor and rate, f sigma8
+│   │   ├── distances.py    # distances, volumes, times, densities, critical surface density
+│   │   ├── power.py        # P(k) at a, sigma(R), sigma_V, k_NL, sigma8(a), growth factor and rate, f sigma8
 │   │   ├── halofit.py      # nonlinear P(k)
-│   │   ├── cells.py        # tracers and Limber angular power spectra
-│   │   ├── correlations.py # angular and 3D correlation functions
+│   │   ├── cells.py        # tracers, kernels and Limber angular power spectra
+│   │   ├── correlations.py # angular, 3D and redshift-space correlation functions
 │   │   ├── covariances.py  # Gaussian, connected non-Gaussian and super-sample covariances; Tk3D
 │   │   ├── baryons.py      # baryonic feedback: van Daalen et al. (2019), Schneider & Teyssier (2015)
-│   │   └── halos.py        # halo model: mass functions, bias, concentration, NFW, P(k), trispectrum
+│   │   └── halos.py        # halo model: mass functions, bias, concentration, profiles, HOD, P(k), trispectrum
 │   └── plotting/           # figure style (boltzemu.mplstyle) and helpers
-├── configs/                # TOML files that override emulation/config.py for a run
-├── scripts/                # generate_class_data.py, train_emulator.py, train_growth.py (--model, --config);
-│                           #   benchmark.py (CPU or GPU timings)
+├── configs/                # TOML files that override emulator/core/config.py for a run
+├── scripts/                # benchmark.py (CPU or GPU timings); wrappers of boltzemu-emulator kept for habit
 ├── data/                   # CLASS sets per model: parameters, grids and y (float32; T rebuilt from y)
-├── tests/                  # core at the top; emulation/ and observables/: against the ODE, CLASS, CCL
-│                           #   and held-out cosmologies
-└── experiments/            # notebooks and figures for Section 5: emulation/ (01-03), observables/ (04)
+├── tests/                  # core at the top (with test_architecture.py); emulator/ and observables/: against
+│                           #   the ODE, CLASS, CCL and held-out cosmologies
+└── experiments/            # notebooks and figures for Section 5: emulation/ (01-03), observables/ (04-05)
 ```
+
+**Emulators.** An emulator is one folder: its network, its compression where it has one, and
+`description.json`, the contract it carries (`emulator/core/description.py`): a format version, its kind,
+its inputs (named as `Cosmology` supplies them, `emulator/core/inputs.py`), the box it was trained on, its
+grids, the conventions it depends on (neutrino species and temperature, $N_\mathrm{eff}$, $T_\mathrm{CMB}$,
+the normalisation of $T(k)$), its provenance (date, commit, package versions) and its training configuration.
+When it is loaded its conventions are checked against `constants.py`. A *kind* is what an emulator predicts
+(`transfer`, `growth`, `linear_power`, `nonlinear_power`; later `cmb`) and has its own sub-folder of
+`emulator/`; a *family* is a folder of one kind's models; a *set* is a folder of families. Names are looked
+up in the package's `sets/`, then in `BOLTZEMU_EMULATORS`; new networks are written to a named set or a path,
+never into `sets/default` unless asked (`--overwrite-default`). A new kind needs a sub-folder of `emulator/`
+(what it learns, how its data are made, how its output is compressed), its description fields and, if it is
+public, a thin module (as `cmb.py` would be).
+
+**Dependencies** (checked by `tests/test_architecture.py`): `observables/` never imports `emulator/`;
+`emulator/core/` imports no kind; a kind imports no other kind; `backends/` use a kind only through its
+`network.py`.
 
 ### 4.3 Framework
 
@@ -322,7 +345,7 @@ Radiation matters: without it, $D(z)/D(0)$ differs from CLASS by 0.08% at $z = 5
 ### 5.2 Growth networks
 
 Notebook `experiments/emulation/01_growth.ipynb` (the `lcdm` network is trained there; the others with
-`scripts/train_growth.py`).
+`boltzemu-emulator growth train`).
 
 *Table 4. The growth networks against the integration of equation (3).*
 
@@ -451,7 +474,7 @@ remains an open problem.
 
 Done: background with massive neutrinos and CPL dark energy; growth networks and emulators for four
 models, both spectra, $0 \le z \le 10$; distances, halofit, Limber $C_\ell$, correlation functions and
-Gaussian covariances; tests and notebooks 01–05 (05: the later features against CCL); package split into `emulation/` and `observables/`;
+Gaussian covariances; tests and notebooks 01–05 (05: the later features against CCL); package split into `backends/`, `emulator/` (self-describing networks, sets, P(k) emulators) and `observables/`;
 CCL's names and signatures at the top level; CPU or GPU (`set_device`); user-supplied $P(k, z)$, baryonic
 feedback, CMB lensing and ISW, the halo model with galaxies (HOD) and the non-Gaussian covariances, and
 CCL's smaller functions (Section 3.4). Next:

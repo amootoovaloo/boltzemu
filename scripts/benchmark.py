@@ -17,7 +17,7 @@ import jax.numpy as jnp
 import numpy as np
 
 import boltzemu as bp
-from boltzemu.priors import EMULATOR_MODELS, EMULATOR_RANGES
+from boltzemu.emulator.core.priors import EMULATOR_MODELS, EMULATOR_RANGES
 
 CASES = {"lcdm": {}, "nu": dict(n_massive_nu=3), "nu_w": dict(n_massive_nu=3), "nu_w0wa": dict(n_massive_nu=3)}
 

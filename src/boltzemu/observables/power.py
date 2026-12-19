@@ -10,7 +10,6 @@ import jax.numpy as jnp
 
 from boltzemu.constants import SIGMA8_K_MAX, SIGMA8_K_MIN, SIGMA8_N_K, SIGMA8_R
 from boltzemu.cosmology import top_hat
-from boltzemu.observables.halofit import nonlinear_power as _halofit
 
 
 def _z(a):
@@ -23,8 +22,9 @@ def linear_power(cosmo, k, a):
 
 
 def nonlinear_power(cosmo, k, a):
-    """Nonlinear P(k, a) in Mpc^3 (halofit), k in 1/Mpc. Shape (n_a, *k.shape)."""
-    return _halofit(cosmo, k, _z(a))
+    """Nonlinear P(k, a) in Mpc^3 (the cosmology's matter_power_spectrum: halofit or an emulator), k in 1/Mpc.
+    Shape (n_a, *k.shape)."""
+    return cosmo.nonlinear_power(k, _z(a))
 
 
 def sigma_r(cosmo, radius, a=1.0):

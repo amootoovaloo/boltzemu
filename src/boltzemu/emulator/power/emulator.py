@@ -1,0 +1,159 @@
+"""The power-spectrum emulator: training from arrays, storage and evaluation (see the package docstring)."""
+
+from functools import cache
+from pathlib import Path
+
+import equinox as eqx
+import jax
+import jax.numpy as jnp
+import numpy as np
+
+from boltzemu.emulator.core import description as descriptions, inputs as cosmology_inputs, table
+from boltzemu.emulator.core.config import EmulatorConfig
+from boltzemu.emulator.core.models import check_range, concrete
+from boltzemu.emulator.core.pca import choose_components
+from boltzemu.emulator.core.registry import guard
+
+KINDS = ("linear_power", "nonlinear_power")
+
+
+def _interp_extrapolated(x, xp, fp):
+    """Linear interpolation of fp(xp) at x, continued linearly beyond both ends."""
+    inside = jnp.interp(x, xp, fp)
+    low = fp[0] + (x - xp[0]) * (fp[1] - fp[0]) / (xp[1] - xp[0])
+    high = fp[-1] + (x - xp[-1]) * (fp[-1] - fp[-2]) / (xp[-1] - xp[-2])
+    return jnp.where(x < xp[0], low, jnp.where(x > xp[-1], high, inside))
+
+
+class PowerEmulator:
+    """An emulator of P(k, z), linear or nonlinear: a function (cosmo, k, z) -> P (see the package docstring)."""
+
+    redshift_dependent = True                 # as a transfer= backend, it is called with z
+
+    def __init__(self, network, arrays, description, folder=None):
+        if description.get("kind") not in KINDS:
+            raise ValueError(f"not a power-spectrum emulator (kind {description.get('kind')!r})")
+        cosmology_inputs.check(description["parameters"])
+        self.network, self.arrays, self.description = network, arrays, description
+        self.folder = None if folder is None else Path(folder).resolve()
+
+    @property
+    def kind(self):
+        return self.description["kind"]
+
+    @property
+    def parameters(self):
+        return list(self.description["parameters"])
+
+    @property
+    def ranges(self):
+        return {name: tuple(bounds) for name, bounds in self.description["ranges"].items()}
+
+    def __repr__(self):
+        where = f", {str(self.folder)!r}" if self.folder else ""
+        return f"PowerEmulator({self.kind!r}, parameters={self.parameters}{where})"
+
+    def __call__(self, cosmo, k, z=0.0):
+        names, ranges = self.parameters, self.description["ranges"]
+        values = cosmology_inputs.values(cosmo, names)
+        for name, value in zip(names, values):
+            if concrete(value):                                     # values are unknown inside jit
+                check_range(name, value, ranges[name])
+        grid_k, grid_z = self.arrays["k"], self.arrays["z"]
+        z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
+        if concrete(z) and (float(z.min()) < float(grid_z[0]) - 1e-12 or float(z.max()) > float(grid_z[-1]) + 1e-12):
+            raise ValueError(f"this emulator covers {float(grid_z[0]):g} <= z <= {float(grid_z[-1]):g}")
+        flat = table.predict(names, ranges, self.network, self.arrays,
+                             jnp.stack([jnp.asarray(v, dtype=float) for v in values]))[0]
+        species = self.description.get("species", ["total"])
+        ln_p = flat.reshape(len(species), len(grid_z), len(grid_k))
+        ln_p = ln_p[species.index(cosmo.matter) if cosmo.matter in species else 0]
+        k = jnp.asarray(k, dtype=float)
+        ln_grid_k = jnp.log(grid_k)
+        in_k = jax.vmap(lambda row: _interp_extrapolated(jnp.log(k.ravel()), ln_grid_k, row))(ln_p)   # (n_grid_z, n_k)
+        if len(grid_z) == 1:
+            in_kz = jnp.broadcast_to(in_k, (len(z), in_k.shape[1]))
+        else:
+            in_kz = jax.vmap(lambda column: jnp.interp(z, grid_z, column), in_axes=1, out_axes=1)(in_k)
+        return jnp.exp(in_kz).reshape((len(z),) + k.shape)
+
+    def save(self, folder, overwrite=False, overwrite_default=False):
+        """Store the emulator in folder: network.eqx, pca.npz (with the grids) and description.json."""
+        folder = Path(folder)
+        guard(folder, overwrite_default)
+        if (folder / descriptions.FILE).exists() and not overwrite:
+            raise FileExistsError(f"{folder} already holds an emulator (overwrite=True to replace it)")
+        folder.mkdir(parents=True, exist_ok=True)
+        eqx.tree_serialise_leaves(folder / "network.eqx", self.network)
+        np.savez(folder / "pca.npz", **{name: np.asarray(v) for name, v in self.arrays.items()})
+        descriptions.write(folder, {key: value for key, value in self.description.items() if key != "format_version"})
+        self.folder = folder.resolve()
+        return self
+
+    @classmethod
+    def load(cls, folder):
+        return _load(str(Path(folder).resolve()))
+
+
+@cache
+def _load(folder):
+    folder = Path(folder)
+    description = descriptions.read(folder)
+    descriptions.check_conventions(description, folder)
+    with jax.ensure_compile_time_eval():          # concrete weights in the cache, even if first called under jit
+        arrays = {name: jnp.asarray(v) for name, v in np.load(folder / "pca.npz").items()}
+        skeleton = table.make_network(len(description["parameters"]), description["n_components"],
+                                      description["width"], description["depth"], jax.random.PRNGKey(0))
+        network = eqx.tree_deserialise_leaves(folder / "network.eqx", skeleton)
+    return PowerEmulator(network, arrays, description, folder)
+
+
+def train(kind, inputs, k, values, z=None, *, validation=0.15, ranges=None, config=EmulatorConfig(), seed=0,
+          conventions=None, note=None):
+    """Train an emulator of P(k, z) from arrays.
+
+    kind: "linear_power" or "nonlinear_power". inputs: {name: array (n_samples,)}, names as core.inputs (they
+    become the emulator's parameters, in this order). k: (n_k,) in 1/Mpc. values: P in Mpc^3, (n_samples, n_z,
+    n_k) with z (n_z,), or (n_samples, n_k) at the single redshift z (0 if None). validation: the fraction of the
+    samples held out (at random) to choose the PCA and stop the training, or (inputs, values) of a separate set.
+    ranges: the training box per input (default: the samples' extent). conventions and note go to the
+    description. Returns the PowerEmulator; save it with .save(folder)."""
+    if kind not in KINDS:
+        raise ValueError(f"kind must be one of {KINDS}")
+    names = list(inputs)
+    cosmology_inputs.check(names)
+    params = np.stack([np.asarray(inputs[name], dtype=float) for name in names], axis=1)
+    k = np.asarray(k, dtype=float)
+    z = np.atleast_1d(np.asarray(0.0 if z is None else z, dtype=float))
+    values = np.asarray(values, dtype=float)
+    values = values.reshape(len(params), len(z), len(k))
+    if np.any(values <= 0):
+        raise ValueError("P(k, z) must be positive (the emulator learns ln P)")
+    y = np.log(values).reshape(len(params), -1)
+    if isinstance(validation, tuple):
+        val_inputs, val_values = validation
+        params_val = np.stack([np.asarray(val_inputs[name], dtype=float) for name in names], axis=1)
+        y_val = np.log(np.asarray(val_values, dtype=float).reshape(len(params_val), -1))
+        params_train, y_train = params, y
+    else:
+        order = np.random.default_rng(seed).permutation(len(params))
+        n_val = max(1, int(round(validation * len(params))))
+        params_val, y_val = params[order[:n_val]], y[order[:n_val]]
+        params_train, y_train = params[order[n_val:]], y[order[n_val:]]
+    if ranges is None:
+        ranges = {name: (float(params[:, i].min()), float(params[:, i].max())) for i, name in enumerate(names)}
+    ranges = {name: [float(ranges[name][0]), float(ranges[name][1])] for name in names}
+    pca, compression = choose_components(y_train, y_val, config.pca_tolerance, config.max_components,
+                                         config.pca_max_samples)
+    network, history = table.fit(names, ranges, params_train, pca.encode(y_train), pca.arrays(), params_val, y_val,
+                                 config)
+    arrays = {**{name: jnp.asarray(v) for name, v in pca.arrays().items()}, "k": jnp.asarray(k), "z": jnp.asarray(z)}
+    error = float(np.max(np.abs(np.asarray(table.predict(names, ranges, network, arrays, params_val)) - y_val)))
+    description = dict(kind=kind, model=kind, parameters=names, ranges=ranges, species=["total"], target="ln P",
+                       n_components=int(pca.components.shape[0]), width=config.width, depth=config.depth,
+                       n_train=int(len(params_train)), n_validation=int(len(params_val)),
+                       compression_error=float(compression), validation_max_error_ln_p=error,
+                       conventions=dict(conventions or {}), provenance=descriptions.provenance(note=note),
+                       config=config.model_dump(mode="json"))
+    return PowerEmulator(network, arrays, description)
+

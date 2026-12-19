@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 import boltzemu as bp
-from boltzemu import class_runs
+from boltzemu.backends import class_runs
 from boltzemu.background import Expansion, fermi_dirac_ratio, hubble_ratio, radiation_density
 
 BASE = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.8)

@@ -1,17 +1,17 @@
 """The Cosmology object: parameters, backend selection, and equations (1) and (5) of plan.md."""
 
 import dataclasses
-from typing import Optional
+from typing import Callable, Optional, Union
 
 import equinox as eqx
 import jax
 import jax.numpy as jnp
 
+from boltzemu.backends.growth import class_ as growth_class, ode as growth_ode, pinn as growth_pinn
+from boltzemu.backends.transfer import class_ as transfer_class, eisenstein_hu, emulator as transfer_emulator
 from boltzemu.background import Expansion, radiation_density
 from boltzemu.constants import C_KM_S, K_PIVOT, SIGMA8_K_MAX, SIGMA8_K_MIN, SIGMA8_N_K, SIGMA8_R
-from boltzemu.growth import class_ as growth_class, ode as growth_ode, pinn as growth_pinn
 from boltzemu.observables import halofit
-from boltzemu.transfer import class_ as transfer_class, eisenstein_hu, emulator as transfer_emulator
 
 TRANSFER_BACKENDS = {"eisenstein_hu": eisenstein_hu.transfer, "emulator": transfer_emulator.transfer,
                      "class": transfer_class.transfer}
@@ -40,6 +40,15 @@ class Cosmology(eqx.Module):
 
     Immutable (an Equinox module), so jit and grad apply to its parameters when the
     backends are written in JAX (eisenstein_hu, emulator, ode, pinn).
+
+    Emulators, as in CCL (transfer_function=, matter_power_spectrum=): transfer="emulator" and growth="pinn"
+    use the shipped default set, and another trained family is passed as transfer=bp.emulator.load(...) or
+    growth=bp.emulator.load(...). transfer= also takes an emulator of the linear P(k, z) itself
+    (emulator.power): it then gives the linear spectrum everywhere (sigma8, sigmaR, halofit, the halo model,
+    angular spectra), used as it is (sigma8 or A_s only feed it, as its inputs); it is one spectrum, so
+    matter="cb" and "total" both use it unless it was trained for both. matter_power_spectrum= is "halofit"
+    or an emulator of the nonlinear P(k, z). The growth backend still gives D(z) and f(z) (redshift-space
+    distortions, ISW, P above the emulator's redshifts).
     """
 
     omega_cdm: float
@@ -52,13 +61,14 @@ class Cosmology(eqx.Module):
     w0: float = -1.0
     wa: float = 0.0
     n_massive_nu: int = eqx.field(static=True, default=0)
-    transfer: str = eqx.field(static=True, default="eisenstein_hu")
-    growth: str = eqx.field(static=True, default="ode")
+    transfer: Union[str, Callable] = eqx.field(static=True, default="eisenstein_hu")
+    growth: Union[str, Callable] = eqx.field(static=True, default="ode")
     matter: str = eqx.field(static=True, default="cb")
+    matter_power_spectrum: Union[str, Callable] = eqx.field(static=True, default="halofit")
 
     def __init__(self, omega_cdm=None, omega_b=None, h=None, n_s=None, sigma8=None, A_s=None, m_nu=0.0, w0=-1.0,
                  wa=0.0, n_massive_nu=0, transfer="eisenstein_hu", growth="ode", matter="cb", *,
-                 Omega_c=None, Omega_b=None):  # noqa: N803 (CCL's names)
+                 matter_power_spectrum="halofit", Omega_c=None, Omega_b=None):  # noqa: N803 (CCL's names)
         """The densities are physical, omega = Omega h^2 (omega_cdm, omega_b). CCL's density parameters
         Omega_c and Omega_b are accepted instead and converted with h."""
         if h is None or n_s is None:
@@ -72,12 +82,16 @@ class Cosmology(eqx.Module):
         self.h, self.n_s, self.sigma8, self.A_s = h, n_s, sigma8, A_s
         self.m_nu, self.w0, self.wa, self.n_massive_nu = m_nu, w0, wa, n_massive_nu
         self.transfer, self.growth, self.matter = transfer, growth, matter
+        self.matter_power_spectrum = matter_power_spectrum
 
     def __check_init__(self):
         if not callable(self.transfer) and self.transfer not in TRANSFER_BACKENDS:
             raise ValueError(f"transfer must be one of {tuple(TRANSFER_BACKENDS)}, or a function (cosmo, k) -> T")
-        if self.growth not in GROWTH_BACKENDS:
-            raise ValueError(f"growth must be one of {tuple(GROWTH_BACKENDS)}")
+        if not callable(self.growth) and self.growth not in GROWTH_BACKENDS:
+            raise ValueError(f"growth must be one of {tuple(GROWTH_BACKENDS)}, or a function (cosmo, z) -> D")
+        if not callable(self.matter_power_spectrum) and self.matter_power_spectrum != "halofit":
+            raise ValueError('matter_power_spectrum must be "halofit" or a function (cosmo, k, z) -> P, such as an '
+                             "emulator of the nonlinear spectrum")
         if self.matter not in ("cb", "total"):
             raise ValueError('matter must be "cb" (cold dark matter and baryons) or "total"')
         if (self.sigma8 is None) == (self.A_s is None):
@@ -93,6 +107,11 @@ class Cosmology(eqx.Module):
         if any(isinstance(v, jax.core.Tracer) for v in values):
             return True                                     # unknown inside jit; checked outside
         return float(self.w0) == -1.0 and float(self.wa) == 0.0
+
+    @property
+    def emulated_linear_power(self):
+        """True if transfer= is an emulator of the linear P(k, z) itself."""
+        return getattr(self.transfer, "kind", None) == "linear_power"
 
     def require_lcdm(self, backend):
         """Raise if a backend that supports only LCDM is asked for anything else."""
@@ -126,19 +145,25 @@ class Cosmology(eqx.Module):
 
         Only the emulator depends on z (it includes CLASS's scale-dependent growth near the horizon);
         the other backends return the same T(k) at every redshift."""
+        if self.emulated_linear_power:
+            raise ValueError("transfer= is an emulator of the linear P(k, z) itself: there is no separate T(k)")
         backend = self.transfer if callable(self.transfer) else TRANSFER_BACKENDS[self.transfer]
         z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
         k = jnp.asarray(k, dtype=float)
-        if getattr(backend, "__module__", None) == transfer_emulator.__name__:
+        if getattr(backend, "redshift_dependent", False) or getattr(backend, "__module__", None) == \
+                transfer_emulator.__name__:
             return backend(self, k, z)
         return jnp.broadcast_to(backend(self, k), (len(z),) + k.shape)
 
     def growth_factor(self, z):
         """D(z), normalised to D = a deep in matter domination."""
-        return GROWTH_BACKENDS[self.growth](self, z)
+        backend = self.growth if callable(self.growth) else GROWTH_BACKENDS[self.growth]
+        return backend(self, z)
 
     def _power(self, k, z, A_s):
-        # equation (1)
+        # equation (1); an emulated linear spectrum is used as it is
+        if self.emulated_linear_power:
+            return self.transfer(self, k, z)
         k = jnp.asarray(k, dtype=float)
         transfer = self.transfer_function(k, z)                # (n_z, *k.shape)
         growth = jnp.reshape(self.growth_factor(z), (-1,) + (1,) * k.ndim)
@@ -152,7 +177,9 @@ class Cosmology(eqx.Module):
         return jnp.sqrt(jnp.trapezoid(integrand, jnp.log(k)))
 
     def amplitude(self):
-        """A_s: given directly, or fixed by sigma8."""
+        """A_s: given directly, or fixed by sigma8 (not used by an emulated linear spectrum)."""
+        if self.emulated_linear_power:
+            return jnp.asarray(1.0 if self.A_s is None else self.A_s)
         if self.A_s is not None:
             return self.A_s
         return (self.sigma8 / self.sigma_r(SIGMA8_R / self.h, 1.0)) ** 2
@@ -162,13 +189,19 @@ class Cosmology(eqx.Module):
         return self._power(k, z, self.amplitude())
 
     def nonlinear_power(self, k, z):
-        """Nonlinear P(k, z) in Mpc^3 from halofit (boltzemu.observables.halofit), k in 1/Mpc.
-        Shape (len(z), *k.shape)."""
+        """Nonlinear P(k, z) in Mpc^3, k in 1/Mpc, from matter_power_spectrum: halofit (boltzemu.observables.halofit,
+        on the linear spectrum) or an emulator. Shape (len(z), *k.shape)."""
+        if callable(self.matter_power_spectrum):
+            return self.matter_power_spectrum(self, k, jnp.atleast_1d(jnp.asarray(z, dtype=float)))
         return halofit.nonlinear_power(self, k, z)
 
     def with_matter(self, matter):
         """The same cosmology for another spectrum ("cb" or "total"), at the same primordial amplitude
-        (so that sigma8 keeps referring to the spectrum it was given for)."""
+        (so that sigma8 keeps referring to the spectrum it was given for). Without massive neutrinos the two are
+        the same spectrum, and with an emulated spectrum (linear or nonlinear) its inputs are kept: the parameters
+        are then unchanged."""
         if matter == self.matter:
             return self
+        if not self.n_massive_nu or self.emulated_linear_power or callable(self.matter_power_spectrum):
+            return dataclasses.replace(self, matter=matter)
         return dataclasses.replace(self, matter=matter, sigma8=None, A_s=self.amplitude())

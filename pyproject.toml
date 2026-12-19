@@ -13,6 +13,9 @@ dependencies = [
     "pydantic>=2.14.4",
 ]
 
+[project.scripts]
+boltzemu-emulator = "boltzemu.emulator.cli:main"
+
 [project.optional-dependencies]
 gpu = [
     "jax[cuda12]",
@@ -50,7 +53,7 @@ select = ["E", "W", "F", "I", "N", "PLC0415", "E731", "E741"]
 pep8-naming.ignore-names = ["A_s", "H0", "Omega*", "T_*", "D", "T", "N_*"]
 
 [tool.ruff.lint.per-file-ignores]
-"src/boltzemu/transfer/eisenstein_hu.py" = ["N802", "N806"]  # variables named as in Eisenstein & Hu (1998)
+"src/boltzemu/backends/transfer/eisenstein_hu.py" = ["N802", "N806"]  # variables named as in Eisenstein & Hu (1998)
 "src/boltzemu/ccl_style.py" = ["N802", "N803"]               # CCL's names: sigmaR, WeakLensingTracer, C_ell
 "*.ipynb" = ["E402"]                                # notebooks import after their markdown cells
 

@@ -12,6 +12,7 @@ import jax
 
 jax.config.update("jax_enable_x64", True)   # percent-level accuracy needs double precision
 
+from boltzemu import emulator  # noqa: E402
 from boltzemu.ccl_style import (  # noqa: E402
     BaryonsSchneider15,
     BaryonsvanDaalen19,
@@ -76,7 +77,7 @@ __all__ = [
     # the cosmology, and boltzemu's own tracers and spectra
     "CMBLensing", "Cosmology", "ISW", "NumberCounts", "WeakLensing", "angular_cl", "angular_cl_matrix",
     # submodules
-    "baryons", "cells", "correlations", "covariances", "distances", "halofit", "halos", "power",
+    "baryons", "cells", "correlations", "covariances", "distances", "emulator", "halofit", "halos", "power",
     # where to compute
     "device", "on_device", "set_device",
     # CCL's names

@@ -4,11 +4,11 @@ import numpy as np
 import pytest
 
 import boltzemu as bp
-from boltzemu import class_runs
+from boltzemu.backends import class_runs
+from boltzemu.backends.growth import ode
+from boltzemu.backends.growth.exact import growth_of_a
+from boltzemu.backends.transfer.eisenstein_hu import transfer_no_wiggle_of_k, transfer_of_k
 from boltzemu.background import radiation_density
-from boltzemu.growth import ode
-from boltzemu.growth.exact import growth_of_a
-from boltzemu.transfer.eisenstein_hu import transfer_no_wiggle_of_k, transfer_of_k
 
 PARAMS = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965)
 

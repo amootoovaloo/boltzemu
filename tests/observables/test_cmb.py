@@ -8,8 +8,8 @@ import numpy as np
 import pytest
 
 import boltzemu as bp
+from boltzemu.backends.growth import ode
 from boltzemu.constants import N_EFF, T_CMB, Z_CMB_SOURCE
-from boltzemu.growth import ode
 from boltzemu.observables import cells
 
 warnings.filterwarnings("ignore")

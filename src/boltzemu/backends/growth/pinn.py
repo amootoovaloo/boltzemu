@@ -1,0 +1,120 @@
+"""Growth factor from the trained growth networks: D(a) = u(a) g_t(s(a), inputs).
+
+A family of growth networks is a folder of models (GrowthNetworks); Cosmology(growth="pinn") uses the shipped
+default set's, and any other family is passed as growth=bp.emulator.load(...). One network per model
+(core.models.choose_model: "lcdm", "nu", "nu_w", "nu_w0wa", or the most specific more general one the family
+has), with the inputs of its description: Omega_cb and h, then m_nu, w0 and wa. u is the matter-radiation
+growing mode (see emulator.growth.network), so D has the same normalisation as the ODE backend. Pure JAX, so
+jit and grad apply.
+"""
+
+from functools import cache
+from pathlib import Path
+
+import jax
+import jax.numpy as jnp
+
+from boltzemu.emulator.core.models import available_model, check_lambda, check_range, concrete
+from boltzemu.emulator.core.paths import GROWTH_WEIGHTS
+from boltzemu.emulator.growth import network as growth_network
+
+
+@cache
+def _load(folder):
+    folder = Path(folder)
+    with jax.ensure_compile_time_eval():          # concrete weights in the cache, even if first called under jit
+        return growth_network.load_growth(folder.name, folder.parent)
+
+
+@cache
+def network(model="lcdm"):
+    """The default set's network of a model, and its description."""
+    if not (GROWTH_WEIGHTS / model / "description.json").exists():
+        raise FileNotFoundError(f"the default set has no '{model}' growth network: train it "
+                                f"(boltzemu-emulator growth train --model {model})")
+    return _load(str(GROWTH_WEIGHTS / model))
+
+
+def _models(folder):
+    folder = Path(folder)
+    if (folder / "description.json").exists():
+        return {_load(str(folder))[1]["model"]: folder}
+    return {path.name: path for path in sorted(folder.iterdir()) if (path / "description.json").exists()}
+
+
+class GrowthNetworks:
+    """A family of growth networks (one folder per model, or one model's folder), as a Cosmology backend:
+    growth=GrowthNetworks(folder), or bp.emulator.load(name). Equal for the same folder."""
+
+    def __init__(self, folder):
+        self.folder = Path(folder).resolve()
+        self.models = _models(self.folder) if self.folder.exists() else {}
+
+    def __eq__(self, other):
+        return isinstance(other, GrowthNetworks) and other.folder == self.folder
+
+    def __hash__(self):
+        return hash(("growth", self.folder))
+
+    def __repr__(self):
+        return f"GrowthNetworks({str(self.folder)!r}, models={sorted(self.models)})"
+
+    def model(self, name):
+        if self.folder == GROWTH_WEIGHTS.resolve():
+            return network(name)                      # one cache for the default set
+        return _load(str(self.models[name]))
+
+    def growth_of_a(self, a, values, name):
+        net, description = self.model(name)
+        return growth_network.growth_of_a(net, name, description["a_initial"], a,
+                                          jnp.stack([jnp.asarray(v, dtype=float) for v in values]),
+                                          description["parameters"], description["ranges"])
+
+    def inputs(self, cosmo, name):
+        """The network inputs of a Cosmology, checked against the training ranges where they are known."""
+        description = self.model(name)[1]
+        fields = {"omega_cb": cosmo.omega_m, "h": cosmo.h, "m_nu": cosmo.m_nu, "w0": cosmo.w0, "wa": cosmo.wa}
+        values = [fields[p] for p in description["parameters"]]
+        for p, value in zip(description["parameters"], values):
+            if concrete(value):                                      # values are unknown inside jit
+                check_range("Omega_cb" if p == "omega_cb" else p, value, description["ranges"][p])
+        return values
+
+    def __call__(self, cosmo, z):
+        """D(z) for a Cosmology; its parameters must lie in the training ranges."""
+        name = available_model(cosmo, self.models)
+        d = self.growth_of_a(1.0 / (1.0 + jnp.asarray(z, dtype=float)), self.inputs(cosmo, name), name)
+        return check_lambda(cosmo, name, d)
+
+
+DEFAULT = GrowthNetworks(GROWTH_WEIGHTS)
+
+
+def growth_of_a(a, *values, model="lcdm"):
+    """D(a) from the default set, for an array of scale factors; values in the order of the model's inputs
+    (for "lcdm": Omega_m, h)."""
+    return DEFAULT.growth_of_a(a, values, model)
+
+
+def growth_rate(a, *values, model="lcdm"):
+    """f = d ln D / d ln a for an array of scale factors, by automatic differentiation of the network."""
+
+    def log_d(x):
+        return jnp.log(growth_of_a(jnp.exp(x), *values, model=model)[0])
+
+    return jax.vmap(jax.grad(log_d))(jnp.log(jnp.atleast_1d(jnp.asarray(a, dtype=float))))
+
+
+def inputs(cosmo, model):
+    return DEFAULT.inputs(cosmo, model)
+
+
+def growth(cosmo, z):
+    """D(z) from the default set (Cosmology's growth="pinn")."""
+    return DEFAULT(cosmo, z)
+
+
+def clear_cache():
+    """Forget loaded networks (after retraining into the default set)."""
+    _load.cache_clear()
+    network.cache_clear()
