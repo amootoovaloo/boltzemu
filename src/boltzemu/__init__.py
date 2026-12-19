@@ -6,6 +6,7 @@ built on it (distances, angular power spectra, correlation functions, covariance
                             bp.halos.HMCalculator(...); `from boltzemu import jaxccl as ccl` reads like CCL code
     bp.emulator             trained networks: load, describe, train (boltzemu.emulator)
     bp.set_device           "cpu", "gpu" or "auto" (also BOLTZEMU_DEVICE; boltzemu.device)
+    bp.set_logging          how much boltzemu reports: "INFO" (default), "DEBUG", None (also BOLTZEMU_LOG_LEVEL)
 """
 
 import jax
@@ -75,6 +76,7 @@ from boltzemu.jaxccl import (  # noqa: E402
     sigmaR,
     sigmaV,
 )
+from boltzemu.log import set_logging  # noqa: E402
 
 __all__ = [
     # the CCL port: Cosmology, its modules and CCL's names
@@ -89,7 +91,7 @@ __all__ = [
     "NumberCountsTracer", "omega_x", "power", "rho_x", "scale_factor_of_chi", "sigma2_B_disc", "sigma8",
     "sigma_critical", "sigmaM", "sigmaR", "sigmaV", "Tk3D", "WeakLensing", "WeakLensingTracer",
     # emulators, the CCL port itself, and where to compute
-    "emulator", "jaxccl", "device", "on_device", "set_device",
+    "emulator", "jaxccl", "device", "on_device", "set_device", "set_logging",
 ]
 
 _from_environment()   # BOLTZEMU_DEVICE=cpu|gpu|auto

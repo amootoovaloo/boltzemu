@@ -46,6 +46,9 @@ from boltzemu.emulator.core.paths import GROWTH_WEIGHTS
 from boltzemu.emulator.core.priors import GROWTH_MODELS, GROWTH_RANGES
 from boltzemu.emulator.core.registry import guard
 from boltzemu.emulator.core.training import EarlyStopping
+from boltzemu.log import get
+
+logger = get(__name__)
 
 
 def expansion(model, values, names=None):
@@ -184,10 +187,10 @@ def train_growth(config=GrowthConfig(), network=None):
         if i % every == 0:
             stopper.update(float(validation(params)), params)
             if log_every and i % log_every == 0:
-                print(f"  step {i:5d}  loss {value:.3e}  validation {stopper.best_error:.3e}", flush=True)
+                logger.info("step %5d   loss %.3e   validation %.3e", i, float(value), stopper.best_error)
             if stopper.should_stop():
-                print(f"  step {i:5d}  early stop: no {100 * stopper.min_improvement:g}% improvement in "
-                      f"{stopper.patience} checks", flush=True)
+                logger.info("step %5d   early stop: no %g%% improvement in %d checks", i,
+                            100 * stopper.min_improvement, stopper.patience)
                 break
         if value < config.tolerance:
             break

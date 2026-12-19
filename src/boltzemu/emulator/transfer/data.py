@@ -41,6 +41,9 @@ from boltzemu.constants import BASELINE_BATCH, CLASS_K_NORM, CLASS_RUNS_PER_CHUN
 from boltzemu.emulator.core.config import ClassDataConfig
 from boltzemu.emulator.core.paths import DATA
 from boltzemu.emulator.core.priors import EMULATOR_MODELS, EMULATOR_RANGES
+from boltzemu.log import get, progress
+
+logger = get(__name__)
 
 
 def k_grid(config=ClassDataConfig()):
@@ -142,7 +145,9 @@ def generate(config, name):
     with ProcessPoolExecutor(max_workers=config.workers, initializer=_one_thread) as pool:
         for start in range(0, n, chunk):
             rows = params[start:start + chunk]
-            transfer = np.array(list(pool.map(partial(class_transfer, config), rows, chunksize=4)))
+            runs = pool.map(partial(class_transfer, config), rows, chunksize=4)
+            label = f"{model} {name}: CLASS runs" + (f" {start + 1}-{start + len(rows)} of {n}" if n > chunk else "")
+            transfer = np.array(list(progress(runs, label, total=len(rows), logger=logger)))
             y[start:start + chunk] = target(model, k, z, transfer, rows)
     folder = DATA / model
     folder.mkdir(parents=True, exist_ok=True)

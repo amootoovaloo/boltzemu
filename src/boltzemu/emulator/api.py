@@ -16,6 +16,9 @@ from boltzemu.backends.transfer.emulator import TransferEmulators
 from boltzemu.emulator.core import description as descriptions
 from boltzemu.emulator.core.registry import resolve
 from boltzemu.emulator.power import PowerEmulator, train
+from boltzemu.log import get
+
+logger = get(__name__)
 
 _FAMILIES = {"transfer": TransferEmulators, "growth": GrowthNetworks}
 
@@ -68,7 +71,9 @@ def _load(folder, outside_box="error"):
 def load(name, outside_box="error"):
     """An emulator, a family of them (transfer or growth) or a set, by name or path. outside_box: what a cosmology
     outside the training box gives, "error" (also inside jit) or "nan" (for samplers; core.models.guard_box)."""
-    return _load(resolve(name), outside_box)
+    folder = resolve(name)
+    logger.debug("loading %s from %s (outside_box=%r)", name, folder, outside_box)
+    return _load(folder, outside_box)
 
 
 def describe(name):

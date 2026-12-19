@@ -66,6 +66,14 @@ cl_matrix = bp.angular_cl_matrix(cosmo, [counts, shear], ell)        # (2, 2, n_
   `grad`: a `ValueError` naming the value, or a run-time error when traced. For a sampler, load it with
   `bp.emulator.load("default/transfer", outside_box="nan")` (also `"default/growth"`, or
   `PowerEmulator.with_outside_box("nan")`): only the offending points become NaN, so the sampler rejects them.
+- An emulator of your own, on your box, from priors to `bp.Cosmology(..., transfer=it)`:
+  `tutorials/emulation/06_train_your_own.ipynb`, or from the command line
+  `uv run --extra class python tutorials/emulation/train_your_own.py --out my-emulators/linear_power`.
+  `class_runs.linear_power_set` runs CLASS for many cosmologies in parallel; any other source of P(k, z) works.
+- Messages (training, data generation, the command line) go through Python's `logging` under the "boltzemu" logger,
+  shown with rich: `bp.set_logging("DEBUG" | "INFO" | "WARNING" | None)`, or `BOLTZEMU_LOG_LEVEL=off`;
+  `bp.set_logging(rich=False)` hands them to your own logging set-up.
+  `uv run boltzemu-emulator describe default` tabulates what a set covers (`--json` for the full descriptions).
 - Training boltzemu's own (`--model lcdm`, `nu`, `nu_w` or `nu_w0wa`; `--set` names where they go, never the default
   set unless `--overwrite-default`): `uv run --extra class boltzemu-emulator transfer generate --model nu`, then
   `uv run boltzemu-emulator transfer train --model nu --set wide-box`; growth networks:

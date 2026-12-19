@@ -286,6 +286,7 @@ boltzemu/
 │   │   ├── names.py        # CCL-named wrappers (a scalar a gives arrays shaped like k)
 │   │   └── halos/          # the halo model, as ccl.halos: massdef, hmfunc, hbias, concentration, profiles
 │   │                       #   (NFW, Hernquist, Einasto, HOD), calculator (HMCalculator), pk
+│   ├── log.py              # messages: the "boltzemu" logger shown with rich; set_logging, progress
 │   └── plotting/           # figure style (boltzemu.mplstyle) and helpers
 ├── configs/                # TOML files that override emulator/core/config.py for a run
 ├── scripts/                # benchmark.py (CPU or GPU timings); wrappers of boltzemu-emulator kept for habit
@@ -293,7 +294,8 @@ boltzemu/
 ├── tests/                  # core at the top (with test_architecture.py); emulator/ and jaxccl/: against
 │                           #   the ODE, CLASS, CCL and held-out cosmologies
 └── tutorials/            # notebooks (and their figures) for users and for Section 5: emulation/ (01-03),
-                            #   jaxccl/ (04-05), and 00_getting_started; tutorials/README.md says what each needs
+                            #   jaxccl/ (04-05), 00_getting_started, emulation/06_train_your_own (+ its script);
+                            #   tutorials/README.md says what each needs
 ```
 
 **Emulators.** An emulator is one folder: its network, its compression where it has one, and

@@ -19,6 +19,7 @@ The folders mirror the package. Each notebook needs:
 | `emulation/01_growth.ipynb` | the growth networks: training on the growth equation alone, accuracy against the ODE | nothing more; checks the published networks in about a minute (`TRAIN = True` retrains, about 7 minutes) |
 | `emulation/02_emulator.ipynb` | the ΛCDM emulator of CLASS's linear P(k): data, training, accuracy | the CLASS training sets in `data/` (`boltzemu-emulator transfer generate --model lcdm`) |
 | `emulation/03_emulator_extensions.ipynb` | the same with massive neutrinos and dark energy (`nu`, `nu_w`, `nu_w0wa`) | the CLASS sets in `data/` for those models |
+| `emulation/06_train_your_own.ipynb` | an emulator of your own: priors, design, spectra, training, saving, `Cosmology(transfer=...)` | `classy` (768 CLASS runs in parallel, kept after the first run; training about a minute) |
 | `jaxccl/04_observables.ipynb` | distances, nonlinear P(k), angular spectra, correlation functions, a Fisher forecast | `classy` and `pyccl` (the references) |
 | `jaxccl/05_ccl_comparison.ipynb` | spectra of one's own, baryons, CMB lensing, ISW, the halo model, covariances, against CCL | `pyccl` |
 
@@ -26,3 +27,6 @@ Notebook 01 does not train by default. With `TRAIN = True` it trains the `lcdm` 
 a set of your own, `my-emulators/growth` next to the notebook. The published network is replaced only if you
 also set `REPLACE_PUBLISHED = True`. To use your network:
 `bp.Cosmology(..., growth=bp.emulator.load("/path/to/my-emulators/growth"))`.
+
+`emulation/train_your_own.py` does what notebook 06 does from the command line (`--help` lists the options;
+`--priors` takes a TOML file with your box).

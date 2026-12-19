@@ -16,6 +16,8 @@ import time
 import warnings
 
 import numpy as np
+from rich.console import Console
+from rich.table import Table
 
 from boltzemu.emulator.api import describe
 from boltzemu.emulator.core.config import EmulatorRun, GrowthConfig, load_config
@@ -26,6 +28,9 @@ from boltzemu.emulator.growth.network import load_growth, save_growth, train_gro
 from boltzemu.emulator.transfer import data
 from boltzemu.emulator.transfer.data import generate
 from boltzemu.emulator.transfer.network import box, predict, save, train
+from boltzemu.log import get
+
+logger = get(__name__)
 
 MODELS = ("lcdm", "nu", "nu_w", "nu_w0wa")
 
@@ -37,7 +42,7 @@ def _generate(arguments):
     for name, n in zip(("train", "validation", "test"), config.sizes):
         start = time.perf_counter()
         path = generate(config, name)
-        print(f"{config.model} {name}: {n} CLASS runs in {time.perf_counter() - start:.0f} s -> {path}", flush=True)
+        logger.info("%s %s: %d CLASS runs in %.0f s -> %s", config.model, name, n, time.perf_counter() - start, path)
 
 
 def _train_transfer(arguments):
@@ -53,22 +58,22 @@ def _train_transfer(arguments):
     va["y"] = va["y"].reshape(len(va["y"]), -1)
     pca, error = choose_components(tr["y"], va["y"], config.pca_tolerance, config.max_components,
                                    config.pca_max_samples)
-    print(f"{model}: PCA {len(pca.scale)} components, validation compression error {error:.1e} "
-          f"(explained variance {100 * pca.explained.sum():.5f} %)", flush=True)
+    logger.info("%s: PCA %d components, validation compression error %.2g %% (explained variance %.5f %%)", model,
+                len(pca.scale), 100 * error, 100 * pca.explained.sum())
     start = time.perf_counter()
     coefficients = pca.encode(tr["y"])
     del tr["y"]
     network, history = train(model, tr["params"], coefficients, pca.arrays(), va["params"], va["y"], config)
-    print(f"Adam batch size: {config.batch_size or len(tr['params'])} of {len(tr['params'])} cosmologies", flush=True)
-    print(f"training: {time.perf_counter() - start:.0f} s", flush=True)
+    logger.info("Adam batch size: %d of %d cosmologies", config.batch_size or len(tr["params"]), len(tr["params"]))
+    logger.info("training: %.0f s", time.perf_counter() - start)
     names, ranges = box(model)
     error = np.max(np.abs(np.asarray(predict({"parameters": names, "ranges": ranges}, network, pca.arrays(),
                                              va["params"])) - va["y"]))
-    print(f"validation: max |error in ln T| over all (k, z) = {error:.2e}", flush=True)
+    logger.info("validation: max |error| in T over all (k, z) %.2g %%", 100 * error)
     save(folder, model, network, pca.arrays(), tr["k"], tr["z"], tr["species"], run,
          overwrite_default=arguments.overwrite_default)
     np.save(DATA / model / "emulator_history.npy", np.array([h[1:] for h in history]))
-    print(f"saved to {folder / model}", flush=True)
+    logger.info("saved to %s", folder / model)
 
 
 def _train_growth(arguments):
@@ -80,21 +85,31 @@ def _train_growth(arguments):
     if arguments.resume:
         source = folder if (folder / config.model).exists() else resolve("default/growth")
         start_from = load_growth(config.model, source)[0]
-        print(f"continuing from {source / config.model}", flush=True)
-    print(f"{config.model}: a_initial {config.a_initial:g}, {config.depth} x {config.width} network, "
-          f"{config.n_collocation} collocation points", flush=True)
+        logger.info("continuing from %s", source / config.model)
+    logger.info("%s: a_initial %g, %d x %d network, %d collocation points", config.model, config.a_initial,
+                config.depth, config.width, config.n_collocation)
     start = time.perf_counter()
     network, history = train_growth(config, start_from)
-    print(f"training: {time.perf_counter() - start:.0f} s, {len(history)} steps, final loss {history[-1]:.2e}",
-          flush=True)
+    logger.info("training: %.0f s, %d steps, final loss %.2e", time.perf_counter() - start, len(history), history[-1])
     save_growth(network, config, folder, overwrite_default=arguments.overwrite_default)
     DATA.mkdir(exist_ok=True)
     np.save(DATA / f"growth_history_{config.model}.npy", np.array(history))
-    print(f"saved to {folder / config.model}", flush=True)
+    logger.info("saved to %s", folder / config.model)
 
 
 def _describe(arguments):
-    print(json.dumps(describe(arguments.name), indent=2))
+    summary = describe(arguments.name)
+    if arguments.json:
+        print(json.dumps(summary, indent=2))
+        return
+    table = Table(title=f"emulators at {arguments.name}", title_justify="left")
+    for column in ("emulator", "kind", "training box", "created"):
+        table.add_column(column)
+    for key, info in summary.items():
+        box_lines = "\n".join(f"{p} [{lo:g}, {hi:g}]" for p, (lo, hi) in (info["ranges"] or {}).items())
+        created = (info.get("provenance") or {}).get("created") or "unknown (see --json)"
+        table.add_row(key, info["kind"], box_lines, created)
+    Console().print(table)                     # the command's output: stdout, unlike the log
 
 
 def parser():
@@ -129,6 +144,7 @@ def parser():
 
     describe_command = kinds.add_parser("describe", help="what a set or an emulator covers")
     describe_command.add_argument("name", help="a name or a path")
+    describe_command.add_argument("--json", action="store_true", help="print the descriptions as JSON")
     describe_command.set_defaults(run=_describe)
     return top
 

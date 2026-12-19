@@ -21,6 +21,9 @@ import optax
 
 from boltzemu.emulator.core.config import EmulatorConfig
 from boltzemu.emulator.core.training import EarlyStopping
+from boltzemu.log import get
+
+logger = get(__name__)
 
 
 def scale(names, ranges, params):
@@ -81,11 +84,12 @@ def fit(names, ranges, params, coefficients, pca_arrays, params_val, y_val, conf
         history.append((stage, i, float(value), v))
         stopper.update(v, weights)
         if log_every and i % log_every == 0:
-            print(f"  {stage:5s} {i:6d}  train rms {np.sqrt(float(value)):.2e}  validation max {v:.2e}", flush=True)
+            logger.info("%-5s step %6d   train rms error %.2g %%   validation max error %.2g %%", stage, i,
+                        100 * np.sqrt(float(value)), 100 * v)
         if stopper.should_stop():
-            print(f"  {stage:5s} {i:6d}  early stop: no {100 * stopper.min_improvement:g}% improvement in "
-                  f"{stopper.patience} checks "
-                  f"(best validation max {stopper.best_error:.2e})", flush=True)
+            logger.info("%-5s step %6d   early stop: no %g%% improvement in %d checks (best validation max "
+                        "error %.2g %%)", stage, i, 100 * stopper.min_improvement, stopper.patience,
+                        100 * stopper.best_error)
             return True
         return False
 

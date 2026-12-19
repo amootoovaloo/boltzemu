@@ -13,6 +13,9 @@ from boltzemu.emulator.core.config import EmulatorConfig
 from boltzemu.emulator.core.models import guard_box
 from boltzemu.emulator.core.pca import choose_components
 from boltzemu.emulator.core.registry import guard
+from boltzemu.log import get
+
+logger = get(__name__)
 
 KINDS = ("linear_power", "nonlinear_power")
 
@@ -148,12 +151,17 @@ def train(kind, inputs, k, values, z=None, *, validation=0.15, ranges=None, conf
     if ranges is None:
         ranges = {name: (float(params[:, i].min()), float(params[:, i].max())) for i, name in enumerate(names)}
     ranges = {name: [float(ranges[name][0]), float(ranges[name][1])] for name in names}
+    logger.info("%s emulator: %d training and %d validation samples, inputs %s, %d k x %d z", kind,
+                len(params_train), len(params_val), ", ".join(names), len(k), len(z))
     pca, compression = choose_components(y_train, y_val, config.pca_tolerance, config.max_components,
                                          config.pca_max_samples)
+    logger.info("PCA: %d components, validation compression error %.2g %%", pca.components.shape[0],
+                100 * compression)
     network, history = table.fit(names, ranges, params_train, pca.encode(y_train), pca.arrays(), params_val, y_val,
                                  config)
     arrays = {**{name: jnp.asarray(v) for name, v in pca.arrays().items()}, "k": jnp.asarray(k), "z": jnp.asarray(z)}
     error = float(np.max(np.abs(np.asarray(table.predict(names, ranges, network, arrays, params_val)) - y_val)))
+    logger.info("validation: max |error| in P over all (k, z) %.2g %%", 100 * np.expm1(error))
     description = dict(kind=kind, model=kind, parameters=names, ranges=ranges, species=["total"], target="ln P",
                        n_components=int(pca.components.shape[0]), width=config.width, depth=config.depth,
                        n_train=int(len(params_train)), n_validation=int(len(params_val)),
