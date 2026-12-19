@@ -54,7 +54,7 @@ cl_matrix = bp.angular_cl_matrix(cosmo, [counts, shear], ell)        # (2, 2, n_
   `p_of_k_a` argument; Limber angular spectra only; `Cosmology` methods take z, the functions take a.
 - `src/boltzemu/`: the package; `backends/` compute P(k, z) for `Cosmology`, `emulator/` holds the trained networks
   (each a self-describing folder; the published ones in `emulator/sets/default`), `jaxccl/` is the CCL port, built
-  on `Cosmology` (`from boltzemu import jaxccl as ccl` reads like CCL code). `tutorials/` (notebooks; `tutorials/README.md` says what each needs) and `tests/` are split the same way. Tests:
+  on `Cosmology` (`from boltzemu import jaxccl as ccl` reads like CCL code). `tutorials/` (notebooks: start with `00_getting_started.ipynb`; `tutorials/README.md` says what each needs) and `tests/` are split the same way. Tests:
   `uv run --extra dev --extra class pytest` (CCL and CLASS are the references). Lint (package, tests, scripts and
   notebooks; settings in `pyproject.toml`): `uvx ruff check`.
 - Emulators, as CCL has them: `Cosmology(transfer=..., matter_power_spectrum=...)` take a backend name, another trained

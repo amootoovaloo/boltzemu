@@ -73,6 +73,14 @@ class GrowthNetworks:
                                           jnp.stack([jnp.asarray(v, dtype=float) for v in values]),
                                           description["parameters"], description["ranges"])
 
+    def growth_rate(self, a, values, name):
+        """f = d ln D / d ln a for an array of scale factors, by automatic differentiation of the network."""
+
+        def log_d(x):
+            return jnp.log(self.growth_of_a(jnp.exp(x), values, name)[0])
+
+        return jax.vmap(jax.grad(log_d))(jnp.log(jnp.atleast_1d(jnp.asarray(a, dtype=float))))
+
     def inputs(self, cosmo, name):
         """The network inputs of a Cosmology, in the order of the model's description."""
         fields = {"omega_cb": cosmo.omega_m, "h": cosmo.h, "m_nu": cosmo.m_nu, "w0": cosmo.w0, "wa": cosmo.wa}
@@ -99,12 +107,8 @@ def growth_of_a(a, *values, model="lcdm"):
 
 
 def growth_rate(a, *values, model="lcdm"):
-    """f = d ln D / d ln a for an array of scale factors, by automatic differentiation of the network."""
-
-    def log_d(x):
-        return jnp.log(growth_of_a(jnp.exp(x), *values, model=model)[0])
-
-    return jax.vmap(jax.grad(log_d))(jnp.log(jnp.atleast_1d(jnp.asarray(a, dtype=float))))
+    """f = d ln D / d ln a from the default set, for an array of scale factors (automatic differentiation)."""
+    return DEFAULT.growth_rate(a, values, model)
 
 
 def inputs(cosmo, model):
@@ -117,6 +121,6 @@ def growth(cosmo, z):
 
 
 def clear_cache():
-    """Forget loaded networks (after retraining into the default set)."""
+    """Forget loaded networks (after retraining a set's networks in place)."""
     _load.cache_clear()
     network.cache_clear()
