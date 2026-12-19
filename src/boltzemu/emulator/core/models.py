@@ -92,7 +92,7 @@ def guard_box(result, checks, outside_box="error"):
                 shown = ", ".join(f"{v:.4g}" for v in offending[:3]) + (", ..." if len(offending) > 3 else "")
                 raise ValueError(f"{label} = {shown} is outside the training range [{lower:g}, {upper:g}] of this "
                                  "emulator; train one on a wider box and pass it to Cosmology (tutorials/emulation/"
-                                 "06_train_your_own.ipynb shows how)")
+                                 "04_train_your_own.ipynb shows how)")
         else:
             traced = True
         outside = outside | bad

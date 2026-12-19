@@ -49,7 +49,7 @@ cl_matrix = bp.angular_cl_matrix(cosmo, [counts, shear], ell)        # (2, 2, n_
 - CPU or GPU: `bp.set_device("cpu" | "gpu" | "auto")` (default "auto": the GPU if there is one), `bp.on_device(...)`
   for one block, or `BOLTZEMU_DEVICE=cpu` without changing code. A GPU needs `uv sync --extra gpu` (CUDA 12, Linux).
   Batch cosmologies with `jax.vmap`; `uv run python scripts/benchmark.py --device gpu --batch 1 64 1024 8192` times it.
-- Every feature is compared with CCL in `tutorials/jaxccl/05_ccl_comparison.ipynb` and in the tests.
+- Every feature is compared with CCL in `tutorials/jaxccl/02_ccl_comparison.ipynb` and in the tests.
 - Differences from CCL: flat cosmologies; the spectrum is that of `matter` ("cb" or "total") rather than a
   `p_of_k_a` argument; Limber angular spectra only; `Cosmology` methods take z, the functions take a.
 - `src/boltzemu/`: the package; `backends/` compute P(k, z) for `Cosmology`, `emulator/` holds the trained networks
@@ -68,7 +68,7 @@ cl_matrix = bp.angular_cl_matrix(cosmo, [counts, shear], ell)        # (2, 2, n_
   `bp.emulator.load("default/transfer", outside_box="nan")` (also `"default/growth"`, or
   `PowerEmulator.with_outside_box("nan")`): only the offending points become NaN, so the sampler rejects them.
 - An emulator of your own, on your box, from priors to `bp.Cosmology(..., transfer=it)`:
-  `tutorials/emulation/06_train_your_own.ipynb`, or from the command line
+  `tutorials/emulation/04_train_your_own.ipynb`, or from the command line
   `uv run --extra class python tutorials/emulation/train_your_own.py --out my-emulators/linear_power`.
   `class_runs.linear_power_set` runs CLASS for many cosmologies in parallel; any other source of P(k, z) works.
 - Messages (training, data generation, the command line) go through Python's `logging` under the "boltzemu" logger,

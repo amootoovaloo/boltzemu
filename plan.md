@@ -294,7 +294,8 @@ boltzemu/
 ├── tests/                  # core at the top (with test_architecture.py); emulator/ and jaxccl/: against
 │                           #   the ODE, CLASS, CCL and held-out cosmologies
 └── tutorials/            # notebooks (and their figures) for users and for Section 5: emulation/ (01-03),
-                            #   jaxccl/ (04-05), inference/ (07: derivatives), 00_getting_started, emulation/06_train_your_own (+ script);
+                            #   jaxccl/ (01-02), inference/ (01 derivatives, 02 Fisher forecast), 00_getting_started,
+                            #   emulation/04_train_your_own (+ script); numbered within each folder;
                             #   tutorials/README.md says what each needs
 ```
 
@@ -353,8 +354,8 @@ Radiation matters: without it, $D(z)/D(0)$ differs from CLASS by 0.08% at $z = 5
 
 ### 5.2 Growth networks
 
-Notebook `tutorials/emulation/01_growth.ipynb` checks the published networks (`TRAIN = True` there retrains
-`lcdm`, in 7 minutes; all of them with `boltzemu-emulator growth train`).
+Notebook `tutorials/emulation/01_growth.ipynb` checks the published networks (trained with
+`boltzemu-emulator growth train`; 7 minutes for `lcdm`).
 
 *Table 4. The growth networks against the integration of equation (3).*
 
@@ -427,7 +428,7 @@ corner, so more CLASS runs there are the likely remedy.
 
 ### 5.5 Observables
 
-Notebook `tutorials/jaxccl/04_observables.ipynb`, for $\sum m_\nu = 0.15$ eV, $w_0 = -0.9$, $w_a = -0.5$.
+Notebook `tutorials/jaxccl/01_observables.ipynb` (the Fisher forecast: `tutorials/inference/02_fisher_forecast.ipynb`), for $\sum m_\nu = 0.15$ eV, $w_0 = -0.9$, $w_a = -0.5$.
 
 *Table 7. The observables against CLASS, CCL (given the same spectra) and brute-force references.*
 
@@ -483,7 +484,7 @@ remains an open problem.
 
 Done: background with massive neutrinos and CPL dark energy; growth networks and emulators for four
 models, both spectra, $0 \le z \le 10$; distances, halofit, Limber $C_\ell$, correlation functions and
-Gaussian covariances; tests and notebooks 01–05 (05: the later features against CCL); package split into `backends/`, `jaxccl/` (the CCL port) and `emulator/` (self-describing networks, sets, P(k) emulators);
+Gaussian covariances; tests and notebooks (`jaxccl/02`: the later features against CCL); package split into `backends/`, `jaxccl/` (the CCL port) and `emulator/` (self-describing networks, sets, P(k) emulators);
 CCL's names and signatures at the top level; CPU or GPU (`set_device`); user-supplied $P(k, z)$, baryonic
 feedback, CMB lensing and ISW, the halo model with galaxies (HOD) and the non-Gaussian covariances, and
 CCL's smaller functions (Section 3.4). Next:
