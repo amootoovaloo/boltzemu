@@ -11,7 +11,8 @@ uv sync --extra dev --extra class
 uv run jupyter lab tutorials/
 ```
 
-The folders mirror the package. Each notebook needs:
+Three folders: `emulation/` builds P(k) (the emulators), `jaxccl/` turns it into observables (the CCL port), and
+`inference/` uses their derivatives with respect to the cosmological parameters. Each notebook needs:
 
 | Notebook | What it shows | Needs |
 |---|---|---|
@@ -22,7 +23,7 @@ The folders mirror the package. Each notebook needs:
 | `emulation/06_train_your_own.ipynb` | an emulator of your own: priors, design, spectra, training, saving, `Cosmology(transfer=...)` | `classy` (768 CLASS runs in parallel, kept after the first run; training about a minute) |
 | `jaxccl/04_observables.ipynb` | distances, nonlinear P(k), angular spectra, correlation functions, a Fisher forecast | `classy` and `pyccl` (the references) |
 | `jaxccl/05_ccl_comparison.ipynb` | spectra of one's own, baryons, CMB lensing, ISW, the halo model, covariances, against CCL | `pyccl` |
-| `07_derivatives.ipynb` | exact derivatives of P(k) and the shear C_ell with respect to all 8 parameters, against finite differences of CLASS and CLASS + CCL | `classy` and `pyccl` (about 1.5 minutes) |
+| `inference/07_derivatives.ipynb` | exact derivatives of P(k) and the shear C_ell with respect to all 8 parameters, against finite differences of CLASS and CLASS + CCL | `classy` and `pyccl` (about 1.5 minutes) |
 
 Notebook 01 does not train by default. With `TRAIN = True` it trains the `lcdm` growth network and saves it to
 a set of your own, `my-emulators/growth` next to the notebook. The published network is replaced only if you

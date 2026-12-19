@@ -294,7 +294,7 @@ boltzemu/
 ├── tests/                  # core at the top (with test_architecture.py); emulator/ and jaxccl/: against
 │                           #   the ODE, CLASS, CCL and held-out cosmologies
 └── tutorials/            # notebooks (and their figures) for users and for Section 5: emulation/ (01-03),
-                            #   jaxccl/ (04-05), 00_getting_started, emulation/06_train_your_own (+ its script);
+                            #   jaxccl/ (04-05), inference/ (07: derivatives), 00_getting_started, emulation/06_train_your_own (+ script);
                             #   tutorials/README.md says what each needs
 ```
 
