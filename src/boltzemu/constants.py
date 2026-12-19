@@ -9,6 +9,9 @@ N_EFF = 3.044                # effective number of (massless) neutrino species
 K_PIVOT = 0.05               # pivot scale of the primordial spectrum, 1/Mpc
 HUBBLE_TIME_GYR = 3.0856775814913673e19 / 100 / 3.15576e16   # 1 / (100 km/s/Mpc) in Gyr (Julian years)
 NEUTRINO_RATIO = 7 / 8 * (4 / 11) ** (4 / 3)   # rho_nu / rho_gamma per massless species
+# neutrino mass splittings (eV^2), CCL's: Delta m^2_21, and Delta m^2_31 for the normal and inverted hierarchies
+DELTA_M21_SQ, DELTA_M31_SQ_NORMAL, DELTA_M31_SQ_INVERTED = 7.62e-5, 2.55e-3, -2.43e-3
+NEUTRINO_EV_PER_OMEGA_H2 = 93.14              # sum of masses (eV) per Omega_nu h^2, CCL's conversion
 
 # photon density omega_gamma = Omega_gamma h^2 from T_CMB: rho_gamma = (pi^2 / 15) (k_B T)^4 / (hbar c)^3,
 # rho_crit / h^2 = 3 (100 km/s/Mpc)^2 c^2 / (8 pi G); CODATA 2018 constants (SI)

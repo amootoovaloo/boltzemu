@@ -3,6 +3,7 @@ unnormalised growth, the radial kernels and the redshift-space correlation funct
 
 import warnings
 
+import jax
 import numpy as np
 import pytest
 
@@ -114,3 +115,33 @@ def test_redshift_space_correlations_against_ccl(setup):
     sigma = np.linspace(20, 120, 6)
     assert close(bp.correlation_pi_sigma(cosmo, pi=30.0, sigma=sigma, a=1.0, beta=0.5),
                  ccl.correlation_pi_sigma(calc, pi=30.0, sigma=sigma, a=1.0, beta=0.5), 2e-3)
+
+
+def test_neutrino_masses_against_ccl():
+    ccl = pytest.importorskip("pyccl")
+    for split in ("normal", "inverted", "equal", "single", "sum"):
+        for total in (0.06 if split != "inverted" else 0.11, 0.1, 0.3):
+            ours = np.atleast_1d(np.asarray(bp.nu_masses(m_nu=total, mass_split=split)))
+            assert np.allclose(ours, np.atleast_1d(ccl.nu_masses(m_nu=total, mass_split=split)), rtol=1e-8), split
+    assert np.allclose(bp.nu_masses(Omega_nu_h2=0.1 / 93.14, mass_split="normal"),
+                       ccl.nu_masses(Omega_nu_h2=0.1 / 93.14, mass_split="normal"), rtol=1e-8)
+    assert bp.nu_masses(m_nu=0, mass_split="normal").size == 0
+    with pytest.raises(ValueError, match="hierarchy"):
+        bp.nu_masses(m_nu=0.05, mass_split="normal")
+    # differentiable in the sum: the three masses add up to it, so their derivatives add up to one
+    assert float(jax.jacfwd(lambda s: bp.nu_masses(m_nu=s, mass_split="normal"))(0.1).sum()) == pytest.approx(1.0)
+
+
+def test_sigma2_b_from_mask_against_ccl():
+    # a mask's angular power spectrum (a cap of 1000 deg^2, smoothed), given to both; CCL with boltzemu's P_lin
+    ccl = pytest.importorskip("pyccl")
+    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81, transfer="emulator")
+    a_tab, k = np.linspace(1 / 11, 1, 60), np.logspace(-4.5, 2.5, 800)
+    cc = ccl.CosmologyCalculator(Omega_c=0.12 / 0.67**2, Omega_b=0.0224 / 0.67**2, h=0.67, n_s=0.965, sigma8=0.81,
+                                 T_CMB=T_CMB, Neff=N_EFF, pk_linear={"a": a_tab, "k": k, "delta_matter:delta_matter":
+                                                                     np.asarray(cosmo.linear_power(k, 1 / a_tab - 1))})
+    ell = np.arange(1500)
+    mask_wl = (2 * ell + 1) / (4 * np.pi) * np.exp(-((ell / 60.0) ** 2)) / 0.024
+    a = np.array([1.0, 0.9, 0.6, 0.3])
+    assert np.allclose(bp.sigma2_B_from_mask(cosmo, a, mask_wl=mask_wl), ccl.sigma2_B_from_mask(cc, a, mask_wl=mask_wl),
+                       rtol=1e-4)

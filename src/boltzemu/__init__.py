@@ -64,12 +64,15 @@ from boltzemu.jaxccl import (  # noqa: E402
     linear_matter_power,
     lookback_time,
     luminosity_distance,
+    neutrinos,
     nonlin_matter_power,
+    nu_masses,
     omega_x,
     power,
     rho_x,
     scale_factor_of_chi,
     sigma2_B_disc,
+    sigma2_B_from_mask,
     sigma8,
     sigma_critical,
     sigmaM,
@@ -79,7 +82,6 @@ from boltzemu.jaxccl import (  # noqa: E402
 from boltzemu.log import set_logging  # noqa: E402
 
 __all__ = [
-    # the CCL port: Cosmology, its modules and CCL's names
     "age_of_universe", "angular_cl", "angular_cl_cov_cNG", "angular_cl_cov_SSC", "angular_cl_matrix",
     "angular_diameter_distance", "baryons", "BaryonsSchneider15", "BaryonsvanDaalen19", "cells", "CMBLensing",
     "CMBLensingTracer", "comoving_angular_distance", "comoving_radial_distance", "comoving_volume",
@@ -88,10 +90,9 @@ __all__ = [
     "distances", "get_density_kernel", "get_kappa_kernel", "get_lensing_kernel", "growth_factor",
     "growth_factor_unnorm", "growth_rate", "h_over_h0", "halofit", "halos", "hubble_distance", "ISW", "ISWTracer",
     "kNL", "linear_matter_power", "lookback_time", "luminosity_distance", "nonlin_matter_power", "NumberCounts",
-    "NumberCountsTracer", "omega_x", "power", "rho_x", "scale_factor_of_chi", "sigma2_B_disc", "sigma8",
-    "sigma_critical", "sigmaM", "sigmaR", "sigmaV", "Tk3D", "WeakLensing", "WeakLensingTracer",
-    # emulators, the CCL port itself, and where to compute
-    "emulator", "jaxccl", "device", "on_device", "set_device", "set_logging",
+    "neutrinos", "nu_masses", "NumberCountsTracer", "omega_x", "power", "rho_x", "scale_factor_of_chi",
+    "sigma2_B_disc", "sigma2_B_from_mask", "sigma8", "sigma_critical", "sigmaM", "sigmaR", "sigmaV", "Tk3D",
+    "WeakLensing", "WeakLensingTracer", "emulator", "jaxccl", "device", "on_device", "set_device", "set_logging",
 ]
 
 _from_environment()   # BOLTZEMU_DEVICE=cpu|gpu|auto

@@ -136,6 +136,21 @@ def sigma2_B_disc(cosmo, a, fsky=1.0):  # noqa: N802 (CCL's name)
     return jnp.trapezoid(k**2 * p * window2, jnp.log(k), axis=1) / (2 * np.pi)
 
 
+def sigma2_B_from_mask(cosmo, a, *, mask_wl):  # noqa: N802 (CCL's name)
+    """Variance of the projected linear density over a survey footprint, from the angular power spectrum of its
+    mask (mask_wl at integer ell from 0, normalised as sum_m W_lm W*_lm; Lacasa & Grain 2019, eq. E.10 of
+    arXiv:2007.01844): sigma_B^2(a) = sum_ell P_lin((ell + 1/2) / chi, a) mask_wl / chi^2. At a = 1 (chi = 0)
+    it is independent of the footprint, and the disc's value is used, as in CCL."""
+    a = jnp.atleast_1d(jnp.asarray(a, dtype=float))
+    mask_wl = jnp.asarray(mask_wl, dtype=float)
+    ell = jnp.arange(mask_wl.size, dtype=float)
+    today = 1 - a < 1e-6
+    chi = jnp.where(today, 1.0, distances.comoving_angular_distance(cosmo, a))       # 1: any value, unused
+    power = jax.vmap(lambda chi_i, a_i: cosmo.linear_power((ell + 0.5) / chi_i, 1 / a_i - 1)[0])(chi, a)
+    projected = jnp.sum(power * mask_wl, axis=1) / chi**2
+    return jnp.where(today, sigma2_B_disc(cosmo, a), projected)
+
+
 # ------------------------------------------------------------------------------------------------------------
 # connected and super-sample covariances
 

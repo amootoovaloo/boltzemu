@@ -25,6 +25,7 @@ from boltzemu.jaxccl import (
     covariances,
     distances,
     halos,
+    neutrinos,
     power,
 )
 from boltzemu.jaxccl.cells import (
@@ -39,6 +40,7 @@ from boltzemu.jaxccl.covariances import (
     angular_cl_cov_cNG,
     angular_cl_cov_SSC,
     sigma2_B_disc,
+    sigma2_B_from_mask,
 )
 from boltzemu.jaxccl.distances import (
     age_of_universe,
@@ -85,6 +87,7 @@ from boltzemu.jaxccl.names import (
     sigmaR,
     sigmaV,
 )
+from boltzemu.jaxccl.neutrinos import nu_masses
 
 __all__ = [
     "age_of_universe", "angular_cl", "angular_cl_cov_cNG", "angular_cl_cov_SSC", "angular_cl_matrix",
@@ -95,6 +98,7 @@ __all__ = [
     "distances", "get_density_kernel", "get_kappa_kernel", "get_lensing_kernel", "growth_factor",
     "growth_factor_unnorm", "growth_rate", "h_over_h0", "halofit", "halos", "hubble_distance", "ISW", "ISWTracer",
     "kNL", "linear_matter_power", "lookback_time", "luminosity_distance", "nonlin_matter_power", "NumberCounts",
-    "NumberCountsTracer", "omega_x", "power", "rho_x", "scale_factor_of_chi", "sigma2_B_disc", "sigma8",
-    "sigma_critical", "sigmaM", "sigmaR", "sigmaV", "Tk3D", "WeakLensing", "WeakLensingTracer",
+    "neutrinos", "nu_masses", "NumberCountsTracer", "omega_x", "power", "rho_x", "scale_factor_of_chi",
+    "sigma2_B_disc", "sigma2_B_from_mask", "sigma8", "sigma_critical", "sigmaM", "sigmaR", "sigmaV", "Tk3D",
+    "WeakLensing", "WeakLensingTracer",
 ]
