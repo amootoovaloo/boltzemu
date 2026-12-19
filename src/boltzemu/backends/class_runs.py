@@ -1,4 +1,4 @@
-"""Shared CLASS runs for the reference backends (optional dependency: classy).
+"""CLASS runs, the reference: training data, tests and notebooks (optional dependency: classy).
 
 CLASS is run with the same universe as boltzemu's background (background.py): flat, T_CMB,
 N_EFF neutrino species of which n_massive are massive (degenerate, temperature

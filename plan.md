@@ -212,8 +212,8 @@ import boltzemu as bp
 
 cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
                      m_nu=0.15, n_massive_nu=3, w0=-0.9, wa=-0.5,   # optional; default ΛCDM
-                     transfer="emulator",   # or "eisenstein_hu", "class", or a function
-                     growth="pinn",         # or "ode", "class"
+                     transfer="emulator",   # or "eisenstein_hu", or an emulator
+                     growth="pinn",         # or "ode", or a family of growth networks
                      matter="cb")           # or "total"; sigma8 is that of this spectrum
 
 pk = cosmo.linear_power(k, z)      # equation (1), normalised with equation (4); shape (n_z, n_k)
@@ -263,10 +263,10 @@ boltzemu/
 │   ├── background.py       # Expansion: E(a), Omega_cb(a), massive neutrinos, CPL dark energy
 │   ├── device.py           # CPU or GPU: set_device, on_device, BOLTZEMU_DEVICE
 │   ├── backends/           # how Cosmology computes P(k, z)
-│   │   ├── class_runs.py   # CLASS settings and cached runs (the reference backends and the emulator recipes)
-│   │   ├── growth/         # D(z): ode.py, pinn.py (GrowthNetworks), class_.py; exact.py: for tests
+│   │   ├── class_runs.py   # CLASS runs: the reference (training data, tests, notebooks), not a backend
+│   │   ├── growth/         # D(z): ode.py, pinn.py (GrowthNetworks); exact.py: for tests
 │   │   ├── nonlinear/      # the nonlinear P(k, z) of matter_power_spectrum=: halofit.py
-│   │   └── transfer/       # T(k, z): eisenstein_hu.py, emulator.py (TransferEmulators), class_.py
+│   │   └── transfer/       # T(k, z): eisenstein_hu.py, emulator.py (TransferEmulators)
 │   ├── emulator/           # trained networks, each a self-describing folder
 │   │   ├── core/           # shared: description.py, registry.py, inputs.py, table.py (PCA + MLP), pca.py,
 │   │   │                   #   training.py, networks.py; the recipe: priors.py, models.py, config.py, paths.py
@@ -293,7 +293,7 @@ boltzemu/
 ├── tests/                  # core at the top (with test_architecture.py); emulator/ and jaxccl/: against
 │                           #   the ODE, CLASS, CCL and held-out cosmologies
 └── tutorials/            # notebooks (and their figures) for users and for Section 5: emulation/ (01-03),
-                            #   jaxccl/ (04-05); tutorials/README.md says what each needs
+                            #   jaxccl/ (04-05), and 00_getting_started; tutorials/README.md says what each needs
 ```
 
 **Emulators.** An emulator is one folder: its network, its compression where it has one, and

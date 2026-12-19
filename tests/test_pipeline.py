@@ -52,15 +52,14 @@ def test_sigma8_normalisation():
     assert float(cosmo.sigma_r(8 / cosmo.h, cosmo.amplitude())) == pytest.approx(0.81, rel=1e-10)
 
 
-def test_against_class():
+def test_eisenstein_hu_against_class():
+    # equation (1) with Eisenstein-Hu and the growth equation: within the fit's known accuracy (a few per cent)
+    # of CLASS's own P(k, z); the emulators' tests hold equation (1) to 5e-4 of it
     pytest.importorskip("classy")
 
     c = class_runs.run(**PARAMS)
     k = np.logspace(-3, 0, 50)
-    pk_class = class_runs.linear_power(c, k, 0.0)
-    # our equation (1) with CLASS's T and D reproduces CLASS
-    cc = bp.Cosmology(**PARAMS, sigma8=c.sigma8(), transfer="class", growth="class")
-    assert np.allclose(np.asarray(cc.linear_power(k, 0.0))[0], pk_class, rtol=1e-4)
-    # Eisenstein-Hu is within its known accuracy, a few percent
-    eh = bp.Cosmology(**PARAMS, sigma8=c.sigma8())
-    assert np.max(np.abs(np.asarray(eh.linear_power(k, 0.0))[0] / pk_class - 1)) < 0.05
+    z = np.array([0.0, 1.0, 2.0])
+    pk_class = np.array([class_runs.linear_power(c, k, zi) for zi in z])
+    eh = np.asarray(bp.Cosmology(**PARAMS, sigma8=c.sigma8()).linear_power(k, z))
+    assert np.max(np.abs(eh / pk_class - 1)) < 0.05

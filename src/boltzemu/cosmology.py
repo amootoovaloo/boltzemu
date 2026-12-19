@@ -7,15 +7,16 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 
-from boltzemu.backends.growth import class_ as growth_class, ode as growth_ode, pinn as growth_pinn
+from boltzemu.backends.growth import ode as growth_ode, pinn as growth_pinn
 from boltzemu.backends.nonlinear import halofit
-from boltzemu.backends.transfer import class_ as transfer_class, eisenstein_hu, emulator as transfer_emulator
+from boltzemu.backends.transfer import eisenstein_hu, emulator as transfer_emulator
 from boltzemu.background import Expansion, radiation_density
 from boltzemu.constants import C_KM_S, K_PIVOT, SIGMA8_K_MAX, SIGMA8_K_MIN, SIGMA8_N_K, SIGMA8_R
 
-TRANSFER_BACKENDS = {"eisenstein_hu": eisenstein_hu.transfer, "emulator": transfer_emulator.transfer,
-                     "class": transfer_class.transfer}
-GROWTH_BACKENDS = {"ode": growth_ode.growth, "pinn": growth_pinn.growth, "class": growth_class.growth}
+# every backend is JAX, so jit, vmap and grad apply; CLASS itself is the reference (backends.class_runs: training
+# data, tests and notebooks), never a backend
+TRANSFER_BACKENDS = {"eisenstein_hu": eisenstein_hu.transfer, "emulator": transfer_emulator.transfer}
+GROWTH_BACKENDS = {"ode": growth_ode.growth, "pinn": growth_pinn.growth}
 
 
 def top_hat(x):
@@ -28,8 +29,8 @@ class Cosmology(eqx.Module):
 
     Beyond LCDM: massive neutrinos (sum of masses m_nu in eV, shared by n_massive_nu degenerate
     species; the remaining species of N_EFF are massless) and dark energy with
-    w(a) = w0 + wa (1 - a). The background (Cosmology.expansion) and the "ode" and "class"
-    backends support them; the "emulator" and "pinn" backends support 3 degenerate massive species
+    w(a) = w0 + wa (1 - a). The background (Cosmology.expansion) and the "ode" backend
+    support them; the "emulator" and "pinn" backends support 3 degenerate massive species
     with w0 and wa (dark energy other than Lambda only together with massive neutrinos; models.py);
     eisenstein_hu supports LCDM only, and raises an error otherwise.
 
@@ -38,8 +39,8 @@ class Cosmology(eqx.Module):
     is that of the chosen spectrum. Without massive neutrinos the two are the same. The A_s
     normalisation is exact for LCDM only; with massive neutrinos, normalise with sigma8.
 
-    Immutable (an Equinox module), so jit and grad apply to its parameters when the
-    backends are written in JAX (eisenstein_hu, emulator, ode, pinn).
+    Immutable (an Equinox module), and every backend is JAX (eisenstein_hu, emulator, ode, pinn), so jit,
+    vmap and grad apply to its parameters.
 
     Emulators, as in CCL (transfer_function=, matter_power_spectrum=): transfer="emulator" and growth="pinn"
     use the shipped default set, and another trained family is passed as transfer=bp.emulator.load(...) or
