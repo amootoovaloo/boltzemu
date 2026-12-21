@@ -1,4 +1,5 @@
-"""Tracers and their angular power spectra in the Limber approximation (CCL's tracers and cells).
+"""Tracers and their angular power spectra (CCL's tracers and cells), in the Limber approximation; l_limber
+replaces it at low multipoles, for the linear part of the spectrum, by the exact integral (jaxccl.nonlimber).
 
 A tracer holds only arrays: a redshift distribution n(z) and, as needed, galaxy bias b(z), intrinsic-
 alignment amplitude A_IA(z) and magnification bias s(z), each on the tracer's own z array. Kernels
@@ -79,7 +80,7 @@ from boltzemu.constants import (
     T_CMB,
     Z_CMB_SOURCE,
 )
-from boltzemu.jaxccl import distances
+from boltzemu.jaxccl import distances, nonlimber
 
 K_LIMBER = jnp.logspace(np.log10(CELL_K_MIN), np.log10(CELL_K_MAX), CELL_N_K)
 
@@ -321,39 +322,81 @@ def _power_at(tables, ell, grid):
     return jnp.exp(at(tables[0])), at(tables[1])
 
 
-def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True, power=None):
-    """C_ell for every pair of tracers: shape (n_tracers, n_tracers, n_ell), symmetric. power: a function
-    (cosmo, k, z) -> P(k, z) of shape (n_z, n_k) in place of halofit (nonlinear) or the linear spectrum."""
-    ell = jnp.asarray(ell, dtype=float)
-    z = grid_redshifts(tracers)
-    grid = limber_grid(cosmo, z)
-    tables = _power_tables(cosmo, grid, default_power(nonlinear) if power is None else power, z)
+def _limber(terms, tables, ell, grid):
+    """The Limber integral for every pair of tracers: shape (n_tracers, n_tracers, n_ell). terms: tracer_terms of
+    each tracer; tables: _power_tables."""
     at = {species: _power_at(tables[species], ell, grid) for species in ("cb", "total")}
     power = {(s1, s2): jnp.sqrt(at[s1][0] * at[s2][0]) * at[s1][1] for s1 in at for s2 in at}   # the same sign in both
-    terms = [[(prefactor(ell)[:, None] * effective_kernel(kind, kernel, ell, grid), species)
-              for kind, kernel, prefactor, species in tracer_terms(t, grid, cosmo)] for t in tracers]
+    kernels = [[(prefactor(ell)[:, None] * effective_kernel(kind, kernel, ell, grid), species)
+                for kind, kernel, prefactor, species in tracer] for tracer in terms]
     weight = 1 / (grid.hubble * grid.chi**2)                                # dchi / chi^2 = dz / (H chi^2)
-    n = len(tracers)
-    rows = []
-    for i in range(n):
-        row = []
-        for j in range(n):
-            if j < i:
-                row.append(None)
-                continue
-            total = 0.0
-            for w1, s1 in terms[i]:
-                for w2, s2 in terms[j]:
-                    total = total + jnp.trapezoid(w1 * w2 * power[(s1, s2)] * weight[None, :], grid.z, axis=1)
-            row.append(total)
-        rows.append(row)
-    full = [[rows[i][j] if j >= i else rows[j][i] for j in range(n)] for i in range(n)]
-    return jnp.stack([jnp.stack(r) for r in full])
+    n = len(terms)
+    rows = [[sum(jnp.trapezoid(w1 * w2 * power[(s1, s2)] * weight[None, :], grid.z, axis=1)
+                 for w1, s1 in kernels[i] for w2, s2 in kernels[j]) if j >= i else None for j in range(n)]
+            for i in range(n)]
+    return jnp.stack([jnp.stack([rows[min(i, j)][max(i, j)] for j in range(n)]) for i in range(n)])
 
 
-def angular_cl(cosmo, tracer1, tracer2, ell, nonlinear=True, power=None):
-    """C_ell of two tracers (Limber), shape (n_ell,). power: as for angular_cl_matrix."""
-    return angular_cl_matrix(cosmo, [tracer1, tracer2], ell, nonlinear, power)[0, 1]
+_BESSEL = {"density": nonlimber.DENSITY, "z_power": nonlimber.DENSITY, "rsd": nonlimber.RSD}   # others: LENSING
+
+
+def _exact(cosmo, terms, tables, ell, grid, power):
+    """The exact integral of the linear spectrum (nonlimber) for every pair: tables and power are those of the
+    linear spectrum."""
+    ln_k = jnp.log(K_LIMBER)
+    species = ("cb", "total") if cosmo.n_massive_nu else ("cb",)
+    growth = {s: nonlimber.growth_on_chi(ln_k, tables[s][0], grid.chi) for s in species}
+    today = {s: power(cosmo.with_matter(s), jnp.asarray(nonlimber.K), grid.z[:1])[0] for s in species}
+    if "total" not in species:
+        growth["total"], today["total"] = growth["cb"], today["cb"]
+
+    def exact_term(kind, kernel, prefactor, matter):
+        bessel = _BESSEL.get(kind, nonlimber.LENSING)
+        if bessel == nonlimber.LENSING:                      # Limber's prefactors carry 1 / nu^2, from 1 / (k chi)^2
+            return bessel, kernel, prefactor(jnp.asarray(ell)) * (ell + 0.5) ** 2, matter
+        if bessel == nonlimber.RSD:                          # the kernel carries f D: W = -f n H
+            return bessel, -kernel / grid.growth, prefactor(jnp.asarray(ell)), matter
+        return bessel, kernel, prefactor(jnp.asarray(ell)), matter
+
+    exact_terms = [[exact_term(*term) for term in tracer] for tracer in terms]
+    return nonlimber.linear_cl(ell, grid.chi, exact_terms, growth, today)
+
+
+def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True, power=None, l_limber=-1, power_linear=None):
+    """C_ell for every pair of tracers: shape (n_tracers, n_tracers, n_ell), symmetric. power: a function
+    (cosmo, k, z) -> P(k, z) of shape (n_z, n_k) in place of halofit (nonlinear) or the linear spectrum.
+
+    l_limber: for ell <= l_limber the linear part of the spectrum is integrated without the Limber approximation
+    (jaxccl.nonlimber); ell must then be concrete. -1: Limber everywhere. power_linear is that linear part; it is the
+    linear matter spectrum unless power is given: then it must be given too (what power tends to on large scales)."""
+    z = grid_redshifts(tracers)
+    grid = limber_grid(cosmo, z)
+    chosen = default_power(nonlinear) if power is None else power
+    terms = [tracer_terms(t, grid, cosmo) for t in tracers]
+    tables = _power_tables(cosmo, grid, chosen, z)
+    limber = _limber(terms, tables, jnp.asarray(ell, dtype=float), grid)
+    if l_limber < 0:
+        return limber
+    if power is not None and power_linear is None:
+        raise ValueError("without Limber, a spectrum of one's own needs its linear part too (p_of_k_a_lin): what it "
+                         "tends to on large scales, for example its two-halo term")
+    if isinstance(ell, jax.core.Tracer):
+        raise ValueError("without Limber, ell must be known when compiling: do not pass it as a traced argument")
+    ell = np.asarray(ell, dtype=float)
+    low = np.flatnonzero(ell <= l_limber)
+    if len(low) == 0:
+        return limber
+    linear = default_power(False) if power_linear is None else power_linear
+    same = power is None and not nonlinear
+    linear_tables = tables if same else _power_tables(cosmo, grid, linear, z)
+    correction = (_exact(cosmo, terms, linear_tables, ell[low], grid, linear)
+                  - _limber(terms, linear_tables, jnp.asarray(ell[low]), grid))
+    return limber.at[..., low].add(correction)
+
+
+def angular_cl(cosmo, tracer1, tracer2, ell, nonlinear=True, power=None, l_limber=-1, power_linear=None):
+    """C_ell of two tracers, shape (n_ell,). The options are those of angular_cl_matrix."""
+    return angular_cl_matrix(cosmo, [tracer1, tracer2], ell, nonlinear, power, l_limber, power_linear)[0, 1]
 
 
 # ------------------------------------------------------------------------------------------------------------

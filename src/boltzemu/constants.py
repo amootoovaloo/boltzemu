@@ -84,6 +84,10 @@ CELL_Z_POWER = 10.0                  # above it P(k, z) = P(k, CELL_Z_POWER) [D(
 CELL_K_MIN, CELL_K_MAX, CELL_N_K = 1e-5, 1e3, 800   # 1/Mpc: the P(k, z) table of the Limber integral
 
 # numerical grids of the observables (independent of cosmology)
+# angular spectra without Limber (jaxccl.nonlimber): FFTLog over ln(chi), chi in Mpc, its bias and the k kept
+NONLIMBER_CHI_MIN, NONLIMBER_CHI_MAX, NONLIMBER_N_CHI, NONLIMBER_BIAS = 0.3, 2e4, 2048, 1.01
+NONLIMBER_K_MIN, NONLIMBER_K_MAX = 1e-5, 1e3                                 # 1/Mpc
+NONLIMBER_GROWTH_K_MIN, NONLIMBER_GROWTH_K_MAX, NONLIMBER_N_GROWTH = 3e-5, 3.0, 16    # k of the linear growth
 FFTLOG_K_MIN, FFTLOG_K_MAX, FFTLOG_N = 1e-5, 1e4, 2048   # 1/Mpc: the k grid of xi(r) and its multipoles
 FFTLOG_BIAS = 1.5                                         # q: k^3 P k^-q decays at both ends of the grid
 DISC_X_MIN, DISC_X_MAX, DISC_N_X = 1e-4, 1e4, 4000        # x = k R of the disc window of sigma_B^2

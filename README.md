@@ -54,7 +54,9 @@ cl_matrix = bp.angular_cl_matrix(cosmo, [counts, shear], ell)        # (2, 2, n_
 - Modified gravity (mu-Sigma), as in CCL: `bp.Cosmology(..., mg_parametrization=bp.MuSigmaMG(mu_0=0.1, sigma_0=0.05))`;
   `mu_0` needs `growth="ode"` (`tutorials/jaxccl/04_modified_gravity.ipynb`).
 - Differences from CCL: flat cosmologies; the spectrum is that of `matter` ("cb" or "total") rather than a
-  `p_of_k_a` argument; Limber angular spectra only; `Cosmology` methods take z, the functions take a.
+  `p_of_k_a` argument; `Cosmology` methods take z, the functions take a.
+- Angular spectra use the Limber approximation unless told otherwise, as in CCL: `bp.angular_cl(..., l_limber=100)`
+  integrates the linear spectrum exactly up to that multipole (`tutorials/jaxccl/05_beyond_limber.ipynb`).
 - `src/boltzemu/`: the package; `backends/` compute P(k, z) for `Cosmology`, `emulator/` holds the trained networks
   (each a self-describing folder; the published ones in `emulator/sets/default`), `jaxccl/` is the CCL port, built
   on `Cosmology` (`from boltzemu import jaxccl as ccl` reads like CCL code). `tutorials/` (notebooks: start with `00_getting_started.ipynb`; then `emulation/`, `jaxccl/` and `inference/`;

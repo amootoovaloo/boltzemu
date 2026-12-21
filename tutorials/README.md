@@ -25,6 +25,7 @@ Notebooks are numbered within each folder. Three folders: `emulation/` builds P(
 | `jaxccl/02_ccl_comparison.ipynb` | spectra of one's own, baryons, CMB lensing, ISW, the halo model, covariances, against CCL | `pyccl` |
 | `jaxccl/03_gas_dust_alignments.ipynb` | thermal SZ, the cosmic infrared background and satellite alignments in the halo model, against CCL | `pyccl` (about a minute) |
 | `jaxccl/04_modified_gravity.ipynb` | mu-Sigma modified gravity: growth, cosmic shear and CMB lensing, against CCL | `pyccl` (under a minute) |
+| `jaxccl/05_beyond_limber.ipynb` | angular spectra without the Limber approximation: where it matters, against CCL | `pyccl` (under a minute) |
 | `inference/01_derivatives.ipynb` | exact derivatives of P(k) and the shear C_ell with respect to all 8 parameters, against finite differences of CLASS and CLASS + CCL | `classy` and `pyccl` (about 1.5 minutes) |
 | `inference/02_fisher_forecast.ipynb` | a 3×2pt Fisher forecast (7 tracers, 9 parameters) with exact derivatives | nothing more (about 15 s) |
 

@@ -281,6 +281,7 @@ boltzemu/
 │   │   ├── distances.py    # distances, volumes, times, densities, critical surface density (CCL's background)
 │   │   ├── power.py        # P(k) at a, sigma(R), sigma_V, k_NL, sigma8(a), growth factor and rate, f sigma8
 │   │   ├── cells.py        # tracers, kernels and Limber angular power spectra
+│   │   ├── nonlimber.py    # the same without Limber, for the linear spectrum (FFTLog)
 │   │   ├── correlations.py # angular, 3D and redshift-space correlation functions
 │   │   ├── covariances.py  # Gaussian, connected non-Gaussian and super-sample covariances; Tk3D
 │   │   ├── baryons.py      # baryonic feedback: van Daalen et al. (2019), Schneider & Teyssier (2015)
@@ -295,7 +296,7 @@ boltzemu/
 ├── tests/                  # core at the top (with test_architecture.py); emulator/ and jaxccl/: against
 │                           #   the ODE, CLASS, CCL and held-out cosmologies
 └── tutorials/            # notebooks (and their figures) for users and for Section 5: emulation/ (01-03),
-                            #   jaxccl/ (01-04), inference/ (01 derivatives, 02 Fisher forecast), 00_getting_started,
+                            #   jaxccl/ (01-05), inference/ (01 derivatives, 02 Fisher forecast), 00_getting_started,
                             #   emulation/04_train_your_own (+ script); numbered within each folder;
                             #   tutorials/README.md says what each needs
 ```
@@ -503,8 +504,8 @@ Deferred (17 December 2026): the MCMC demonstration of a 3×2pt analysis with a 
 - Is the primary output a channel episode or an article? This sets the target accuracy.
 - A single massive species (Planck's baseline) as an alternative to three degenerate ones.
 - CAMB as a second reference.
-- Which of CCL's remaining features to add: non-Limber $C_\ell$ at low $\ell$, perturbation theory (CCL's
-  `nl_pt`). Not planned: the mass functions of Bocquet et al. (2020) and
+- Which of CCL's remaining features to add: perturbation theory (CCL's `nl_pt`).
+  Not planned: the mass functions of Bocquet et al. (2020) and
   Nishimichi et al. (2019), which in CCL call external emulators.
 
 ## References

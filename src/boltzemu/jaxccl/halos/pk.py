@@ -17,6 +17,7 @@ from boltzemu.constants import (
 )
 from boltzemu.jaxccl import covariances
 from boltzemu.jaxccl.halos import profiles
+from boltzemu.jaxccl.interpolation import cubic
 
 # ------------------------------------------------------------------------------------------------------------
 # power spectrum, trispectrum and super-sample response
@@ -155,25 +156,6 @@ def halomod_Tk3D_SSC(cosmo, hmc, prof, *, prof2=None, prof3=None, prof4=None, pr
 
 
 
-def _cubic(x, xp, table):
-    """table (n_xp, ...) interpolated along its first axis at x (n_x,): the cubic through the four nearest points
-    (linear with fewer than four), constant beyond the ends."""
-    x = jnp.clip(x, xp[0], xp[-1])
-    order = min(4, len(xp))
-    order = order if order == 4 else min(2, order)
-    first = jnp.clip(jnp.searchsorted(xp, x, side="right") - order // 2, 0, len(xp) - order)
-    nodes = first[:, None] + jnp.arange(order)[None, :]
-    points = xp[nodes]                                                              # (n_x, order)
-    total = 0.0
-    for i in range(order):
-        weight = jnp.ones_like(x)
-        for j in range(order):
-            if j != i:
-                weight = weight * (x - points[:, j]) / (points[:, i] - points[:, j])
-        total = total + weight.reshape((-1,) + (1,) * (table.ndim - 1)) * table[nodes[:, i]]
-    return total
-
-
 class HaloModelPk2D(eqx.Module):
     """A halo-model P(k, a) tabulated on (a, ln k): a function (cosmo, k, z) -> P(k, z) for angular_cl(..., power=)
     or p_of_k_a=. ln P is interpolated in a and ln k, cubic as CCL's splines (linear if P changes sign, where
@@ -194,9 +176,9 @@ class HaloModelPk2D(eqx.Module):
             at_a = jax.vmap(lambda column: jnp.interp(a, self.a, column), in_axes=1, out_axes=1)(table)
             return jax.vmap(lambda row: profiles._interp_extrapolated(x, self.ln_k, row))(at_a)
 
-        cubic = _cubic(x, self.ln_k, _cubic(a, self.a, self.ln_p).T).T
+        smooth = cubic(x, self.ln_k, cubic(a, self.a, self.ln_p).T).T
         inside = (x >= self.ln_k[0]) & (x <= self.ln_k[-1])
-        values = jnp.where(inside, cubic, linear(self.ln_p))
+        values = jnp.where(inside, smooth, linear(self.ln_p))
         if self.sign is not None:
             one_sign = jnp.all(self.sign == self.sign[0, 0])
             values = jnp.where(one_sign, values, linear(self.ln_p))

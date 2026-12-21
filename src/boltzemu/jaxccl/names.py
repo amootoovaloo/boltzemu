@@ -23,6 +23,7 @@ What differs from CCL: angular spectra are Limber only; correlation's "fftlog" m
 sum here; P(k, z) is a function, not a Pk2D table.
 """
 
+import jax
 import jax.numpy as jnp
 import numpy as np
 
@@ -94,12 +95,17 @@ def CIBTracer(cosmo, *, z_min=0.0, z_max=6.0, n_chi=1024):  # noqa: N802 (CCL's 
     return cells.ZPower(amplitude=1.0, alpha=1.0, z_min=float(z_min), z_max=float(z_max))
 
 
+def _array(values):
+    """values as floats; numpy if they are concrete, so that inside jit the redshifts of a tracer stay known."""
+    return jnp.asarray(values, dtype=float) if isinstance(values, jax.core.Tracer) else np.asarray(values, dtype=float)
+
+
 def _on(z, pair):
     """CCL's (z, values) pair interpolated onto the redshifts z of dndz; None stays None."""
     if pair is None:
         return None
-    z_values, values = (jnp.asarray(v, dtype=float) for v in pair)
-    if z_values.shape == z.shape and bool(jnp.all(z_values == z)):
+    z_values, values = _array(pair[0]), jnp.asarray(pair[1], dtype=float)
+    if not isinstance(z_values, jax.core.Tracer) and np.array_equal(z_values, z):
         return values
     return jnp.interp(z, z_values, values)
 
@@ -110,7 +116,7 @@ def WeakLensingTracer(cosmo, *, dndz, has_shear=True, ia_bias=None, use_A_ia=Tru
     that of bp.halos.SatelliteShearHOD). has_shear=False leaves the lensing out."""
     if not has_shear and ia_bias is None:
         raise ValueError("a tracer without shear needs ia_bias")
-    z, nz = (jnp.asarray(v, dtype=float) for v in dndz)
+    z, nz = _array(dndz[0]), jnp.asarray(dndz[1], dtype=float)
     return cells.WeakLensing(z, nz, _on(z, ia_bias), has_shear=has_shear, use_A_ia=use_A_ia)
 
 
@@ -119,7 +125,7 @@ def NumberCountsTracer(cosmo, *, dndz, bias=None, mag_bias=None, has_rsd):
     magnification bias mag_bias = (z, s(z)) and redshift-space distortions."""
     if bias is None:
         raise NotImplementedError("a bias (z, b(z)) is required: tracers without a density term are not supported")
-    z, nz = (jnp.asarray(v, dtype=float) for v in dndz)
+    z, nz = _array(dndz[0]), jnp.asarray(dndz[1], dtype=float)
     return cells.NumberCounts(z, nz, _on(z, bias), _on(z, mag_bias), rsd=has_rsd)
 
 
@@ -132,10 +138,16 @@ def _power_function(p_of_k_a):
     raise ValueError("p_of_k_a must be 'delta_matter:delta_matter' or a function (cosmo, k, z) -> P(k, z)")
 
 
-def angular_cl(cosmo, tracer1, tracer2, ell, *, p_of_k_a=None, nonlinear=True):
-    """Limber C_ell of two tracers; p_of_k_a replaces halofit (see the module docstring), and
-    nonlinear=False (boltzemu's own option) gives the linear spectrum instead."""
-    return cells.angular_cl(cosmo, tracer1, tracer2, ell, nonlinear, power=_power_function(p_of_k_a))
+def angular_cl(cosmo, tracer1, tracer2, ell, *, p_of_k_a=None, l_limber=-1, p_of_k_a_lin=None, nonlinear=True):
+    """C_ell of two tracers; p_of_k_a replaces halofit (see the module docstring), and nonlinear=False (boltzemu's own
+    option) gives the linear spectrum instead. Limber, except at ell <= l_limber, where the linear part of the
+    spectrum is integrated exactly (jaxccl.nonlimber; CCL's FKEM); a p_of_k_a of one's own then needs its linear
+    part, p_of_k_a_lin ("delta_matter:delta_matter" for the linear matter spectrum)."""
+    if isinstance(l_limber, str):
+        raise NotImplementedError("l_limber must be a number: choose it by comparing with Limber (~ 100 to 200)")
+    linear = cells.default_power(False) if p_of_k_a_lin == "delta_matter:delta_matter" else p_of_k_a_lin
+    return cells.angular_cl(cosmo, tracer1, tracer2, ell, nonlinear, power=_power_function(p_of_k_a),
+                            l_limber=l_limber, power_linear=linear)
 
 
 def BaryonsvanDaalen19(fbar=baryons.FBAR, mass_def="500c"):  # CCL's name
