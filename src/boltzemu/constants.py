@@ -74,7 +74,7 @@ SATELLITE_SHEAR_GAUSS_NODES = 512     # radial nodes of the satellite-shear tran
 SATELLITE_SHEAR_X_MAX, SATELLITE_SHEAR_N_X = 2000.0, 100001      # its angular kernel, tabulated in x = k r
 EINASTO_GAUSS_NODES = 512            # Gauss-Legendre nodes of the truncated Einasto transform
 EINASTO_Q_MIN, EINASTO_Q_MAX, EINASTO_N_Q = 1e-4, 1e6, 4000   # k r_s of the untruncated transform's table
-IA_C1_RHO_CRIT = 0.0134              # C1 rho_crit of the NLA intrinsic-alignment model (CCL's convention)
+IA_C1_RHO_CRIT = 5e-14 * 2.7753662724e11      # C1 rho_crit of intrinsic alignments, C1 = 5e-14 Mpc^3 / (h^2 M_sun)
 CELL_N_Z = 600                       # redshifts of the Limber integral (uniform from CELL_Z_MIN)
 CELL_Z_MIN = 1e-3
 # a kernel that does not vanish at z = 0 (tSZ, CIB) needs log-spaced redshifts up to CELL_Z_LOW
@@ -84,6 +84,10 @@ CELL_Z_POWER = 10.0                  # above it P(k, z) = P(k, CELL_Z_POWER) [D(
 CELL_K_MIN, CELL_K_MAX, CELL_N_K = 1e-5, 1e3, 800   # 1/Mpc: the P(k, z) table of the Limber integral
 
 # numerical grids of the observables (independent of cosmology)
+# one-loop perturbation theory (jaxccl.nl_pt): range (1/Mpc) and points of the linear spectrum, nodes in q / k and angle
+NLPT_K_MIN, NLPT_K_MAX, NLPT_N_K = 1e-5, 1e3, 2000
+NLPT_NODES_PER_OCTAVE, NLPT_N_MU = 22, 64
+NLPT_A_MIN, NLPT_N_A = 1 / 11, 48                                            # scale factors of its spectra
 # angular spectra without Limber (jaxccl.nonlimber): FFTLog over ln(chi), chi in Mpc, its bias and the k kept
 NONLIMBER_CHI_MIN, NONLIMBER_CHI_MAX, NONLIMBER_N_CHI, NONLIMBER_BIAS = 0.3, 2e4, 2048, 1.01
 NONLIMBER_K_MIN, NONLIMBER_K_MAX = 1e-5, 1e3                                 # 1/Mpc
