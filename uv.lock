@@ -194,6 +194,7 @@ class = [
     { name = "classy" },
 ]
 dev = [
+    { name = "fast-pt" },
     { name = "ipykernel" },
     { name = "jupyter" },
     { name = "matplotlib" },
@@ -210,6 +211,7 @@ gpu = [
 requires-dist = [
     { name = "classy", marker = "extra == 'class'" },
     { name = "equinox" },
+    { name = "fast-pt", marker = "extra == 'dev'", specifier = ">=4.1.1" },
     { name = "ipykernel", marker = "extra == 'dev'" },
     { name = "jax" },
     { name = "jax", extras = ["cuda12"], marker = "extra == 'gpu'" },
@@ -752,6 +754,22 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/52/92/8a611141e42930c0f194f7504063ab87dfe970cf1a5af28e7703df448734/executing-2.3.0.tar.gz", hash = "sha256:15919cb5d667e5cb4e099511971d00d659573fff2dd5c4e6cd8b71636c7858d2", size = 1338003, upload-time = "2026-10-10T14:06:04.64Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/4d/dd/8bc67e7d5ffc1d88aa5af511189dfb76dc4e1e5b808fab186146ef2663e5/executing-2.3.0-py3-none-any.whl", hash = "sha256:736e859c9f8701f11fcf516856f26f562e04776387824b43a35a1dfe21c84122", size = 29393, upload-time = "2026-10-10T14:06:02.777Z" },
+]
+
+[[package]]
+name = "fast-pt"
+version = "4.1.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "matplotlib" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/cc/6b/bda90401cd34574d498d51a43df0f7bf2d6d013c7b5e88ca41ef4586ed7d/fast_pt-4.1.1.tar.gz", hash = "sha256:b109e9fd93eed7b739b3d1198ee2d4d9cad7f4ba342b5b69d1f7dfefbbcc1f7e", size = 80158, upload-time = "2026-10-20T02:28:25.946Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/76/9e/d9412f0094c50271327fea6c86e9f7b28e00512d876be5b7968e71623fd9/fast_pt-4.1.1-py3-none-any.whl", hash = "sha256:74ff73fbb061a5cc1869f4f715b258831b71575b03091f275583429984aceb9b", size = 68093, upload-time = "2026-10-20T02:28:24.785Z" },
 ]
 
 [[package]]
