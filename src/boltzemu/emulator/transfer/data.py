@@ -1,7 +1,7 @@
 """Training data for the emulators: CLASS runs over each emulator's training box, on a (z, k) grid.
 
 One emulator per model of priors.EMULATOR_MODELS: "lcdm" (omega_cdm, omega_b, h), "nu" (+ the sum of
-the neutrino masses, EMULATOR_N_MASSIVE_NU degenerate species), "nu_w" (+ a constant w0) and "nu_w0wa"
+the neutrino masses, EMULATORS.n_massive_nu degenerate species), "nu_w" (+ a constant w0) and "nu_w0wa"
 (+ w0 and wa). Each cosmology is a point of a scrambled Sobol design over priors.EMULATOR_RANGES.
 CLASS gives the linear P(k, z) on the (z, k) grid of config.ClassDataConfig (51 redshifts from 0 to 10
 times 1000 log-spaced k by default): with massive neutrinos, for cold dark matter and baryons ("cb",
@@ -37,7 +37,7 @@ from boltzemu.backends import class_runs
 from boltzemu.backends.growth.ode import growth_of_a
 from boltzemu.backends.transfer.eisenstein_hu import transfer_of_k
 from boltzemu.background import Expansion, radiation_density
-from boltzemu.constants import BASELINE_BATCH, CLASS_K_NORM, CLASS_RUNS_PER_CHUNK, EMULATOR_N_MASSIVE_NU
+from boltzemu.constants import CLASS, EMULATORS
 from boltzemu.emulator.core.config import ClassDataConfig
 from boltzemu.emulator.core.paths import DATA
 from boltzemu.emulator.core.priors import EMULATOR_MODELS, EMULATOR_RANGES
@@ -74,7 +74,7 @@ def class_options(model, params):
     values = dict(zip(EMULATOR_MODELS[model], params))
     options = dict(omega_cdm=values["omega_cdm"], omega_b=values["omega_b"], h=values["h"])
     if "m_nu" in values:
-        options.update(m_nu=values["m_nu"], n_massive=EMULATOR_N_MASSIVE_NU)
+        options.update(m_nu=values["m_nu"], n_massive=EMULATORS.n_massive_nu)
     options.update({name: values[name] for name in ("w0", "wa") if name in values})
     return options
 
@@ -97,7 +97,7 @@ def class_transfer(config, params):
     spectra = {"cb": cdm_baryons if massive else total, "total": total}
     result = []
     for name in species(config.model):
-        norm = class_runs.linear_power(c, CLASS_K_NORM, 0.0, cb=massive and name == "cb")[0] / CLASS_K_NORM**config.n_s
+        norm = class_runs.linear_power(c, CLASS.k_norm, 0.0, cb=massive and name == "cb")[0] / CLASS.k_norm**config.n_s
         result.append(np.sqrt(spectra[name] / k**config.n_s / norm))
     c.struct_cleanup()
     return np.array(result)
@@ -123,9 +123,9 @@ def baseline(model, k, z, params):
         return jnp.log(transfer_of_k(k, omega_cdm, omega_b))[None, :] + jnp.log(d / d[0])[:, None]
 
     batched = jax.jit(jax.vmap(one))
-    return np.concatenate([np.asarray(batched(*(v[i:i + BASELINE_BATCH] for v in (omega_cdm, omega_b, h, m_nu, w0,
-                                                                                 wa))))
-                           for i in range(0, len(options), BASELINE_BATCH)])
+    columns, size = (omega_cdm, omega_b, h, m_nu, w0, wa), EMULATORS.baseline_batch
+    chunks = range(0, len(options), size)
+    return np.concatenate([np.asarray(batched(*(v[i:i + size] for v in columns))) for i in chunks])
 
 
 def target(model, k, z, transfer, params):
@@ -141,7 +141,7 @@ def generate(config, name):
     params = design(model, n, seed)
     k, z = k_grid(config), z_grid(config)
     y = np.empty((n, len(species(model)), len(z), len(k)), dtype=np.float32)
-    chunk = CLASS_RUNS_PER_CHUNK                    # CLASS runs between two growth integrations, to bound memory
+    chunk = EMULATORS.runs_per_chunk                    # CLASS runs between two growth integrations, to bound memory
     with ProcessPoolExecutor(max_workers=config.workers, initializer=_one_thread) as pool:
         for start in range(0, n, chunk):
             rows = params[start:start + chunk]

@@ -1,7 +1,7 @@
 """Which trained model (emulator and growth network) covers a cosmology.
 
     "lcdm"      no massive neutrinos, w0 = -1, wa = 0
-    "nu"        EMULATOR_N_MASSIVE_NU degenerate massive species, w0 = -1, wa = 0
+    "nu"        EMULATORS.n_massive_nu degenerate massive species, w0 = -1, wa = 0
     "nu_w"      massive neutrinos and a constant w0 (wa = 0)
     "nu_w0wa"   massive neutrinos and w(a) = w0 + wa (1 - a)
 
@@ -17,7 +17,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.constants import EMULATOR_N_MASSIVE_NU
+from boltzemu.constants import EMULATORS, PHYSICS
 
 
 def concrete(value):
@@ -33,13 +33,33 @@ def choose_model(cosmo):
         w_unknown = not (concrete(cosmo.w0) and concrete(cosmo.wa))
         if not w_unknown and not (w_is_lambda and wa_is_zero):
             raise NotImplementedError("dark energy other than a cosmological constant is emulated only with "
-                                      f"massive neutrinos (n_massive_nu = {EMULATOR_N_MASSIVE_NU})")
+                                      f"massive neutrinos (n_massive_nu = {EMULATORS.n_massive_nu})")
         return "lcdm"
-    if cosmo.n_massive_nu != EMULATOR_N_MASSIVE_NU:
-        raise NotImplementedError(f"the networks assume {EMULATOR_N_MASSIVE_NU} degenerate massive neutrinos")
+    single = getattr(cosmo, "mass_split", "equal") == "single" and cosmo.n_massive_nu == 1   # the "single" correction
+    if cosmo.n_massive_nu != EMULATORS.n_massive_nu and not single:
+        raise NotImplementedError(f"the networks assume {EMULATORS.n_massive_nu} degenerate massive neutrinos")
     if not wa_is_zero:
         return "nu_w0wa"
     return "nu" if w_is_lambda else "nu_w"
+
+
+def standard_background(cosmo, what, result):
+    """result, refused (with an error, at run time inside jit) if the cosmology's background is not the one the
+    growth networks were trained on: flat, N_eff = 3.044, T_CMB = 2.7255 K, equal neutrino masses."""
+
+    message = (f"{what} assume a flat universe with N_eff = {PHYSICS.n_eff}, T_CMB = {PHYSICS.t_cmb} K and equal "
+               'neutrino masses: use growth="ode"')
+    if getattr(cosmo, "mass_split", "equal") != "equal":
+        raise ValueError(message)
+    fields = ((cosmo.Omega_k, 0.0), (cosmo.N_eff, PHYSICS.n_eff), (cosmo.T_CMB, PHYSICS.t_cmb))
+    if all(concrete(v) for v, _ in fields):
+        if any(float(v) != default for v, default in fields):
+            raise ValueError(message)
+        return result
+    different = jnp.asarray(False)
+    for value, default in fields:
+        different = different | (value != default)
+    return eqx.error_if(result, different, message)
 
 
 def check_lambda(cosmo, model, result):
@@ -49,7 +69,7 @@ def check_lambda(cosmo, model, result):
         return result
     return eqx.error_if(result, (cosmo.w0 != -1.0) | (cosmo.wa != 0.0),
                         "dark energy other than a cosmological constant is emulated only with massive neutrinos "
-                        f"(n_massive_nu = {EMULATOR_N_MASSIVE_NU})")
+                        f"(n_massive_nu = {EMULATORS.n_massive_nu})")
 
 
 # from each model to the more general ones that also cover its cosmologies (with w0 = -1 or wa = 0 in their box)

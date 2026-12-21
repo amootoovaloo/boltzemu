@@ -13,9 +13,9 @@ import jax.numpy as jnp
 import numpy as np
 
 from boltzemu.background import hubble_ratio
-from boltzemu.constants import GROWTH_QUADRATURE_NODES
+from boltzemu.constants import GROWTH
 
-_NODES, _WEIGHTS = (jnp.asarray(v) for v in np.polynomial.legendre.leggauss(GROWTH_QUADRATURE_NODES))
+_NODES, _WEIGHTS = (jnp.asarray(v) for v in np.polynomial.legendre.leggauss(GROWTH.quadrature_nodes))
 _U = 0.5 * (_NODES + 1.0)            # Gauss-Legendre nodes mapped to [0, 1]
 _W = 0.5 * _WEIGHTS
 

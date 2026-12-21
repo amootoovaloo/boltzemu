@@ -9,7 +9,7 @@ import pytest
 
 import boltzemu as bp
 from boltzemu.backends.growth import ode
-from boltzemu.constants import N_EFF, T_CMB, Z_CMB_SOURCE
+from boltzemu.constants import LIMBER, PHYSICS
 from boltzemu.jaxccl import cells
 
 warnings.filterwarnings("ignore")
@@ -23,8 +23,8 @@ def cosmologies(extended):
     ccl = pytest.importorskip("pyccl")
     ours = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer="emulator",
                         **(dict(NEUTRINOS, n_massive_nu=3) if extended else {}))
-    theirs = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=T_CMB,
-                           Neff=N_EFF, transfer_function="eisenstein_hu",
+    theirs = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=PHYSICS.t_cmb,
+                           Neff=PHYSICS.n_eff, transfer_function="eisenstein_hu",
                            **(dict(NEUTRINOS, mass_split="equal") if extended else {}))
     theirs.compute_growth()                                   # CCL extrapolates P above z = 10 with it
     return ccl, ours, theirs
@@ -44,7 +44,7 @@ def test_cmb_lensing_against_ccl(extended):
     pk = table(ccl, cosmo, nonlinear=True)
     ell = np.geomspace(2, 3000, 15)
     kappa, shear = bp.CMBLensingTracer(cosmo), bp.WeakLensingTracer(cosmo, dndz=(Z, NZ))
-    kappa_c, shear_c = ccl.CMBLensingTracer(cc, z_source=Z_CMB_SOURCE), ccl.WeakLensingTracer(cc, dndz=(Z, NZ))
+    kappa_c, shear_c = ccl.CMBLensingTracer(cc, z_source=LIMBER.z_cmb_source), ccl.WeakLensingTracer(cc, dndz=(Z, NZ))
     tolerance = 5e-4
     for ours, theirs in [((kappa, kappa), (kappa_c, kappa_c)), ((kappa, shear), (kappa_c, shear_c))]:
         mine = np.asarray(bp.angular_cl(cosmo, *ours, ell))

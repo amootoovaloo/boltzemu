@@ -24,16 +24,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.constants import (
-    NLPT_K_MAX,
-    NLPT_K_MIN,
-    TRISPECTRUM_ANGLE_MIN,
-    TRISPECTRUM_ANGLE_SPLIT,
-    TRISPECTRUM_N_K,
-    TRISPECTRUM_N_LARGE,
-    TRISPECTRUM_N_SMALL,
-    TRISPECTRUM_SQUEEZED,
-)
+from boltzemu.constants import PERTURBATION, TRISPECTRUM
 from boltzemu.jaxccl import covariances
 from boltzemu.jaxccl.halos.pk import _each_a, _spectrum, _tk3d_grids
 from boltzemu.jaxccl.halos.profiles import Profile2pt
@@ -44,17 +35,17 @@ from boltzemu.jaxccl.halos.profiles import Profile2pt
 
 def _angles():
     """Angles phi between k1 and -k2 and their weights in the average int dphi / pi."""
-    x, w = np.polynomial.legendre.leggauss(TRISPECTRUM_N_SMALL)
-    low, high = np.log(TRISPECTRUM_ANGLE_MIN), np.log(TRISPECTRUM_ANGLE_SPLIT)
+    x, w = np.polynomial.legendre.leggauss(TRISPECTRUM.n_small)
+    low, high = np.log(TRISPECTRUM.angle_min), np.log(TRISPECTRUM.angle_split)
     small = np.exp(low + 0.5 * (x + 1) * (high - low))
-    y, v = np.polynomial.legendre.leggauss(TRISPECTRUM_N_LARGE)
-    width = np.pi - TRISPECTRUM_ANGLE_SPLIT
-    phi = np.concatenate([[0.5 * TRISPECTRUM_ANGLE_MIN], small, TRISPECTRUM_ANGLE_SPLIT + 0.5 * (y + 1) * width])
-    return phi, np.concatenate([[TRISPECTRUM_ANGLE_MIN], 0.5 * w * (high - low) * small, 0.5 * v * width]) / np.pi
+    y, v = np.polynomial.legendre.leggauss(TRISPECTRUM.n_large)
+    width = np.pi - TRISPECTRUM.angle_split
+    phi = np.concatenate([[0.5 * TRISPECTRUM.angle_min], small, TRISPECTRUM.angle_split + 0.5 * (y + 1) * width])
+    return phi, np.concatenate([[TRISPECTRUM.angle_min], 0.5 * w * (high - low) * small, 0.5 * v * width]) / np.pi
 
 
 _PHI, _WEIGHT = _angles()
-_LN_K = np.linspace(np.log(NLPT_K_MIN / 100), np.log(NLPT_K_MAX), TRISPECTRUM_N_K)
+_LN_K = np.linspace(np.log(PERTURBATION.k_min / 100), np.log(PERTURBATION.k_max), TRISPECTRUM.n_k)
 
 
 class _Triangles:
@@ -100,7 +91,7 @@ def _t1113_t1122(k, p, p_sum, triangles):
     closed form and added first, which leaves the average of P(k) - P(k2) to the quadrature."""
     r2 = (k[:, None] / k[None, :]) ** 2
     p2 = p[:, None]
-    squeezed = r2 > TRISPECTRUM_SQUEEZED**2
+    squeezed = r2 > TRISPECTRUM.squeezed**2
     safe = jnp.where(squeezed, r2, 2.0)
     f3 = jnp.where(r2 < 1, 2 * r2 * (r2 - 9) / 21, -r2 + 4 / 7 - 1 / (3 * r2))
     kernels = jnp.where(squeezed, 152 / 49 + 1 / (safe - 1) - 1 / (3 * safe), f3)

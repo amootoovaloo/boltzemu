@@ -8,10 +8,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.constants import (
-    DELTA_C_EDS,
-    RHO_CRITICAL_H2,
-)
+from boltzemu.constants import PHYSICS
 from boltzemu.jaxccl import power
 
 # ------------------------------------------------------------------------------------------------------------
@@ -27,7 +24,7 @@ def _omega_m0(cosmo):
 
 def rho_m(cosmo):
     """Comoving matter density today, M_sun / Mpc^3."""
-    return RHO_CRITICAL_H2 * cosmo.h**2 * _omega_m0(cosmo)
+    return PHYSICS.rho_critical_h2 * cosmo.h**2 * _omega_m0(cosmo)
 
 
 def omega_m_of_a(cosmo, a):
@@ -82,7 +79,7 @@ class MassDef(eqx.Module):
     def density(self, cosmo, a):
         """The reference density at a (physical, M_sun / Mpc^3)."""
         if self.rho_type == "critical":
-            return RHO_CRITICAL_H2 * cosmo.h**2 * cosmo.expansion.hubble_ratio(a) ** 2
+            return PHYSICS.rho_critical_h2 * cosmo.h**2 * cosmo.expansion.hubble_ratio(a) ** 2
         return rho_m(cosmo) * a**-3
 
     def get_radius(self, cosmo, m, a):
@@ -136,5 +133,5 @@ def _sigma_and_slope(cosmo, m, a):
 def _delta_c(cosmo, a, fit):
     """Collapse threshold: Einstein-de Sitter, or Nakamura & Suto (1997) if fit."""
     if not fit:
-        return DELTA_C_EDS
-    return DELTA_C_EDS * (1 + 0.012299 * jnp.log10(omega_m_of_a(cosmo, a)))
+        return PHYSICS.delta_c_eds
+    return PHYSICS.delta_c_eds * (1 + 0.012299 * jnp.log10(omega_m_of_a(cosmo, a)))

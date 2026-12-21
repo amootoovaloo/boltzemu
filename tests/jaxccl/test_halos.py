@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 import boltzemu as bp
-from boltzemu.constants import N_EFF, T_CMB
+from boltzemu.constants import PHYSICS
 from boltzemu.jaxccl import covariances, halos
 
 warnings.filterwarnings("ignore")
@@ -28,7 +28,8 @@ def calculator(ccl, cosmo, neutrinos=False):
     """CCL with boltzemu's linear and nonlinear spectra (of cosmo.matter) on 0 <= z <= 10."""
     a, k = np.linspace(1 / 11, 1, 60), np.logspace(-4.5, 2.5, 800)
     return ccl.CosmologyCalculator(
-        Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=T_CMB, Neff=N_EFF,
+        Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81,
+        T_CMB=PHYSICS.t_cmb, Neff=PHYSICS.n_eff,
         **(dict(m_nu=0.1, mass_split="equal") if neutrinos else {}),
         pk_linear={"a": a, "k": k, "delta_matter:delta_matter": np.asarray(cosmo.linear_power(k, 1 / a - 1))},
         pk_nonlin={"a": a, "k": k, "delta_matter:delta_matter": np.asarray(cosmo.nonlinear_power(k, 1 / a - 1))})

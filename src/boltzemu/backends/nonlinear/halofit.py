@@ -13,7 +13,7 @@ From the linear Delta^2_L(k) = k^3 P_L(k) / (2 pi^2) at each redshift:
 * for the total-matter spectrum, f_nu = Omega_nu / Omega_m today enters beta, the quasi-linear term
   (through k in h/Mpc) and the halo term (1 + 0.977 f_nu); for cold dark matter and baryons f_nu = 0.
 
-Below k = HALOFIT_MIN_K_NONLINEAR, and at redshifts where sigma(R) < 1 even at the smallest R the k
+Below k = HALOFIT.min_k_nonlinear, and at redshifts where sigma(R) < 1 even at the smallest R the k
 grid resolves, P_NL = P_L, as in CLASS. Pure JAX, so jit and grad apply.
 """
 
@@ -21,16 +21,9 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.constants import (
-    HALOFIT_BISECTION_STEPS,
-    HALOFIT_K_MAX,
-    HALOFIT_K_MIN,
-    HALOFIT_MIN_K_NONLINEAR,
-    HALOFIT_N_K,
-    HALOFIT_SIGMA_PRECISION,
-)
+from boltzemu.constants import HALOFIT
 
-K_GRID = jnp.logspace(np.log10(HALOFIT_K_MIN), np.log10(HALOFIT_K_MAX), HALOFIT_N_K)     # 1/Mpc
+K_GRID = jnp.logspace(np.log10(HALOFIT.k_min), np.log10(HALOFIT.k_max), HALOFIT.n_k)     # 1/Mpc
 _LN_K = jnp.log(K_GRID)
 
 
@@ -47,8 +40,8 @@ def _integrals(delta2, ln_r):
 
 def nonlinear_scale(delta2):
     """ln R with sigma(R) = 1, and whether it exists inside the range the k grid resolves."""
-    ln_r_min = np.log(np.sqrt(-np.log(HALOFIT_SIGMA_PRECISION)) / HALOFIT_K_MAX)
-    ln_r_max = np.log(1 / HALOFIT_MIN_K_NONLINEAR)
+    ln_r_min = np.log(np.sqrt(-np.log(HALOFIT.sigma_precision)) / HALOFIT.k_max)
+    ln_r_max = np.log(1 / HALOFIT.min_k_nonlinear)
     computable = _integrals(delta2, ln_r_min)[0] >= 1.0
 
     def step(_, bounds):
@@ -57,7 +50,7 @@ def nonlinear_scale(delta2):
         above = _integrals(delta2, mid)[0] > 1.0           # sigma decreases with R: the root lies above mid
         return jnp.where(above, mid, lo), jnp.where(above, hi, mid)
 
-    lo, hi = jax.lax.fori_loop(0, HALOFIT_BISECTION_STEPS, step, (jnp.asarray(ln_r_min), jnp.asarray(ln_r_max)))
+    lo, hi = jax.lax.fori_loop(0, HALOFIT.bisection_steps, step, (jnp.asarray(ln_r_min), jnp.asarray(ln_r_max)))
     ln_r0 = jax.lax.stop_gradient(0.5 * (lo + hi))
     s1, s2, _ = _integrals(delta2, ln_r0)
     # Newton step on ln sigma^2(ln R) = 0: the value stays ln_r0, the derivative is the implicit one
@@ -90,17 +83,19 @@ def halofit_delta2(delta2_grid, delta2, k, h, omega_m, omega_de, w, f_nu):
     kh2 = (k / h) ** 2
     boosted = delta2 * (1 + f_nu * 47.48 * kh2 / (1 + 1.5 * kh2))
     quasi = delta2 * (1 + boosted) ** beta / (1 + alpha * boosted) * jnp.exp(-y / 4 - y**2 / 8)
-    nonlinear = jnp.where(k > HALOFIT_MIN_K_NONLINEAR, quasi + halo, delta2)
+    nonlinear = jnp.where(k > HALOFIT.min_k_nonlinear, quasi + halo, delta2)
     return jnp.where(computable, nonlinear, delta2)
 
 
 def background_at(cosmo, z):
-    """Omega_m(z) (with the matter-like part of the massive neutrinos), Omega_de(z) and w(z)."""
+    """Omega_m(z) (with the matter-like part of the massive neutrinos), Omega_de(z) and w(z). In a curved universe,
+    Omega_de = 1 - Omega_m, as in CLASS: the fit is that of flat cosmologies."""
     expansion = cosmo.expansion
     a = 1 / (1 + jnp.asarray(z, dtype=float))
     e2 = expansion.hubble_ratio(a) ** 2
     omega_m = (expansion.omega_cb * a**-3 + expansion.omega_nu_matter(a)) / e2
-    return omega_m, expansion.omega_de(a) / e2, expansion.w(a)
+    omega_de = expansion.omega_de(a) / e2 if cosmo.is_flat() else 1 - omega_m
+    return omega_m, omega_de, expansion.w(a)
 
 
 def neutrino_fraction(cosmo):

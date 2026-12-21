@@ -3,6 +3,8 @@
     boltzemu-emulator transfer generate --model nu                   # CLASS sets (needs the class extra)
     boltzemu-emulator transfer train --model nu --set wide-box       # the transfer emulator of a model
     boltzemu-emulator growth train --model nu --set wide-box         # the growth network of a model
+    boltzemu-emulator correction generate --name normal              # pairs of CLASS runs of a correction
+    boltzemu-emulator correction train --name normal --set wide-box  # a correction (hierarchies, N_eff)
     boltzemu-emulator describe default                               # what a set (or an emulator) covers
 
 --set names the set the new networks go to (a name, under BOLTZEMU_EMULATORS or the package's sets, or a
@@ -33,6 +35,7 @@ from boltzemu.log import get
 logger = get(__name__)
 
 MODELS = ("lcdm", "nu", "nu_w", "nu_w0wa")
+CORRECTIONS = ("normal", "inverted", "single", "n_eff", "n_eff_nu")
 
 
 def _generate(arguments):
@@ -97,6 +100,23 @@ def _train_growth(arguments):
     logger.info("saved to %s", folder / config.model)
 
 
+def _generate_correction(arguments):
+    from boltzemu.emulator.transfer import corrections  # noqa: PLC0415 (imports the CLASS machinery)
+
+    start = time.perf_counter()
+    path = corrections.generate(arguments.name)
+    logger.info("%s: %.0f s -> %s", arguments.name, time.perf_counter() - start, path)
+
+
+def _train_correction(arguments):
+    from boltzemu.emulator.transfer import corrections  # noqa: PLC0415
+
+    folder = destination(arguments.set, arguments.overwrite_default) / "corrections"
+    network, arrays, description = corrections.train(arguments.name)
+    corrections.save(folder, network, arrays, description, overwrite_default=arguments.overwrite_default)
+    logger.info("saved to %s", folder / arguments.name)
+
+
 def _describe(arguments):
     summary = describe(arguments.name)
     if arguments.json:
@@ -141,6 +161,17 @@ def parser():
     generate.set_defaults(run=_generate)
     transfer_train.set_defaults(run=_train_transfer)
     growth_train.set_defaults(run=_train_growth)
+
+    correction = kinds.add_parser("correction", help="corrections of the transfer emulators: hierarchies, N_eff")
+    correction_actions = correction.add_subparsers(dest="action", required=True)
+    for action, run in (("generate", _generate_correction), ("train", _train_correction)):
+        command = correction_actions.add_parser(action, help=f"{action} a correction")
+        command.add_argument("--name", required=True, choices=CORRECTIONS)
+        if action == "train":
+            command.add_argument("--set", required=True, help="the set to write to (a name or a path)")
+            command.add_argument("--overwrite-default", action="store_true",
+                                 help="allow writing into the shipped default set")
+        command.set_defaults(run=run)
 
     describe_command = kinds.add_parser("describe", help="what a set or an emulator covers")
     describe_command.add_argument("name", help="a name or a path")

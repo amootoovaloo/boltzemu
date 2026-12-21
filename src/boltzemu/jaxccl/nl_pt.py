@@ -36,16 +36,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.constants import (
-    IA_C1_RHO_CRIT,
-    NLPT_A_MIN,
-    NLPT_K_MAX,
-    NLPT_K_MIN,
-    NLPT_N_A,
-    NLPT_N_K,
-    NLPT_N_MU,
-    NLPT_NODES_PER_OCTAVE,
-)
+from boltzemu.constants import PERTURBATION, PHYSICS
 from boltzemu.jaxccl import power
 from boltzemu.jaxccl.interpolation import cubic
 from boltzemu.log import get
@@ -112,7 +103,7 @@ def _second_order(n_mu, per_octave):
 
 def _ratios(per_octave):
     step = np.log(2) / per_octave
-    reach = int(np.ceil(np.log(NLPT_K_MAX / NLPT_K_MIN) / step))
+    reach = int(np.ceil(np.log(PERTURBATION.k_max / PERTURBATION.k_min) / step))
     return np.exp(step * np.arange(-reach, reach + 1)), step
 
 
@@ -163,20 +154,20 @@ def _third_order(per_octave):
 # the integrals
 
 
-def one_loop_terms(k, linear, n_mu=NLPT_N_MU, per_octave=NLPT_NODES_PER_OCTAVE):
+def one_loop_terms(k, linear, n_mu=PERTURBATION.n_mu, per_octave=PERTURBATION.nodes_per_octave):
     """The one-loop terms at k (n_k,) for a linear spectrum, a function of k: {name: (n_k,)}, FAST-PT's names.
     one_loop: P22 + P13; d1d2 ... s2s2 and sig3nl: galaxy bias; a00e, c00e, a0e0e, a0b0b (delta s), ae2e2, ab2b2
     (s s) and a0e2, b0e2, d0ee2, d0bb2 (mixed): alignments; sig4 = int q^2 P^2 / 2 pi^2."""
     r, other, kernels = _second_order(n_mu, per_octave)
     third = jnp.asarray(_third_order(per_octave))
-    grid = jnp.linspace(np.log(NLPT_K_MIN), np.log(NLPT_K_MAX), NLPT_N_K)
+    grid = jnp.linspace(np.log(PERTURBATION.k_min), np.log(PERTURBATION.k_max), PERTURBATION.n_k)
     table = jnp.log(linear(jnp.exp(grid)))
     spacing = grid[1] - grid[0]
 
     def spectrum(ln_q):
         """P, cubic in ln P against ln q on the uniform grid, zero outside it."""
         position = (ln_q - grid[0]) / spacing
-        first = jnp.clip(position.astype(int) - 1, 0, NLPT_N_K - 4)
+        first = jnp.clip(position.astype(int) - 1, 0, PERTURBATION.n_k - 4)
         t = position - first
         ln_p = (-(t - 1) * (t - 2) * (t - 3) / 6 * table[first] + t * (t - 2) * (t - 3) / 2 * table[first + 1]
                 - t * (t - 1) * (t - 3) / 2 * table[first + 2] + t * (t - 1) * (t - 2) / 6 * table[first + 3])
@@ -248,7 +239,7 @@ def translate_IA_norm(cosmo, *, z, a1=1.0, a1delta=None, a2=None, Om_m2_for_c2=F
     c1 = -A1 C1 rho_crit Omega_m / D, c2 = 5 A2 C1 rho_crit Omega_m / D^2 (Omega_m^2 / Om_m_fid with Om_m2_for_c2)."""
     omega_m = cosmo.omega_m + (cosmo.expansion.omega_nu(1.0) if cosmo.n_massive_nu else 0.0)
     growth = power.growth_factor(cosmo, 1 / (1 + jnp.asarray(z, dtype=float)))
-    scale = IA_C1_RHO_CRIT * omega_m
+    scale = PHYSICS.ia_c1_rho_crit * omega_m
     c1, c1delta = (None if a is None else -a * scale / growth for a in (a1, a1delta))
     c2 = None if a2 is None else 5 * a2 * scale / growth**2 * (omega_m / Om_m_fid if Om_m2_for_c2 else 1.0)
     return c1, c1delta, c2
@@ -315,7 +306,8 @@ class EulerianPTCalculator(eqx.Module):
                 raise ValueError(f"Unknown P(k) prescription {kind}: one of {_KINDS}")
         self.with_NC, self.with_IA, self.sub_lowk = with_NC, with_IA, sub_lowk
         self.k_s = np.logspace(log10k_min, log10k_max, int((log10k_max - log10k_min) * nk_per_decade))
-        self.a_s = np.linspace(NLPT_A_MIN, 1.0, NLPT_N_A) if a_arr is None else np.asarray(a_arr, dtype=float)
+        self.a_s = np.linspace(PERTURBATION.a_min, 1.0, PERTURBATION.n_a) if a_arr is None else np.asarray(a_arr,
+                                                                                                           dtype=float)
         self.k_cutoff, self.n_exp_cutoff = k_cutoff, n_exp_cutoff
         self.b1_pk_kind, self.bk2_pk_kind = b1_pk_kind, bk2_pk_kind
         self.terms, self.growth4, self.leading = {}, None, {}

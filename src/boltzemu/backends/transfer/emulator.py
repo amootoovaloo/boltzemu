@@ -9,6 +9,15 @@ neutrinos), and y is interpolated linearly in ln k and in z, and multiplied by E
 cosmology. With the growth factor D(z) of cold dark matter and baryons ("ode" or "pinn" backend),
 P(k, z) ~ k^n_s T^2(k, z) D^2(z) reproduces CLASS's P(k, z) of that species. Pure JAX, so jit and grad apply.
 Parameters must lie inside the emulator's training box (from its description), and z inside its redshift grid.
+
+Beyond what the emulators were trained on (equal neutrino masses, N_eff = 3.044, T_CMB = 2.7255 K):
+
+* a hierarchy, or one massive species, and N_eff add the corrections of emulator.transfer.corrections to y;
+* T_CMB = t x 2.7255 K is a rescaling: the physics of the early universe depends on the densities at a given
+  temperature, so T(k, z) equals that of the reference temperature at omega / t^3 (omega_cdm, omega_b), k / t and
+  1 + z' = t (1 + z), with h such that the dark energy is unchanged (exact to 0.02% against CLASS);
+* curvature changes the growth, which the growth backend computes, and multiplies T by 1 - 3 K / k^2 (Cosmology;
+  0.02% against CLASS for |Omega_k| <= 0.05 and k > 0.01 1/Mpc).
 """
 
 from functools import cache
@@ -19,9 +28,10 @@ import jax.numpy as jnp
 import numpy as np
 
 from boltzemu.backends.transfer.eisenstein_hu import transfer_of_k
+from boltzemu.constants import PHYSICS
 from boltzemu.emulator.core.models import available_model, check_lambda, guard_box
-from boltzemu.emulator.core.paths import EMULATOR_WEIGHTS
-from boltzemu.emulator.transfer.network import load, predict
+from boltzemu.emulator.core.paths import DEFAULT_SET, EMULATOR_WEIGHTS
+from boltzemu.emulator.transfer.network import load, load_correction, predict
 
 REDSHIFT_DEPENDENT = True            # Cosmology passes z, and expects shape (n_z, *k.shape)
 
@@ -39,6 +49,38 @@ def emulator(model="lcdm"):
         raise FileNotFoundError(f"the default set has no '{model}' transfer emulator: generate its data and train "
                                 f"it (boltzemu-emulator transfer generate / train --model {model})")
     return _load(str(EMULATOR_WEIGHTS / model))
+
+
+@cache
+def _correction(name):
+    folder = DEFAULT_SET / "corrections" / name
+    if not (folder / "description.json").exists():
+        raise FileNotFoundError(f"the default set has no '{name}' correction: generate its data and train it "
+                                f"(boltzemu-emulator correction generate / train --name {name})")
+    with jax.ensure_compile_time_eval():
+        return load_correction(folder)
+
+
+def _known(value, default):
+    """True if the value is known to be the default (a traced value is not known)."""
+    return not isinstance(value, jax.core.Tracer) and float(value) == default
+
+
+def reference(cosmo):
+    """The temperature ratio t = T_CMB / 2.7255 K and the parameters at the reference temperature (module
+    docstring): omega_cdm, omega_b and h."""
+    if _known(cosmo.T_CMB, PHYSICS.t_cmb):
+        return 1.0, cosmo.omega_cdm, cosmo.omega_b, cosmo.h
+    t = cosmo.T_CMB / PHYSICS.t_cmb
+    omega_cdm, omega_b = cosmo.omega_cdm / t**3, cosmo.omega_b / t**3
+    h = jnp.sqrt(cosmo.h**2 + (omega_cdm + omega_b) - (cosmo.omega_cdm + cosmo.omega_b))
+    return t, omega_cdm, omega_b, h
+
+
+def _on_grid(table, grid_k, grid_z, k, z):
+    """A (n_grid_z, n_grid_k) table, linear in ln k and in z, at k (any shape) and z (n_z,): (n_z, k.size)."""
+    in_k = jax.vmap(lambda row: jnp.interp(jnp.log(k.ravel()), jnp.log(grid_k), row))(table)
+    return jax.vmap(lambda column: jnp.interp(z, grid_z, column), in_axes=1, out_axes=1)(in_k)
 
 
 def _models(folder):
@@ -77,27 +119,52 @@ class TransferEmulators:
         return _load(str(self.models[name]))
 
     def correction(self, cosmo, k, z):
-        """y_emu(k, z) for a Cosmology and its species (cosmo.matter): shape (n_z, *k.shape)."""
+        """y(k, z) for a Cosmology and its species (cosmo.matter), at the reference temperature's k and z (module
+        docstring), the corrections included: shape (n_z, *k.shape)."""
         name = available_model(cosmo, self.models)
         network, arrays, description = self.model(name)
-        names, ranges = description["parameters"], description["ranges"]
-        values = [getattr(cosmo, p) for p in names]
-        grid_z, grid_k = arrays["z"], arrays["k"]
+        t, omega_cdm, omega_b, h = reference(cosmo)
+        fields = {"omega_cdm": omega_cdm, "omega_b": omega_b, "h": h, "m_nu": cosmo.m_nu, "w0": cosmo.w0,
+                  "wa": cosmo.wa, "N_eff": cosmo.N_eff}
+        k = jnp.asarray(k, dtype=float) / t
         z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
-        checks = [(p, value, *ranges[p]) for p, value in zip(names, values)]
-        checks.append(("z", z, *np.asarray(grid_z)[[0, -1]].tolist()))          # concrete bounds, also under jit
-        table = predict(description, network, arrays, jnp.stack([jnp.asarray(v, dtype=float) for v in values]))[0]
-        species = description.get("species", ["cb"])
-        index = species.index(cosmo.matter) if cosmo.matter in species else 0    # without neutrinos: one spectrum
-        table = table.reshape(len(species), len(grid_z), len(grid_k))[index]
-        k = jnp.asarray(k, dtype=float)
-        in_k = jax.vmap(lambda row: jnp.interp(jnp.log(k.ravel()), jnp.log(grid_k), row))(table)   # (n_grid_z, n_k)
-        in_kz = jax.vmap(lambda column: jnp.interp(z, grid_z, column), in_axes=1, out_axes=1)(in_k)  # (n_z, n_k)
-        result = check_lambda(cosmo, name, in_kz.reshape((len(z),) + k.shape))
+        if not (isinstance(t, float) and t == 1.0):
+            z = jnp.maximum(t * (1 + z) - 1, 0.0)                      # at z = 0 a colder universe is not yet "today"
+        grid_z, grid_k = arrays["z"], arrays["k"]
+        checks = [("z", z, *np.asarray(grid_z)[[0, -1]].tolist())]       # concrete bounds, also under jit
+        y = self._table(description, network, arrays, fields, cosmo.matter, checks)
+        result = _on_grid(y, grid_k, grid_z, k, z)
+        for correction in self.corrections(cosmo):
+            net, grids, info = _correction(correction)
+            delta = self._table(info, net, grids, fields, cosmo.matter, checks)
+            if correction.startswith("n_eff"):                           # exactly zero at the standard N_eff
+                delta = delta - self._table(info, net, grids, dict(fields, N_eff=PHYSICS.n_eff), cosmo.matter, [])
+            result = result + _on_grid(delta, grids["k"], grids["z"], k, z)
+        result = check_lambda(cosmo, name, result.reshape((len(z),) + k.shape))
         return guard_box(result, checks, self.outside_box)
 
+    @staticmethod
+    def corrections(cosmo):
+        """The corrections a Cosmology needs (emulator.transfer.corrections)."""
+        needed = [cosmo.mass_split] if cosmo.mass_split in ("normal", "inverted", "single") else []
+        if not _known(cosmo.N_eff, PHYSICS.n_eff):
+            needed.append("n_eff_nu" if cosmo.n_massive_nu else "n_eff")
+        return needed
+
+    @staticmethod
+    def _table(description, network, arrays, fields, matter, checks):
+        """The emulated (n_grid_z, n_grid_k) table of a species; appends the box checks of its inputs to checks."""
+        names, ranges = description["parameters"], description["ranges"]
+        values = [fields[p] for p in names]
+        checks.extend((p, value, *ranges[p]) for p, value in zip(names, values))
+        flat = predict(description, network, arrays, jnp.stack([jnp.asarray(v, dtype=float) for v in values]))[0]
+        species = description.get("species", ["cb"])
+        index = species.index(matter) if matter in species else 0               # without neutrinos: one spectrum
+        return flat.reshape(len(species), len(arrays["z"]), len(arrays["k"]))[index]
+
     def __call__(self, cosmo, k, z=0.0):
-        return transfer_of_k(jnp.asarray(k, dtype=float), cosmo.omega_cdm, cosmo.omega_b) * jnp.exp(
+        t, omega_cdm, omega_b, _ = reference(cosmo)
+        return transfer_of_k(jnp.asarray(k, dtype=float) / t, omega_cdm, omega_b) * jnp.exp(
             self.correction(cosmo, k, z))
 
 
@@ -118,3 +185,4 @@ def clear_cache():
     """Forget loaded emulators (after retraining one)."""
     _load.cache_clear()
     emulator.cache_clear()
+    _correction.cache_clear()

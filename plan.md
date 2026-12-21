@@ -199,6 +199,12 @@ theorem.
   `cosmo.matter` (CCL uses all matter).
 - **Smaller functions**: densities of each species, the critical surface density, $\sigma_V$, $k_\mathrm{NL}$,
   the radial kernels, and $\xi(r, \mu)$, $\xi(\pi, \sigma)$ of the Kaiser model.
+- **Beyond the training set**: curvature (`Omega_k`: the growth, $T \to T (1 - 3K/k^2)$, $r(\chi)$ in distances
+  and kernels, $k^2/(k^2 - 3K)$ in the lensing and ISW kernels, halofit with $\Omega_\mathrm{de} = 1 - \Omega_m$ as
+  CLASS), the CMB temperature (`T_CMB`: $T(k, z; \omega)$ at the reference temperature for $\omega/t^3$, $k/t$,
+  $1 + z' = t(1 + z)$), neutrino hierarchies and one massive species (`mass_split`), and $N_\mathrm{eff}$: corrections
+  $\delta y$ to the emulators learnt from pairs of CLASS runs (512 to 2048 pairs each; they do not depend on dark
+  energy to 0.001%). All need `growth="ode"`.
 - **Covariances** (`covariances`): the Gaussian covariance of binned $C_\ell$ with shape and shot noise,
   so that a Fisher matrix needs only `jax.jacfwd` of the data vector; the connected non-Gaussian and
   super-sample covariances in the Limber approximation, from trispectra tabulated as `Tk3D` (the halo
@@ -455,6 +461,11 @@ Notebook `tutorials/jaxccl/01_observables.ipynb` (the Fisher forecast: `tutorial
 | Connected covariance of cosmic shear, default table, $20 \le \ell \le 3000$ | projection without a table | 0.2% on the diagonal (CCL: 4.6%), 0.8% elsewhere |
 | Cluster counts, $M > 10^{14}$ to $10^{14.6}\,M_\odot$, $0.1 < z < 1.5$ | CCL | 0.024% |
 | Shear, convergence and magnification of one halo (NFW, Hernquist) | CCL | 0.03% |
+| Curvature, $|\Omega_k| \le 0.05$, $k > 10^{-3}$ Mpc⁻¹ (the effect on $P$) | CLASS | 0.08% |
+| $T_\mathrm{CMB}$, 2.65 to 2.8 K (rescaling) | CLASS | 0.034% |
+| $N_\mathrm{eff}$, 2.3 to 4.6 | CLASS | 0.1% (corrections: 0.16% on their test sets) |
+| Neutrino hierarchies, one massive species (the effect on $P$) | CLASS | 0.006% |
+| Distances with curvature, $N_\mathrm{eff}$, $T_\mathrm{CMB}$, hierarchies | CLASS | 0.0003% |
 | Derivatives of a 3×2pt data vector (5 parameters, under `jit`) | finite differences | 0.000002% |
 
 Against the brute-force references, boltzemu's angular correlation functions are more accurate than
@@ -518,7 +529,7 @@ Deferred (17 December 2026): the MCMC demonstration of a 3×2pt analysis with a 
 - A single massive species (Planck's baseline) as an alternative to three degenerate ones.
 - CAMB as a second reference.
 - Not planned from CCL: features that call external codes there (the mass functions of Bocquet et al. 2020 and
-  Nishimichi et al. 2019, Lagrangian perturbation theory, BACCO), and curved cosmologies.
+  Nishimichi et al. 2019, Lagrangian perturbation theory, BACCO).
 
 ## References
 

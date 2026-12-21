@@ -3,7 +3,7 @@
 Every emulator is one folder holding its network, its compression where it has one, and description.json:
 
     format_version   of this layout (FORMAT_VERSION); later versions add fields, earlier ones still load
-    kind             what it predicts: "transfer", "growth", "linear_power", "nonlinear_power"
+    kind             what it predicts: "transfer", "correction", "growth", "linear_power", "nonlinear_power"
     model            its name within a family ("lcdm", "nu", ... for boltzemu's own)
     parameters       its inputs, in order, named as Cosmology supplies them (core.inputs)
     ranges           the box it was trained on, per input
@@ -22,20 +22,20 @@ import subprocess
 from importlib import metadata
 from pathlib import Path
 
-from boltzemu.constants import CLASS_K_NORM, EMULATOR_N_MASSIVE_NU, N_EFF, NEUTRINO_TEMPERATURE_RATIO, T_CMB
+from boltzemu.constants import CLASS, EMULATORS, PHYSICS
 
 FORMAT_VERSION = 1
 FILE = "description.json"
-KINDS = ("transfer", "growth", "linear_power", "nonlinear_power")
+KINDS = ("transfer", "correction", "growth", "linear_power", "nonlinear_power")
 
 
 def conventions(kind):
     """The definitions an emulator of this kind depends on, as they are now (constants.py). Emulators of
     P(k) trained by others record none unless they give them."""
-    background = {"n_massive_nu": EMULATOR_N_MASSIVE_NU, "N_eff": N_EFF, "T_CMB": T_CMB,
-                  "neutrino_temperature_ratio": NEUTRINO_TEMPERATURE_RATIO}
-    if kind == "transfer":
-        return {**background, "class_k_norm": CLASS_K_NORM}
+    background = {"n_massive_nu": EMULATORS.n_massive_nu, "N_eff": PHYSICS.n_eff, "T_CMB": PHYSICS.t_cmb,
+                  "neutrino_temperature_ratio": PHYSICS.neutrino_temperature_ratio}
+    if kind in ("transfer", "correction"):
+        return {**background, "class_k_norm": CLASS.k_norm}
     if kind == "growth":
         return background
     return {}

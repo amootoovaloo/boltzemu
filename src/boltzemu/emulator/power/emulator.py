@@ -120,12 +120,24 @@ def train(kind, inputs, k, values, z=None, *, validation=0.15, ranges=None, conf
           conventions=None, note=None):
     """Train an emulator of P(k, z) from arrays.
 
-    kind: "linear_power" or "nonlinear_power". inputs: {name: array (n_samples,)}, names as core.inputs (they
-    become the emulator's parameters, in this order). k: (n_k,) in 1/Mpc. values: P in Mpc^3, (n_samples, n_z,
-    n_k) with z (n_z,), or (n_samples, n_k) at the single redshift z (0 if None). validation: the fraction of the
-    samples held out (at random) to choose the PCA and stop the training, or (inputs, values) of a separate set.
-    ranges: the training box per input (default: the samples' extent). conventions and note go to the
-    description. Returns the PowerEmulator; save it with .save(folder)."""
+    Args:
+        kind: "linear_power" or "nonlinear_power".
+        inputs: {name: array (n_samples,)}, the names as in `core.inputs`; they become the emulator's parameters, in
+            this order.
+        k: Wavenumbers, (n_k,) in 1/Mpc.
+        values: P in Mpc^3, (n_samples, n_z, n_k), or (n_samples, n_k) at the single redshift z.
+        z: Redshifts (n_z,); 0 if None.
+        validation: The fraction of the samples held out at random (to choose the PCA and stop the training), or
+            (inputs, values) of a separate set.
+        ranges: The training box per input (default: the extent of the samples).
+        config: The PCA, network and optimiser settings (`core.config.EmulatorConfig`).
+        seed: Of the random split.
+        conventions: Recorded in the description.
+        note: Recorded in the description.
+
+    Returns:
+        The PowerEmulator; save it with `.save(folder)`.
+    """
     if kind not in KINDS:
         raise ValueError(f"kind must be one of {KINDS}")
     names = list(inputs)

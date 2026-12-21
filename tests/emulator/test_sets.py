@@ -28,10 +28,10 @@ def copied_set(tmp_path):
 
 def test_default_set_and_its_descriptions():
     default = bp.emulator.load("default")
-    assert default.names == ["growth", "transfer"]
+    assert default.names == ["corrections", "growth", "transfer"]
     assert sorted(default.transfer.models) == ["lcdm", "nu", "nu_w", "nu_w0wa"]
     summary = bp.emulator.describe("default")
-    assert len(summary) == 8
+    assert len(summary) == 13                     # 4 transfer emulators, 4 growth networks, 5 corrections
     for entry in summary.values():
         assert entry["conventions"] == descriptions.conventions(entry["kind"])
         assert set(entry["ranges"]) == set(entry["parameters"])

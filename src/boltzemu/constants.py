@@ -1,112 +1,413 @@
-"""All fixed numbers of boltzemu, in one place. Units: Mpc, km/s, K."""
+"""Every fixed number of boltzemu, grouped by what uses it.
+
+Each group is a frozen dataclass with one instance, named in capitals:
+
+    from boltzemu.constants import PHYSICS, LIMBER
+    PHYSICS.c_km_s           # 299792.458
+    LIMBER.n_z               # redshifts of the Limber integral
+
+Physical constants and conventions are in `PHYSICS`; the others are numerical settings (grids, quadrature nodes,
+ranges) chosen so that the results are converged to well below the accuracy of the emulators. Units: Mpc, km/s, K,
+eV and M_sun unless stated.
+
+The emulators depend on some of these values (`PHYSICS.t_cmb`, `PHYSICS.n_eff`, `CLASS.k_norm`,
+`EMULATORS.n_massive_nu`): each trained emulator records them, and is refused if they change
+(`boltzemu.emulator.core.description`).
+"""
 
 import math
+from dataclasses import dataclass
 
-# physical constants and conventions
-C_KM_S = 299792.458          # speed of light, km/s
-T_CMB = 2.7255               # CMB temperature today, K
-N_EFF = 3.044                # effective number of (massless) neutrino species
-K_PIVOT = 0.05               # pivot scale of the primordial spectrum, 1/Mpc
-HUBBLE_TIME_GYR = 3.0856775814913673e19 / 100 / 3.15576e16   # 1 / (100 km/s/Mpc) in Gyr (Julian years)
-NEUTRINO_RATIO = 7 / 8 * (4 / 11) ** (4 / 3)   # rho_nu / rho_gamma per massless species
-# neutrino mass splittings (eV^2), CCL's: Delta m^2_21, and Delta m^2_31 for the normal and inverted hierarchies
-DELTA_M21_SQ, DELTA_M31_SQ_NORMAL, DELTA_M31_SQ_INVERTED = 7.62e-5, 2.55e-3, -2.43e-3
-NEUTRINO_EV_PER_OMEGA_H2 = 93.14              # sum of masses (eV) per Omega_nu h^2, CCL's conversion
-SIGMA_T_OVER_ME_C2 = 4.01710079e-06           # sigma_T / (m_e c^2) in Mpc cm^3 / eV: the tSZ kernel (CCL's value)
 
-# photon density omega_gamma = Omega_gamma h^2 from T_CMB: rho_gamma = (pi^2 / 15) (k_B T)^4 / (hbar c)^3,
-# rho_crit / h^2 = 3 (100 km/s/Mpc)^2 c^2 / (8 pi G); CODATA 2018 constants (SI)
-_K_B, _HBAR, _C, _G, _MPC = 1.380649e-23, 1.054571817e-34, 2.99792458e8, 6.67430e-11, 3.0856775814913673e22
-OMEGA_GAMMA_H2 = ((3.141592653589793**2 / 15) * (_K_B * T_CMB) ** 4 / (_HBAR * _C) ** 3
-                  / (3 * (1e5 / _MPC) ** 2 * _C**2 / (8 * 3.141592653589793 * _G)))
+@dataclass(frozen=True)
+class Physics:
+    """Physical constants and conventions.
 
-# sigma8 integral, equation (5) of plan.md: log-spaced k grid, 1/Mpc
-SIGMA8_K_MIN = 1e-5
-SIGMA8_K_MAX = 50.0
-SIGMA8_N_K = 4000
-SIGMA8_R = 8.0               # top-hat radius, Mpc/h
+    Attributes:
+        c_km_s: Speed of light, km/s.
+        t_cmb: CMB temperature today, K (the default of `Cosmology`).
+        n_eff: Effective number of neutrino species (the default of `Cosmology`).
+        k_pivot: Pivot scale of the primordial spectrum, 1/Mpc.
+        delta_m21_sq: Neutrino mass splitting Delta m^2_21, eV^2 (CCL's value).
+        delta_m31_sq_normal: Delta m^2_31 of the normal hierarchy, eV^2.
+        delta_m31_sq_inverted: Delta m^2_31 of the inverted hierarchy, eV^2.
+        neutrino_ev_per_omega_h2: Sum of the neutrino masses (eV) per Omega_nu h^2 (CCL's conversion).
+        sigma_t_over_me_c2: Thomson cross-section over the electron's rest energy, Mpc cm^3 / eV: the tSZ kernel
+            (CCL's value).
+        boltzmann_ev: Boltzmann's constant, eV / K.
+        solar_mass_kg: The solar mass, kg.
+        h_ghz_over_k_b: Planck's constant times 1 GHz over Boltzmann's constant, K: the CIB's dust spectrum.
+        delta_c_eds: Linear collapse threshold in an Einstein-de Sitter universe, (3/20) (12 pi)^(2/3).
+        ia_c1_rho_crit: C1 rho_crit of intrinsic alignments, with C1 = 5e-14 Mpc^3 / (h^2 M_sun) (CCL's value).
+        k_b_si: Boltzmann's constant, J / K (CODATA 2018).
+        hbar_si: Reduced Planck constant, J s.
+        c_si: Speed of light, m / s.
+        g_si: Newton's constant, m^3 / (kg s^2).
+        mpc_m: One megaparsec, m.
+    """
 
-# growth factor without radiation, equation (4): Gauss-Legendre quadrature nodes (used to test the ODE solver)
-GROWTH_QUADRATURE_NODES = 64
+    c_km_s: float = 299792.458
+    t_cmb: float = 2.7255
+    n_eff: float = 3.044
+    k_pivot: float = 0.05
+    delta_m21_sq: float = 7.62e-5
+    delta_m31_sq_normal: float = 2.55e-3
+    delta_m31_sq_inverted: float = -2.43e-3
+    neutrino_ev_per_omega_h2: float = 93.14
+    sigma_t_over_me_c2: float = 4.01710079e-06
+    boltzmann_ev: float = 8.617333262e-5
+    solar_mass_kg: float = 1.988409871e30
+    h_ghz_over_k_b: float = 0.0479924466
+    delta_c_eds: float = 1.68647019984
+    ia_c1_rho_crit: float = 5e-14 * 2.7753662724e11
+    k_b_si: float = 1.380649e-23
+    hbar_si: float = 1.054571817e-34
+    c_si: float = 2.99792458e8
+    g_si: float = 6.67430e-11
+    mpc_m: float = 3.0856775814913673e22
 
-# growth factor with radiation: reference solution of equation (3), RK4 in ln a
-GROWTH_ODE_A_INITIAL = 1e-6          # start, deep in radiation domination (Meszaros growing mode)
-GROWTH_ODE_STEPS = 4000              # fixed RK4 steps from GROWTH_ODE_A_INITIAL to a = 1
+    @property
+    def hubble_time_gyr(self):
+        """1 / (100 km/s/Mpc) in Gyr (Julian years)."""
+        return self.mpc_m / 1e5 / 3.15576e16
 
-# CLASS reference runs
-CLASS_K_MAX = 60.0           # largest k computed, 1/Mpc (beyond SIGMA8_K_MAX)
-CLASS_Z_MAX = 10.0           # largest redshift computed
-CLASS_A_S = 2.1e-9           # fixed amplitude: Cosmology sets its own normalisation
-CLASS_K_NORM = 1e-5          # k where the CLASS transfer function is normalised to 1, 1/Mpc
+    @property
+    def neutrino_ratio(self):
+        """rho_nu / rho_gamma per massless neutrino species, (7/8) (4/11)^(4/3)."""
+        return 7 / 8 * (4 / 11) ** (4 / 3)
 
-# growth network N1(a, Omega_m, h), work plan step 2
-GROWTH_A_INITIAL = 1e-3              # start of the domain, deep in matter domination
-GROWTH_X_INITIAL = math.log(GROWTH_A_INITIAL)   # the same, as x = ln a
-# (network size and training: config.GrowthConfig)
+    @property
+    def omega_gamma_h2(self):
+        """Omega_gamma h^2 at t_cmb: (pi^2 / 15) (k_B T)^4 / (hbar c)^3 over rho_crit / h^2."""
+        rho_gamma = math.pi**2 / 15 * (self.k_b_si * self.t_cmb) ** 4 / (self.hbar_si * self.c_si) ** 3
+        return rho_gamma / (3 * (1e5 / self.mpc_m) ** 2 * self.c_si**2 / (8 * math.pi * self.g_si))
 
-# emulators of CLASS's transfer function, work plan steps 4 and 7 (grids, sizes and training: config.py)
-EMULATOR_N_MASSIVE_NU = 3            # degenerate massive neutrino species in the "nu" and "nu_w" emulators
+    @property
+    def rho_critical_h2(self):
+        """The critical density today for h = 1, M_sun / Mpc^3: 3 (100 km/s/Mpc)^2 / (8 pi G)."""
+        return 3 * (1e5 / self.mpc_m) ** 2 / (8 * math.pi * self.g_si) * self.mpc_m**3 / self.solar_mass_kg
 
-# massive neutrinos (background): Fermi-Dirac energy density by Gauss-Laguerre quadrature
-BOLTZMANN_EV = 8.617333262e-5        # k_B in eV / K
-NEUTRINO_QUADRATURE_NODES = 80
-# k_B T_nu today, for every neutrino species: (4/11)^(1/3) (N_EFF/3)^(1/4) T_CMB (see background.py)
-NEUTRINO_TEMPERATURE_RATIO = (4 / 11) ** (1 / 3) * (N_EFF / 3) ** 0.25   # T_nu / T_CMB (CLASS's T_ncdm)
-NEUTRINO_TEMPERATURE_EV = BOLTZMANN_EV * T_CMB * NEUTRINO_TEMPERATURE_RATIO
+    @property
+    def sigma_crit_prefactor(self):
+        """c^2 / (4 pi G) in M_sun / Mpc: the prefactor of the critical surface density of lensing."""
+        return self.c_si**2 / (4 * math.pi * self.g_si) * self.mpc_m / self.solar_mass_kg
 
-# the CCL port (jaxccl/: distances.py, cells.py, correlations.py) and halofit (backends/nonlinear/halofit.py)
-DISTANCE_A_MIN = 1e-9                # the distance and age integrals start here (radiation domination)
-DISTANCE_N_A = 4096                  # log-spaced scale factors of the tables
-HALOFIT_K_MIN, HALOFIT_K_MAX = 1e-5, 1e3   # 1/Mpc: the sigma(R) integrals of halofit
-HALOFIT_N_K = 1600                   # log-spaced k (200 per decade)
-HALOFIT_SIGMA_PRECISION = 0.05       # smallest R: exp(-(k_max R)^2) = this (as in CLASS)
-HALOFIT_MIN_K_NONLINEAR = 1e-4       # 1/Mpc: below, P_NL = P_lin; sets the largest R of the bisection
-HALOFIT_BISECTION_STEPS = 60         # bisection in ln R for sigma(R) = 1, then one Newton step
-# critical density today for h = 1, M_sun / Mpc^3: 3 (100 km/s/Mpc)^2 / (8 pi G) (CCL's constants)
-SOLAR_MASS_KG = 1.988409871e30
-SIGMA_CRIT_PREFACTOR = _C**2 / (4 * 3.141592653589793 * _G) * _MPC / SOLAR_MASS_KG   # c^2 / 4 pi G, M_sun/Mpc
-RHO_CRITICAL_H2 = 3 * (1e5 / _MPC) ** 2 / (8 * 3.141592653589793 * _G) * _MPC**3 / SOLAR_MASS_KG
-DELTA_C_EDS = 1.68647019984          # linear collapse threshold, Einstein-de Sitter: (3/20) (12 pi)^(2/3)
-HALO_LOG10_M_MIN, HALO_LOG10_M_MAX, HALO_N_M = 8.0, 16.0, 128      # mass grid of the halo-model integrals
-H_GHZ_OVER_K_B = 0.0479924466          # h (1 GHz) / k_B in K: the CIB's dust spectrum
-CIB_GAUSS_NODES = 96                  # Gauss-Legendre nodes of the CIB's subhalo-luminosity integral
-SATELLITE_SHEAR_GAUSS_NODES = 512     # radial nodes of the satellite-shear transform (k R up to several hundred)
-SATELLITE_SHEAR_X_MAX, SATELLITE_SHEAR_N_X = 2000.0, 100001      # its angular kernel, tabulated in x = k r
-PROJECTION_GAUSS_NODES = 128          # Gauss-Legendre nodes of the projected halo profiles
-PROJECTION_REACH = 1e4                # ... of untruncated halos: integrated out to this many halo radii
-COUNTS_A_MIN = 0.1                    # number counts start here by default (z = 9), as CCL
-# trispectrum of 2, 3 and 4 halos: angles between k1 and -k2, nodes in ln(angle) below the split and linear above
-TRISPECTRUM_ANGLE_MIN, TRISPECTRUM_ANGLE_SPLIT = 1e-6, 0.3
-TRISPECTRUM_N_SMALL, TRISPECTRUM_N_LARGE, TRISPECTRUM_N_K = 96, 48, 2000
-TRISPECTRUM_SQUEEZED = 3.0         # ratio of wavenumbers above which the trispectrum's cancellations are analytic
-EINASTO_GAUSS_NODES = 512            # Gauss-Legendre nodes of the truncated Einasto transform
-EINASTO_Q_MIN, EINASTO_Q_MAX, EINASTO_N_Q = 1e-4, 1e6, 4000   # k r_s of the untruncated transform's table
-IA_C1_RHO_CRIT = 5e-14 * 2.7753662724e11      # C1 rho_crit of intrinsic alignments, C1 = 5e-14 Mpc^3 / (h^2 M_sun)
-CELL_N_Z = 600                       # redshifts of the Limber integral (uniform from CELL_Z_MIN)
-CELL_Z_MIN = 1e-3
-# a kernel that does not vanish at z = 0 (tSZ, CIB) needs log-spaced redshifts up to CELL_Z_LOW
-CELL_Z_MIN_LOW, CELL_Z_LOW, CELL_N_Z_LOW = 1e-4, 0.2, 300
-CELL_N_Z_HIGH = 300                  # extra redshifts, uniform in ln(1 + z), up to a CMB source (z ~ 1100)
-CELL_Z_POWER = 10.0                  # above it P(k, z) = P(k, CELL_Z_POWER) [D(z) / D(CELL_Z_POWER)]^2
-CELL_K_MIN, CELL_K_MAX, CELL_N_K = 1e-5, 1e3, 800   # 1/Mpc: the P(k, z) table of the Limber integral
+    @property
+    def neutrino_temperature_ratio(self):
+        """T_nu / T_CMB of every species at n_eff: (4/11)^(1/3) (N_eff / 3)^(1/4) (CLASS's T_ncdm)."""
+        return (4 / 11) ** (1 / 3) * (self.n_eff / 3) ** 0.25
 
-# numerical grids of the observables (independent of cosmology)
-# one-loop perturbation theory (jaxccl.nl_pt): range (1/Mpc) and points of the linear spectrum, nodes in q / k and angle
-NLPT_K_MIN, NLPT_K_MAX, NLPT_N_K = 1e-5, 1e3, 2000
-NLPT_NODES_PER_OCTAVE, NLPT_N_MU = 22, 64
-NLPT_A_MIN, NLPT_N_A = 1 / 11, 48                                            # scale factors of its spectra
-# angular spectra without Limber (jaxccl.nonlimber): FFTLog over ln(chi), chi in Mpc, its bias and the k kept
-NONLIMBER_CHI_MIN, NONLIMBER_CHI_MAX, NONLIMBER_N_CHI, NONLIMBER_BIAS = 0.3, 2e4, 2048, 1.01
-NONLIMBER_K_MIN, NONLIMBER_K_MAX = 1e-5, 1e3                                 # 1/Mpc
-NONLIMBER_GROWTH_K_MIN, NONLIMBER_GROWTH_K_MAX, NONLIMBER_N_GROWTH = 3e-5, 3.0, 16    # k of the linear growth
-FFTLOG_K_MIN, FFTLOG_K_MAX, FFTLOG_N = 1e-5, 1e4, 2048   # 1/Mpc: the k grid of xi(r) and its multipoles
-FFTLOG_BIAS = 1.5                                         # q: k^3 P k^-q decays at both ends of the grid
-DISC_X_MIN, DISC_X_MAX, DISC_N_X = 1e-4, 1e4, 4000        # x = k R of the disc window of sigma_B^2
-TK3D_A_MIN, TK3D_N_A = 0.1, 64                            # default trispectrum tables: a in [0.1, 1] (z <= 9)
-TK3D_K_MIN, TK3D_K_MAX, TK3D_N_K = 1e-4, 1e2, 160         # ... and k in 1/Mpc, log-spaced
-Z_CMB_SOURCE = 1100.0                                     # default source plane of CMB lensing
-ISW_Z_MAX = 6.0                                           # default largest redshift of the ISW kernel
+    @property
+    def neutrino_temperature_ev(self):
+        """k_B T_nu today in eV, at t_cmb and n_eff."""
+        return self.boltzmann_ev * self.t_cmb * self.neutrino_temperature_ratio
 
-# memory bounds of the training-data generation (data.py)
-CLASS_RUNS_PER_CHUNK = 1024                               # CLASS runs between two growth integrations
-BASELINE_BATCH = 256                                      # cosmologies per vmapped growth integration
+
+@dataclass(frozen=True)
+class Sigma8Integral:
+    """The integral of sigma(R) that turns sigma8 into A_s.
+
+    Attributes:
+        k_min: Smallest wavenumber, 1/Mpc.
+        k_max: Largest wavenumber, 1/Mpc.
+        n_k: Log-spaced wavenumbers.
+        radius: Top-hat radius of sigma8, Mpc/h.
+    """
+
+    k_min: float = 1e-5
+    k_max: float = 50.0
+    n_k: int = 4000
+    radius: float = 8.0
+
+
+@dataclass(frozen=True)
+class Background:
+    """The expansion history and the distance tables.
+
+    Attributes:
+        neutrino_quadrature_nodes: Gauss-Laguerre nodes of the Fermi-Dirac integrals of massive neutrinos.
+        distance_a_min: The distance and age integrals start at this scale factor (radiation domination).
+        distance_n_a: Log-spaced scale factors of the distance tables.
+    """
+
+    neutrino_quadrature_nodes: int = 80
+    distance_a_min: float = 1e-9
+    distance_n_a: int = 4096
+
+
+@dataclass(frozen=True)
+class Growth:
+    """The growth factor: the reference ODE and the growth networks.
+
+    Attributes:
+        quadrature_nodes: Gauss-Legendre nodes of the exact integral without radiation (a test of the ODE).
+        ode_a_initial: Start of the ODE, deep in radiation domination, on the Meszaros growing mode.
+        ode_steps: Fixed RK4 steps in ln a from ode_a_initial to a = 1.
+        network_a_initial: Start of the domain of the LCDM growth network (deep in matter domination).
+    """
+
+    quadrature_nodes: int = 64
+    ode_a_initial: float = 1e-6
+    ode_steps: int = 4000
+    network_a_initial: float = 1e-3
+
+    @property
+    def network_x_initial(self):
+        """network_a_initial as x = ln a."""
+        return math.log(self.network_a_initial)
+
+
+@dataclass(frozen=True)
+class ClassRuns:
+    """CLASS, the reference: what it is asked for.
+
+    Attributes:
+        k_max: Largest wavenumber computed, 1/Mpc (beyond `SIGMA8.k_max`).
+        z_max: Largest redshift computed.
+        a_s: The amplitude of its runs (`Cosmology` normalises P(k) itself).
+        k_norm: Wavenumber where the transfer function is normalised to 1, 1/Mpc.
+    """
+
+    k_max: float = 60.0
+    z_max: float = 10.0
+    a_s: float = 2.1e-9
+    k_norm: float = 1e-5
+
+
+@dataclass(frozen=True)
+class Emulators:
+    """What the emulators of CLASS assume, and the memory bounds of making their training data.
+
+    Attributes:
+        n_massive_nu: Degenerate massive neutrino species of the "nu", "nu_w" and "nu_w0wa" emulators.
+        runs_per_chunk: CLASS runs between two growth integrations, to bound the memory.
+        baseline_batch: Cosmologies per vectorised growth integration.
+    """
+
+    n_massive_nu: int = 3
+    runs_per_chunk: int = 1024
+    baseline_batch: int = 256
+
+
+@dataclass(frozen=True)
+class Halofit:
+    """Halofit (Takahashi et al. 2012).
+
+    Attributes:
+        k_min: Smallest wavenumber of the sigma(R) integrals, 1/Mpc.
+        k_max: Largest wavenumber, 1/Mpc.
+        n_k: Log-spaced wavenumbers (200 per decade).
+        sigma_precision: The smallest R has exp(-(k_max R)^2) equal to this (as in CLASS).
+        min_k_nonlinear: Below this wavenumber (1/Mpc), P_NL = P_lin; it sets the largest R of the bisection.
+        bisection_steps: Bisection steps in ln R for sigma(R) = 1, followed by one Newton step.
+    """
+
+    k_min: float = 1e-5
+    k_max: float = 1e3
+    n_k: int = 1600
+    sigma_precision: float = 0.05
+    min_k_nonlinear: float = 1e-4
+    bisection_steps: int = 60
+
+
+@dataclass(frozen=True)
+class HaloModel:
+    """The halo model: mass integrals, profiles and cluster counts.
+
+    Attributes:
+        log10_m_min: Smallest log10 mass (M_sun) of the integrals over mass.
+        log10_m_max: Largest log10 mass.
+        n_m: Masses (Simpson's rule in log10 M).
+        cib_gauss_nodes: Gauss-Legendre nodes of the CIB's integral over subhalo luminosities.
+        satellite_shear_gauss_nodes: Radial nodes of the satellite-shear transform (k R up to several hundred).
+        satellite_shear_x_max: Largest x = k r of its tabulated angular kernel.
+        satellite_shear_n_x: Points of that table.
+        projection_gauss_nodes: Gauss-Legendre nodes of the projected profiles.
+        projection_reach: Untruncated profiles are projected out to this many halo radii.
+        counts_a_min: Cluster counts start at this scale factor by default (z = 9), as in CCL.
+        einasto_gauss_nodes: Gauss-Legendre nodes of the truncated Einasto transform.
+        einasto_q_min: Smallest k r_s of the table of the untruncated Einasto transform.
+        einasto_q_max: Largest k r_s of that table.
+        einasto_n_q: Points of that table.
+    """
+
+    log10_m_min: float = 8.0
+    log10_m_max: float = 16.0
+    n_m: int = 128
+    cib_gauss_nodes: int = 96
+    satellite_shear_gauss_nodes: int = 512
+    satellite_shear_x_max: float = 2000.0
+    satellite_shear_n_x: int = 100001
+    projection_gauss_nodes: int = 128
+    projection_reach: float = 1e4
+    counts_a_min: float = 0.1
+    einasto_gauss_nodes: int = 512
+    einasto_q_min: float = 1e-4
+    einasto_q_max: float = 1e6
+    einasto_n_q: int = 4000
+
+
+@dataclass(frozen=True)
+class Trispectrum:
+    """The trispectrum of two to four halos: its average over the angle between k1 and k2.
+
+    Attributes:
+        angle_min: Smallest angle between k1 and -k2 of the nodes; below it, one node.
+        angle_split: Below this angle the nodes are in ln(angle), above it linear.
+        n_small: Gauss-Legendre nodes below angle_split.
+        n_large: Gauss-Legendre nodes above it.
+        n_k: Points of the table of ln P(k) the averages interpolate.
+        squeezed: Ratio of wavenumbers above which the cancellations of the 4-halo term are taken analytically.
+    """
+
+    angle_min: float = 1e-6
+    angle_split: float = 0.3
+    n_small: int = 96
+    n_large: int = 48
+    n_k: int = 2000
+    squeezed: float = 3.0
+
+
+@dataclass(frozen=True)
+class Covariances:
+    """The default tables of the non-Gaussian covariances, and the window of sigma_B^2.
+
+    Attributes:
+        tk3d_a_min: Smallest scale factor of the trispectrum tables (z = 9).
+        tk3d_n_a: Scale factors of the tables, uniform up to 1.
+        tk3d_k_min: Smallest wavenumber of the tables, 1/Mpc.
+        tk3d_k_max: Largest wavenumber, 1/Mpc.
+        tk3d_n_k: Log-spaced wavenumbers.
+        disc_x_min: Smallest x = k R of the disc window of sigma_B^2.
+        disc_x_max: Largest x.
+        disc_n_x: Points of that window.
+    """
+
+    tk3d_a_min: float = 0.1
+    tk3d_n_a: int = 64
+    tk3d_k_min: float = 1e-4
+    tk3d_k_max: float = 1e2
+    tk3d_n_k: int = 160
+    disc_x_min: float = 1e-4
+    disc_x_max: float = 1e4
+    disc_n_x: int = 4000
+
+
+@dataclass(frozen=True)
+class Limber:
+    """Angular spectra in the Limber approximation.
+
+    Attributes:
+        n_z: Redshifts of the integral, uniform from z_min to the galaxies' largest redshift.
+        z_min: Smallest redshift.
+        z_min_low: Smallest redshift of the log-spaced grid that a kernel not vanishing at z = 0 needs (tSZ, CIB),
+            and the covariances.
+        z_low: Largest redshift of that log-spaced grid.
+        n_z_low: Its points.
+        n_z_high: Extra redshifts beyond the galaxies, uniform in ln(1 + z), up to a CMB source.
+        z_power: Above this redshift P(k, z) is P(k, z_power) times [D(z) / D(z_power)]^2.
+        k_min: Smallest wavenumber of the P(k, z) table, 1/Mpc.
+        k_max: Largest wavenumber, 1/Mpc.
+        n_k: Log-spaced wavenumbers.
+        z_cmb_source: Default source plane of CMB lensing.
+        isw_z_max: Default largest redshift of the ISW kernel.
+    """
+
+    n_z: int = 600
+    z_min: float = 1e-3
+    z_min_low: float = 1e-4
+    z_low: float = 0.2
+    n_z_low: int = 300
+    n_z_high: int = 300
+    z_power: float = 10.0
+    k_min: float = 1e-5
+    k_max: float = 1e3
+    n_k: int = 800
+    z_cmb_source: float = 1100.0
+    isw_z_max: float = 6.0
+
+
+@dataclass(frozen=True)
+class NonLimber:
+    """Angular spectra without the Limber approximation: FFTLog over ln(chi).
+
+    Attributes:
+        chi_min: Smallest comoving distance, Mpc.
+        chi_max: Largest comoving distance, Mpc.
+        n_chi: Log-spaced distances.
+        bias: The power-law bias of the transform.
+        k_min: Smallest wavenumber kept, 1/Mpc.
+        k_max: Largest wavenumber kept, 1/Mpc.
+        growth_k_min: Smallest wavenumber of the scale-dependent linear growth, 1/Mpc.
+        growth_k_max: Largest one, 1/Mpc.
+        n_growth: Log-spaced wavenumbers of that growth.
+    """
+
+    chi_min: float = 0.3
+    chi_max: float = 2e4
+    n_chi: int = 2048
+    bias: float = 1.01
+    k_min: float = 1e-5
+    k_max: float = 1e3
+    growth_k_min: float = 3e-5
+    growth_k_max: float = 3.0
+    n_growth: int = 16
+
+
+@dataclass(frozen=True)
+class FFTLog:
+    """The FFTLog transforms of the correlation functions xi(r) and their multipoles.
+
+    Attributes:
+        k_min: Smallest wavenumber, 1/Mpc.
+        k_max: Largest wavenumber, 1/Mpc.
+        n: Log-spaced wavenumbers.
+        bias: q: k^3 P k^-q decays at both ends of the grid.
+    """
+
+    k_min: float = 1e-5
+    k_max: float = 1e4
+    n: int = 2048
+    bias: float = 1.5
+
+
+@dataclass(frozen=True)
+class PerturbationTheory:
+    """One-loop perturbation theory (`jaxccl.nl_pt`).
+
+    Attributes:
+        k_min: Smallest wavenumber of the linear spectrum, 1/Mpc.
+        k_max: Largest wavenumber, 1/Mpc.
+        n_k: Log-spaced wavenumbers.
+        nodes_per_octave: Nodes in q / k of the loop integrals.
+        n_mu: Gauss-Legendre nodes in the angle.
+        a_min: Smallest scale factor of the tabulated spectra.
+        n_a: Scale factors of those tables.
+    """
+
+    k_min: float = 1e-5
+    k_max: float = 1e3
+    n_k: int = 2000
+    nodes_per_octave: int = 22
+    n_mu: int = 64
+    a_min: float = 1 / 11
+    n_a: int = 48
+
+
+PHYSICS = Physics()
+SIGMA8 = Sigma8Integral()
+BACKGROUND = Background()
+GROWTH = Growth()
+CLASS = ClassRuns()
+EMULATORS = Emulators()
+HALOFIT = Halofit()
+HALOS = HaloModel()
+TRISPECTRUM = Trispectrum()
+COVARIANCES = Covariances()
+LIMBER = Limber()
+NONLIMBER = NonLimber()
+FFTLOG = FFTLog()
+PERTURBATION = PerturbationTheory()
+
+__all__ = ["BACKGROUND", "CLASS", "COVARIANCES", "EMULATORS", "FFTLOG", "GROWTH", "HALOFIT", "HALOS", "LIMBER",
+           "NONLIMBER", "PERTURBATION", "PHYSICS", "SIGMA8", "TRISPECTRUM"]

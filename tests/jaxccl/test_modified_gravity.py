@@ -11,7 +11,7 @@ import pytest
 
 import boltzemu as bp
 from boltzemu.backends.transfer import eisenstein_hu
-from boltzemu.constants import N_EFF, T_CMB
+from boltzemu.constants import PHYSICS
 
 warnings.filterwarnings("ignore")
 A = np.array([0.3, 0.5, 0.8, 1.0])
@@ -29,8 +29,9 @@ def ours(amplitude=None, transfer=lambda cosmo, k: jnp.exp(-k), **kw):
 
 
 def theirs(ccl, spectrum="linear", **kw):
-    return ccl.Cosmology(Omega_c=0.27, Omega_b=0.05, h=0.67, n_s=0.965, w0=-0.9, wa=-0.3, sigma8=0.81, T_CMB=T_CMB,
-                         Neff=N_EFF, transfer_function="eisenstein_hu", matter_power_spectrum=spectrum,
+    return ccl.Cosmology(Omega_c=0.27, Omega_b=0.05, h=0.67, n_s=0.965, w0=-0.9, wa=-0.3, sigma8=0.81,
+                         T_CMB=PHYSICS.t_cmb, Neff=PHYSICS.n_eff,
+                         transfer_function="eisenstein_hu", matter_power_spectrum=spectrum,
                          mg_parametrization=ccl.modified_gravity.MuSigmaMG(**kw))
 
 

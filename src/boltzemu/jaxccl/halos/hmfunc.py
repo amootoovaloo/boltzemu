@@ -5,9 +5,7 @@ import equinox as eqx
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.constants import (
-    DELTA_C_EDS,
-)
+from boltzemu.constants import PHYSICS
 from boltzemu.jaxccl.halos.massdef import (
     MassDef,
     MassDef200m,
@@ -98,7 +96,7 @@ class MassFuncPress74(_MassFunction):
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
 
     def fsigma(self, cosmo, sigma, a, ln_m=None):
-        nu = DELTA_C_EDS / sigma
+        nu = PHYSICS.delta_c_eds / sigma
         return np.sqrt(2 / np.pi) * nu * jnp.exp(-0.5 * nu**2)
 
 

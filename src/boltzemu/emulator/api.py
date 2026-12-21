@@ -69,16 +69,31 @@ def _load(folder, outside_box="error"):
 
 
 def load(name, outside_box="error"):
-    """An emulator, a family of them (transfer or growth) or a set, by name or path. outside_box: what a cosmology
-    outside the training box gives, "error" (also inside jit) or "nan" (for samplers; core.models.guard_box)."""
+    """An emulator, a family of them, or a set.
+
+    Args:
+        name: A name, looked up in the package's sets and in BOLTZEMU_EMULATORS (`core.registry`), or a path.
+        outside_box: What a cosmology outside the training box gives: "error" (also inside jit) or "nan" (for
+            samplers; `core.models.guard_box`).
+
+    Returns:
+        A TransferEmulators or GrowthNetworks family (for `Cosmology(transfer=..., growth=...)`), a PowerEmulator, or
+        an EmulatorSet whose members are loaded on access.
+    """
     folder = resolve(name)
     logger.debug("loading %s from %s (outside_box=%r)", name, folder, outside_box)
     return _load(folder, outside_box)
 
 
 def describe(name):
-    """What the emulators at a name or path cover: {relative path: {kind, model, parameters, ranges,
-    conventions, provenance}}."""
+    """What the emulators at a name or path cover.
+
+    Args:
+        name: A name or a path, as for `load`.
+
+    Returns:
+        {relative path: {kind, model, parameters, ranges, conventions, provenance}} for each emulator found.
+    """
     root = resolve(name)
     folders = [root] if (root / descriptions.FILE).exists() else sorted(p.parent for p in root.rglob(descriptions.FILE))
     summary = {}

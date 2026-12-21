@@ -8,13 +8,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.constants import (
-    TK3D_A_MIN,
-    TK3D_K_MAX,
-    TK3D_K_MIN,
-    TK3D_N_A,
-    TK3D_N_K,
-)
+from boltzemu.constants import COVARIANCES
 from boltzemu.jaxccl import covariances
 from boltzemu.jaxccl.halos import profiles
 from boltzemu.jaxccl.interpolation import cubic
@@ -130,11 +124,13 @@ def halomod_ssc_response(cosmo, hmc, k, a, prof, *, prof2=None, prof_2pt=None, p
 
 
 def _tk3d_grids(lk_arr, a_arr):
-    """Default grids of the Tk3D tables (constants.TK3D_*: 64 scale factors 0.1 <= a <= 1, 160 wavenumbers
+    """Default grids of the Tk3D tables (COVARIANCES.tk3d_*: 64 scale factors 0.1 <= a <= 1, 160 wavenumbers
     1e-4 <= k <= 1e2 1/Mpc; covariances within 0.5% of CCL's with finer grids)."""
-    a = np.linspace(TK3D_A_MIN, 1.0, TK3D_N_A) if a_arr is None else np.sort(np.asarray(a_arr, dtype=float))
+    a = np.linspace(COVARIANCES.tk3d_a_min, 1.0, COVARIANCES.tk3d_n_a) if a_arr is None else np.sort(np.asarray(a_arr,
+                                                                                                                dtype=float))
     if lk_arr is None:
-        return a, np.log(np.logspace(np.log10(TK3D_K_MIN), np.log10(TK3D_K_MAX), TK3D_N_K))
+        return a, np.log(np.logspace(np.log10(COVARIANCES.tk3d_k_min), np.log10(COVARIANCES.tk3d_k_max),
+                                     COVARIANCES.tk3d_n_k))
     return a, np.asarray(lk_arr, dtype=float)
 
 

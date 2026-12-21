@@ -73,3 +73,26 @@ def in_prior(**params):
     """True if every given parameter lies inside its prior."""
     return all(PRIORS[name][0] <= value <= PRIORS[name][1] for name, value in params.items())
 
+
+
+# corrections for physics beyond the emulators' own (emulator.transfer.corrections): the inputs of each and their
+# ranges. Under a hierarchy the sum of the masses starts just above the smallest one the splittings allow.
+N_EFF_PRIOR = (2.0, 4.5)
+_BASE = ("omega_cdm", "omega_b", "h")
+CORRECTIONS = {
+    "normal": (*_BASE, "m_nu"),
+    "inverted": (*_BASE, "m_nu"),
+    "single": (*_BASE, "m_nu"),
+    "n_eff": (*_BASE, "N_eff"),
+    "n_eff_nu": (*_BASE, "m_nu", "N_eff"),
+}
+_SMALLEST_SUM = {"normal": 0.0593, "inverted": 0.0995}
+
+
+def correction_ranges(name):
+    """The training box of a correction: the emulators' for the inputs they share, N_eff's prior widened by 10%."""
+    width = N_EFF_PRIOR[1] - N_EFF_PRIOR[0]
+    ranges = {**EMULATOR_RANGES, "N_eff": (N_EFF_PRIOR[0] - 0.1 * width, N_EFF_PRIOR[1] + 0.1 * width)}
+    if name in _SMALLEST_SUM:
+        ranges["m_nu"] = (_SMALLEST_SUM[name], EMULATOR_RANGES["m_nu"][1])
+    return {p: ranges[p] for p in CORRECTIONS[name]}

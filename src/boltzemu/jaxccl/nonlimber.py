@@ -13,7 +13,7 @@ which is exact in linear theory, where P(k, z1, z2)^2 = P(k, z1) P(k, z2). The m
 (2020, arXiv:1911.11947), CCL's: the integral over chi is a FFTLog on a fixed grid of ln(chi), so the Bessel functions
 enter through their Mellin transforms, without sampling their oscillations. CCL takes the linear growth to be the
 same at every k; here sqrt(P(k, z) / P(k, z_0)) keeps its dependence on k (near the horizon, and with massive
-neutrinos): it is transformed at NONLIMBER_N_GROWTH wavenumbers and interpolated between them (cubic in ln k).
+neutrinos): it is transformed at NONLIMBER.n_growth wavenumbers and interpolated between them (cubic in ln k).
 
 The nonlinear part of the spectrum lives on small scales, where Limber is accurate: cells.angular_cl_matrix adds
 the Limber integral of P - P_linear. ell must be known when compiling (it sets the transforms); everything else,
@@ -27,37 +27,27 @@ import jax.numpy as jnp
 import numpy as np
 from scipy.special import loggamma
 
-from boltzemu.constants import (
-    NONLIMBER_BIAS,
-    NONLIMBER_CHI_MAX,
-    NONLIMBER_CHI_MIN,
-    NONLIMBER_GROWTH_K_MAX,
-    NONLIMBER_GROWTH_K_MIN,
-    NONLIMBER_K_MAX,
-    NONLIMBER_K_MIN,
-    NONLIMBER_N_CHI,
-    NONLIMBER_N_GROWTH,
-)
+from boltzemu.constants import NONLIMBER
 from boltzemu.jaxccl.interpolation import cubic
 
-CHI = np.geomspace(NONLIMBER_CHI_MIN, NONLIMBER_CHI_MAX, NONLIMBER_N_CHI)                 # Mpc
+CHI = np.geomspace(NONLIMBER.chi_min, NONLIMBER.chi_max, NONLIMBER.n_chi)                 # Mpc
 STEP = float(np.log(CHI[1] / CHI[0]))
-SIZE, PAD = 2 * NONLIMBER_N_CHI, NONLIMBER_N_CHI // 2                                     # zero-padded transform
+SIZE, PAD = 2 * NONLIMBER.n_chi, NONLIMBER.n_chi // 2                                     # zero-padded transform
 _CHI_0 = CHI[0] * np.exp(-PAD * STEP)
 _K_ALL = np.exp(np.arange(SIZE) * STEP) / (_CHI_0 * np.exp((SIZE - 1) * STEP))            # reciprocal grid of chi
-_KEPT = np.flatnonzero((_K_ALL >= NONLIMBER_K_MIN) & (_K_ALL <= NONLIMBER_K_MAX))
+_KEPT = np.flatnonzero((_K_ALL >= NONLIMBER.k_min) & (_K_ALL <= NONLIMBER.k_max))
 K = _K_ALL[_KEPT]                                                                         # 1/Mpc
-GROWTH_K = np.geomspace(NONLIMBER_GROWTH_K_MIN, NONLIMBER_GROWTH_K_MAX, NONLIMBER_N_GROWTH)
+GROWTH_K = np.geomspace(NONLIMBER.growth_k_min, NONLIMBER.growth_k_max, NONLIMBER.n_growth)
 
 DENSITY, LENSING, RSD = 0, 1, 2                                                           # which B_ell
 
 
 @lru_cache(maxsize=16)
 def _mellin(ell):
-    """int dx x^(s - 1) B_ell(x) for the three B_ell, at s = NONLIMBER_BIAS + 2 pi i m / (SIZE STEP) in FFT order,
+    """int dx x^(s - 1) B_ell(x) for the three B_ell, at s = NONLIMBER.bias + 2 pi i m / (SIZE STEP) in FFT order,
     times the phase of the reciprocal grids: shape (n_ell, 3, SIZE). ell a tuple."""
     m = np.fft.fftfreq(SIZE) * SIZE
-    s = NONLIMBER_BIAS + 2j * np.pi * m / (SIZE * STEP)
+    s = NONLIMBER.bias + 2j * np.pi * m / (SIZE * STEP)
     order = np.asarray(ell, dtype=float)[:, None]
 
     def bessel(power):
@@ -90,11 +80,11 @@ def linear_cl(ell, chi, terms, growth, power):
     kernels = cubic(grid, chi, jnp.stack([w for _, _, w, _, _ in flat], axis=1)).T          # (n_terms, n_chi)
     kernels = jnp.where((grid >= chi[0]) & (grid <= chi[-1]), kernels, 0.0)
     growths = jnp.stack([growth[species] for *_, species in flat])                          # (n_terms, n_growth, n_chi)
-    values = kernels[:, None, :] * growths * grid ** (1 - NONLIMBER_BIAS)
+    values = kernels[:, None, :] * growths * grid ** (1 - NONLIMBER.bias)
     coefficients = jnp.fft.fft(jnp.pad(values, ((0, 0), (0, 0), (PAD, PAD))), axis=-1) / SIZE
     # between the wavenumbers of growth: cubic weights, (n_growth, n_k)
     weights = cubic(jnp.log(jnp.asarray(K)), jnp.log(jnp.asarray(GROWTH_K)), jnp.eye(len(GROWTH_K))).T
-    amplitude = jnp.stack([jnp.sqrt(power[species]) for *_, species in flat]) * jnp.asarray(K) ** -NONLIMBER_BIAS
+    amplitude = jnp.stack([jnp.sqrt(power[species]) for *_, species in flat]) * jnp.asarray(K) ** -NONLIMBER.bias
     factors = jnp.stack([jnp.asarray(f) for _, _, _, f, _ in flat], axis=1)                 # (n_ell, n_terms)
     kinds = np.array([kind for _, kind, *_ in flat])
     owner = jnp.asarray(np.eye(len(terms))[:, [i for i, *_ in flat]])                       # (n_tracers, n_terms)

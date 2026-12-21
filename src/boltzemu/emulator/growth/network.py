@@ -38,7 +38,7 @@ import optax
 from scipy.stats import qmc
 
 from boltzemu.background import Expansion, radiation_density
-from boltzemu.constants import EMULATOR_N_MASSIVE_NU
+from boltzemu.constants import EMULATORS
 from boltzemu.emulator.core import description as descriptions
 from boltzemu.emulator.core.config import GrowthConfig
 from boltzemu.emulator.core.networks import mlp
@@ -54,7 +54,7 @@ logger = get(__name__)
 def expansion(model, values, names=None):
     """The background for one point: values in the order of names (the recipe's GROWTH_MODELS[model] if None)."""
     named = dict(zip(GROWTH_MODELS[model] if names is None else names, values))
-    n_massive = EMULATOR_N_MASSIVE_NU if "m_nu" in named else 0
+    n_massive = EMULATORS.n_massive_nu if "m_nu" in named else 0
     return Expansion(omega_cb=named["omega_cb"], omega_r=radiation_density(named["h"], n_massive), h=named["h"],
                      m_nu=named.get("m_nu", 0.0), w0=named.get("w0", -1.0), wa=named.get("wa", 0.0),
                      n_massive=n_massive)

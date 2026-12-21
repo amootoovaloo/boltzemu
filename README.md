@@ -19,6 +19,11 @@ cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0
                      m_nu=0.15, n_massive_nu=3, w0=-0.9, wa=-0.5,
                      transfer="emulator", growth="pinn", matter="total")
 
+# curvature, N_eff, T_CMB and neutrino hierarchies (CCL's names), with the growth equation
+cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
+                     m_nu=0.12, mass_split="normal", Omega_k=0.01, N_eff=3.2, T_CMB=2.7255,
+                     transfer="emulator", growth="ode")
+
 # observables, with CCL's names and signatures (code written for CCL runs with bp in place of ccl)
 cosmo = bp.Cosmology(Omega_c=0.27, Omega_b=0.05, h=0.67, n_s=0.965, sigma8=0.81,   # or omega_cdm, omega_b (Omega h^2)
                      transfer="emulator", growth="pinn")
@@ -57,7 +62,13 @@ cl_matrix = bp.angular_cl_matrix(cosmo, [counts, shear], ell)        # (2, 2, n_
   (`tutorials/jaxccl/07_clusters.ipynb`, with the trispectrum of one to four halos).
 - Modified gravity (mu-Sigma), as in CCL: `bp.Cosmology(..., mg_parametrization=bp.MuSigmaMG(mu_0=0.1, sigma_0=0.05))`;
   `mu_0` needs `growth="ode"` (`tutorials/jaxccl/04_modified_gravity.ipynb`).
-- Differences from CCL: flat cosmologies; the spectrum is that of `matter` ("cb" or "total") rather than a
+- Beyond the training set: `Omega_k` and `T_CMB` need no training (the growth and the Poisson equation; an exact
+  rescaling), `mass_split="normal" | "inverted" | "single"` and `N_eff` add corrections learnt from pairs of CLASS runs
+  (`emulator/transfer/corrections.py`); all need `growth="ode"`, and agree with CLASS to better than 0.1%
+  (`tutorials/emulation/05_beyond_the_training_set.ipynb`).
+- Constants: `boltzemu.constants` groups every fixed number in frozen dataclasses (`PHYSICS.t_cmb`, `LIMBER.n_z`...).
+- Documentation: `uv sync --extra docs && uv run mkdocs serve` (MkDocs, the API from the docstrings, the tutorials).
+- Differences from CCL: the spectrum is that of `matter` ("cb" or "total") rather than a
   `p_of_k_a` argument; `Cosmology` methods take z, the functions take a.
 - Angular spectra use the Limber approximation unless told otherwise, as in CCL: `bp.angular_cl(..., l_limber=100)`
   integrates the linear spectrum exactly up to that multipole (`tutorials/jaxccl/05_beyond_limber.ipynb`).

@@ -6,9 +6,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.constants import (
-    DELTA_C_EDS,
-)
+from boltzemu.constants import PHYSICS
 from boltzemu.jaxccl import power
 from boltzemu.jaxccl.halos.massdef import (
     MassDef,
@@ -178,7 +176,7 @@ class ConcentrationDiemer15(eqx.Module):
     def __call__(self, cosmo, m, a):
         ln_k = jnp.log(2 * np.pi / lagrangian_radius(cosmo, m))
         _, n = jax.jvp(lambda x: jnp.log(power.linear_power(cosmo, jnp.exp(x), a)[0]), (ln_k,), (jnp.ones_like(ln_k),))
-        nu = DELTA_C_EDS / sigma_m(cosmo, m, a)
+        nu = PHYSICS.delta_c_eds / sigma_m(cosmo, m, a)
         floor, nu0 = 6.58 + 1.27 * n, 7.28 + 1.56 * n
         return 0.5 * floor * ((nu0 / nu) ** 1.08 + (nu / nu0) ** 1.77)
 

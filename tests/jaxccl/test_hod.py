@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 import boltzemu as bp
-from boltzemu.constants import N_EFF, T_CMB
+from boltzemu.constants import PHYSICS
 from boltzemu.jaxccl import halos
 
 warnings.filterwarnings("ignore")
@@ -29,7 +29,8 @@ def setup():
     a, k = np.linspace(1 / 11, 1, 60), np.logspace(-4.5, 2.5, 800)
     spectra = {"pk_linear": cosmo.linear_power, "pk_nonlin": cosmo.nonlinear_power}
     cc = ccl.CosmologyCalculator(
-        Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=T_CMB, Neff=N_EFF,
+        Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81,
+        T_CMB=PHYSICS.t_cmb, Neff=PHYSICS.n_eff,
         **{name: {"a": a, "k": k, "delta_matter:delta_matter": np.asarray(f(k, 1 / a - 1))}
            for name, f in spectra.items()})
     duffy, duffy_c = halos.ConcentrationDuffy08(mass_def="200m"), ccl.halos.ConcentrationDuffy08(mass_def="200m")

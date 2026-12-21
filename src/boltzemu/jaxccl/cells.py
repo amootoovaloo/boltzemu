@@ -31,7 +31,7 @@ Without massive neutrinos the two are the same. P is nonlinear (halofit) unless 
 any function power(cosmo, k, z) -> P of shape (n_z, n_k) (CCL's p_of_k_a): it is called with the
 cosmology of each spectrum (cosmo.with_matter("cb") and ("total")), so it can tell them apart; the
 baryon models of boltzemu.jaxccl.baryons are such functions. The
-integral runs over CELL_N_Z redshifts from CELL_Z_MIN to the largest redshift of the tracers' n(z)
+integral runs over LIMBER.n_z redshifts from LIMBER.z_min to the largest redshift of the tracers' n(z)
 (concrete arrays, so that the grid is known when the function is compiled).
 
 In mu-Sigma modified gravity (boltzemu.modified_gravity) the lensing kernels (shear, magnification, CMB lensing) are
@@ -49,7 +49,7 @@ CMB lensing and ISW (CCL's CMBLensingTracer, ISWTracer) reach beyond the galaxie
 (ISW in kelvin, from the linear Poisson equation and scale-independent growth, as in CCL. f is the growth
 rate of all matter, massive neutrinos included, from the growth equation (growth.ode, clustering="matter"):
 on the very large scales of the ISW the neutrinos cluster with the rest of the matter.) The grid then
-continues past the galaxies with CELL_N_Z_HIGH redshifts uniform in ln(1 + z). Above CELL_Z_POWER = 10,
+continues past the galaxies with LIMBER.n_z_high redshifts uniform in ln(1 + z). Above LIMBER.z_power = 10,
 where the emulator ends, P(k, z) is P(k, 10) scaled by [D(z) / D(10)]^2: structure there is linear, and
 a power function of one's own is only ever called at z <= 10. D is the growth of the spectrum's matter:
 cold dark matter and baryons for "cb" (the growth backend), all matter for "total" (growth.ode with
@@ -64,25 +64,10 @@ import jax.numpy as jnp
 import numpy as np
 
 from boltzemu.backends.growth import ode
-from boltzemu.constants import (
-    CELL_K_MAX,
-    CELL_K_MIN,
-    CELL_N_K,
-    CELL_N_Z,
-    CELL_N_Z_HIGH,
-    CELL_N_Z_LOW,
-    CELL_Z_LOW,
-    CELL_Z_MIN,
-    CELL_Z_MIN_LOW,
-    CELL_Z_POWER,
-    IA_C1_RHO_CRIT,
-    ISW_Z_MAX,
-    T_CMB,
-    Z_CMB_SOURCE,
-)
+from boltzemu.constants import LIMBER, PHYSICS
 from boltzemu.jaxccl import distances, nonlimber
 
-K_LIMBER = jnp.logspace(np.log10(CELL_K_MIN), np.log10(CELL_K_MAX), CELL_N_K)
+K_LIMBER = jnp.logspace(np.log10(LIMBER.k_min), np.log10(LIMBER.k_max), LIMBER.n_k)
 
 
 class WeakLensing(eqx.Module):
@@ -110,13 +95,13 @@ class NumberCounts(eqx.Module):
 class CMBLensing(eqx.Module):
     """Lensing convergence of the CMB (or any single source plane at z_source)."""
 
-    z_source: float = eqx.field(static=True, default=Z_CMB_SOURCE)
+    z_source: float = eqx.field(static=True, default=LIMBER.z_cmb_source)
 
 
 class ISW(eqx.Module):
     """The integrated Sachs-Wolfe temperature anisotropy, in kelvin, from structure at z <= z_max."""
 
-    z_max: float = eqx.field(static=True, default=ISW_Z_MAX)
+    z_max: float = eqx.field(static=True, default=LIMBER.isw_z_max)
 
 
 class ZPower(eqx.Module):
@@ -143,19 +128,19 @@ def _extent(tracer):
 def grid_redshifts(tracers, nearby=False):
     """The redshifts of the Limber integral (numpy, known when compiling): uniform up to the galaxies,
     then uniform in ln(1 + z) up to the farthest tracer. With a ZPower tracer, whose kernel does not vanish at
-    z = 0 (nearby halos dominate its low multipoles), log-spaced below CELL_Z_LOW, and with its z_min and z_max.
+    z = 0 (nearby halos dominate its low multipoles), log-spaced below LIMBER.z_low, and with its z_min and z_max.
     nearby: log-spaced there for any tracer, as the covariances need."""
     galaxies = [_extent(t) for t in tracers if not isinstance(t, (CMBLensing, ISW, ZPower))]
     z_far = max(_extent(t) for t in tracers)
     z_near = max(galaxies) if galaxies else min(z_far, 3.0)
-    z = np.linspace(CELL_Z_MIN, z_near, CELL_N_Z)
+    z = np.linspace(LIMBER.z_min, z_near, LIMBER.n_z)
     if z_far > z_near:
-        z = np.concatenate([z, np.expm1(np.linspace(np.log1p(z_near), np.log1p(z_far), CELL_N_Z_HIGH + 1))[1:]])
+        z = np.concatenate([z, np.expm1(np.linspace(np.log1p(z_near), np.log1p(z_far), LIMBER.n_z_high + 1))[1:]])
     steps = [t for t in tracers if isinstance(t, ZPower)]
     if steps or nearby:
-        low = np.geomspace(CELL_Z_MIN_LOW, CELL_Z_LOW, CELL_N_Z_LOW)
+        low = np.geomspace(LIMBER.z_min_low, LIMBER.z_low, LIMBER.n_z_low)
         edges = [edge * (1 + shift) for t in steps for edge in (t.z_min, t.z_max) for shift in (-1e-9, 0.0, 1e-9)]
-        z = np.concatenate([low, z[z > CELL_Z_LOW], [e for e in edges if CELL_Z_MIN_LOW < e <= z_far]])
+        z = np.concatenate([low, z[z > LIMBER.z_low], [e for e in edges if LIMBER.z_min_low < e <= z_far]])
         z = np.unique(z[z <= z_far])
     return z
 
@@ -170,6 +155,14 @@ class _Grid(eqx.Module):
     rate: jax.Array             # f(z) = d ln D / d ln a
     omega_m: jax.Array          # Omega_m today, with the massive neutrinos
     h0: jax.Array               # H0 in 1/Mpc
+    distance: jax.Array = None  # r(chi), the transverse comoving distance (chi if flat)
+    curvature: jax.Array = None  # K = -Omega_k H0^2 in 1/Mpc^2; None if flat
+
+    def transverse(self, chi):
+        """r(chi) for any radial distance (distances.transverse_distance)."""
+        if self.curvature is None:
+            return chi
+        return chi * distances._sin_ratio(self.curvature * chi**2)
 
 
 def limber_grid(cosmo, z):
@@ -178,10 +171,12 @@ def limber_grid(cosmo, z):
     d = cosmo.growth_factor(jnp.concatenate([jnp.zeros(1), z]))
     growth = d[1:] / d[0]
     omega_m = cosmo.omega_m + (cosmo.expansion.omega_nu(1.0) if cosmo.n_massive_nu else 0.0)
-    return _Grid(z=z, chi=distances.comoving_radial_distance(cosmo, a),
-                 hubble=cosmo.H0 * distances.h_over_h0(cosmo, a), growth=growth,
+    chi = distances.comoving_radial_distance(cosmo, a)
+    curvature = None if cosmo.is_flat() else jnp.asarray(cosmo.curvature)
+    return _Grid(z=z, chi=chi, hubble=cosmo.H0 * distances.h_over_h0(cosmo, a), growth=growth,
                  rate=jnp.gradient(jnp.log(growth), -jnp.log(1 + z)),     # d ln D / d ln a
-                 omega_m=jnp.asarray(omega_m), h0=jnp.asarray(cosmo.H0))
+                 omega_m=jnp.asarray(omega_m), h0=jnp.asarray(cosmo.H0),
+                 distance=distances.transverse_distance(cosmo, chi), curvature=curvature)
 
 
 def _on_grid(z, values, grid):
@@ -194,16 +189,23 @@ def _normalised(tracer, grid):
 
 
 def _lensing_kernel(weight, grid):
-    """q[w](chi_i) = (3/2) H0^2 Omega_m (chi_i / a_i) int_{z_i} dz' w(z') (1 - chi_i / chi(z'))."""
-    efficiency = jnp.where(grid.chi[None, :] >= grid.chi[:, None], 1 - grid.chi[:, None] / grid.chi[None, :], 0.0)
+    """q[w](chi_i) = (3/2) H0^2 Omega_m (r_i / a_i) int_{z_i} dz' w(z') r(chi' - chi_i) / r(chi'), r the transverse
+    distance (1 - chi_i / chi' if flat)."""
+    behind = grid.chi[None, :] >= grid.chi[:, None]
+    if grid.curvature is None:
+        efficiency = jnp.where(behind, 1 - grid.chi[:, None] / grid.chi[None, :], 0.0)
+    else:
+        between = grid.transverse(jnp.clip(grid.chi[None, :] - grid.chi[:, None], 0.0))
+        efficiency = jnp.where(behind, between / grid.distance[None, :], 0.0)
     integral = jnp.trapezoid(efficiency * weight[None, :], grid.z, axis=1)
-    return 1.5 * grid.h0**2 * grid.omega_m * grid.chi * (1 + grid.z) * integral
+    return 1.5 * grid.h0**2 * grid.omega_m * grid.distance * (1 + grid.z) * integral
 
 
 def _plane_kernel(tracer, grid, cosmo):
-    """The lensing kernel of a source plane: (3/2) H0^2 Omega_m (chi / a) (1 - chi / chi_s)."""
+    """The lensing kernel of a source plane: (3/2) H0^2 Omega_m (r / a) r(chi_s - chi) / r(chi_s)."""
     chi_source = distances.comoving_radial_distance(cosmo, 1 / (1 + tracer.z_source))
-    return 1.5 * grid.h0**2 * grid.omega_m * grid.chi * (1 + grid.z) * jnp.clip(1 - grid.chi / chi_source, 0.0)
+    efficiency = grid.transverse(jnp.clip(chi_source - grid.chi, 0.0)) / grid.transverse(chi_source)
+    return 1.5 * grid.h0**2 * grid.omega_m * grid.distance * (1 + grid.z) * efficiency
 
 
 def _shear_prefactor(ell):
@@ -230,7 +232,7 @@ def tracer_terms(tracer, grid, cosmo):
     if isinstance(tracer, ISW):
         e = grid.hubble / grid.h0
         rate = ode.rate_of_a(1 / (1 + grid.z), cosmo.expansion, clustering="matter")    # neutrinos cluster too
-        kernel = 3 * T_CMB * grid.h0**3 * cosmo.omega_m * e * grid.chi**2 * (1 - rate)
+        kernel = 3 * cosmo.T_CMB * grid.h0**3 * cosmo.omega_m * e * grid.distance**2 * (1 - rate)
         return [("isw", jnp.where(grid.z <= tracer.z_max, kernel, 0.0), _isw_prefactor, "total")]
     if isinstance(tracer, ZPower):
         inside = (grid.z >= tracer.z_min) & (grid.z <= tracer.z_max)
@@ -242,7 +244,7 @@ def tracer_terms(tracer, grid, cosmo):
         if tracer.ia_amplitude is not None:
             kernel = _on_grid(tracer.z, tracer.ia_amplitude, grid) * nz * grid.hubble
             if tracer.use_A_ia:
-                kernel = -kernel * IA_C1_RHO_CRIT * grid.omega_m / grid.growth
+                kernel = -kernel * PHYSICS.ia_c1_rho_crit * grid.omega_m / grid.growth
             terms.append(("ia", kernel, _shear_prefactor, "total"))
         return terms
     if isinstance(tracer, NumberCounts):
@@ -268,7 +270,7 @@ def effective_kernel(kind, kernel, ell, grid):
 
     def kernel_at(factor):
         """The kernel at chi * factor (zero outside the grid)."""
-        return jnp.interp(grid.chi[None, :] * factor, grid.chi, kernel, left=0.0, right=0.0)
+        return jnp.interp(grid.distance[None, :] * factor, grid.distance, kernel, left=0.0, right=0.0)
 
     lower = (ell_col * (ell_col - 1) / ((2 * ell_col - 1) * (2 * ell_col + 1))
              * jnp.sqrt(nu / jnp.clip(nu - 2, 0.5)) * kernel_at((nu - 2) / nu))
@@ -288,8 +290,8 @@ def default_power(nonlinear=True):
 
 def _power_tables(cosmo, grid, power, z):
     """(ln |P|, sign of P) on (z grid, K_LIMBER) for each spectrum needed: "cb" and "total". power is called at
-    z <= CELL_Z_POWER only; above, P(k, CELL_Z_POWER) is scaled by the growth factor squared (module docstring)."""
-    n_low = int(np.sum(z <= CELL_Z_POWER))
+    z <= LIMBER.z_power only; above, P(k, LIMBER.z_power) is scaled by the growth factor squared (module docstring)."""
+    n_low = int(np.sum(z <= LIMBER.z_power))
     tables = {}
     for matter in ("cb", "total"):
         species = cosmo.with_matter(matter)
@@ -297,9 +299,9 @@ def _power_tables(cosmo, grid, power, z):
             values = power(species, K_LIMBER, grid.z)
             tables[matter] = jnp.log(jnp.abs(values)), jnp.sign(values)
             continue
-        values, last = power(species, K_LIMBER, grid.z[:n_low]), power(species, K_LIMBER, jnp.array([CELL_Z_POWER]))
+        values, last = power(species, K_LIMBER, grid.z[:n_low]), power(species, K_LIMBER, jnp.array([LIMBER.z_power]))
         low, edge = jnp.log(jnp.abs(values)), jnp.log(jnp.abs(last))[0]
-        z_high = jnp.concatenate([jnp.array([CELL_Z_POWER]), grid.z[n_low:]])
+        z_high = jnp.concatenate([jnp.array([LIMBER.z_power]), grid.z[n_low:]])
         if matter == "total" and cosmo.n_massive_nu:
             d = ode.growth_of_a(1 / (1 + z_high), None, None, cosmo.expansion, clustering="matter")
         else:
@@ -314,7 +316,7 @@ def _power_tables(cosmo, grid, power, z):
 
 def _power_at(tables, ell, grid):
     """(|P|, sign) at (nu / chi_j, z_j) from the (ln |P|, sign) tables, each of shape (n_ell, n_z)."""
-    ln_k = jnp.log((ell[:, None] + 0.5) / grid.chi[None, :])
+    ln_k = jnp.log((ell[:, None] + 0.5) / grid.distance[None, :])
 
     def at(table):
         return jax.vmap(lambda column, row: jnp.interp(column, jnp.log(K_LIMBER), row), in_axes=(1, 0), out_axes=1)(
@@ -323,16 +325,29 @@ def _power_at(tables, ell, grid):
     return jnp.exp(at(tables[0])), at(tables[1])
 
 
+_POTENTIALS = ("shear", "magnification", "cmb_lensing", "isw")
+
+
+def _poisson(kind, ell, grid):
+    """For the kernels of the potential (lensing, ISW), k^2 / (k^2 - 3 K): the Poisson equation in a curved
+    universe, at k = nu / r. 1 if flat, and for the other kernels."""
+    if grid.curvature is None or kind not in _POTENTIALS:
+        return 1.0
+    k2 = ((ell[:, None] + 0.5) / grid.distance[None, :]) ** 2
+    return k2 / (k2 - 3 * grid.curvature)
+
+
 def _limber(terms, tables, ell, grid):
     """The Limber integral for every pair of tracers: shape (n_tracers, n_tracers, n_ell). terms: tracer_terms of
     each tracer; tables: _power_tables. All the terms at once: each kernel carries sqrt|P| of its spectrum."""
     at = {species: _power_at(tables[species], ell, grid) for species in ("cb", "total")}
     root = {species: jnp.sqrt(at[species][0]) for species in at}
     kernels = jnp.stack([prefactor(ell)[:, None] * effective_kernel(kind, kernel, ell, grid) * root[species]
+                         * _poisson(kind, ell, grid)
                          for tracer in terms for kind, kernel, prefactor, species in tracer])    # (n_terms, n_ell, n_z)
     steps = jnp.diff(grid.z)
     trapezoid = 0.5 * (jnp.pad(steps, (0, 1)) + jnp.pad(steps, (1, 0)))
-    weight = trapezoid / (grid.hubble * grid.chi**2) * at["cb"][1]          # dchi / chi^2 = dz / (H chi^2), sign of P
+    weight = trapezoid / (grid.hubble * grid.distance**2) * at["cb"][1]     # dchi / r^2 = dz / (H r^2), sign of P
     pairs = jnp.einsum("alz,blz,lz->abl", kernels, kernels, weight)
     owner = jnp.asarray(np.repeat(np.eye(len(terms)), [len(tracer) for tracer in terms], axis=1))
     return jnp.einsum("ia,jb,abl->ijl", owner, owner, pairs)
@@ -364,12 +379,22 @@ def _exact(cosmo, terms, tables, ell, grid, power):
 
 
 def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True, power=None, l_limber=-1, power_linear=None):
-    """C_ell for every pair of tracers: shape (n_tracers, n_tracers, n_ell), symmetric. power: a function
-    (cosmo, k, z) -> P(k, z) of shape (n_z, n_k) in place of halofit (nonlinear) or the linear spectrum.
+    """The angular power spectra of every pair of tracers, at once.
 
-    l_limber: for ell <= l_limber the linear part of the spectrum is integrated without the Limber approximation
-    (jaxccl.nonlimber); ell must then be concrete. -1: Limber everywhere. power_linear is that linear part; it is the
-    linear matter spectrum unless power is given: then it must be given too (what power tends to on large scales)."""
+    Args:
+        cosmo: The Cosmology.
+        tracers: A list of tracers (WeakLensing, NumberCounts, CMBLensing, ISW, ZPower).
+        ell: Multipoles.
+        nonlinear: Halofit (True) or the linear spectrum (False), unless power is given.
+        power: A function (cosmo, k, z) -> P(k, z) of shape (n_z, n_k), in place of either (CCL's p_of_k_a).
+        l_limber: For ell <= l_limber the linear part of the spectrum is integrated without the Limber approximation
+            (jaxccl.nonlimber), and ell must be concrete; -1: Limber everywhere. Needs a flat universe.
+        power_linear: That linear part: the linear matter spectrum, unless power is given (then it is required: what
+            power tends to on large scales).
+
+    Returns:
+        C_ell, of shape (n_tracers, n_tracers, n_ell), symmetric.
+    """
     z = grid_redshifts(tracers)
     grid = limber_grid(cosmo, z)
     chosen = default_power(nonlinear) if power is None else power
@@ -381,6 +406,8 @@ def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True, power=None, l_limber=
     if power is not None and power_linear is None:
         raise ValueError("without Limber, a spectrum of one's own needs its linear part too (p_of_k_a_lin): what it "
                          "tends to on large scales, for example its two-halo term")
+    if not cosmo.is_flat():
+        raise NotImplementedError("angular spectra without the Limber approximation need a flat universe")
     if isinstance(ell, jax.core.Tracer):
         raise ValueError("without Limber, ell must be known when compiling: do not pass it as a traced argument")
     ell = np.asarray(ell, dtype=float)
@@ -396,7 +423,11 @@ def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True, power=None, l_limber=
 
 
 def angular_cl(cosmo, tracer1, tracer2, ell, nonlinear=True, power=None, l_limber=-1, power_linear=None):
-    """C_ell of two tracers, shape (n_ell,). The options are those of angular_cl_matrix."""
+    """The angular power spectrum of two tracers; the options are those of `angular_cl_matrix`.
+
+    Returns:
+        C_ell, of shape (n_ell,).
+    """
     return angular_cl_matrix(cosmo, [tracer1, tracer2], ell, nonlinear, power, l_limber, power_linear)[0, 1]
 
 
@@ -423,7 +454,7 @@ def density_kernel(cosmo, z, nz):
     return grid.chi, _normalised(tracer, grid) * grid.hubble
 
 
-def kappa_kernel(cosmo, z_source=Z_CMB_SOURCE):
+def kappa_kernel(cosmo, z_source=LIMBER.z_cmb_source):
     """(chi, W) of lensing by a source plane at z_source (CMB lensing by default)."""
     tracer = CMBLensing(z_source=float(z_source))
     grid = limber_grid(cosmo, grid_redshifts([tracer]))

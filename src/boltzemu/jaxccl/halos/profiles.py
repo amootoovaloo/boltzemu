@@ -12,24 +12,12 @@ import numpy as np
 from jax.scipy.special import erf, gammainc, gammaln, sici
 from scipy import integrate, special
 
-from boltzemu.constants import (
-    CIB_GAUSS_NODES,
-    EINASTO_GAUSS_NODES,
-    EINASTO_N_Q,
-    EINASTO_Q_MAX,
-    EINASTO_Q_MIN,
-    H_GHZ_OVER_K_B,
-    PROJECTION_GAUSS_NODES,
-    PROJECTION_REACH,
-    SATELLITE_SHEAR_GAUSS_NODES,
-    SATELLITE_SHEAR_N_X,
-    SATELLITE_SHEAR_X_MAX,
-)
+from boltzemu.constants import HALOS, PHYSICS
 from boltzemu.jaxccl import correlations, distances
 from boltzemu.jaxccl.halos.concentration import _nfw_mass, mass_translator
 from boltzemu.jaxccl.halos.massdef import MassDef, _mass_def, rho_m, sigma_m
 
-_GAUSS_T, _GAUSS_V = np.polynomial.legendre.leggauss(PROJECTION_GAUSS_NODES)
+_GAUSS_T, _GAUSS_V = np.polynomial.legendre.leggauss(HALOS.projection_gauss_nodes)
 _GAUSS_T, _GAUSS_V = 0.5 * (_GAUSS_T + 1), 0.5 * _GAUSS_V                                  # on [0, 1]
 
 
@@ -40,7 +28,7 @@ class _Spherical(eqx.Module):
 
     def _edge(self, cosmo, m, a):
         radius = self.mass_def.get_radius(cosmo, m, a) / a
-        return radius if getattr(self, "truncated", False) else PROJECTION_REACH * radius
+        return radius if getattr(self, "truncated", False) else HALOS.projection_reach * radius
 
     def real(self, cosmo, r, m, a):
         """The profile at radius r (zero beyond its edge)."""
@@ -191,8 +179,9 @@ class HaloProfileHernquist(_Lens, _MatterProfile):
         return p1[:, None] * p2
 
 
-_EINASTO_Q = np.logspace(np.log10(EINASTO_Q_MIN), np.log10(EINASTO_Q_MAX), EINASTO_N_Q)   # k r_s (untruncated)
-_GAUSS_X, _GAUSS_W = np.polynomial.legendre.leggauss(EINASTO_GAUSS_NODES)
+# k r_s (untruncated)
+_EINASTO_Q = np.logspace(np.log10(HALOS.einasto_q_min), np.log10(HALOS.einasto_q_max), HALOS.einasto_n_q)
+_GAUSS_X, _GAUSS_W = np.polynomial.legendre.leggauss(HALOS.einasto_gauss_nodes)
 
 
 class HaloProfileEinasto(_Lens, _MatterProfile):
@@ -387,7 +376,7 @@ class HaloProfilePressureGNFW(_Spherical, _Profile):
         return self.mass_def.get_radius(cosmo, m * self.mass_bias, a) / a                 # comoving
 
     def _edge(self, cosmo, m, a):
-        return min(self.x_out, PROJECTION_REACH) * self._radius(cosmo, m, a)
+        return min(self.x_out, HALOS.projection_reach) * self._radius(cosmo, m, a)
 
     def _real_at(self, cosmo, r, m, a):
         return _trailing(self._norm(cosmo, m, a), r) * self.form_factor(r / _trailing(self._radius(cosmo, m, a), r))
@@ -402,7 +391,7 @@ class HaloProfilePressureGNFW(_Spherical, _Profile):
         return (4 * np.pi * radius**3 * self._norm(cosmo, m, a))[:, None] * f
 
 
-_CIB_X, _CIB_W = np.polynomial.legendre.leggauss(CIB_GAUSS_NODES)
+_CIB_X, _CIB_W = np.polynomial.legendre.leggauss(HALOS.cib_gauss_nodes)
 
 
 class HaloProfileCIBShang12(_Profile):
@@ -428,7 +417,7 @@ class HaloProfileCIBShang12(_Profile):
 
     def spectrum(self, nu, a):
         """S at the emitted frequency nu (GHz)."""
-        x = H_GHZ_OVER_K_B * nu * a**self.alpha / self.T0
+        x = PHYSICS.h_ghz_over_k_b * nu * a**self.alpha / self.T0
         q = self.beta + 3 + self.gamma
         x0 = q
         for _ in range(30):                         # d ln S / d ln x = -gamma at the join: x0 = q (1 - exp(-x0))
@@ -495,7 +484,7 @@ def _shear_angular_coefficient(ell, b):
 def _shear_kernel(b, lmax):
     """K(x) / x^2, K = sum over even l from 2 to lmax of (-1)^(l / 2) (2 l + 1) f_l j_l(x), on a uniform grid of x
     (K ~ x^2 at small x: divided out, it is interpolated accurately there too)."""
-    x = np.linspace(0.0, SATELLITE_SHEAR_X_MAX, SATELLITE_SHEAR_N_X)
+    x = np.linspace(0.0, HALOS.satellite_shear_x_max, HALOS.satellite_shear_n_x)
     x[0] = 1e-3 * x[1]                                  # the limit x -> 0
     return sum((-1) ** (ell // 2) * (2 * ell + 1) * _shear_angular_coefficient(ell, b) * special.spherical_jn(ell, x)
                for ell in range(2, lmax + 1, 2)) / x**2
@@ -533,10 +522,10 @@ class SatelliteShearHOD(HaloProfileHOD):
         u = 1 / (y * (1 + y) ** 2) / (4 * np.pi * r_g**3 * _nfw_mass(c_g))[:, None]
         weighted = 0.5 * r_max[:, None] * _SHEAR_W * r**2 * u * self.gamma_I(r, radius[:, None])
         kernel = jnp.asarray(_shear_kernel(self.b, self.lmax - self.lmax % 2))
-        step = SATELLITE_SHEAR_X_MAX / (SATELLITE_SHEAR_N_X - 1)
+        step = HALOS.satellite_shear_x_max / (HALOS.satellite_shear_n_x - 1)
 
         def at(k_value):
-            position = jnp.minimum(k_value * r / step, SATELLITE_SHEAR_N_X - 1.001)
+            position = jnp.minimum(k_value * r / step, HALOS.satellite_shear_n_x - 1.001)
             index = position.astype(int)
             fraction = position - index
             interpolated = (1 - fraction) * kernel[index] + fraction * kernel[index + 1]
@@ -553,7 +542,7 @@ class SatelliteShearHOD(HaloProfileHOD):
         return hmc.integrate_over_massfunc(mean_number, cosmo, a)
 
 
-_SHEAR_X, _SHEAR_W = np.polynomial.legendre.leggauss(SATELLITE_SHEAR_GAUSS_NODES)
+_SHEAR_X, _SHEAR_W = np.polynomial.legendre.leggauss(HALOS.satellite_shear_gauss_nodes)
 
 
 class Profile2pt(eqx.Module):

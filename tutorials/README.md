@@ -21,6 +21,7 @@ Notebooks are numbered within each folder. Three folders: `emulation/` builds P(
 | `emulation/02_emulator.ipynb` | the ΛCDM emulator of CLASS's linear P(k): data, training, accuracy | the CLASS training sets in `data/` (`boltzemu-emulator transfer generate --model lcdm`) |
 | `emulation/03_emulator_extensions.ipynb` | the same with massive neutrinos and dark energy (`nu`, `nu_w`, `nu_w0wa`) | the CLASS sets in `data/` for those models |
 | `emulation/04_train_your_own.ipynb` | an emulator of your own: priors, design, spectra, training, saving, `Cosmology(transfer=...)` | `classy` (768 CLASS runs in parallel, kept after the first run; training about a minute) |
+| `emulation/05_beyond_the_training_set.ipynb` | curvature, N_eff, T_CMB and neutrino hierarchies: P(k), distances, CMB lensing and derivatives, against CLASS | `classy` (about a minute) |
 | `jaxccl/01_observables.ipynb` | distances, nonlinear P(k), angular spectra, correlation functions | `classy` and `pyccl` (the references) |
 | `jaxccl/02_ccl_comparison.ipynb` | spectra of one's own, baryons, CMB lensing, ISW, the halo model, covariances, against CCL | `pyccl` |
 | `jaxccl/03_gas_dust_alignments.ipynb` | thermal SZ, the cosmic infrared background and satellite alignments in the halo model, against CCL | `pyccl` (about a minute) |

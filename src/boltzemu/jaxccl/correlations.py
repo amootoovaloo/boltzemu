@@ -18,8 +18,8 @@ Three-dimensional, r in Mpc:
     (1 + beta mu^2)^2 P(k): P_0 = (1 + 2 beta / 3 + beta^2 / 5) P, P_2 = (4 beta / 3 + 4 beta^2 / 7) P,
     P_4 = 8 beta^2 / 35 P.
 
-The k integrals use FFTLog (Hamilton 2000): k^3 P(k) k^-q on FFTLOG_N log-spaced k from FFTLOG_K_MIN to
-FFTLOG_K_MAX, zero-padded on both sides, is expanded in powers k^(i eta_m); each power has the exact
+The k integrals use FFTLog (Hamilton 2000): k^3 P(k) k^-q on FFTLOG.n log-spaced k from FFTLOG.k_min to
+FFTLOG.k_max, zero-padded on both sides, is expanded in powers k^(i eta_m); each power has the exact
 transform int t^(s-1) j_l(t) dt = 2^(s-2) sqrt(pi) Gamma((l+s)/2) / Gamma((3+l-s)/2), s = q + i eta_m,
 which does not depend on cosmology and is computed once with scipy. The result, on the reciprocal r
 grid, is interpolated linearly in ln r.
@@ -32,11 +32,11 @@ import jax.numpy as jnp
 import numpy as np
 from scipy import special
 
-from boltzemu.constants import FFTLOG_BIAS, FFTLOG_K_MAX, FFTLOG_K_MIN, FFTLOG_N
+from boltzemu.constants import FFTLOG
 from boltzemu.jaxccl.power import linear_power, nonlinear_power
 
 ORDERS = {"NN": 0, "GG+": 0, "NG": 2, "GG-": 4}
-FFTLOG_GRID = jnp.logspace(np.log10(FFTLOG_K_MIN), np.log10(FFTLOG_K_MAX), FFTLOG_N)
+FFTLOG_GRID = jnp.logspace(np.log10(FFTLOG.k_min), np.log10(FFTLOG.k_max), FFTLOG.n)
 _K = FFTLOG_GRID
 
 
@@ -81,19 +81,19 @@ def _fftlog_kernel(order, q, n, step):
 
 def hankel(p, r, order):
     """int dk k^2 / (2 pi^2) p(k) j_order(kr) by FFTLog, for p on _K (shape (n_a, n_k)): shape (n_a, n_r)."""
-    n, pad = FFTLOG_N, FFTLOG_N // 2
+    n, pad = FFTLOG.n, FFTLOG.n // 2
     step = float(np.log(_K[1] / _K[0]))
-    a = (_K**3 / (2 * jnp.pi**2))[None, :] * p * _K[None, :] ** -FFTLOG_BIAS
+    a = (_K**3 / (2 * jnp.pi**2))[None, :] * p * _K[None, :] ** -FFTLOG.bias
     a = jnp.pad(a, ((0, 0), (pad, pad)))
     size = n + 2 * pad
     k0 = float(_K[0]) * np.exp(-pad * step)
     r0 = 1 / (k0 * np.exp((size - 1) * step))                         # r grid: reciprocal of the (padded) k grid
     m = np.fft.fftfreq(size) * size
     phase = jnp.asarray(np.exp(-1j * 2 * np.pi * m / (size * step) * np.log(k0 * r0)))
-    kernel = _fftlog_kernel(order, FFTLOG_BIAS, size, step)
+    kernel = _fftlog_kernel(order, FFTLOG.bias, size, step)
     coefficients = jnp.fft.fft(a, axis=-1) / size * phase[None, :] * kernel[None, :]
     r_grid = r0 * np.exp(np.arange(size) * step)
-    g = jnp.real(jnp.fft.fft(coefficients, axis=-1)) * jnp.asarray(r_grid) ** -FFTLOG_BIAS
+    g = jnp.real(jnp.fft.fft(coefficients, axis=-1)) * jnp.asarray(r_grid) ** -FFTLOG.bias
     ln_r = jnp.log(jnp.asarray(r, dtype=float))
     return jax.vmap(lambda row: jnp.interp(ln_r, jnp.log(jnp.asarray(r_grid)), row))(g)
 

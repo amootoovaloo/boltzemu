@@ -94,6 +94,33 @@ class EmulatorRun(Settings):
     emulator: EmulatorConfig = EmulatorConfig()
 
 
+# pairs of CLASS runs per correction (training, validation, test)
+CORRECTION_SIZES = {"normal": (512, 128, 128), "inverted": (512, 128, 128), "single": (512, 128, 128),
+                    "n_eff": (1024, 256, 256), "n_eff_nu": (2048, 256, 256)}
+
+
+class CorrectionConfig(Settings):
+    """A correction to the transfer emulators (emulator.transfer.corrections): its CLASS pairs and its network."""
+
+    name: Literal["normal", "inverted", "single", "n_eff", "n_eff_nu"]
+    k_min: PositiveFloat = 1e-5             # 1/Mpc
+    k_max: PositiveFloat = 50.0
+    n_k: PositiveInt = 1000                 # log-spaced
+    z_max: float = Field(10.0, gt=0)
+    n_z: int = Field(21, ge=2)              # equal steps: the corrections change slowly with redshift
+    n_s: PositiveFloat = 0.965
+    sizes: tuple[PositiveInt, PositiveInt, PositiveInt] | None = None    # None: CORRECTION_SIZES
+    seeds: tuple[int, int, int] = (11, 12, 13)
+    workers: PositiveInt = 24
+    emulator: EmulatorConfig = EmulatorConfig(pca_tolerance=5e-5)
+
+    @model_validator(mode="after")
+    def _check(self):
+        if self.sizes is None:
+            object.__setattr__(self, "sizes", CORRECTION_SIZES[self.name])
+        return self
+
+
 # per model: start of the network's domain (before it, D is the matter-radiation growing mode), network
 # size and collocation points. With massive neutrinos the domain starts earlier, while they are still
 # relativistic, so that the growing mode is exact there.

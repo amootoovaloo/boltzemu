@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 import boltzemu as bp
-from boltzemu.constants import N_EFF, T_CMB
+from boltzemu.constants import PHYSICS
 from boltzemu.jaxccl import halos
 
 warnings.filterwarnings("ignore")
@@ -23,8 +23,9 @@ def setup():
     ccl = pytest.importorskip("pyccl")
     cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer="emulator")
     a, k = np.linspace(1 / 11, 1, 60), np.logspace(-4.5, 2.5, 800)
-    cc = ccl.CosmologyCalculator(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=T_CMB,
-                                 Neff=N_EFF, pk_linear={"a": a, "k": k, "delta_matter:delta_matter":
+    cc = ccl.CosmologyCalculator(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81,
+                                 T_CMB=PHYSICS.t_cmb, Neff=PHYSICS.n_eff,
+                                 pk_linear={"a": a, "k": k, "delta_matter:delta_matter":
                                                         np.asarray(cosmo.linear_power(k, 1 / a - 1))})
     # one mass definition throughout (CCL requires it): 500c, that of the GNFW profile
     ours = dict(hmc=halos.HMCalculator(mass_function=halos.MassFuncTinker08(mass_def="500c"),

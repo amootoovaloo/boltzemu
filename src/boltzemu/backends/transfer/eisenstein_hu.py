@@ -7,7 +7,7 @@ isolating the wiggles. Massless neutrinos only.
 
 import jax.numpy as jnp
 
-from boltzemu.constants import T_CMB
+from boltzemu.constants import PHYSICS
 
 
 def _scales(omega_cdm, omega_b, t_cmb):
@@ -38,7 +38,7 @@ def _t0(q, alpha, beta):
     return L / (L + C * q**2)
 
 
-def transfer_of_k(k, omega_cdm, omega_b, t_cmb=T_CMB):
+def transfer_of_k(k, omega_cdm, omega_b, t_cmb=PHYSICS.t_cmb):
     """T(k) with baryon wiggles."""
     k = jnp.asarray(k, dtype=float)
     p = _scales(omega_cdm, omega_b, t_cmb)
@@ -70,7 +70,7 @@ def transfer_of_k(k, omega_cdm, omega_b, t_cmb=T_CMB):
     return fb * T_b + fc * T_c
 
 
-def transfer_no_wiggle_of_k(k, omega_cdm, omega_b, t_cmb=T_CMB):
+def transfer_no_wiggle_of_k(k, omega_cdm, omega_b, t_cmb=PHYSICS.t_cmb):
     """T(k) without wiggles, EH98 equations (26), (28)-(31)."""
     k = jnp.asarray(k, dtype=float)
     om = omega_cdm + omega_b
@@ -87,8 +87,8 @@ def transfer_no_wiggle_of_k(k, omega_cdm, omega_b, t_cmb=T_CMB):
 
 def transfer(cosmo, k):
     cosmo.require_lcdm("eisenstein_hu")
-    return transfer_of_k(k, cosmo.omega_cdm, cosmo.omega_b)
+    return transfer_of_k(k, cosmo.omega_cdm, cosmo.omega_b, cosmo.T_CMB)
 
 
 def transfer_no_wiggle(cosmo, k):
-    return transfer_no_wiggle_of_k(k, cosmo.omega_cdm, cosmo.omega_b)
+    return transfer_no_wiggle_of_k(k, cosmo.omega_cdm, cosmo.omega_b, cosmo.T_CMB)

@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 import boltzemu as bp
-from boltzemu.constants import N_EFF, T_CMB
+from boltzemu.constants import PHYSICS
 from boltzemu.jaxccl import correlations, power
 
 warnings.filterwarnings("ignore")
@@ -21,7 +21,7 @@ def physical():
 
 
 def ccl_cosmology(ccl):
-    return ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, T_CMB=T_CMB, Neff=N_EFF,
+    return ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, T_CMB=PHYSICS.t_cmb, Neff=PHYSICS.n_eff,
                          transfer_function="eisenstein_hu", **PARAMS)
 
 

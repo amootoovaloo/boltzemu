@@ -10,7 +10,7 @@ import pytest
 from scipy.special import spherical_jn
 
 import boltzemu as bp
-from boltzemu.constants import N_EFF, T_CMB
+from boltzemu.constants import PHYSICS
 from boltzemu.jaxccl import cells, halos
 
 warnings.filterwarnings("ignore")
@@ -78,8 +78,8 @@ def test_against_ccl():
     # CCL from ell = 5: at ell = 2 its lensing kernels are off (shear 6%, CMB lensing 28% from brute force)
     ccl = pytest.importorskip("pyccl")
     cosmo = cosmology()
-    cc = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=T_CMB,
-                       Neff=N_EFF, transfer_function="eisenstein_hu")
+    cc = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=PHYSICS.t_cmb,
+                       Neff=PHYSICS.n_eff, transfer_function="eisenstein_hu")
     z, k = np.linspace(0, 10, 300)[::-1], np.logspace(-5, 3, 600)
 
     def table(p):

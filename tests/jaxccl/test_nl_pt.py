@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 import boltzemu as bp
-from boltzemu.constants import N_EFF, T_CMB
+from boltzemu.constants import PHYSICS
 from boltzemu.jaxccl import nl_pt
 
 warnings.filterwarnings("ignore")
@@ -50,8 +50,9 @@ def setup():
     a, k = np.linspace(1 / 11, 1, 60), np.logspace(-5, 3, 1600)
     spectra = {name: {"a": a, "k": k, "delta_matter:delta_matter": np.asarray(p(k, 1 / a - 1))}
                for name, p in (("pk_linear", cosmo.linear_power), ("pk_nonlin", cosmo.nonlinear_power))}
-    cc = ccl.CosmologyCalculator(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=T_CMB,
-                                 Neff=N_EFF, **spectra)
+    cc = ccl.CosmologyCalculator(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81,
+                                 T_CMB=PHYSICS.t_cmb, Neff=PHYSICS.n_eff,
+                                 **spectra)
     reference = ccl.nl_pt.EulerianPTCalculator(with_NC=True, with_IA=True, cosmo=cc, nk_per_decade=80,
                                                a_arr=np.linspace(0.25, 1, 12))
     return ccl, cosmo, cc, reference, nl_pt.EulerianPTCalculator(with_NC=True, with_IA=True, cosmo=cosmo)

@@ -10,7 +10,7 @@ Only cold dark matter and baryons cluster: for massive neutrinos this is the gro
 scales well below their free-streaming length (scale-independent). clustering="matter" lets the massive
 neutrinos cluster too (source 3/2 Omega_m(a), their full density counted, as in CCL): the growth on scales
 well above the free-streaming length, which the ISW effect probes. It starts at
-GROWTH_ODE_A_INITIAL, deep in radiation domination, on the growing mode of the matter-radiation era
+GROWTH.ode_a_initial, deep in radiation domination, on the growing mode of the matter-radiation era
 (Meszaros), D = a + 2 a_eq / 3, a_eq = Omega_rel / Omega_cb (all relativistic species at that time),
 which tends to D = a in matter domination
 (before Lambda). Integrated with a fixed-step RK4 in JAX, so jit and grad apply; D at any a is
@@ -22,9 +22,9 @@ import jax.numpy as jnp
 import numpy as np
 
 from boltzemu.background import Expansion
-from boltzemu.constants import GROWTH_ODE_A_INITIAL, GROWTH_ODE_STEPS
+from boltzemu.constants import GROWTH
 
-_X = jnp.linspace(np.log(GROWTH_ODE_A_INITIAL), 0.0, GROWTH_ODE_STEPS + 1)
+_X = jnp.linspace(np.log(GROWTH.ode_a_initial), 0.0, GROWTH.ode_steps + 1)
 
 
 CLUSTERING = ("cb", "matter")
@@ -68,7 +68,7 @@ def growth_of_a(a, omega_m, omega_r, expansion=None, clustering="cb"):
     ys = trajectory(omega_m, omega_r, expansion, clustering)
     x = jnp.log(jnp.atleast_1d(jnp.asarray(a, dtype=float)))
     step = _X[1] - _X[0]
-    i = jnp.clip(((x - _X[0]) / step).astype(int), 0, GROWTH_ODE_STEPS - 1)
+    i = jnp.clip(((x - _X[0]) / step).astype(int), 0, GROWTH.ode_steps - 1)
     t = (x - _X[i]) / step
     left, right = ys[i, 0], ys[i + 1, 0]                      # D at the grid points around x
     slope_left, slope_right = ys[i, 1] * step, ys[i + 1, 1] * step

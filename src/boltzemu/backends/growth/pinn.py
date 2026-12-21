@@ -14,7 +14,7 @@ from pathlib import Path
 import jax
 import jax.numpy as jnp
 
-from boltzemu.emulator.core.models import available_model, check_lambda, guard_box
+from boltzemu.emulator.core.models import available_model, check_lambda, guard_box, standard_background
 from boltzemu.emulator.core.paths import GROWTH_WEIGHTS
 from boltzemu.emulator.growth import network as growth_network
 
@@ -94,7 +94,7 @@ class GrowthNetworks:
         d = check_lambda(cosmo, name, self.growth_of_a(1.0 / (1.0 + jnp.asarray(z, dtype=float)), values, name))
         checks = [("Omega_cb" if p == "omega_cb" else p, value, *description["ranges"][p])
                   for p, value in zip(description["parameters"], values)]
-        return guard_box(d, checks, self.outside_box)
+        return standard_background(cosmo, "the growth networks", guard_box(d, checks, self.outside_box))
 
 
 DEFAULT = GrowthNetworks(GROWTH_WEIGHTS)

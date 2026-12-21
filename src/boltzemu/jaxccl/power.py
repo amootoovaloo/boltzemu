@@ -8,7 +8,7 @@ As in CCL, these functions take the scale factor a; the spectrum is that of cosm
 import jax
 import jax.numpy as jnp
 
-from boltzemu.constants import SIGMA8_K_MAX, SIGMA8_K_MIN, SIGMA8_N_K, SIGMA8_R
+from boltzemu.constants import SIGMA8
 from boltzemu.cosmology import top_hat
 
 
@@ -29,7 +29,7 @@ def nonlinear_power(cosmo, k, a):
 
 def sigma_r(cosmo, radius, a=1.0):
     """sigma(R, a) of the linear spectrum, top-hat radius R in Mpc. Shape (n_a, *R.shape)."""
-    k = jnp.logspace(jnp.log10(SIGMA8_K_MIN), jnp.log10(SIGMA8_K_MAX), SIGMA8_N_K)
+    k = jnp.logspace(jnp.log10(SIGMA8.k_min), jnp.log10(SIGMA8.k_max), SIGMA8.n_k)
     radius = jnp.asarray(radius, dtype=float)
     p = linear_power(cosmo, k, a)                                            # (n_a, n_k)
     window = top_hat(k * radius[..., None]) ** 2                             # (*R.shape, n_k)
@@ -39,13 +39,13 @@ def sigma_r(cosmo, radius, a=1.0):
 
 def sigma8(cosmo, a=1.0):
     """sigma(8 Mpc/h, a) of the linear spectrum. Shape (n_a,)."""
-    return sigma_r(cosmo, SIGMA8_R / cosmo.h, a)
+    return sigma_r(cosmo, SIGMA8.radius / cosmo.h, a)
 
 
 def sigma_v(cosmo, radius, a=1.0):
     """rms of the linear displacement in a top-hat sphere of radius R (Mpc), in Mpc:
     sigma_V^2 = (1 / 6 pi^2) int dk P(k) W(kR)^2. Shape (n_a, *R.shape)."""
-    k = jnp.logspace(jnp.log10(SIGMA8_K_MIN), jnp.log10(SIGMA8_K_MAX), SIGMA8_N_K)
+    k = jnp.logspace(jnp.log10(SIGMA8.k_min), jnp.log10(SIGMA8.k_max), SIGMA8.n_k)
     radius = jnp.asarray(radius, dtype=float)
     p = linear_power(cosmo, k, a)
     window = top_hat(k * radius[..., None]) ** 2
@@ -56,7 +56,7 @@ def sigma_v(cosmo, radius, a=1.0):
 def k_nl(cosmo, a):
     """Nonlinear scale of Lagrangian perturbation theory, the inverse rms displacement,
     k_NL = [(1 / 6 pi^2) int dk P_lin(k)]^(-1/2), in 1/Mpc. Shape (n_a,)."""
-    k = jnp.logspace(jnp.log10(SIGMA8_K_MIN), jnp.log10(SIGMA8_K_MAX), SIGMA8_N_K)
+    k = jnp.logspace(jnp.log10(SIGMA8.k_min), jnp.log10(SIGMA8.k_max), SIGMA8.n_k)
     p = linear_power(cosmo, k, a)
     return jnp.trapezoid(k * p / (6 * jnp.pi**2), jnp.log(k), axis=-1) ** -0.5
 

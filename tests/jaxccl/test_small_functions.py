@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 import boltzemu as bp
-from boltzemu.constants import N_EFF, NEUTRINO_TEMPERATURE_RATIO, T_CMB
+from boltzemu.constants import PHYSICS
 
 warnings.filterwarnings("ignore")
 H = 0.67
@@ -23,8 +23,9 @@ def setup():
     cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer="emulator",
                          growth="ode", n_massive_nu=3, matter="total", **EXTENDED)
     # CCL with boltzemu's neutrino temperature (CLASS's), so that the neutrino densities are the same
-    common = dict(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=T_CMB, Neff=N_EFF,
-                  mass_split="equal", T_ncdm=NEUTRINO_TEMPERATURE_RATIO, **EXTENDED)
+    common = dict(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=PHYSICS.t_cmb,
+                  Neff=PHYSICS.n_eff,
+                  mass_split="equal", T_ncdm=PHYSICS.neutrino_temperature_ratio, **EXTENDED)
     cc = ccl.Cosmology(transfer_function="eisenstein_hu", **common)
     a, k = np.linspace(1 / 11, 1, 60), np.logspace(-4.5, 2.5, 800)
     spectra = {"pk_linear": cosmo.linear_power, "pk_nonlin": cosmo.nonlinear_power}
@@ -52,7 +53,8 @@ def test_densities_against_ccl(setup):
 def test_massless_neutrinos_against_ccl():
     ccl = pytest.importorskip("pyccl")
     cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81)
-    cc = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=T_CMB, Neff=N_EFF,
+    cc = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=PHYSICS.t_cmb,
+                       Neff=PHYSICS.n_eff,
                        transfer_function="eisenstein_hu")
     a = np.array([1.0, 0.1, 1e-3])
     assert np.allclose(bp.omega_x(cosmo, a, "neutrinos_rel"), ccl.omega_x(cc, a, "neutrinos_rel"), rtol=1e-6, atol=0)
@@ -76,8 +78,8 @@ def test_displacement_and_growth_against_ccl(setup):
     # CCL's unnormalised growth is its normalised one times a constant of its own: compare shapes; boltzemu's
     # is normalised to D = a deep in matter domination
     lcdm = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, growth="ode")
-    lcdm_c = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=T_CMB,
-                           Neff=N_EFF, transfer_function="eisenstein_hu")
+    lcdm_c = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=PHYSICS.t_cmb,
+                           Neff=PHYSICS.n_eff, transfer_function="eisenstein_hu")
     a = np.array([1.0, 0.5, 0.1, 0.01])
     ours, theirs = np.asarray(bp.growth_factor_unnorm(lcdm, a)), ccl.growth_factor_unnorm(lcdm_c, a)
     assert np.allclose(ours / ours[0], theirs / theirs[0], rtol=2e-5, atol=0)
@@ -139,7 +141,9 @@ def test_sigma2_b_from_mask_against_ccl():
     cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81, transfer="emulator")
     a_tab, k = np.linspace(1 / 11, 1, 60), np.logspace(-4.5, 2.5, 800)
     cc = ccl.CosmologyCalculator(Omega_c=0.12 / 0.67**2, Omega_b=0.0224 / 0.67**2, h=0.67, n_s=0.965, sigma8=0.81,
-                                 T_CMB=T_CMB, Neff=N_EFF, pk_linear={"a": a_tab, "k": k, "delta_matter:delta_matter":
+                                 T_CMB=PHYSICS.t_cmb, Neff=PHYSICS.n_eff,
+                                 pk_linear={"a": a_tab, "k": k,
+                                                                                     "delta_matter:delta_matter":
                                                                      np.asarray(cosmo.linear_power(k, 1 / a_tab - 1))})
     ell = np.arange(1500)
     mask_wl = (2 * ell + 1) / (4 * np.pi) * np.exp(-((ell / 60.0) ** 2)) / 0.024

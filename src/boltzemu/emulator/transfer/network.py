@@ -75,3 +75,17 @@ def load(folder):
     skeleton = table.make_network(len(description["parameters"]), description["n_components"], description["width"],
                                   description["depth"], jax.random.PRNGKey(0))
     return eqx.tree_deserialise_leaves(folder / "network.eqx", skeleton), arrays, description
+
+
+def load_correction(folder):
+    """The network, the PCA arrays (with the grids) and the description of a correction (transfer.corrections)
+    in folder; refuses one trained with other conventions than boltzemu's now."""
+    folder = Path(folder)
+    description = descriptions.read(folder)
+    if description["kind"] != "correction":
+        raise ValueError(f"{folder} holds a {description['kind']} emulator, not a correction")
+    descriptions.check_conventions(description, folder)
+    arrays = {key: jnp.asarray(v, dtype=float) for key, v in np.load(folder / "pca.npz").items()}
+    skeleton = table.make_network(len(description["parameters"]), description["n_components"], description["width"],
+                                  description["depth"], jax.random.PRNGKey(0))
+    return eqx.tree_deserialise_leaves(folder / "network.eqx", skeleton), arrays, description

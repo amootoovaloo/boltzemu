@@ -7,12 +7,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.constants import (
-    COUNTS_A_MIN,
-    HALO_LOG10_M_MAX,
-    HALO_LOG10_M_MIN,
-    HALO_N_M,
-)
+from boltzemu.constants import HALOS
 from boltzemu.jaxccl import distances
 from boltzemu.jaxccl.halos.massdef import MassDef, MassDef200m, _mass_def, rho_m
 from boltzemu.jaxccl.halos.profiles import Profile2pt, Profile2ptHOD
@@ -41,9 +36,9 @@ class HMCalculator(eqx.Module):
     mass_function: Callable = eqx.field(static=True)
     halo_bias: Callable = eqx.field(static=True)
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
-    log10M_min: float = eqx.field(static=True, default=HALO_LOG10_M_MIN)  # noqa: N815 (CCL's name)
-    log10M_max: float = eqx.field(static=True, default=HALO_LOG10_M_MAX)  # noqa: N815 (CCL's name)
-    nM: int = eqx.field(static=True, default=HALO_N_M)  # noqa: N815 (CCL's name)
+    log10M_min: float = eqx.field(static=True, default=HALOS.log10_m_min)  # noqa: N815 (CCL's name)
+    log10M_max: float = eqx.field(static=True, default=HALOS.log10_m_max)  # noqa: N815 (CCL's name)
+    nM: int = eqx.field(static=True, default=HALOS.n_m)  # noqa: N815 (CCL's name)
 
     @property
     def log10_mass(self):
@@ -109,7 +104,7 @@ class HMCalculator(eqx.Module):
                             prof12_2pt if prof34_2pt is None else prof34_2pt)
         return self._products_over_mf(u12, u34, mf, mf0)
 
-    def number_counts(self, cosmo, *, selection, a_min=COUNTS_A_MIN, a_max=1.0, na=128):
+    def number_counts(self, cosmo, *, selection, a_min=HALOS.counts_a_min, a_max=1.0, na=128):
         """The number of halos per steradian that a survey selects, int da dV/da/dOmega int dlog10 M n(M, a)
         selection(M, a), between two scale factors. selection: a function of the masses (n_M,) and a scale factor,
         written with jax.numpy. For counts in bins of mass or redshift, call it once per bin: the edges in redshift are

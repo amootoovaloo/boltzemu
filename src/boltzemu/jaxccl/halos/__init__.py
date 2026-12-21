@@ -23,8 +23,8 @@ The mass function is dn/dlog10 M (1/Mpc^3),
     dn/dlog10 M = f(sigma) rho_m / M |d ln sigma / d log10 M|,
 
 with sigma(M) of the linear spectrum at the Lagrangian radius R = (3 M / 4 pi rho_m)^(1/3) and rho_m the
-comoving matter density today. Integrals over mass run over log10 M on HALO_N_M points from HALO_LOG10_M_MIN
-to HALO_LOG10_M_MAX (Simpson's rule, scipy's even-point form, as CCL), plus CCL's low-mass correction: the
+comoving matter density today. Integrals over mass run over log10 M on HALOS.n_m points from HALOS.log10_m_min
+to HALOS.log10_m_max (Simpson's rule, scipy's even-point form, as CCL), plus CCL's low-mass correction: the
 mass (and mass-weighted bias) the grid misses is assigned to halos at the lowest mass, so that
 int n M = rho_m and int n b M = rho_m.
 

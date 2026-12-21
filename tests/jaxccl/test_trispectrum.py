@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 import boltzemu as bp
-from boltzemu.constants import N_EFF, T_CMB
+from boltzemu.constants import PHYSICS
 from boltzemu.jaxccl import halos
 
 warnings.filterwarnings("ignore")
@@ -130,8 +130,9 @@ def test_against_an_independent_calculation(tree_level, names):
 def ccl_setup():
     ccl = pytest.importorskip("pyccl")
     a, k = np.linspace(1 / 11, 1, 60), np.logspace(-4.5, 2.5, 800)
-    cc = ccl.CosmologyCalculator(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=T_CMB,
-                                 Neff=N_EFF, pk_linear={"a": a, "k": k, "delta_matter:delta_matter":
+    cc = ccl.CosmologyCalculator(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81,
+                                 T_CMB=PHYSICS.t_cmb, Neff=PHYSICS.n_eff,
+                                 pk_linear={"a": a, "k": k, "delta_matter:delta_matter":
                                                         np.asarray(COSMO.linear_power(k, 1 / a - 1))})
     h = ccl.halos
     hmc = h.HMCalculator(mass_function=h.MassFuncTinker08(mass_def="200c"),

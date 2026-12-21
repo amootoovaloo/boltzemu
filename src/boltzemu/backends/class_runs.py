@@ -1,8 +1,8 @@
 """CLASS runs, the reference: training data, tests and notebooks (optional dependency: classy).
 
-CLASS is run with the same universe as boltzemu's background (background.py): flat, T_CMB,
-N_EFF neutrino species of which n_massive are massive (degenerate, temperature
-(4/11)^(1/3) (N_EFF / 3)^(1/4) T_CMB each), and dark energy with w(a) = w0 + wa (1 - a). The
+CLASS is run with the same universe as boltzemu's background (background.py): curvature Omega_k, T_CMB,
+N_eff neutrino species of which n_massive are massive (of equal masses or under a hierarchy, with temperature
+(4/11)^(1/3) (N_eff / 3)^(1/4) T_CMB each), and dark energy with w(a) = w0 + wa (1 - a). The
 amplitude is irrelevant here (Cosmology normalises P(k, z) itself), so A_s is fixed.
 """
 
@@ -12,38 +12,47 @@ from functools import lru_cache, partial
 
 import numpy as np
 
-from boltzemu.constants import CLASS_A_S, CLASS_K_MAX, CLASS_Z_MAX, N_EFF, NEUTRINO_TEMPERATURE_RATIO, T_CMB
+from boltzemu.background import neutrino_temperature_ratio
+from boltzemu.constants import CLASS, PHYSICS
 from boltzemu.log import get, progress
+from boltzemu.neutrinos import nu_masses
 
 logger = get(__name__)
 
 
-def settings(omega_cdm, omega_b, h, n_s, A_s=CLASS_A_S, m_nu=0.0, n_massive=0, w0=-1.0, wa=0.0):
+def settings(omega_cdm, omega_b, h, n_s, A_s=CLASS.a_s, m_nu=0.0, n_massive=0, w0=-1.0, wa=0.0,
+             N_eff=PHYSICS.n_eff, T_cmb=PHYSICS.t_cmb, Omega_k=0.0, mass_split="equal"):  # noqa: N803 (CLASS's names)
     """The CLASS input dictionary for these parameters."""
     s = {"output": "mPk", "omega_cdm": omega_cdm, "omega_b": omega_b, "h": h, "n_s": n_s, "A_s": A_s,
-         "T_cmb": T_CMB, "N_ur": N_EFF * (1 - n_massive / 3), "N_ncdm": n_massive, "P_k_max_1/Mpc": CLASS_K_MAX,
-         "z_max_pk": CLASS_Z_MAX}
+         "T_cmb": T_cmb, "N_ur": N_eff * (1 - n_massive / 3), "N_ncdm": n_massive, "P_k_max_1/Mpc": CLASS.k_max,
+         "z_max_pk": CLASS.z_max}
     if n_massive:
-        s["m_ncdm"] = ",".join([str(m_nu / n_massive)] * n_massive)
-        s["T_ncdm"] = ",".join([str(NEUTRINO_TEMPERATURE_RATIO)] * n_massive)
+        equal = mass_split in ("equal", "single")
+        masses = [m_nu / n_massive] * n_massive if equal else nu_masses(m_nu=m_nu, mass_split=mass_split)
+        s["m_ncdm"] = ",".join(repr(float(m)) for m in masses)
+        s["T_ncdm"] = ",".join([repr(float(neutrino_temperature_ratio(N_eff)))] * n_massive)
+    if Omega_k != 0:
+        s["Omega_k"] = Omega_k
     if (w0, wa) != (-1.0, 0.0):
         s.update({"Omega_Lambda": 0.0, "w0_fld": w0, "wa_fld": wa})
     return s
 
 
 @lru_cache(maxsize=16)
-def run(omega_cdm, omega_b, h, n_s, A_s=CLASS_A_S, m_nu=0.0, n_massive=0, w0=-1.0, wa=0.0):
+def run(omega_cdm, omega_b, h, n_s, A_s=CLASS.a_s, m_nu=0.0, n_massive=0, w0=-1.0, wa=0.0, **extensions):
+    """A computed CLASS run; the arguments are those of settings."""
     from classy import Class  # noqa: PLC0415 (optional dependency)
 
     c = Class()
-    c.set(settings(omega_cdm, omega_b, h, n_s, A_s, m_nu, n_massive, w0, wa))
+    c.set(settings(omega_cdm, omega_b, h, n_s, A_s, m_nu, n_massive, w0, wa, **extensions))
     c.compute()
     return c
 
 
-def for_cosmology(cosmo, A_s=CLASS_A_S):
+def for_cosmology(cosmo, A_s=CLASS.a_s):
     return run(float(cosmo.omega_cdm), float(cosmo.omega_b), float(cosmo.h), float(cosmo.n_s), A_s,
-               float(cosmo.m_nu), cosmo.n_massive_nu, float(cosmo.w0), float(cosmo.wa))
+               float(cosmo.m_nu), cosmo.n_massive_nu, float(cosmo.w0), float(cosmo.wa), N_eff=float(cosmo.N_eff),
+               T_cmb=float(cosmo.T_CMB), Omega_k=float(cosmo.Omega_k), mass_split=cosmo.mass_split)
 
 
 def linear_power(c, k, z, cb=False):
@@ -63,14 +72,15 @@ def nonlinear_power(c, k, z, cb=False):
 def linear_power_set(samples, k, z, workers=None):
     """CLASS's linear P(k, z) of all matter for many cosmologies, run in parallel processes (workers: how many;
     default, one per core). samples: {name: (n,) array} with omega_cdm, omega_b, h, n_s and A_s, and optionally
-    m_nu with n_massive, w0 and wa (the arguments of settings). Returns (n, n_z, n_k) in Mpc^3, k in 1/Mpc."""
+    m_nu with n_massive, w0, wa, N_eff, T_cmb and Omega_k (the arguments of settings).
+    Returns (n, n_z, n_k) in Mpc^3, k in 1/Mpc."""
     k = np.atleast_1d(np.asarray(k, dtype=float))
     z = np.atleast_1d(np.asarray(z, dtype=float))
-    if k.max() > CLASS_K_MAX or z.max() > CLASS_Z_MAX:
-        raise ValueError(f"CLASS is run to k = {CLASS_K_MAX} 1/Mpc and z = {CLASS_Z_MAX}")
+    if k.max() > CLASS.k_max or z.max() > CLASS.z_max:
+        raise ValueError(f"CLASS is run to k = {CLASS.k_max} 1/Mpc and z = {CLASS.z_max}")
     names = list(samples)
     n = len(np.atleast_1d(samples[names[0]]))
-    rows = [{name: float(np.atleast_1d(samples[name])[i]) for name in names} for i in range(n)]
+    rows = [{name: _value(np.atleast_1d(samples[name])[i]) for name in names} for i in range(n)]
     for row in rows:
         if "n_massive" in row:
             row["n_massive"] = int(row["n_massive"])
@@ -78,6 +88,11 @@ def linear_power_set(samples, k, z, workers=None):
     with ProcessPoolExecutor(max_workers=workers, initializer=_one_thread) as pool:
         runs = pool.map(partial(_linear_power_row, k=k, z=z), rows, chunksize=4)
         return np.array(list(progress(runs, "CLASS runs", total=n, logger=logger)))
+
+
+def _value(value):
+    """A number as a float, a name (mass_split) as a string."""
+    return str(value) if isinstance(value, (str, np.str_)) else float(value)
 
 
 def _linear_power_row(row, k, z):
