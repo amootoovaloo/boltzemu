@@ -324,17 +324,17 @@ def _power_at(tables, ell, grid):
 
 def _limber(terms, tables, ell, grid):
     """The Limber integral for every pair of tracers: shape (n_tracers, n_tracers, n_ell). terms: tracer_terms of
-    each tracer; tables: _power_tables."""
+    each tracer; tables: _power_tables. All the terms at once: each kernel carries sqrt|P| of its spectrum."""
     at = {species: _power_at(tables[species], ell, grid) for species in ("cb", "total")}
-    power = {(s1, s2): jnp.sqrt(at[s1][0] * at[s2][0]) * at[s1][1] for s1 in at for s2 in at}   # the same sign in both
-    kernels = [[(prefactor(ell)[:, None] * effective_kernel(kind, kernel, ell, grid), species)
-                for kind, kernel, prefactor, species in tracer] for tracer in terms]
-    weight = 1 / (grid.hubble * grid.chi**2)                                # dchi / chi^2 = dz / (H chi^2)
-    n = len(terms)
-    rows = [[sum(jnp.trapezoid(w1 * w2 * power[(s1, s2)] * weight[None, :], grid.z, axis=1)
-                 for w1, s1 in kernels[i] for w2, s2 in kernels[j]) if j >= i else None for j in range(n)]
-            for i in range(n)]
-    return jnp.stack([jnp.stack([rows[min(i, j)][max(i, j)] for j in range(n)]) for i in range(n)])
+    root = {species: jnp.sqrt(at[species][0]) for species in at}
+    kernels = jnp.stack([prefactor(ell)[:, None] * effective_kernel(kind, kernel, ell, grid) * root[species]
+                         for tracer in terms for kind, kernel, prefactor, species in tracer])    # (n_terms, n_ell, n_z)
+    steps = jnp.diff(grid.z)
+    trapezoid = 0.5 * (jnp.pad(steps, (0, 1)) + jnp.pad(steps, (1, 0)))
+    weight = trapezoid / (grid.hubble * grid.chi**2) * at["cb"][1]          # dchi / chi^2 = dz / (H chi^2), sign of P
+    pairs = jnp.einsum("alz,blz,lz->abl", kernels, kernels, weight)
+    owner = jnp.asarray(np.repeat(np.eye(len(terms)), [len(tracer) for tracer in terms], axis=1))
+    return jnp.einsum("ia,jb,abl->ijl", owner, owner, pairs)
 
 
 _BESSEL = {"density": nonlimber.DENSITY, "z_power": nonlimber.DENSITY, "rsd": nonlimber.RSD}   # others: LENSING

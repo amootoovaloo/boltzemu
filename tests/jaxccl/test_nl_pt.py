@@ -133,6 +133,9 @@ def test_templates_and_options(setup):
     filled = empty.update_ingredients(cosmo)
     again = calculator.get_biased_pk2d(galaxies)
     assert np.allclose(filled.get_biased_pk2d(galaxies).p, again.p, rtol=1e-12, atol=0)
+    # a calculator can be passed through jit
+    inside = jax.jit(lambda calculator: calculator.get_biased_pk2d(galaxies)(cosmo, k, 1.0))(filled)
+    assert np.allclose(inside, again(cosmo, k, 1.0), rtol=1e-10, atol=0)
     with pytest.raises(ValueError, match="with_IA"):
         filled.get_biased_pk2d(shapes)
     with pytest.raises(ValueError, match="B modes"):

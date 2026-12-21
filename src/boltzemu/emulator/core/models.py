@@ -84,11 +84,11 @@ def guard_box(result, checks, outside_box="error"):
         raise ValueError(f"outside_box must be one of {OUTSIDE_BOX}")
     outside, traced = jnp.asarray(False), False
     for label, value, lower, upper in checks:
-        value = jnp.asarray(value)
-        bad = jnp.any((value < lower) | (value > upper))
+        value = np.asarray(value) if concrete(value) else value      # not jnp: inside jit it traces known values too
+        bad = ((value < lower) | (value > upper)).any()
         if concrete(value):
             if outside_box == "error" and bool(bad):
-                offending = np.unique(np.asarray(value)[(np.asarray(value) < lower) | (np.asarray(value) > upper)])
+                offending = np.unique(value[(value < lower) | (value > upper)])
                 shown = ", ".join(f"{v:.4g}" for v in offending[:3]) + (", ..." if len(offending) > 3 else "")
                 raise ValueError(f"{label} = {shown} is outside the training range [{lower:g}, {upper:g}] of this "
                                  "emulator; train one on a wider box and pass it to Cosmology (tutorials/emulation/"

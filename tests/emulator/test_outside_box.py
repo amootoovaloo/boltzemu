@@ -27,6 +27,10 @@ def test_an_error_also_inside_jit_and_vmap():
         jax.block_until_ready(jax.jit(jax.vmap(power))(jnp.array([INSIDE, OUTSIDE])))
     with pytest.raises(Exception, match="outside the training box"):
         jax.block_until_ready(jax.jit(lambda z: power(INSIDE, z=z))(11.0))           # z beyond the emulator's 10
+    with pytest.raises(ValueError, match="omega_cdm = 0.15"):                         # inside jit, but a known value
+        jax.jit(lambda scale: scale * power(OUTSIDE))(1.0)
+    looped = jax.lax.map(lambda scale: scale * power(INSIDE), jnp.array([1.0, 2.0]))   # known values in a loop
+    assert np.allclose(looped[1], 2 * power(INSIDE), rtol=1e-12, atol=0)
     inside = np.asarray(jax.jit(power)(INSIDE))
     assert np.allclose(inside, power(INSIDE), rtol=1e-12, atol=0)                             # nothing changes inside
     assert np.isfinite(float(jax.grad(lambda oc: power(oc)[1])(INSIDE)))

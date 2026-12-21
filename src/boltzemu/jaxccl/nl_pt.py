@@ -296,8 +296,8 @@ class EulerianPTCalculator(eqx.Module):
 
     with_NC: bool = eqx.field(static=True)  # noqa: N815 (CCL's names)
     with_IA: bool = eqx.field(static=True)  # noqa: N815
-    k_s: np.ndarray = eqx.field(static=True)
-    a_s: np.ndarray = eqx.field(static=True)
+    k_s: np.ndarray
+    a_s: np.ndarray
     k_cutoff: float
     n_exp_cutoff: float
     b1_pk_kind: str = eqx.field(static=True)
