@@ -33,6 +33,11 @@ dev = [
     "pyccl>=3.3.6",
     "fast-pt>=4.1.1",
 ]
+docs = [
+    "mkdocs-jupyter>=0.26.3",
+    "mkdocs-material>=9.8.3",
+    "mkdocstrings[python]>=1.0.8",
+]
 
 [build-system]
 requires = ["hatchling"]

@@ -1,0 +1,56 @@
+# The cosmology
+
+`bp.Cosmology` holds the parameters and chooses how $P(k, z)$ is computed. It is immutable (an Equinox module), so
+it can be passed through `jit`, `vmap` and `grad`.
+
+$$
+P(k, z) = \frac{8 \pi^2}{25} \frac{A_s}{\Omega_m^2 H_0^4} \left(\frac{k}{k_\mathrm{pivot}}\right)^{n_s - 1}
+k\, T^2(k, z)\, D^2(z)
+$$
+
+with $T$ from the transfer backend and $D$ from the growth backend. Give either `sigma8` or `A_s`.
+
+## Parameters
+
+| Parameter | Meaning | Default |
+|---|---|---|
+| `omega_cdm`, `omega_b` | physical densities $\Omega h^2$ (or CCL's `Omega_c`, `Omega_b`) | required |
+| `h`, `n_s` | Hubble parameter, spectral index | required |
+| `sigma8` or `A_s` | amplitude | one of the two |
+| `m_nu` | sum of the neutrino masses, eV | 0 |
+| `n_massive_nu` | massive species of equal masses | 0 |
+| `mass_split` | `"equal"`, `"normal"`, `"inverted"` (three masses with the measured splittings), `"single"` (one massive species) | `"equal"` |
+| `w0`, `wa` | dark energy, $w(a) = w_0 + w_a (1 - a)$ | $-1$, 0 |
+| `Omega_k` | curvature, positive for an open universe | 0 |
+| `N_eff` | effective number of neutrino species, the massive ones included | 3.044 |
+| `T_CMB` | CMB temperature today, K | 2.7255 |
+| `matter` | `"cb"` (cold dark matter and baryons) or `"total"` (with the massive neutrinos) | `"cb"` |
+| `mg_parametrization` | $\mu$–$\Sigma$ modified gravity, `bp.MuSigmaMG(mu_0, sigma_0)` | none |
+
+## Backends
+
+| | Name | Covers |
+|---|---|---|
+| Transfer function | `"emulator"` | the shipped emulators of CLASS: everything above |
+| | `"eisenstein_hu"` | ΛCDM with massless neutrinos (any curvature, any $T_\mathrm{CMB}$) |
+| | `bp.emulator.load(...)` | another trained family, or an emulator of $P(k, z)$ itself |
+| Growth factor | `"ode"` | the growth equation with the full background: everything above |
+| | `"pinn"` | the growth networks: flat, $N_\mathrm{eff} = 3.044$, $T_\mathrm{CMB} = 2.7255$ K, equal masses |
+
+## How the extensions are computed
+
+- **Curvature.** On scales well inside the curvature radius the transfer function is that of the flat universe:
+  curvature changes the growth, which the growth equation computes, and the Poisson equation, $(k^2 - 3K)\Phi$,
+  which multiplies $T$ by $1 - 3K/k^2$. Distances use $r(\chi) = \sin(\sqrt{K}\chi)/\sqrt{K}$; angular spectra use
+  it in the Limber wavenumber and the lensing kernels, and the Poisson factor in the lensing and ISW kernels.
+  Halofit takes $\Omega_\mathrm{de} = 1 - \Omega_m$, as CLASS does. Against CLASS: 0.03% for
+  $|\Omega_k| \le 0.05$ and $k > 10^{-3}$ Mpc⁻¹. Angular spectra without the Limber approximation need a flat
+  universe.
+- **$T_\mathrm{CMB}$.** Early-universe physics depends on the densities at a given temperature, so $T(k, z)$ at
+  $T_\mathrm{CMB} = t \times 2.7255$ K equals that at the reference temperature for $\omega/t^3$, $k/t$ and
+  $1 + z' = t(1 + z)$. Exact to 0.02% against CLASS, with no training.
+- **Hierarchies, one massive species, $N_\mathrm{eff}$.** Small corrections to the emulators' $\ln T$, learnt from
+  pairs of CLASS runs (`boltzemu.emulator.transfer.corrections`); they hardly depend on dark energy, so one
+  correction serves every model.
+- **A_s with massive neutrinos.** The $A_s$ normalisation is exact without massive neutrinos only; with them,
+  normalise with `sigma8`.

@@ -1,0 +1,96 @@
+site_name: boltzemu
+site_description: "Differentiable cosmology in JAX: neural emulators of the matter power spectrum and a port of CCL"
+repo_url: https://github.com/Harry45/boltzemu
+docs_dir: docs
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - content.code.copy
+    - search.highlight
+  palette:
+    - scheme: default
+      primary: indigo
+      toggle: {icon: material/weather-night, name: Dark mode}
+    - scheme: slate
+      primary: indigo
+      toggle: {icon: material/weather-sunny, name: Light mode}
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.arithmatex: {generic: true}
+  - pymdownx.highlight
+  - pymdownx.superfences
+extra_javascript:
+  - javascripts/mathjax.js
+  - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
+plugins:
+  - search
+  - mkdocs-jupyter:
+      execute: false
+      include: ["tutorials/**/*.ipynb"]
+      include_source: true
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: google
+            docstring_options:
+              warn_missing_types: false
+              returns_multiple_items: false
+              ignore_init_summary: true
+            show_source: false
+            show_root_heading: true
+            members_order: source
+            separate_signature: true
+            show_signature_annotations: false
+            merge_init_into_class: true
+nav:
+  - Home: index.md
+  - Getting started:
+      - Installation: installation.md
+      - Quick start: quickstart.md
+  - Guide:
+      - The cosmology: guide/cosmology.md
+      - Emulators: guide/emulators.md
+      - Observables (the CCL port): guide/observables.md
+      - Accuracy: guide/accuracy.md
+  - Tutorials:
+      - tutorials/README.md
+      - Getting started: tutorials/00_getting_started.ipynb
+      - Emulation:
+          - Growth networks: tutorials/emulation/01_growth.ipynb
+          - The LCDM emulator: tutorials/emulation/02_emulator.ipynb
+          - Neutrinos and dark energy: tutorials/emulation/03_emulator_extensions.ipynb
+          - Train your own: tutorials/emulation/04_train_your_own.ipynb
+          - Curvature, N_eff, T_CMB, hierarchies: tutorials/emulation/05_beyond_the_training_set.ipynb
+      - Observables:
+          - Observables: tutorials/jaxccl/01_observables.ipynb
+          - Against CCL: tutorials/jaxccl/02_ccl_comparison.ipynb
+          - Gas, dust and alignments: tutorials/jaxccl/03_gas_dust_alignments.ipynb
+          - Modified gravity: tutorials/jaxccl/04_modified_gravity.ipynb
+          - Beyond Limber: tutorials/jaxccl/05_beyond_limber.ipynb
+          - Perturbation theory: tutorials/jaxccl/06_perturbation_theory.ipynb
+          - Clusters: tutorials/jaxccl/07_clusters.ipynb
+      - Inference:
+          - Derivatives: tutorials/inference/01_derivatives.ipynb
+          - Fisher forecast: tutorials/inference/02_fisher_forecast.ipynb
+  - API reference:
+      - api/index.md
+      - Cosmology: api/cosmology.md
+      - Background and neutrinos: api/background.md
+      - Constants: api/constants.md
+      - Emulators: api/emulator.md
+      - Distances: api/jaxccl/distances.md
+      - Angular spectra: api/jaxccl/cells.md
+      - Correlation functions: api/jaxccl/correlations.md
+      - Covariances: api/jaxccl/covariances.md
+      - Halo model: api/jaxccl/halos.md
+      - Perturbation theory: api/jaxccl/nl_pt.md
+      - Baryons and modified gravity: api/jaxccl/other.md
+  - Development: development.md
