@@ -451,8 +451,10 @@ Against the brute-force references, boltzemu's angular correlation functions are
 CCL's Bessel method (up to 3.5% off at 5°), and its three-dimensional ones as accurate as CCL's FFTLog.
 A 3×2pt data vector of seven tracers (three lens bins with RSD and magnification, four source bins with
 intrinsic alignments; 560 numbers) takes 0.13 s once compiled, and its Jacobian with respect to nine
-parameters about 7 s including compilation. The resulting Fisher forecast for 5000 deg² gives, for
-example, $\sigma(w_0) = 0.13$ and $\sigma(w_a) = 0.61$ with the other seven parameters marginalised.
+parameters about 7 s including compilation. The Fisher forecast of `inference/02` adds nonlinear galaxy bias, TATT
+alignments and exact low multipoles (14 parameters), and keeps galaxies to $k < 0.3$ Mpc⁻¹: for 5000 deg²,
+$\sigma(w_0) = 0.25$ and $\sigma(w_a) = 1.1$. With linear bias and alignments on the same scales, the errors look the same but
+$w_0$ is off by about $6\sigma$ (first-order estimate), nearly all of it from the galaxy bias.
 
 ### 5.6 Physics-informed transfer function (set aside)
 

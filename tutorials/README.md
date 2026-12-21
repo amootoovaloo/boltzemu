@@ -28,7 +28,7 @@ Notebooks are numbered within each folder. Three folders: `emulation/` builds P(
 | `jaxccl/05_beyond_limber.ipynb` | angular spectra without the Limber approximation: where it matters, against CCL | `pyccl` (under a minute) |
 | `jaxccl/06_perturbation_theory.ipynb` | nonlinear galaxy bias and TATT intrinsic alignments at one loop, against CCL | `pyccl` and `fast-pt` (under a minute) |
 | `inference/01_derivatives.ipynb` | exact derivatives of P(k) and the shear C_ell with respect to all 8 parameters, against finite differences of CLASS and CLASS + CCL | `classy` and `pyccl` (about 1.5 minutes) |
-| `inference/02_fisher_forecast.ipynb` | a 3×2pt Fisher forecast (7 tracers, 9 parameters) with exact derivatives | nothing more (about 15 s) |
+| `inference/02_fisher_forecast.ipynb` | a 3×2pt Fisher forecast with nonlinear bias, TATT alignments and exact low multipoles, and what a simpler model would get wrong | nothing more (under a minute) |
 
 `emulation/train_your_own.py` does what `emulation/04` does from the command line (`--help` lists the options;
 `--priors` takes a TOML file with your box).
