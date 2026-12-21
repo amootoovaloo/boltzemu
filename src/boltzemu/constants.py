@@ -12,6 +12,7 @@ NEUTRINO_RATIO = 7 / 8 * (4 / 11) ** (4 / 3)   # rho_nu / rho_gamma per massless
 # neutrino mass splittings (eV^2), CCL's: Delta m^2_21, and Delta m^2_31 for the normal and inverted hierarchies
 DELTA_M21_SQ, DELTA_M31_SQ_NORMAL, DELTA_M31_SQ_INVERTED = 7.62e-5, 2.55e-3, -2.43e-3
 NEUTRINO_EV_PER_OMEGA_H2 = 93.14              # sum of masses (eV) per Omega_nu h^2, CCL's conversion
+SIGMA_T_OVER_ME_C2 = 4.01710079e-06           # sigma_T / (m_e c^2) in Mpc cm^3 / eV: the tSZ kernel (CCL's value)
 
 # photon density omega_gamma = Omega_gamma h^2 from T_CMB: rho_gamma = (pi^2 / 15) (k_B T)^4 / (hbar c)^3,
 # rho_crit / h^2 = 3 (100 km/s/Mpc)^2 c^2 / (8 pi G); CODATA 2018 constants (SI)
@@ -72,6 +73,8 @@ EINASTO_Q_MIN, EINASTO_Q_MAX, EINASTO_N_Q = 1e-4, 1e6, 4000   # k r_s of the unt
 IA_C1_RHO_CRIT = 0.0134              # C1 rho_crit of the NLA intrinsic-alignment model (CCL's convention)
 CELL_N_Z = 600                       # redshifts of the Limber integral (uniform from CELL_Z_MIN)
 CELL_Z_MIN = 1e-3
+# a kernel that does not vanish at z = 0 (tSZ, CIB) needs log-spaced redshifts up to CELL_Z_LOW
+CELL_Z_MIN_LOW, CELL_Z_LOW, CELL_N_Z_LOW = 1e-4, 0.2, 300
 CELL_N_Z_HIGH = 300                  # extra redshifts, uniform in ln(1 + z), up to a CMB source (z ~ 1100)
 CELL_Z_POWER = 10.0                  # above it P(k, z) = P(k, CELL_Z_POWER) [D(z) / D(CELL_Z_POWER)]^2
 CELL_K_MIN, CELL_K_MAX, CELL_N_K = 1e-5, 1e3, 800   # 1/Mpc: the P(k, z) table of the Limber integral

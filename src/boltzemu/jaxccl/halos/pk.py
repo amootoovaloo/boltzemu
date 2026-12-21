@@ -15,6 +15,7 @@ from boltzemu.constants import (
     TK3D_N_K,
 )
 from boltzemu.jaxccl import covariances
+from boltzemu.jaxccl.halos import profiles
 
 # ------------------------------------------------------------------------------------------------------------
 # power spectrum, trispectrum and super-sample response
@@ -154,9 +155,10 @@ def halomod_Tk3D_SSC(cosmo, hmc, prof, *, prof2=None, prof3=None, prof4=None, pr
 
 
 class HaloModelPk2D(eqx.Module):
-    """A halo-model P(k, a) tabulated on (a, ln k) and interpolated (linearly in ln P, a and ln k): a function
-    (cosmo, k, z) -> P(k, z) for angular_cl(..., power=) or p_of_k_a=. The table belongs to the cosmology it was
-    computed for; the cosmo argument is ignored."""
+    """A halo-model P(k, a) tabulated on (a, ln k) and interpolated (linearly in ln P, a and ln k; beyond the k of
+    the table, ln P continues linearly in ln k, a power law): a function (cosmo, k, z) -> P(k, z) for
+    angular_cl(..., power=) or p_of_k_a=. The table belongs to the cosmology it was computed for; the cosmo
+    argument is ignored."""
 
     a: jax.Array
     ln_k: jax.Array
@@ -166,7 +168,7 @@ class HaloModelPk2D(eqx.Module):
         z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
         ln_k = jnp.log(jnp.asarray(k, dtype=float))
         at_a = jax.vmap(lambda column: jnp.interp(1 / (1 + z), self.a, column), in_axes=1, out_axes=1)(self.ln_p)
-        values = jax.vmap(lambda row: jnp.interp(ln_k.ravel(), self.ln_k, row))(at_a)
+        values = jax.vmap(lambda row: profiles._interp_extrapolated(ln_k.ravel(), self.ln_k, row))(at_a)
         return jnp.exp(values).reshape(z.shape + ln_k.shape)
 
 

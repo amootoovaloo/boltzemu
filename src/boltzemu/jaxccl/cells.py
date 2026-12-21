@@ -33,6 +33,10 @@ baryon models of boltzemu.jaxccl.baryons are such functions. The
 integral runs over CELL_N_Z redshifts from CELL_Z_MIN to the largest redshift of the tracers' n(z)
 (concrete arrays, so that the grid is known when the function is compiled).
 
+The thermal SZ effect and the CIB (CCL's tSZTracer, CIBTracer) have the kernel W = A (1 + z)^-1 up to z_max
+(ZPower; f_ell = 1); their three-dimensional spectrum (electron pressure, CIB emissivity) is the one passed as
+power= or p_of_k_a=, a halo-model HaloModelPk2D from bp.halos.
+
 CMB lensing and ISW (CCL's CMBLensingTracer, ISWTracer) reach beyond the galaxies:
 
     CMB lensing         W = (3/2) H0^2 Omega_m (chi / a) (1 - chi / chi_s)                f_ell = ell (ell + 1) / nu^2
@@ -62,7 +66,10 @@ from boltzemu.constants import (
     CELL_N_K,
     CELL_N_Z,
     CELL_N_Z_HIGH,
+    CELL_N_Z_LOW,
+    CELL_Z_LOW,
     CELL_Z_MIN,
+    CELL_Z_MIN_LOW,
     CELL_Z_POWER,
     IA_C1_RHO_CRIT,
     ISW_Z_MAX,
@@ -106,24 +113,43 @@ class ISW(eqx.Module):
     z_max: float = eqx.field(static=True, default=ISW_Z_MAX)
 
 
+class ZPower(eqx.Module):
+    """A tracer with the radial kernel W = amplitude (1 + z)^-alpha for z_min <= z <= z_max (CCL's
+    Tracer.from_z_power): the thermal SZ effect (amplitude sigma_T / m_e c^2, with the electron-pressure spectrum)
+    and the CIB (amplitude 1, with the emissivity spectrum) are of this form (names.tSZTracer, names.CIBTracer).
+    Its spectrum is the one passed to angular_cl (power=, p_of_k_a=), typically a halo-model HaloModelPk2D."""
+
+    amplitude: float = 1.0
+    alpha: float = eqx.field(static=True, default=1.0)
+    z_min: float = eqx.field(static=True, default=0.0)
+    z_max: float = eqx.field(static=True, default=6.0)
+
+
 def _extent(tracer):
     """The largest redshift a tracer reaches."""
     if isinstance(tracer, CMBLensing):
         return tracer.z_source
-    if isinstance(tracer, ISW):
+    if isinstance(tracer, (ISW, ZPower)):
         return tracer.z_max
     return float(np.max(np.asarray(tracer.z)))
 
 
 def grid_redshifts(tracers):
     """The redshifts of the Limber integral (numpy, known when compiling): uniform up to the galaxies,
-    then uniform in ln(1 + z) up to the farthest tracer."""
-    galaxies = [_extent(t) for t in tracers if not isinstance(t, (CMBLensing, ISW))]
+    then uniform in ln(1 + z) up to the farthest tracer. With a ZPower tracer, whose kernel does not vanish at
+    z = 0 (nearby halos dominate its low multipoles), log-spaced below CELL_Z_LOW, and with its z_min and z_max."""
+    galaxies = [_extent(t) for t in tracers if not isinstance(t, (CMBLensing, ISW, ZPower))]
     z_far = max(_extent(t) for t in tracers)
     z_near = max(galaxies) if galaxies else min(z_far, 3.0)
     z = np.linspace(CELL_Z_MIN, z_near, CELL_N_Z)
     if z_far > z_near:
         z = np.concatenate([z, np.expm1(np.linspace(np.log1p(z_near), np.log1p(z_far), CELL_N_Z_HIGH + 1))[1:]])
+    steps = [t for t in tracers if isinstance(t, ZPower)]
+    if steps:
+        low = np.geomspace(CELL_Z_MIN_LOW, CELL_Z_LOW, CELL_N_Z_LOW)
+        edges = [edge * (1 + shift) for t in steps for edge in (t.z_min, t.z_max) for shift in (-1e-9, 0.0, 1e-9)]
+        z = np.concatenate([low, z[z > CELL_Z_LOW], [e for e in edges if CELL_Z_MIN_LOW < e <= z_far]])
+        z = np.unique(z[z <= z_far])
     return z
 
 
@@ -195,6 +221,10 @@ def tracer_terms(tracer, grid, cosmo):
         rate = ode.rate_of_a(1 / (1 + grid.z), cosmo.expansion, clustering="matter")    # neutrinos cluster too
         kernel = 3 * T_CMB * grid.h0**3 * cosmo.omega_m * e * grid.chi**2 * (1 - rate)
         return [("isw", jnp.where(grid.z <= tracer.z_max, kernel, 0.0), _isw_prefactor, "total")]
+    if isinstance(tracer, ZPower):
+        inside = (grid.z >= tracer.z_min) & (grid.z <= tracer.z_max)
+        kernel = jnp.where(inside, tracer.amplitude * (1 + grid.z) ** (-tracer.alpha), 0.0)
+        return [("z_power", kernel, _unit_prefactor, "cb")]
     nz = _normalised(tracer, grid)
     if isinstance(tracer, WeakLensing):
         terms = [("shear", _lensing_kernel(nz, grid), _shear_prefactor, "total")]

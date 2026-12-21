@@ -28,7 +28,7 @@ def test_an_error_also_inside_jit_and_vmap():
     with pytest.raises(Exception, match="outside the training box"):
         jax.block_until_ready(jax.jit(lambda z: power(INSIDE, z=z))(11.0))           # z beyond the emulator's 10
     inside = np.asarray(jax.jit(power)(INSIDE))
-    assert np.allclose(inside, power(INSIDE), rtol=1e-12)                             # nothing changes inside
+    assert np.allclose(inside, power(INSIDE), rtol=1e-12, atol=0)                             # nothing changes inside
     assert np.isfinite(float(jax.grad(lambda oc: power(oc)[1])(INSIDE)))
 
 
@@ -37,7 +37,7 @@ def test_nan_for_samplers_only_where_outside():
     growth = bp.emulator.load("default/growth", outside_box="nan")
     batch = np.asarray(jax.jit(jax.vmap(lambda oc: power(oc, transfer, growth)))(jnp.array([INSIDE, OUTSIDE, 0.11])))
     assert np.all(np.isnan(batch[1])) and np.all(np.isfinite(batch[[0, 2]]))
-    assert np.allclose(batch[0], power(INSIDE), rtol=1e-12)
+    assert np.allclose(batch[0], power(INSIDE), rtol=1e-12, atol=0)
     assert np.all(np.isnan(power(OUTSIDE, transfer, growth)))                         # also outside jit
     assert transfer != bp.emulator.load("default/transfer")                           # a different backend
 

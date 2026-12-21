@@ -16,18 +16,18 @@ PARAMS = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965)
 def test_growth_einstein_de_sitter():
     # Omega_m = 1: D(a) = a exactly
     a = np.array([0.01, 0.3, 1.0])
-    assert np.allclose(growth_of_a(a, 1.0), a, rtol=1e-10)
+    assert np.allclose(growth_of_a(a, 1.0), a, rtol=1e-10, atol=0)
 
 
 def test_growth_early_times():
     # D -> a deep in matter domination, for any Omega_m
-    assert np.allclose(growth_of_a(np.array([1e-4]), 0.3), 1e-4, rtol=1e-6)
+    assert np.allclose(growth_of_a(np.array([1e-4]), 0.3), 1e-4, rtol=1e-6, atol=0)
 
 
 def test_ode_without_radiation():
     # the ODE solver reproduces the exact integral when Omega_r = 0
     a = np.array([1e-3, 0.1, 0.5, 1.0])
-    assert np.allclose(ode.growth_of_a(a, 0.3, 1e-12), growth_of_a(a, 0.3), rtol=1e-7)
+    assert np.allclose(ode.growth_of_a(a, 0.3, 1e-12), growth_of_a(a, 0.3), rtol=1e-7, atol=0)
 
 
 def test_ode_against_class():
@@ -38,7 +38,7 @@ def test_ode_against_class():
     z = np.array([0.5, 1.0, 2.0, 3.0])
     d = np.asarray(ode.growth_of_a(1 / (1 + z), c.Omega_m(), radiation_density(0.67)))
     d0 = float(ode.growth_of_a(1.0, c.Omega_m(), radiation_density(0.67))[0])
-    assert np.allclose(d / d0, [c.scale_independent_growth_factor(zi) for zi in z], rtol=1e-5)
+    assert np.allclose(d / d0, [c.scale_independent_growth_factor(zi) for zi in z], rtol=1e-5, atol=0)
 
 
 def test_transfer_large_scales():

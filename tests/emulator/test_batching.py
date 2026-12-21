@@ -34,7 +34,7 @@ def test_vmap_over_parameters(model):
     rows = jnp.array(ROWS[model])
     batched = jax.jit(jax.vmap(lambda row: cosmology(model, row).linear_power(K, Z)))(rows)
     one_by_one = np.array([cosmology(model, [float(v) for v in row]).linear_power(K, Z) for row in rows])
-    assert np.allclose(batched, one_by_one, rtol=1e-10)
+    assert np.allclose(batched, one_by_one, rtol=1e-10, atol=0)
 
 
 def test_vmap_over_lcdm_cosmologies():
@@ -42,7 +42,7 @@ def test_vmap_over_lcdm_cosmologies():
     cosmos = jax.vmap(lambda row: cosmology("lcdm", row))(jnp.array(ROWS["lcdm"]))
     batched = jax.jit(jax.vmap(lambda c: c.linear_power(K, Z)))(cosmos)
     one_by_one = np.array([cosmology("lcdm", row).linear_power(K, Z) for row in ROWS["lcdm"]])
-    assert np.allclose(batched, one_by_one, rtol=1e-10)
+    assert np.allclose(batched, one_by_one, rtol=1e-10, atol=0)
 
 
 def test_lcdm_networks_refuse_dark_energy_inside_jit():

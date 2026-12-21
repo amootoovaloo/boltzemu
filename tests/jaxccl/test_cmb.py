@@ -77,10 +77,10 @@ def test_growth_rate_of_all_matter_against_ccl():
     a = 1 / (1 + np.array([0.1, 0.5, 1.0, 2.0, 4.0]))
     f_matter = np.asarray(ode.rate_of_a(a, cosmo.expansion, clustering="matter"))
     f_ccl = ccl.growth_rate(cc, a)
-    assert np.allclose(1 - f_matter, 1 - f_ccl, rtol=2e-4)
+    assert np.allclose(1 - f_matter, 1 - f_ccl, rtol=2e-4, atol=0)
     f_cb = np.asarray(ode.rate_of_a(a, cosmo.expansion))                     # neutrinos do not cluster: slower
     assert np.all(f_cb < f_matter)
-    assert np.allclose(f_cb, ode.growth_rate(a, None, None, cosmo.expansion), rtol=1e-5)
+    assert np.allclose(f_cb, ode.growth_rate(a, None, None, cosmo.expansion), rtol=1e-5, atol=0)
 
 
 def test_power_function_only_below_z_10():
@@ -92,7 +92,7 @@ def test_power_function_only_below_z_10():
 
     kappa, ell = cells.CMBLensing(), np.geomspace(10, 1000, 5)
     assert np.allclose(cells.angular_cl(cosmo, kappa, kappa, ell, power=power),
-                       1.01 * cells.angular_cl(cosmo, kappa, kappa, ell), rtol=1e-10)
+                       1.01 * cells.angular_cl(cosmo, kappa, kappa, ell), rtol=1e-10, atol=0)
 
 
 def test_galaxy_spectra_unchanged_by_a_cmb_tracer():
@@ -101,7 +101,7 @@ def test_galaxy_spectra_unchanged_by_a_cmb_tracer():
     shear, ell = bp.WeakLensing(Z, NZ), np.geomspace(10, 2000, 8)
     alone = bp.angular_cl(cosmo, shear, shear, ell)
     together = bp.angular_cl_matrix(cosmo, [shear, cells.CMBLensing()], ell)[0, 0]
-    assert np.allclose(together, alone, rtol=2e-4)
+    assert np.allclose(together, alone, rtol=2e-4, atol=0)
 
 
 def test_cmb_lensing_derivative():

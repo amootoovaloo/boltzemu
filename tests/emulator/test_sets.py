@@ -62,7 +62,7 @@ def test_a_family_falls_back_to_a_more_general_model(copied_set):
     only = bp.emulator.load(copied_set / "transfer")
     pk = bp.Cosmology(**NU, transfer=only, growth="pinn").linear_power(K, Z)       # served by nu_w0wa
     reference = bp.Cosmology(**NU, transfer="emulator", growth="pinn").linear_power(K, Z)
-    assert np.allclose(pk, reference, rtol=2e-3)
+    assert np.allclose(pk, reference, rtol=2e-3, atol=0)
     with pytest.raises(NotImplementedError, match="lcdm"):
         bp.Cosmology(**LCDM, transfer=only).linear_power(K, Z)
 
@@ -92,4 +92,4 @@ def test_the_default_set_is_not_overwritten(tmp_path):
     assert description["provenance"]["created"] is not None
     a = np.logspace(-3, 0, 20)
     assert np.allclose(bp.emulator.load(tmp_path / "growth").growth_of_a(a, [0.31, 0.67], "lcdm"),
-                       pinn.growth_of_a(a, 0.31, 0.67), rtol=1e-12)
+                       pinn.growth_of_a(a, 0.31, 0.67), rtol=1e-12, atol=0)

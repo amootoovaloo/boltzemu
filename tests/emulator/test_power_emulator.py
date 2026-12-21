@@ -53,11 +53,11 @@ def test_linear_spectrum_in_cosmology(emulators):
     linear, _ = emulators
     emulated = reference(0.12, 0.67, 0.81, transfer=linear)
     exact = reference(0.12, 0.67, 0.81)
-    assert np.allclose(emulated.linear_power(K, Z), exact.linear_power(K, Z), rtol=1e-2)
+    assert np.allclose(emulated.linear_power(K, Z), exact.linear_power(K, Z), rtol=1e-2, atol=0)
     assert np.array_equal(np.asarray(emulated.linear_power(K, Z)), np.asarray(linear(emulated, K, Z)))
     assert np.isclose(float(bp.sigma8(emulated)), 0.81, rtol=1e-2)               # sigma8 follows from it
     k = np.logspace(-2, 0.5, 30)
-    assert np.allclose(emulated.nonlinear_power(k, Z), exact.nonlinear_power(k, Z), rtol=2e-2)   # halofit on it
+    assert np.allclose(emulated.nonlinear_power(k, Z), exact.nonlinear_power(k, Z), rtol=2e-2, atol=0)   # halofit on it
     assert np.allclose(emulated.with_matter("total").linear_power(K, Z), emulated.linear_power(K, Z))
     with pytest.raises(ValueError, match="no separate T"):
         emulated.transfer_function(K)
@@ -70,8 +70,8 @@ def test_nonlinear_spectrum_in_cosmology_and_per_call(emulators):
     assert np.array_equal(np.asarray(bp.nonlin_matter_power(cosmo, K, 0.5)), np.asarray(nonlinear(cosmo, K, 1.0)[0]))
     in_cosmology = np.asarray(bp.angular_cl(cosmo, SHEAR, SHEAR, ELL))
     per_call = np.asarray(bp.angular_cl(plain, SHEAR, SHEAR, ELL, p_of_k_a=nonlinear))     # CCL's Pk2D route
-    assert np.allclose(in_cosmology, per_call, rtol=1e-12)
-    assert np.allclose(in_cosmology, bp.angular_cl(plain, SHEAR, SHEAR, ELL), rtol=2e-2)
+    assert np.allclose(in_cosmology, per_call, rtol=1e-12, atol=0)
+    assert np.allclose(in_cosmology, bp.angular_cl(plain, SHEAR, SHEAR, ELL), rtol=2e-2, atol=0)
     with pytest.raises(ValueError, match="matter_power_spectrum"):
         reference(0.12, 0.67, 0.81, matter_power_spectrum="hmcode")
 

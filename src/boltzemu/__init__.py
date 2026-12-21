@@ -19,6 +19,7 @@ from boltzemu.jaxccl import (  # noqa: E402
     ISW,
     BaryonsSchneider15,
     BaryonsvanDaalen19,
+    CIBTracer,
     CMBLensing,
     CMBLensingTracer,
     Cosmology,
@@ -28,6 +29,7 @@ from boltzemu.jaxccl import (  # noqa: E402
     Tk3D,
     WeakLensing,
     WeakLensingTracer,
+    ZPower,
     age_of_universe,
     angular_cl,
     angular_cl_cov_cNG,
@@ -78,6 +80,7 @@ from boltzemu.jaxccl import (  # noqa: E402
     sigmaM,
     sigmaR,
     sigmaV,
+    tSZTracer,
 )
 from boltzemu.log import set_logging  # noqa: E402
 
@@ -93,6 +96,7 @@ __all__ = [
     "neutrinos", "nu_masses", "NumberCountsTracer", "omega_x", "power", "rho_x", "scale_factor_of_chi",
     "sigma2_B_disc", "sigma2_B_from_mask", "sigma8", "sigma_critical", "sigmaM", "sigmaR", "sigmaV", "Tk3D",
     "WeakLensing", "WeakLensingTracer", "emulator", "jaxccl", "device", "on_device", "set_device", "set_logging",
+    "CIBTracer", "tSZTracer", "ZPower",
 ]
 
 _from_environment()   # BOLTZEMU_DEVICE=cpu|gpu|auto

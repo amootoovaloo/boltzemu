@@ -36,7 +36,7 @@ def test_boost_factor_against_ccl(name):
                        transfer_function="eisenstein_hu")
     k, a = np.logspace(-3, 1.5, 80), np.array([1.0, 0.7, 0.4])
     expected = theirs.boost_factor(cc, k, a)
-    assert np.allclose(ours.boost_factor(cosmology(), k, 1 / a - 1), expected, rtol=1e-12)
+    assert np.allclose(ours.boost_factor(cosmology(), k, 1 / a - 1), expected, rtol=1e-12, atol=0)
 
 
 def test_power_function_replaces_halofit():
@@ -44,13 +44,13 @@ def test_power_function_replaces_halofit():
     shear = bp.WeakLensing(Z, NZ)
     halofit = bp.angular_cl(cosmo, shear, shear, ELL)
     doubled = bp.angular_cl(cosmo, shear, shear, ELL, p_of_k_a=lambda c, k, z: 2 * c.nonlinear_power(k, z))
-    assert np.allclose(doubled, 2 * halofit, rtol=1e-12)
+    assert np.allclose(doubled, 2 * halofit, rtol=1e-12, atol=0)
     linear = cells.angular_cl(cosmo, shear, shear, ELL, nonlinear=False)
     assert np.allclose(cells.angular_cl(cosmo, shear, shear, ELL, power=lambda c, k, z: c.linear_power(k, z)), linear,
-                       rtol=1e-12)
+                       rtol=1e-12, atol=0)
     r = np.linspace(20, 150, 8)
     assert np.allclose(bp.correlation_3d(cosmo, r=r, a=1.0, p_of_k_a=lambda c, k, z: 3 * c.nonlinear_power(k, z)),
-                       3 * bp.correlation_3d(cosmo, r=r, a=1.0), rtol=1e-10)
+                       3 * bp.correlation_3d(cosmo, r=r, a=1.0), rtol=1e-10, atol=0)
 
 
 @pytest.mark.parametrize("name", list(MODELS))

@@ -46,7 +46,8 @@ def test_mass_functions_against_ccl(setup, a):
                                                                                                  hydro=False)),
              (halos.MassFuncBocquet16(mass_def="500c"), ccl.halos.MassFuncBocquet16(mass_def="500c"))]
     for ours, theirs in pairs:
-        assert np.allclose(ours(cosmo, M, a), theirs(cc, M, a), rtol=2e-4), (type(ours).__name__, ours.mass_def.name)
+        assert np.allclose(ours(cosmo, M, a), theirs(cc, M, a),
+                           rtol=2e-4, atol=0), (type(ours).__name__, ours.mass_def.name)
     with pytest.raises(ValueError, match="Bocquet"):
         halos.MassFuncBocquet16(mass_def="vir")
 
@@ -68,12 +69,12 @@ def test_concentrations_against_ccl(setup, a):
               ccl.halos.ConcentrationIshiyama21(mass_def="200c", relaxed=True), 1e-3),
              (halos.ConcentrationConstant(4.0), ccl.halos.ConcentrationConstant(4.0, mass_def="200c"), 1e-12)]
     for ours, theirs, tolerance in pairs:
-        assert np.allclose(ours(cosmo, M, a), theirs(cc, M, a), rtol=tolerance), type(ours).__name__
+        assert np.allclose(ours(cosmo, M, a), theirs(cc, M, a), rtol=tolerance, atol=0), type(ours).__name__
     duffy, duffy_c = halos.ConcentrationDuffy08(mass_def="200c"), ccl.halos.ConcentrationDuffy08(mass_def="200c")
     for out in ("vir", "200m", "500c"):
         ours = halos.mass_translator(mass_in="200c", mass_out=out, concentration=duffy)(cosmo, M, a)
         theirs = ccl.halos.mass_translator(mass_in="200c", mass_out=out, concentration=duffy_c)(cc, M, a)
-        assert np.allclose(ours, theirs, rtol=1e-8), out
+        assert np.allclose(ours, theirs, rtol=1e-8, atol=0), out
 
 
 def test_hernquist_against_ccl(setup):
@@ -85,7 +86,7 @@ def test_hernquist_against_ccl(setup):
         theirs = ccl.halos.HaloProfileHernquist(mass_def="200c", concentration=duffy_c, truncated=truncated,
                                                 fourier_analytic=True)
         for a in (1.0, 0.5):
-            assert np.allclose(ours.fourier(cosmo, k, M, a), theirs.fourier(cc, k, M, a), rtol=1e-9)
+            assert np.allclose(ours.fourier(cosmo, k, M, a), theirs.fourier(cc, k, M, a), rtol=1e-9, atol=0)
 
 
 def einasto_brute_force(cosmo, concentration, m, a, alpha, k, truncated):
@@ -111,15 +112,16 @@ def test_einasto_against_brute_force_and_ccl(setup):
         for truncated, tolerance in ((True, 1e-7), (False, 1e-4)):
             profile = halos.HaloProfileEinasto(mass_def="200c", concentration=duffy, alpha=0.2, truncated=truncated)
             mine = np.asarray(profile.fourier(cosmo, k, np.array([m]), 1.0))[0]
-            assert np.allclose(mine, einasto_brute_force(cosmo, duffy, m, 1.0, 0.2, k, truncated), rtol=tolerance)
+            assert np.allclose(mine, einasto_brute_force(cosmo, duffy, m, 1.0, 0.2, k, truncated),
+                               rtol=tolerance, atol=0)
     # alpha of Gao et al. from the virial mass, and the profile against CCL's FFTLog (good to ~1%)
     ours = halos.HaloProfileEinasto(mass_def="200c", concentration=duffy)
     theirs = ccl.halos.HaloProfileEinasto(mass_def="200c", concentration=duffy_c)
-    assert np.allclose(ours.get_alpha(cosmo, M, 1.0), theirs._get_alpha(cc, M, 1.0), rtol=1e-6)
+    assert np.allclose(ours.get_alpha(cosmo, M, 1.0), theirs._get_alpha(cc, M, 1.0), rtol=1e-6, atol=0)
     alpha = float(ours.get_alpha(cosmo, np.array([1e13]), 1.0)[0])
     k = np.array([0.03, 0.3, 3.0])
     mine = np.asarray(ours.fourier(cosmo, k, np.array([1e13]), 1.0))[0]
-    assert np.allclose(mine, einasto_brute_force(cosmo, duffy, 1e13, 1.0, alpha, k, False), rtol=1e-4)
+    assert np.allclose(mine, einasto_brute_force(cosmo, duffy, 1e13, 1.0, alpha, k, False), rtol=1e-4, atol=0)
     # CCL's FFTLog transform is noisy (+-3% between neighbouring k for 1e13 M_sun) and fails for small halos at
     # low k (a hundredfold too large at 1e10 M_sun, k = 1e-3 / Mpc): a coarse check only, where it is sound
     k, masses = np.logspace(-2, 1, 30), M[3:]
@@ -139,7 +141,7 @@ def test_halo_model_with_new_ingredients(setup):
     k = np.logspace(-3, 1.5, 30)
     for a in (1.0, 0.5):                     # a = 1 exactly: Watson et al.'s z = 0 branch inside the compiled loop
         expected = ccl.halos.halomod_power_spectrum(cc, hmc_c, k, a, profile_c)
-        assert np.allclose(halos.halomod_power_spectrum(cosmo, hmc, k, a, profile), expected, rtol=3e-4)
+        assert np.allclose(halos.halomod_power_spectrum(cosmo, hmc, k, a, profile), expected, rtol=3e-4, atol=0)
 
 
 def test_derivatives_through_root_finding():
@@ -166,4 +168,4 @@ def test_friends_of_friends_ingredients_against_ccl(setup, a):
              (halos.HaloBiasSheth01(), ccl.halos.HaloBiasSheth01(), 2e-5),
              (halos.HaloBiasBhattacharya11(), ccl.halos.HaloBiasBhattacharya11(), 2e-5)]
     for ours, theirs, rtol in pairs:
-        assert np.allclose(ours(cosmo, M, a), theirs(cc, M, a), rtol=rtol), type(ours).__name__
+        assert np.allclose(ours(cosmo, M, a), theirs(cc, M, a), rtol=rtol, atol=0), type(ours).__name__

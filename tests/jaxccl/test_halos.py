@@ -55,7 +55,7 @@ def models(ccl, md="200m"):
 @pytest.mark.parametrize("a", [1.0, 0.5])
 def test_ingredients_against_ccl(setup, a):
     ccl, cosmo, cc = setup
-    assert np.allclose(bp.sigmaM(cosmo, M, a), ccl.sigmaM(cc, M, a), rtol=2e-5)
+    assert np.allclose(bp.sigmaM(cosmo, M, a), ccl.sigmaM(cc, M, a), rtol=2e-5, atol=0)
     pairs = [(halos.MassFuncTinker08(mass_def="200m"), ccl.halos.MassFuncTinker08(mass_def="200m"), 2e-4),
              (halos.MassFuncTinker08(mass_def="500c"), ccl.halos.MassFuncTinker08(mass_def="500c"), 2e-4),
              (halos.MassFuncTinker10(mass_def="vir"), ccl.halos.MassFuncTinker10(mass_def="vir"), 2e-4),
@@ -71,16 +71,16 @@ def test_ingredients_against_ccl(setup, a):
              (halos.ConcentrationDuffy08(mass_def="vir", fc_bar=1.2),
               ccl.halos.ConcentrationDuffy08(mass_def="vir", fc_bar=1.2), 1e-12)]
     for ours, theirs, tolerance in pairs:
-        assert np.allclose(ours(cosmo, M, a), theirs(cc, M, a), rtol=tolerance), type(ours).__name__
+        assert np.allclose(ours(cosmo, M, a), theirs(cc, M, a), rtol=tolerance, atol=0), type(ours).__name__
     for name in ("200m", "500c", "vir"):
         expected = ccl.halos.MassDef.create_instance(name).get_radius(cc, M, a)
-        assert np.allclose(halos._mass_def(name).get_radius(cosmo, M, a), expected, rtol=1e-10)
+        assert np.allclose(halos._mass_def(name).get_radius(cosmo, M, a), expected, rtol=1e-10, atol=0)
     k = np.logspace(-3, 2, 40)
     for truncated in (True, False):
         ours = halos.HaloProfileNFW(mass_def="200c", concentration=halos.ConcentrationDuffy08(), truncated=truncated)
         concentration = ccl.halos.ConcentrationDuffy08(mass_def="200c")
         theirs = ccl.halos.HaloProfileNFW(mass_def="200c", concentration=concentration, truncated=truncated)
-        assert np.allclose(ours.fourier(cosmo, k, M, a), theirs.fourier(cc, k, M, a), rtol=1e-9)
+        assert np.allclose(ours.fourier(cosmo, k, M, a), theirs.fourier(cc, k, M, a), rtol=1e-9, atol=0)
 
 
 def test_halo_model_spectra_against_ccl(setup):
@@ -89,19 +89,20 @@ def test_halo_model_spectra_against_ccl(setup):
     k = np.logspace(-3, 1.5, 40)
     for a in (1.0, 0.5):
         expected = ccl.halos.halomod_power_spectrum(cc, theirs["hmc"], k, a, theirs["nfw"])
-        assert np.allclose(halos.halomod_power_spectrum(cosmo, ours["hmc"], k, a, ours["nfw"]), expected, rtol=2e-4)
+        assert np.allclose(halos.halomod_power_spectrum(cosmo, ours["hmc"], k, a, ours["nfw"]), expected,
+                           rtol=2e-4, atol=0)
         expected = ccl.halos.halomod_trispectrum_1h(cc, theirs["hmc"], k[::4], a, theirs["nfw"])
         assert np.allclose(halos.halomod_trispectrum_1h(cosmo, ours["hmc"], k[::4], a, ours["nfw"]), expected,
-                           rtol=2e-4)
+                           rtol=2e-4, atol=0)
     tk = ccl.halos.halomod_Tk3D_SSC(cc, theirs["hmc"], theirs["nfw"], lk_arr=np.log(k), a_arr=np.linspace(0.3, 1, 8))
     expected = np.sqrt(np.diag(tk(k, 1.0)))
-    assert np.allclose(halos.halomod_ssc_response(cosmo, ours["hmc"], k, 1.0, ours["nfw"]), expected, rtol=3e-3)
+    assert np.allclose(halos.halomod_ssc_response(cosmo, ours["hmc"], k, 1.0, ours["nfw"]), expected, rtol=3e-3, atol=0)
     # the options of halomod_power_spectrum
     expected = ccl.halos.halomod_power_spectrum(cc, theirs["hmc"], k, 1.0, theirs["nfw"],
                                                 smooth_transition=lambda a: 0.7, suppress_1h=lambda a: 0.05)
     mine = halos.halomod_power_spectrum(cosmo, ours["hmc"], k, 1.0, ours["nfw"], smooth_transition=lambda a: 0.7,
                                         suppress_1h=lambda a: 0.05)
-    assert np.allclose(mine, expected, rtol=2e-4)
+    assert np.allclose(mine, expected, rtol=2e-4, atol=0)
 
 
 def test_mass_function_of_all_matter_with_neutrinos():
@@ -110,14 +111,14 @@ def test_mass_function_of_all_matter_with_neutrinos():
     cosmo = cosmology(neutrinos=True)
     cc = calculator(ccl, cosmo, neutrinos=True)
     assert np.allclose(halos.MassFuncTinker08()(cosmo, M, 1.0), ccl.halos.MassFuncTinker08(mass_def="200m")(cc, M, 1.0),
-                       rtol=2e-4)
+                       rtol=2e-4, atol=0)
 
 
 def test_covariances_against_ccl(setup):
     ccl, cosmo, cc = setup
     ours, theirs = models(ccl)
     a = np.array([0.9, 0.6, 0.3])
-    assert np.allclose(bp.sigma2_B_disc(cosmo, a, fsky=0.3), ccl.sigma2_B_disc(cc, a, fsky=0.3), rtol=3e-3)
+    assert np.allclose(bp.sigma2_B_disc(cosmo, a, fsky=0.3), ccl.sigma2_B_disc(cc, a, fsky=0.3), rtol=3e-3, atol=0)
     # CCL on finer grids (its spline integration, and sigma_B^2 tabulated finely near z = 0)
     grids = dict(lk_arr=np.log(np.logspace(-4, 2, 200)), a_arr=np.linspace(0.1, 1, 96))
     tk_1h = ccl.halos.halomod_Tk3D_1h(cc, theirs["hmc"], theirs["nfw"], **grids)
@@ -134,10 +135,10 @@ def test_covariances_against_ccl(setup):
         expected = ccl.covariances.angular_cl_cov_cNG(cc, *theirs_pair, ell=ell, t_of_kk_a=tk_1h, fsky=0.3,
                                                       integration_method="spline")
         assert np.allclose(bp.angular_cl_cov_cNG(cosmo, *mine, ell=ell, t_of_kk_a=ours_1h, fsky=0.3), expected,
-                           rtol=1e-2)
+                           rtol=1e-2, atol=0)
         expected = ccl.covariances.angular_cl_cov_SSC(cc, *theirs_pair, ell=ell, t_of_kk_a=tk_ssc, sigma2_B=variance)
         assert np.allclose(bp.angular_cl_cov_SSC(cosmo, *mine, ell=ell, t_of_kk_a=ours_ssc, fsky=0.3), expected,
-                           rtol=1e-2)
+                           rtol=1e-2, atol=0)
 
 
 def test_tk3d_and_derivatives():
@@ -152,7 +153,7 @@ def test_tk3d_and_derivatives():
     full = covariances.Tk3D(a=a, ln_k=ln_k, table=product)
     factorised = covariances.Tk3D(a=a, ln_k=ln_k, pk1=response)
     k1, k2, at = np.full((2, 4), [0.01, 0.1, 0.3, 1.0]), np.full((2, 3), [0.02, 0.2, 2.0]), np.array([0.5, 0.8])
-    assert np.allclose(full(k1, k2, at), factorised(k1, k2, at), rtol=1e-12)
+    assert np.allclose(full(k1, k2, at), factorised(k1, k2, at), rtol=1e-12, atol=0)
     k = np.logspace(-2, 1, 5)
 
     def total(omega_cdm):

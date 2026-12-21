@@ -26,7 +26,7 @@ sum here; P(k, z) is a function, not a Pk2D table.
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.constants import ISW_Z_MAX, Z_CMB_SOURCE
+from boltzemu.constants import ISW_Z_MAX, SIGMA_T_OVER_ME_C2, Z_CMB_SOURCE
 from boltzemu.jaxccl import baryons, cells, correlations, distances, halos, power
 
 
@@ -79,6 +79,19 @@ def CMBLensingTracer(cosmo, *, z_source=Z_CMB_SOURCE):  # CCL's name
 def ISWTracer(cosmo, *, z_max=ISW_Z_MAX):  # CCL's name
     """The integrated Sachs-Wolfe temperature anisotropy (kelvin) from structure at z <= z_max."""
     return cells.ISW(z_max=float(z_max))
+
+
+def tSZTracer(cosmo, *, z_max=6.0, n_chi=1024):  # noqa: N802 (CCL's name)
+    """The thermal Sunyaev-Zel'dovich Compton-y parameter: W = sigma_T / (m_e c^2) / (1 + z) for z <= z_max; use
+    it with an electron-pressure spectrum in physical eV / cm^3 (bp.halos.HaloProfilePressureGNFW). n_chi is
+    CCL's sampling, not needed here (boltzemu integrates on its own redshift grid)."""
+    return cells.ZPower(amplitude=SIGMA_T_OVER_ME_C2, alpha=1.0, z_min=0.0, z_max=float(z_max))
+
+
+def CIBTracer(cosmo, *, z_min=0.0, z_max=6.0, n_chi=1024):  # noqa: N802 (CCL's name)
+    """The cosmic infrared background: W = 1 / (1 + z) for z_min <= z <= z_max; use it with a CIB emissivity
+    spectrum (bp.halos.HaloProfileCIBShang12)."""
+    return cells.ZPower(amplitude=1.0, alpha=1.0, z_min=float(z_min), z_max=float(z_max))
 
 
 def _on(z, pair):

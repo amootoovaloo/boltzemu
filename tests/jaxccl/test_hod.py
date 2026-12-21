@@ -52,7 +52,7 @@ def test_hod_profile_against_ccl(setup, a):
                       (ours["hod"].fourier_variance(cosmo, k, m, a), theirs["hod"]._fourier_variance(cc, k, m, a))]:
         mine = np.asarray(mine)
         assert np.all(mine[ref == 0] == 0)                         # no galaxies below the cut-off, in both
-        assert np.allclose(mine[ref != 0], ref[ref != 0], rtol=1e-10)
+        assert np.allclose(mine[ref != 0], ref[ref != 0], rtol=1e-10, atol=0)
     assert np.isclose(ours["hod"].get_normalization(cosmo, a, ours["hmc"]),
                       theirs["hod"].get_normalization(cc, a, hmc=theirs["hmc"]), rtol=1e-5)
     with pytest.raises(ValueError, match="hmc"):
@@ -64,13 +64,14 @@ def test_galaxy_spectra_against_ccl(setup, a):
     ccl, cosmo, cc, ours, theirs = setup
     k = np.logspace(-3, 1.5, 40)
     p_gg = ccl.halos.halomod_power_spectrum(cc, theirs["hmc"], k, a, theirs["hod"], prof_2pt=theirs["two"])
-    assert np.allclose(halos.halomod_power_spectrum(cosmo, ours["hmc"], k, a, ours["hod"]), p_gg, rtol=2e-4)
+    assert np.allclose(halos.halomod_power_spectrum(cosmo, ours["hmc"], k, a, ours["hod"]), p_gg, rtol=2e-4, atol=0)
     p_gm = ccl.halos.halomod_power_spectrum(cc, theirs["hmc"], k, a, theirs["hod"], prof2=theirs["nfw"])
     assert np.allclose(halos.halomod_power_spectrum(cosmo, ours["hmc"], k, a, ours["hod"], prof2=ours["nfw"]), p_gm,
-                       rtol=2e-4)
+                       rtol=2e-4, atol=0)
     t_gggg = ccl.halos.halomod_trispectrum_1h(cc, theirs["hmc"], k[::4], a, theirs["hod"], prof12_2pt=theirs["two"],
                                               prof34_2pt=theirs["two"])
-    assert np.allclose(halos.halomod_trispectrum_1h(cosmo, ours["hmc"], k[::4], a, ours["hod"]), t_gggg, rtol=2e-4)
+    assert np.allclose(halos.halomod_trispectrum_1h(cosmo, ours["hmc"], k[::4], a, ours["hod"]), t_gggg,
+                       rtol=2e-4, atol=0)
 
 
 def test_ssc_response_with_counterterm_against_ccl(setup):
@@ -93,7 +94,7 @@ def test_halo_model_galaxy_cl_and_ssc_covariance_against_ccl(setup):
     pk_c = ccl.halos.halomod_Pk2D(cc, theirs["hmc"], theirs["hod"], prof_2pt=theirs["two"],
                                   a_arr=np.linspace(0.3, 1, 40), lk_arr=np.log(np.logspace(-4, 2, 160)))
     expected = ccl.angular_cl(cc, counts_c, counts_c, ell, p_of_k_a=pk_c)
-    assert np.allclose(bp.angular_cl(cosmo, counts, counts, ell, p_of_k_a=pk), expected, rtol=3e-3)
+    assert np.allclose(bp.angular_cl(cosmo, counts, counts, ell, p_of_k_a=pk), expected, rtol=3e-3, atol=0)
     # super-sample covariance of galaxy clustering with the HOD response (counterterm included)
     grids = dict(lk_arr=np.log(np.logspace(-4, 2, 200)), a_arr=np.linspace(0.1, 1, 96))
     tk_c = ccl.halos.halomod_Tk3D_SSC(cc, theirs["hmc"], theirs["hod"], prof12_2pt=theirs["two"], **grids)
@@ -128,6 +129,7 @@ def test_two_point_profiles_as_in_ccl(setup):
                                                                      ccl.halos.Profile2pt(r_corr=-0.3))]:
         expected = ccl.halos.halomod_power_spectrum(cc, theirs["hmc"], k, a, theirs["hod"], prof_2pt=ref)
         assert np.allclose(halos.halomod_power_spectrum(cosmo, ours["hmc"], k, a, ours["hod"], prof_2pt=mine),
-                           expected, rtol=2e-4)
+                           expected, rtol=2e-4, atol=0)
     explicit = halos.halomod_power_spectrum(cosmo, ours["hmc"], k, a, ours["hod"], prof_2pt=halos.Profile2ptHOD())
-    assert np.allclose(explicit, halos.halomod_power_spectrum(cosmo, ours["hmc"], k, a, ours["hod"]), rtol=1e-12)
+    assert np.allclose(explicit, halos.halomod_power_spectrum(cosmo, ours["hmc"], k, a, ours["hod"]),
+                       rtol=1e-12, atol=0)

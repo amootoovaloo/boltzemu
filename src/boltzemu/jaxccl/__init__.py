@@ -33,6 +33,7 @@ from boltzemu.jaxccl.cells import (
     CMBLensing,
     NumberCounts,
     WeakLensing,
+    ZPower,
     angular_cl_matrix,
 )
 from boltzemu.jaxccl.covariances import (
@@ -59,6 +60,7 @@ from boltzemu.jaxccl.distances import (
 from boltzemu.jaxccl.names import (
     BaryonsSchneider15,
     BaryonsvanDaalen19,
+    CIBTracer,
     CMBLensingTracer,
     ISWTracer,
     NumberCountsTracer,
@@ -86,6 +88,7 @@ from boltzemu.jaxccl.names import (
     sigmaM,
     sigmaR,
     sigmaV,
+    tSZTracer,
 )
 from boltzemu.jaxccl.neutrinos import nu_masses
 
@@ -100,5 +103,5 @@ __all__ = [
     "kNL", "linear_matter_power", "lookback_time", "luminosity_distance", "nonlin_matter_power", "NumberCounts",
     "neutrinos", "nu_masses", "NumberCountsTracer", "omega_x", "power", "rho_x", "scale_factor_of_chi",
     "sigma2_B_disc", "sigma2_B_from_mask", "sigma8", "sigma_critical", "sigmaM", "sigmaR", "sigmaV", "Tk3D",
-    "WeakLensing", "WeakLensingTracer",
+    "WeakLensing", "WeakLensingTracer", "CIBTracer", "tSZTracer", "ZPower",
 ]

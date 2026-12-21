@@ -46,11 +46,13 @@ def test_distances_against_class(extended):
     c, cosmo = class_run(extended), cosmology(extended)
     z = np.array([0.01, 0.1, 0.5, 1.0, 2.0, 5.0, 10.0, 1000.0])
     a = 1 / (1 + z)
-    assert np.allclose(distances.angular_diameter_distance(cosmo, a), [c.angular_distance(zi) for zi in z], rtol=5e-6)
-    assert np.allclose(distances.luminosity_distance(cosmo, a), [c.luminosity_distance(zi) for zi in z], rtol=5e-6)
+    assert np.allclose(distances.angular_diameter_distance(cosmo, a), [c.angular_distance(zi) for zi in z],
+                       rtol=5e-6, atol=0)
+    assert np.allclose(distances.luminosity_distance(cosmo, a), [c.luminosity_distance(zi) for zi in z],
+                       rtol=5e-6, atol=0)
     assert np.isclose(float(distances.age_of_universe(cosmo)), c.age(), rtol=5e-6)
     chi = distances.comoving_radial_distance(cosmo, a)
-    assert np.allclose(distances.scale_factor_of_chi(cosmo, chi), a, rtol=1e-10)
+    assert np.allclose(distances.scale_factor_of_chi(cosmo, chi), a, rtol=1e-10, atol=0)
 
 
 @pytest.mark.parametrize("extended, matter", [(False, "cb"), (True, "cb"), (True, "total")])
@@ -86,7 +88,7 @@ def test_sigma8_and_growth():
     c = class_run()
     z = np.array([0.5, 1.0, 2.0])
     reference = [c.scale_independent_growth_factor_f(zi) for zi in z]
-    assert np.allclose(power.growth_rate(cosmo, 1 / (1 + z)), reference, rtol=1e-4)
+    assert np.allclose(power.growth_rate(cosmo, 1 / (1 + z)), reference, rtol=1e-4, atol=0)
 
 
 def _ccl_setup(cosmo):

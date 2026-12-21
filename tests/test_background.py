@@ -22,7 +22,7 @@ def test_fermi_dirac_limits():
 def test_lcdm_limit():
     a = np.array([1e-5, 1e-3, 0.5, 1.0])
     e = Expansion(omega_cb=0.3, omega_r=radiation_density(0.67), h=0.67)
-    assert np.allclose(e.hubble_ratio(a), hubble_ratio(a, 0.3, radiation_density(0.67)), rtol=1e-14)
+    assert np.allclose(e.hubble_ratio(a), hubble_ratio(a, 0.3, radiation_density(0.67)), rtol=1e-14, atol=0)
 
 
 @pytest.mark.parametrize("extra", CASES)
@@ -33,7 +33,7 @@ def test_expansion_against_class(extra):
     c = class_runs.for_cosmology(cosmo)
     z = np.array([0.0, 0.5, 1.0, 2.0, 5.0, 10.0, 100.0, 1000.0, 1e4])
     e_class = np.array([c.Hubble(zi) for zi in z]) / c.Hubble(0.0)
-    assert np.allclose(cosmo.expansion.hubble_ratio(1 / (1 + z)), e_class, rtol=2e-6)
+    assert np.allclose(cosmo.expansion.hubble_ratio(1 / (1 + z)), e_class, rtol=2e-6, atol=0)
 
 
 @pytest.mark.parametrize("extra", CASES)
@@ -44,7 +44,7 @@ def test_growth_against_class(extra):
     c = class_runs.for_cosmology(cosmo)
     z = np.array([0.5, 1.0, 2.0, 3.0, 5.0])
     d = np.asarray(cosmo.growth_factor(z)) / float(cosmo.growth_factor(0.0)[0])
-    assert np.allclose(d, [c.scale_independent_growth_factor(zi) for zi in z], rtol=1e-5)
+    assert np.allclose(d, [c.scale_independent_growth_factor(zi) for zi in z], rtol=1e-5, atol=0)
 
 
 def test_differentiable_in_new_parameters():

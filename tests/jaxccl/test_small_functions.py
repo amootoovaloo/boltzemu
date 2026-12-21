@@ -37,10 +37,10 @@ def test_densities_against_ccl(setup):
     ccl, cosmo, cc, _ = setup
     a = np.array([1.0, 0.7, 0.4, 0.1, 1e-3])
     for species in ("matter", "dark_energy", "radiation", "neutrinos_massive", "critical"):
-        assert np.allclose(bp.omega_x(cosmo, a, species), ccl.omega_x(cc, a, species), rtol=1e-6), species
-        assert np.allclose(bp.rho_x(cosmo, a, species), ccl.rho_x(cc, a, species), rtol=1e-6), species
+        assert np.allclose(bp.omega_x(cosmo, a, species), ccl.omega_x(cc, a, species), rtol=1e-6, atol=0), species
+        assert np.allclose(bp.rho_x(cosmo, a, species), ccl.rho_x(cc, a, species), rtol=1e-6, atol=0), species
         assert np.allclose(bp.rho_x(cosmo, a, species, is_comoving=True),
-                           ccl.rho_x(cc, a, species, is_comoving=True), rtol=1e-6), species
+                           ccl.rho_x(cc, a, species, is_comoving=True), rtol=1e-6, atol=0), species
     # three massive species with N_eff = 3.044: no massless neutrinos left, in both codes
     assert np.allclose(bp.omega_x(cosmo, a, "neutrinos_rel"), 0.0, atol=1e-12)
     assert np.allclose(ccl.omega_x(cc, a, "neutrinos_rel"), 0.0, atol=1e-12)
@@ -55,23 +55,23 @@ def test_massless_neutrinos_against_ccl():
     cc = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=T_CMB, Neff=N_EFF,
                        transfer_function="eisenstein_hu")
     a = np.array([1.0, 0.1, 1e-3])
-    assert np.allclose(bp.omega_x(cosmo, a, "neutrinos_rel"), ccl.omega_x(cc, a, "neutrinos_rel"), rtol=1e-6)
+    assert np.allclose(bp.omega_x(cosmo, a, "neutrinos_rel"), ccl.omega_x(cc, a, "neutrinos_rel"), rtol=1e-6, atol=0)
 
 
 def test_lensing_geometry_against_ccl(setup):
     ccl, cosmo, cc, _ = setup
     sources = np.array([0.5, 0.4, 0.3])
     assert np.allclose(bp.angular_diameter_distance(cosmo, 0.8, sources),
-                       ccl.angular_diameter_distance(cc, 0.8, sources), rtol=1e-5)
+                       ccl.angular_diameter_distance(cc, 0.8, sources), rtol=1e-5, atol=0)
     assert np.allclose(bp.sigma_critical(cosmo, a_lens=0.8, a_source=sources),
-                       ccl.sigma_critical(cc, a_lens=0.8, a_source=sources), rtol=1e-5)
+                       ccl.sigma_critical(cc, a_lens=0.8, a_source=sources), rtol=1e-5, atol=0)
 
 
 def test_displacement_and_growth_against_ccl(setup):
     ccl, cosmo, cc, calc = setup
     radius = np.array([1.0, 8.0, 30.0])
     for a in (1.0, 0.5):
-        assert np.allclose(bp.sigmaV(cosmo, radius, a), ccl.sigmaV(calc, radius, a), rtol=5e-5)
+        assert np.allclose(bp.sigmaV(cosmo, radius, a), ccl.sigmaV(calc, radius, a), rtol=5e-5, atol=0)
         assert np.isclose(bp.kNL(cosmo, a), ccl.kNL(calc, a), rtol=5e-5)
     # CCL's unnormalised growth is its normalised one times a constant of its own: compare shapes; boltzemu's
     # is normalised to D = a deep in matter domination
@@ -80,7 +80,7 @@ def test_displacement_and_growth_against_ccl(setup):
                            Neff=N_EFF, transfer_function="eisenstein_hu")
     a = np.array([1.0, 0.5, 0.1, 0.01])
     ours, theirs = np.asarray(bp.growth_factor_unnorm(lcdm, a)), ccl.growth_factor_unnorm(lcdm_c, a)
-    assert np.allclose(ours / ours[0], theirs / theirs[0], rtol=2e-5)
+    assert np.allclose(ours / ours[0], theirs / theirs[0], rtol=2e-5, atol=0)
     assert np.isclose(float(bp.growth_factor_unnorm(lcdm, 1e-3)), 1e-3, rtol=0.25)     # ~ a early on (radiation)
 
 
@@ -122,9 +122,10 @@ def test_neutrino_masses_against_ccl():
     for split in ("normal", "inverted", "equal", "single", "sum"):
         for total in (0.06 if split != "inverted" else 0.11, 0.1, 0.3):
             ours = np.atleast_1d(np.asarray(bp.nu_masses(m_nu=total, mass_split=split)))
-            assert np.allclose(ours, np.atleast_1d(ccl.nu_masses(m_nu=total, mass_split=split)), rtol=1e-8), split
+            assert np.allclose(ours, np.atleast_1d(ccl.nu_masses(m_nu=total, mass_split=split)),
+                               rtol=1e-8, atol=0), split
     assert np.allclose(bp.nu_masses(Omega_nu_h2=0.1 / 93.14, mass_split="normal"),
-                       ccl.nu_masses(Omega_nu_h2=0.1 / 93.14, mass_split="normal"), rtol=1e-8)
+                       ccl.nu_masses(Omega_nu_h2=0.1 / 93.14, mass_split="normal"), rtol=1e-8, atol=0)
     assert bp.nu_masses(m_nu=0, mass_split="normal").size == 0
     with pytest.raises(ValueError, match="hierarchy"):
         bp.nu_masses(m_nu=0.05, mass_split="normal")
@@ -144,4 +145,4 @@ def test_sigma2_b_from_mask_against_ccl():
     mask_wl = (2 * ell + 1) / (4 * np.pi) * np.exp(-((ell / 60.0) ** 2)) / 0.024
     a = np.array([1.0, 0.9, 0.6, 0.3])
     assert np.allclose(bp.sigma2_B_from_mask(cosmo, a, mask_wl=mask_wl), ccl.sigma2_B_from_mask(cc, a, mask_wl=mask_wl),
-                       rtol=1e-4)
+                       rtol=1e-4, atol=0)
