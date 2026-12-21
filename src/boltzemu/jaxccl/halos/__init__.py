@@ -32,10 +32,11 @@ those of the same matter. Without massive neutrinos the two agree, and so do bol
 
 Everything is JAX on fixed grids, so jit and grad apply to the cosmological parameters.
 
-The package follows CCL's layout: massdef (mass definitions, densities, sigma(M)), hmfunc (mass functions),
-hbias (halo bias), concentration (concentration-mass relations, mass conversion), profiles (NFW, Hernquist,
-Einasto, HOD; Profile2pt), calculator (HMCalculator) and pk (spectra, trispectrum, super-sample response,
-Tk3D tables, HaloModelPk2D). Every public name is available here, as bp.halos.<name>.
+The package follows CCL's layout: massdef (mass definitions, densities, sigma(M)), hmfunc (mass functions), hbias
+(halo bias), concentration (concentration-mass relations, mass conversion), profiles (NFW, Hernquist, Einasto, HOD,
+the electron pressure, the CIB, the shear of satellites; Profile2pt), calculator (HMCalculator) and pk (spectra,
+trispectrum, super-sample response, Tk3D tables, HaloModelPk2D). Every public name is available here, as
+bp.halos.<name>.
 """
 
 from boltzemu.jaxccl.halos.calculator import (  # noqa: F401
@@ -92,13 +93,16 @@ from boltzemu.jaxccl.halos.pk import (  # noqa: F401
     halomod_trispectrum_1h,
 )
 from boltzemu.jaxccl.halos.profiles import (  # noqa: F401
+    HaloProfileCIBShang12,
     HaloProfileEinasto,
     HaloProfileHernquist,
     HaloProfileHOD,
     HaloProfileNFW,
     HaloProfilePressureGNFW,
     Profile2pt,
+    Profile2ptCIB,
     Profile2ptHOD,
+    SatelliteShearHOD,
 )
 
 __all__ = [
@@ -111,5 +115,5 @@ __all__ = [
     "MassDef200m", "MassDef500c", "MassDefFof", "MassDefVir", "MassFuncAngulo12", "MassFuncBocquet16",
     "MassFuncDespali16", "MassFuncJenkins01", "MassFuncPress74", "MassFuncSheth99", "MassFuncTinker08",
     "MassFuncTinker10", "MassFuncWatson13", "omega_m_of_a", "Profile2pt", "Profile2ptHOD", "rho_m", "sigma_m",
-    "HaloProfilePressureGNFW",
+    "HaloProfilePressureGNFW", "HaloProfileCIBShang12", "Profile2ptCIB", "SatelliteShearHOD",
 ]

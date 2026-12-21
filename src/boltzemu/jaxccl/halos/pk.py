@@ -1,6 +1,7 @@
 """The halo-model power spectrum, trispectrum and super-sample response, their Tk3D tables and HaloModelPk2D
 (see the halos package docstring)."""
 
+from typing import Optional
 
 import equinox as eqx
 import jax
@@ -154,21 +155,53 @@ def halomod_Tk3D_SSC(cosmo, hmc, prof, *, prof2=None, prof3=None, prof4=None, pr
 
 
 
+def _cubic(x, xp, table):
+    """table (n_xp, ...) interpolated along its first axis at x (n_x,): the cubic through the four nearest points
+    (linear with fewer than four), constant beyond the ends."""
+    x = jnp.clip(x, xp[0], xp[-1])
+    order = min(4, len(xp))
+    order = order if order == 4 else min(2, order)
+    first = jnp.clip(jnp.searchsorted(xp, x, side="right") - order // 2, 0, len(xp) - order)
+    nodes = first[:, None] + jnp.arange(order)[None, :]
+    points = xp[nodes]                                                              # (n_x, order)
+    total = 0.0
+    for i in range(order):
+        weight = jnp.ones_like(x)
+        for j in range(order):
+            if j != i:
+                weight = weight * (x - points[:, j]) / (points[:, i] - points[:, j])
+        total = total + weight.reshape((-1,) + (1,) * (table.ndim - 1)) * table[nodes[:, i]]
+    return total
+
+
 class HaloModelPk2D(eqx.Module):
-    """A halo-model P(k, a) tabulated on (a, ln k) and interpolated (linearly in ln P, a and ln k; beyond the k of
-    the table, ln P continues linearly in ln k, a power law): a function (cosmo, k, z) -> P(k, z) for
-    angular_cl(..., power=) or p_of_k_a=. The table belongs to the cosmology it was computed for; the cosmo
-    argument is ignored."""
+    """A halo-model P(k, a) tabulated on (a, ln k): a function (cosmo, k, z) -> P(k, z) for angular_cl(..., power=)
+    or p_of_k_a=. ln P is interpolated in a and ln k, cubic as CCL's splines (linear if P changes sign, where
+    ln |P| is singular); beyond the k of the table it continues linearly in ln k, a power law. The table belongs to
+    the cosmology it was computed for; the cosmo argument is ignored."""
 
     a: jax.Array
     ln_k: jax.Array
-    ln_p: jax.Array
+    ln_p: jax.Array                    # ln |P|
+    sign: Optional[jax.Array] = None   # of P, where it may be negative (the shear of satellites); None: positive
 
     def __call__(self, cosmo, k, z):
         z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
         ln_k = jnp.log(jnp.asarray(k, dtype=float))
-        at_a = jax.vmap(lambda column: jnp.interp(1 / (1 + z), self.a, column), in_axes=1, out_axes=1)(self.ln_p)
-        values = jax.vmap(lambda row: profiles._interp_extrapolated(ln_k.ravel(), self.ln_k, row))(at_a)
+        a, x = 1 / (1 + z), ln_k.ravel()
+
+        def linear(table):
+            at_a = jax.vmap(lambda column: jnp.interp(a, self.a, column), in_axes=1, out_axes=1)(table)
+            return jax.vmap(lambda row: profiles._interp_extrapolated(x, self.ln_k, row))(at_a)
+
+        cubic = _cubic(x, self.ln_k, _cubic(a, self.a, self.ln_p).T).T
+        inside = (x >= self.ln_k[0]) & (x <= self.ln_k[-1])
+        values = jnp.where(inside, cubic, linear(self.ln_p))
+        if self.sign is not None:
+            one_sign = jnp.all(self.sign == self.sign[0, 0])
+            values = jnp.where(one_sign, values, linear(self.ln_p))
+            sign = jnp.clip(linear(self.sign), -1.0, 1.0)
+            return (jnp.exp(values) * sign).reshape(z.shape + ln_k.shape)
         return jnp.exp(values).reshape(z.shape + ln_k.shape)
 
 
@@ -180,4 +213,4 @@ def halomod_Pk2D(cosmo, hmc, prof, *, prof2=None, prof_2pt=None, p_of_k_a=None, 
     p = halomod_power_spectrum(cosmo, hmc, np.exp(ln_k), a, prof, prof2=prof2, prof_2pt=prof_2pt, p_of_k_a=p_of_k_a,
                                get_1h=get_1h,
                                get_2h=get_2h, smooth_transition=smooth_transition, suppress_1h=suppress_1h)
-    return HaloModelPk2D(a=jnp.asarray(a), ln_k=jnp.asarray(ln_k), ln_p=jnp.log(p))
+    return HaloModelPk2D(a=jnp.asarray(a), ln_k=jnp.asarray(ln_k), ln_p=jnp.log(jnp.abs(p)), sign=jnp.sign(p))

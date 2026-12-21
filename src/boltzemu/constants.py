@@ -68,6 +68,10 @@ SIGMA_CRIT_PREFACTOR = _C**2 / (4 * 3.141592653589793 * _G) * _MPC / SOLAR_MASS_
 RHO_CRITICAL_H2 = 3 * (1e5 / _MPC) ** 2 / (8 * 3.141592653589793 * _G) * _MPC**3 / SOLAR_MASS_KG
 DELTA_C_EDS = 1.68647019984          # linear collapse threshold, Einstein-de Sitter: (3/20) (12 pi)^(2/3)
 HALO_LOG10_M_MIN, HALO_LOG10_M_MAX, HALO_N_M = 8.0, 16.0, 128      # mass grid of the halo-model integrals
+H_GHZ_OVER_K_B = 0.0479924466          # h (1 GHz) / k_B in K: the CIB's dust spectrum
+CIB_GAUSS_NODES = 96                  # Gauss-Legendre nodes of the CIB's subhalo-luminosity integral
+SATELLITE_SHEAR_GAUSS_NODES = 512     # radial nodes of the satellite-shear transform (k R up to several hundred)
+SATELLITE_SHEAR_X_MAX, SATELLITE_SHEAR_N_X = 2000.0, 100001      # its angular kernel, tabulated in x = k r
 EINASTO_GAUSS_NODES = 512            # Gauss-Legendre nodes of the truncated Einasto transform
 EINASTO_Q_MIN, EINASTO_Q_MAX, EINASTO_N_Q = 1e-4, 1e6, 4000   # k r_s of the untruncated transform's table
 IA_C1_RHO_CRIT = 0.0134              # C1 rho_crit of the NLA intrinsic-alignment model (CCL's convention)

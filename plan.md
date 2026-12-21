@@ -285,7 +285,7 @@ boltzemu/
 │   │   ├── baryons.py      # baryonic feedback: van Daalen et al. (2019), Schneider & Teyssier (2015)
 │   │   ├── names.py        # CCL-named wrappers (a scalar a gives arrays shaped like k)
 │   │   └── halos/          # the halo model, as ccl.halos: massdef, hmfunc, hbias, concentration, profiles
-│   │                       #   (NFW, Hernquist, Einasto, HOD), calculator (HMCalculator), pk
+│   │                       #   (NFW, Hernquist, Einasto, HOD, electron pressure, CIB, satellite shear), calculator, pk
 │   ├── log.py              # messages: the "boltzemu" logger shown with rich; set_logging, progress
 │   └── plotting/           # figure style (boltzemu.mplstyle) and helpers
 ├── configs/                # TOML files that override emulator/core/config.py for a run
@@ -294,7 +294,7 @@ boltzemu/
 ├── tests/                  # core at the top (with test_architecture.py); emulator/ and jaxccl/: against
 │                           #   the ODE, CLASS, CCL and held-out cosmologies
 └── tutorials/            # notebooks (and their figures) for users and for Section 5: emulation/ (01-03),
-                            #   jaxccl/ (01-02), inference/ (01 derivatives, 02 Fisher forecast), 00_getting_started,
+                            #   jaxccl/ (01-03), inference/ (01 derivatives, 02 Fisher forecast), 00_getting_started,
                             #   emulation/04_train_your_own (+ script); numbered within each folder;
                             #   tutorials/README.md says what each needs
 ```
@@ -503,7 +503,8 @@ Deferred (17 December 2026): the MCMC demonstration of a 3×2pt analysis with a 
 - A single massive species (Planck's baseline) as an alternative to three degenerate ones.
 - CAMB as a second reference.
 - Which of CCL's remaining features to add: non-Limber $C_\ell$ at low $\ell$, perturbation theory (CCL's
-  `nl_pt`), gas and pressure profiles (tSZ) and the CIB, intrinsic-alignment halo models.
+  `nl_pt`), modified gravity ($\mu$–$\Sigma$). Not planned: the mass functions of Bocquet et al. (2020) and
+  Nishimichi et al. (2019), which in CCL call external emulators.
 
 ## References
 

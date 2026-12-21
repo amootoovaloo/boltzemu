@@ -23,6 +23,7 @@ Notebooks are numbered within each folder. Three folders: `emulation/` builds P(
 | `emulation/04_train_your_own.ipynb` | an emulator of your own: priors, design, spectra, training, saving, `Cosmology(transfer=...)` | `classy` (768 CLASS runs in parallel, kept after the first run; training about a minute) |
 | `jaxccl/01_observables.ipynb` | distances, nonlinear P(k), angular spectra, correlation functions | `classy` and `pyccl` (the references) |
 | `jaxccl/02_ccl_comparison.ipynb` | spectra of one's own, baryons, CMB lensing, ISW, the halo model, covariances, against CCL | `pyccl` |
+| `jaxccl/03_gas_dust_alignments.ipynb` | thermal SZ, the cosmic infrared background and satellite alignments in the halo model, against CCL | `pyccl` (about a minute) |
 | `inference/01_derivatives.ipynb` | exact derivatives of P(k) and the shear C_ell with respect to all 8 parameters, against finite differences of CLASS and CLASS + CCL | `classy` and `pyccl` (about 1.5 minutes) |
 | `inference/02_fisher_forecast.ipynb` | a 3×2pt Fisher forecast (7 tracers, 9 parameters) with exact derivatives | nothing more (about 15 s) |
 

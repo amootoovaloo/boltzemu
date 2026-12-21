@@ -49,7 +49,8 @@ cl_matrix = bp.angular_cl_matrix(cosmo, [counts, shear], ell)        # (2, 2, n_
 - CPU or GPU: `bp.set_device("cpu" | "gpu" | "auto")` (default "auto": the GPU if there is one), `bp.on_device(...)`
   for one block, or `BOLTZEMU_DEVICE=cpu` without changing code. A GPU needs `uv sync --extra gpu` (CUDA 12, Linux).
   Batch cosmologies with `jax.vmap`; `uv run python scripts/benchmark.py --device gpu --batch 1 64 1024 8192` times it.
-- Every feature is compared with CCL in `tutorials/jaxccl/02_ccl_comparison.ipynb` and in the tests.
+- Every feature is compared with CCL in `tutorials/jaxccl/02_ccl_comparison.ipynb` and
+  `03_gas_dust_alignments.ipynb` (thermal SZ, CIB, satellite alignments), and in the tests.
 - Differences from CCL: flat cosmologies; the spectrum is that of `matter` ("cb" or "total") rather than a
   `p_of_k_a` argument; Limber angular spectra only; `Cosmology` methods take z, the functions take a.
 - `src/boltzemu/`: the package; `backends/` compute P(k, z) for `Cosmology`, `emulator/` holds the trained networks

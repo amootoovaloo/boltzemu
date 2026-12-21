@@ -88,6 +88,8 @@ class WeakLensing(eqx.Module):
     z: jax.Array
     nz: jax.Array
     ia_amplitude: Optional[jax.Array] = None
+    has_shear: bool = eqx.field(static=True, default=True)      # False: intrinsic alignments only
+    use_A_ia: bool = eqx.field(static=True, default=True)  # noqa: N815 (CCL's name; False: W = A_IA(z) n(z) H(z))
 
 
 class NumberCounts(eqx.Module):
@@ -227,10 +229,11 @@ def tracer_terms(tracer, grid, cosmo):
         return [("z_power", kernel, _unit_prefactor, "cb")]
     nz = _normalised(tracer, grid)
     if isinstance(tracer, WeakLensing):
-        terms = [("shear", _lensing_kernel(nz, grid), _shear_prefactor, "total")]
+        terms = [("shear", _lensing_kernel(nz, grid), _shear_prefactor, "total")] if tracer.has_shear else []
         if tracer.ia_amplitude is not None:
-            amplitude = _on_grid(tracer.z, tracer.ia_amplitude, grid)
-            kernel = -amplitude * IA_C1_RHO_CRIT * grid.omega_m / grid.growth * nz * grid.hubble
+            kernel = _on_grid(tracer.z, tracer.ia_amplitude, grid) * nz * grid.hubble
+            if tracer.use_A_ia:
+                kernel = -kernel * IA_C1_RHO_CRIT * grid.omega_m / grid.growth
             terms.append(("ia", kernel, _shear_prefactor, "total"))
         return terms
     if isinstance(tracer, NumberCounts):
@@ -274,34 +277,40 @@ def default_power(nonlinear=True):
 
 
 def _power_tables(cosmo, grid, power, z):
-    """ln P on (z grid, K_LIMBER) for each spectrum needed: "cb" and "total". power is called at z <= CELL_Z_POWER
-    only; above, P(k, CELL_Z_POWER) is scaled by the growth factor squared (module docstring)."""
+    """(ln |P|, sign of P) on (z grid, K_LIMBER) for each spectrum needed: "cb" and "total". power is called at
+    z <= CELL_Z_POWER only; above, P(k, CELL_Z_POWER) is scaled by the growth factor squared (module docstring)."""
     n_low = int(np.sum(z <= CELL_Z_POWER))
     tables = {}
     for matter in ("cb", "total"):
         species = cosmo.with_matter(matter)
         if n_low == len(z):
-            tables[matter] = jnp.log(power(species, K_LIMBER, grid.z))
+            values = power(species, K_LIMBER, grid.z)
+            tables[matter] = jnp.log(jnp.abs(values)), jnp.sign(values)
             continue
-        low = jnp.log(power(species, K_LIMBER, grid.z[:n_low]))
-        edge = jnp.log(power(species, K_LIMBER, jnp.array([CELL_Z_POWER])))[0]
+        values, last = power(species, K_LIMBER, grid.z[:n_low]), power(species, K_LIMBER, jnp.array([CELL_Z_POWER]))
+        low, edge = jnp.log(jnp.abs(values)), jnp.log(jnp.abs(last))[0]
         z_high = jnp.concatenate([jnp.array([CELL_Z_POWER]), grid.z[n_low:]])
         if matter == "total" and cosmo.n_massive_nu:
             d = ode.growth_of_a(1 / (1 + z_high), None, None, cosmo.expansion, clustering="matter")
         else:
             d = species.growth_factor(z_high)
         high = edge[None, :] + 2 * jnp.log(d[1:] / d[0])[:, None]
-        tables[matter] = jnp.concatenate([low, high])
+        signs = jnp.concatenate([jnp.sign(values), jnp.broadcast_to(jnp.sign(last), high.shape)])
+        tables[matter] = jnp.concatenate([low, high]), signs
     if cosmo.n_massive_nu == 0:
         tables["total"] = tables["cb"]
     return tables
 
 
-def _power_at(table, ell, grid):
-    """P(nu / chi_j, z_j) from a ln P table, shape (n_ell, n_z)."""
+def _power_at(tables, ell, grid):
+    """(|P|, sign) at (nu / chi_j, z_j) from the (ln |P|, sign) tables, each of shape (n_ell, n_z)."""
     ln_k = jnp.log((ell[:, None] + 0.5) / grid.chi[None, :])
-    return jnp.exp(jax.vmap(lambda column, row: jnp.interp(column, jnp.log(K_LIMBER), row), in_axes=(1, 0), out_axes=1)(
-        ln_k, table))
+
+    def at(table):
+        return jax.vmap(lambda column, row: jnp.interp(column, jnp.log(K_LIMBER), row), in_axes=(1, 0), out_axes=1)(
+            ln_k, table)
+
+    return jnp.exp(at(tables[0])), at(tables[1])
 
 
 def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True, power=None):
@@ -311,9 +320,8 @@ def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True, power=None):
     z = grid_redshifts(tracers)
     grid = limber_grid(cosmo, z)
     tables = _power_tables(cosmo, grid, default_power(nonlinear) if power is None else power, z)
-    power = {(s1, s2): None for s1 in ("cb", "total") for s2 in ("cb", "total")}
-    for key in power:
-        power[key] = jnp.sqrt(_power_at(tables[key[0]], ell, grid) * _power_at(tables[key[1]], ell, grid))
+    at = {species: _power_at(tables[species], ell, grid) for species in ("cb", "total")}
+    power = {(s1, s2): jnp.sqrt(at[s1][0] * at[s2][0]) * at[s1][1] for s1 in at for s2 in at}   # the same sign in both
     terms = [[(prefactor(ell)[:, None] * effective_kernel(kind, kernel, ell, grid), species)
               for kind, kernel, prefactor, species in tracer_terms(t, grid, cosmo)] for t in tracers]
     weight = 1 / (grid.hubble * grid.chi**2)                                # dchi / chi^2 = dz / (H chi^2)

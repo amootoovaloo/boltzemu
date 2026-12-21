@@ -105,11 +105,13 @@ def _on(z, pair):
 
 
 def WeakLensingTracer(cosmo, *, dndz, has_shear=True, ia_bias=None, use_A_ia=True):
-    """Cosmic shear of sources with dndz = (z, n(z)); ia_bias = (z, A_IA(z)) for NLA intrinsic alignments."""
-    if not has_shear or not use_A_ia:
-        raise NotImplementedError("only has_shear=True with use_A_ia=True (CCL's defaults) is supported")
+    """Cosmic shear of sources with dndz = (z, n(z)); ia_bias = (z, A_IA(z)) for NLA intrinsic alignments, or, with
+    use_A_ia=False, the raw amplitude that multiplies an alignment spectrum of one's own (p_of_k_a, for example
+    that of bp.halos.SatelliteShearHOD). has_shear=False leaves the lensing out."""
+    if not has_shear and ia_bias is None:
+        raise ValueError("a tracer without shear needs ia_bias")
     z, nz = (jnp.asarray(v, dtype=float) for v in dndz)
-    return cells.WeakLensing(z, nz, _on(z, ia_bias))
+    return cells.WeakLensing(z, nz, _on(z, ia_bias), has_shear=has_shear, use_A_ia=use_A_ia)
 
 
 def NumberCountsTracer(cosmo, *, dndz, bias=None, mag_bias=None, has_rsd):

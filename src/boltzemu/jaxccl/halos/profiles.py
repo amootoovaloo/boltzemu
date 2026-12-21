@@ -1,5 +1,6 @@
-"""Halo profiles in Fourier space (NFW, Hernquist, Einasto, the HOD of galaxies, the GNFW electron pressure) and
-the one-halo two-point profiles (Profile2pt, Profile2ptHOD). See the halos package docstring."""
+"""Halo profiles in Fourier space (NFW, Hernquist, Einasto, the HOD of galaxies, the GNFW electron pressure,
+the CIB emissivity, the intrinsic shear of satellites) and the one-halo two-point profiles (Profile2pt,
+Profile2ptHOD, Profile2ptCIB). See the halos package docstring."""
 
 import functools
 from typing import Callable, Union
@@ -9,13 +10,18 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 from jax.scipy.special import erf, gammainc, gammaln, sici
-from scipy import integrate
+from scipy import integrate, special
 
 from boltzemu.constants import (
+    CIB_GAUSS_NODES,
     EINASTO_GAUSS_NODES,
     EINASTO_N_Q,
     EINASTO_Q_MAX,
     EINASTO_Q_MIN,
+    H_GHZ_OVER_K_B,
+    SATELLITE_SHEAR_GAUSS_NODES,
+    SATELLITE_SHEAR_N_X,
+    SATELLITE_SHEAR_X_MAX,
 )
 from boltzemu.jaxccl import correlations, distances
 from boltzemu.jaxccl.halos.concentration import _nfw_mass, mass_translator
@@ -295,6 +301,160 @@ class HaloProfilePressureGNFW(_Profile):
         return (4 * np.pi * radius**3 * self._norm(cosmo, m, a))[:, None] * f
 
 
+_CIB_X, _CIB_W = np.polynomial.legendre.leggauss(CIB_GAUSS_NODES)
+
+
+class HaloProfileCIBShang12(_Profile):
+    """The CIB emissivity of Shang et al. (2012), as CCL's HaloProfileCIBShang12, at the observed frequency nu_GHz:
+    (L_c + L_s u) S(nu / a) / 4 pi, u the normalised NFW profile. A (sub)halo of mass m emits
+    L(m, a) = L0 a^-s_z m G(log10 m; log10Meff, siglog10M), G a normalised Gaussian; centrals above Mmin,
+    satellites through the subhalo mass function of Tinker & Wetzel (2010). S is a modified black body of
+    temperature T0 a^-alpha and index beta, with a power law nu^-gamma above its joining frequency, S = 1 there.
+    Units: Jy / (Mpc sr) with the default L0. Every parameter but Mmin is differentiable."""
+
+    mass_def: MassDef = eqx.field(static=True, converter=_mass_def)
+    concentration: Callable = eqx.field(static=True)
+    nu_GHz: float  # noqa: N815 (CCL's names)
+    alpha: float = 0.36
+    T0: float = 24.4  # noqa: N815
+    beta: float = 1.75
+    gamma: float = 1.7
+    s_z: float = 3.6
+    log10Meff: float = 12.6  # noqa: N815
+    siglog10M: float = 0.707  # noqa: N815
+    Mmin: float = eqx.field(static=True, default=1e10)  # noqa: N815
+    L0: float = 6.4e-8  # noqa: N815
+
+    def spectrum(self, nu, a):
+        """S at the emitted frequency nu (GHz)."""
+        x = H_GHZ_OVER_K_B * nu * a**self.alpha / self.T0
+        q = self.beta + 3 + self.gamma
+        x0 = q
+        for _ in range(30):                         # d ln S / d ln x = -gamma at the join: x0 = q (1 - exp(-x0))
+            x0 = q * (1 - jnp.exp(-x0))
+
+        def black_body(y):
+            return y ** (3 + self.beta) / jnp.expm1(y)
+
+        below = black_body(jnp.minimum(x, x0)) / black_body(x0)
+        return jnp.where(x <= x0, below, (x0 / x) ** self.gamma)
+
+    def luminosity(self, log10_m, a):
+        gauss = jnp.exp(-0.5 * ((log10_m - self.log10Meff) / self.siglog10M) ** 2) / np.sqrt(2 * np.pi)
+        return self.L0 * a ** (-self.s_z) * 10.0**log10_m * gauss / self.siglog10M
+
+    def central_luminosity(self, m, a):
+        return jnp.where(m >= self.Mmin, self.luminosity(jnp.log10(m), a), 0.0)
+
+    def satellite_luminosity(self, m, a):
+        """int dln m_s dN/dln m_s L(m_s), from Mmin to 2.5 m (beyond, the subhalo mass function is < 1e-40)."""
+        low, high = np.log10(self.Mmin), jnp.log10(m) + np.log10(2.5)
+        half = 0.5 * jnp.maximum(high - low, 0.0)[:, None]
+        log10_sub = low + half * (jnp.asarray(_CIB_X)[None, :] + 1)
+        ratio = 10.0**log10_sub / m[:, None]
+        subhalos = 0.3 * ratio**-0.7 * jnp.exp(-9.9 * ratio**2.5)
+        integral = jnp.sum(jnp.asarray(_CIB_W) * subhalos * self.luminosity(log10_sub, a), axis=1)
+        return jnp.where(m >= self.Mmin, half[:, 0] * np.log(10) * integral, 0.0)
+
+    def _parts(self, cosmo, k, m, a):
+        """Centrals (n_m, 1) and satellites (n_m, n_k), without the spectrum."""
+        m = jnp.atleast_1d(jnp.asarray(m, dtype=float))
+        nfw = HaloProfileNFW(mass_def=self.mass_def, concentration=self.concentration)
+        u = nfw.fourier(cosmo, k, m, a) / m[:, None]
+        return self.central_luminosity(m, a)[:, None], self.satellite_luminosity(m, a)[:, None] * u
+
+    def fourier(self, cosmo, k, m, a):
+        centrals, satellites = self._parts(cosmo, k, m, a)
+        return (centrals + satellites) * self.spectrum(self.nu_GHz / a, a) / (4 * np.pi)
+
+    def fourier_variance(self, cosmo, k, m, a, nu_other=None):
+        """The pairs of emitters of one halo without the centrals' self-pairs, 2 L_c L_s u + (L_s u)^2, between
+        this frequency and nu_other (CCL's Profile2ptCIB)."""
+        centrals, satellites = self._parts(cosmo, k, m, a)
+        nu_other = self.nu_GHz if nu_other is None else nu_other
+        spectra = self.spectrum(self.nu_GHz / a, a) * self.spectrum(nu_other / a, a)
+        return (2 * centrals * satellites + satellites**2) * spectra / (4 * np.pi) ** 2
+
+
+def _shear_angular_coefficient(ell, b):
+    """f_l of the satellites' projected shear for a radial slope b (Fortuna et al. 2021, their eq. C8, with the wave
+    vector perpendicular to the line of sight), as CCL's SatelliteShearHOD."""
+    g = np.array([0, 0, np.pi / 2, 0, np.pi / 2, 0, 15 * np.pi / 32, 0, 7 * np.pi / 16, 0, 105 * np.pi / 256, 0,
+                  99 * np.pi / 256])
+    power = 1 if b == 0 else b
+    total = 0.0
+    for m in range(ell + 1):                        # at theta_k = pi / 2 only j = m survives
+        x = m + power
+        angular = 2 * special.gamma(x / 2 + 1) * special.gamma(0.5) / (2 * special.gamma(x / 2 + 1.5)) if g[m] else 0.0
+        total += special.binom(ell, m) * special.binom((ell + m - 1) / 2, ell) * g[m] * angular
+    return 2**ell * total
+
+
+@functools.lru_cache(maxsize=16)
+def _shear_kernel(b, lmax):
+    """K(x) / x^2, K = sum over even l from 2 to lmax of (-1)^(l / 2) (2 l + 1) f_l j_l(x), on a uniform grid of x
+    (K ~ x^2 at small x: divided out, it is interpolated accurately there too)."""
+    x = np.linspace(0.0, SATELLITE_SHEAR_X_MAX, SATELLITE_SHEAR_N_X)
+    x[0] = 1e-3 * x[1]                                  # the limit x -> 0
+    return sum((-1) ** (ell // 2) * (2 * ell + 1) * _shear_angular_coefficient(ell, b) * special.spherical_jn(ell, x)
+               for ell in range(2, lmax + 1, 2)) / x**2
+
+
+class SatelliteShearHOD(HaloProfileHOD):
+    """The intrinsic shear of satellite galaxies, aligned radially in their halo (Fortuna et al. 2021), as CCL's
+    SatelliteShearHOD: N_c N_s gamma(r) u(r), with gamma = a1h (r / R)^b, r at least 0.06 Mpc and gamma at most
+    0.3 (a1h everywhere if b = 0), u the satellites' NFW profile, summed over multipoles l = 2, 4 ... lmax <= 12.
+    Its Fourier transform is negative: satellites point towards the centre. The HOD parameters are those of
+    HaloProfileHOD (centrals do not contribute, fc = 0); normalised by the density of all galaxies.
+    Use its spectra with WeakLensingTracer(..., has_shear=False, ia_bias=(z, 1), use_A_ia=False)."""
+
+    fc_0: float = 0.0
+    a1h: float = 0.001
+    b: float = eqx.field(static=True, default=-2)
+    lmax: int = eqx.field(static=True, default=6)
+
+    def __check_init__(self):
+        if not 2 <= self.lmax <= 12:
+            raise ValueError("lmax must be between 2 and 12")
+
+    def gamma_I(self, r, r_halo):  # noqa: N802 (CCL's name)
+        if self.b == 0:
+            return self.a1h * jnp.ones_like(r)
+        return jnp.minimum(self.a1h * (jnp.maximum(r, 0.06) / r_halo) ** self.b, 0.3)
+
+    def _satellite_fourier(self, cosmo, k, m, a):
+        m, radius, c, r_s = self._scale(cosmo, m, a)
+        k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
+        bg, bmax = self._at("bg", a), self._at("bmax", a)
+        r_g, r_max, c_g = r_s * bg, radius * bmax, c * bmax / bg
+        r = 0.5 * r_max[:, None] * (_SHEAR_X + 1)                                          # (n_m, n_r)
+        y = r / r_g[:, None]
+        u = 1 / (y * (1 + y) ** 2) / (4 * np.pi * r_g**3 * _nfw_mass(c_g))[:, None]
+        weighted = 0.5 * r_max[:, None] * _SHEAR_W * r**2 * u * self.gamma_I(r, radius[:, None])
+        kernel = jnp.asarray(_shear_kernel(self.b, self.lmax - self.lmax % 2))
+        step = SATELLITE_SHEAR_X_MAX / (SATELLITE_SHEAR_N_X - 1)
+
+        def at(k_value):
+            position = jnp.minimum(k_value * r / step, SATELLITE_SHEAR_N_X - 1.001)
+            index = position.astype(int)
+            fraction = position - index
+            interpolated = (1 - fraction) * kernel[index] + fraction * kernel[index + 1]
+            return jnp.sum(weighted * (k_value * r) ** 2 * interpolated, axis=1)
+
+        return jax.vmap(at, out_axes=1)(k)
+
+    def get_normalization(self, cosmo, a, hmc=None):
+        """The mean density of all galaxies, centrals included."""
+        def mean_number(m):
+            n_c, n_s = self.n_centrals(m, a), self.n_satellites(m, a)
+            return n_c + n_s if self.ns_independent else n_c * (1 + n_s)
+
+        return hmc.integrate_over_massfunc(mean_number, cosmo, a)
+
+
+_SHEAR_X, _SHEAR_W = np.polynomial.legendre.leggauss(SATELLITE_SHEAR_GAUSS_NODES)
+
+
 class Profile2pt(eqx.Module):
     """The one-halo two-point profile <u1 u2> = (1 + r_corr) u1 u2 (CCL's Profile2pt): r_corr correlates the
     two profiles' scatter at fixed mass."""
@@ -315,3 +475,13 @@ class Profile2ptHOD(Profile2pt):
         if prof2 is None or prof2 is prof:
             return prof.fourier_variance(cosmo, k, m, a)
         return super().fourier_2pt(cosmo, k, m, a, prof, prof2)
+
+
+class Profile2ptCIB(Profile2pt):
+    """The CIB of one halo at two frequencies, without the centrals' self-pairs (CCL's Profile2ptCIB)."""
+
+    def fourier_2pt(self, cosmo, k, m, a, prof, prof2=None):
+        prof2 = prof if prof2 is None else prof2
+        if not (isinstance(prof, HaloProfileCIBShang12) and isinstance(prof2, HaloProfileCIBShang12)):
+            raise TypeError("both profiles must be HaloProfileCIBShang12")
+        return prof.fourier_variance(cosmo, k, m, a, nu_other=prof2.nu_GHz)
