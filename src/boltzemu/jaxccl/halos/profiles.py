@@ -19,6 +19,8 @@ from boltzemu.constants import (
     EINASTO_Q_MAX,
     EINASTO_Q_MIN,
     H_GHZ_OVER_K_B,
+    PROJECTION_GAUSS_NODES,
+    PROJECTION_REACH,
     SATELLITE_SHEAR_GAUSS_NODES,
     SATELLITE_SHEAR_N_X,
     SATELLITE_SHEAR_X_MAX,
@@ -26,6 +28,83 @@ from boltzemu.constants import (
 from boltzemu.jaxccl import correlations, distances
 from boltzemu.jaxccl.halos.concentration import _nfw_mass, mass_translator
 from boltzemu.jaxccl.halos.massdef import MassDef, _mass_def, rho_m, sigma_m
+
+_GAUSS_T, _GAUSS_V = np.polynomial.legendre.leggauss(PROJECTION_GAUSS_NODES)
+_GAUSS_T, _GAUSS_V = 0.5 * (_GAUSS_T + 1), 0.5 * _GAUSS_V                                  # on [0, 1]
+
+
+class _Spherical(eqx.Module):
+    """Real space and projections of a profile that gives _real_at(cosmo, r, m, a), its value at comoving radii r of
+    shape (n_m, ...) without truncation, and _edge(cosmo, m, a), the comoving radius (n_m,) where it ends. Radii are
+    comoving throughout, as in CCL, and every result has shape (n_m, n_r)."""
+
+    def _edge(self, cosmo, m, a):
+        radius = self.mass_def.get_radius(cosmo, m, a) / a
+        return radius if getattr(self, "truncated", False) else PROJECTION_REACH * radius
+
+    def real(self, cosmo, r, m, a):
+        """The profile at radius r (zero beyond its edge)."""
+        m, r = (jnp.atleast_1d(jnp.asarray(v, dtype=float)) for v in (m, r))
+        values = self._real_at(cosmo, jnp.broadcast_to(r, (len(m), len(r))), m, a)
+        return jnp.where(r[None, :] <= self._edge(cosmo, m, a)[:, None], values, 0.0)
+
+    def _beyond(self, cosmo, r_t, m, a):
+        """Radii r = R cosh(u) from R to the edge, u and the weights du, (n_m, n_r, n_nodes); none if R is outside."""
+        ratio = self._edge(cosmo, m, a)[:, None] / r_t[None, :]
+        inside = ratio > 1
+        reach = jnp.arccosh(jnp.where(inside, ratio, 2.0))
+        u = reach[..., None] * _GAUSS_T
+        return r_t[None, :, None] * jnp.cosh(u), u, jnp.where(inside, reach, 0.0)[..., None] * _GAUSS_V
+
+    def projected(self, cosmo, r_t, m, a):
+        """The profile projected along the line of sight at transverse radius R: 2 int_R dr r / sqrt(r^2 - R^2) rho(r)
+        (for matter, M_sun / Mpc^2, comoving)."""
+        m, r_t = (jnp.atleast_1d(jnp.asarray(v, dtype=float)) for v in (m, r_t))
+        r, _, weights = self._beyond(cosmo, r_t, m, a)
+        return 2 * jnp.sum(weights * r * self._real_at(cosmo, r, m, a), axis=-1)
+
+    def cumul2d(self, cosmo, r_t, m, a):
+        """The mean of the projected profile within R: what the cylinder of radius R contains, over pi R^2."""
+        m, r_t = (jnp.atleast_1d(jnp.asarray(v, dtype=float)) for v in (m, r_t))
+        sphere = jnp.minimum(r_t[None, :], self._edge(cosmo, m, a)[:, None])[..., None]
+        inner = sphere * _GAUSS_T**2                                    # dense at the centre, where profiles are steep
+        inside = jnp.sum(_GAUSS_V * 2 * _GAUSS_T * sphere * inner**2 * self._real_at(cosmo, inner, m, a), axis=-1)
+        r, u, weights = self._beyond(cosmo, r_t, m, a)
+        fraction = 2 / (jnp.exp(2 * u) + 1)                             # 1 - tanh(u): of a shell, within the cylinder
+        shells = jnp.sum(weights * fraction * r**2 * r_t[None, :, None] * jnp.sinh(u) * self._real_at(cosmo, r, m, a),
+                         axis=-1)
+        return 4 * (inside + shells) / r_t[None, :] ** 2
+
+
+class _Lens(_Spherical):
+    """Weak lensing by a halo of matter at comoving transverse radius r, for a lens and a source at a_lens, a_source."""
+
+    def _over_critical(self, cosmo, surface_density, a_lens, a_source):
+        return surface_density / a_lens**2 / distances.sigma_critical(cosmo, a_lens, a_source)
+
+    def convergence(self, cosmo, r, m, *, a_lens, a_source):
+        """kappa = Sigma / Sigma_crit."""
+        return self._over_critical(cosmo, self.projected(cosmo, r, m, a_lens), a_lens, a_source)
+
+    def shear(self, cosmo, r, m, *, a_lens, a_source):
+        """The tangential shear, (mean Sigma within r - Sigma) / Sigma_crit."""
+        excess = self.cumul2d(cosmo, r, m, a_lens) - self.projected(cosmo, r, m, a_lens)
+        return self._over_critical(cosmo, excess, a_lens, a_source)
+
+    def reduced_shear(self, cosmo, r, m, *, a_lens, a_source):
+        """g = gamma / (1 - kappa), what galaxy shapes measure."""
+        where = dict(a_lens=a_lens, a_source=a_source)
+        return self.shear(cosmo, r, m, **where) / (1 - self.convergence(cosmo, r, m, **where))
+
+    def magnification(self, cosmo, r, m, *, a_lens, a_source):
+        """1 / ((1 - kappa)^2 - gamma^2)."""
+        where = dict(a_lens=a_lens, a_source=a_source)
+        return 1 / ((1 - self.convergence(cosmo, r, m, **where)) ** 2 - self.shear(cosmo, r, m, **where) ** 2)
+
+
+def _trailing(values, r):
+    """values (n_m,) shaped to broadcast against radii (n_m, ...)."""
+    return values.reshape((-1,) + (1,) * (r.ndim - 1))
 
 
 class _Profile(eqx.Module):
@@ -54,13 +133,18 @@ class _MatterProfile(eqx.Module):
         return m, radius, c, radius / c
 
 
-class HaloProfileNFW(_MatterProfile):
+class HaloProfileNFW(_Lens, _MatterProfile):
     """The Navarro-Frenk-White matter profile; truncated at the halo radius (the default, as CCL) or not.
     fourier(cosmo, k, m, a) is its Fourier transform in M_sun (analytic, with Si and Ci), shape (n_m, n_k)."""
 
     mass_def: MassDef = eqx.field(static=True, converter=_mass_def)
     concentration: Callable = eqx.field(static=True)
     truncated: bool = eqx.field(static=True, default=True)
+
+    def _real_at(self, cosmo, r, m, a):
+        m, _, c, r_s = self._scale(cosmo, m, a)
+        x = r / _trailing(r_s, r)
+        return _trailing(m / (4 * np.pi * r_s**3 * _nfw_mass(c)), r) / (x * (1 + x) ** 2)
 
     def fourier(self, cosmo, k, m, a):
         m = jnp.atleast_1d(jnp.asarray(m, dtype=float))
@@ -78,13 +162,18 @@ class HaloProfileNFW(_MatterProfile):
         return p1[:, None] * (jnp.sin(x) * (0.5 * np.pi - si2) - jnp.cos(x) * ci2)
 
 
-class HaloProfileHernquist(_MatterProfile):
+class HaloProfileHernquist(_Lens, _MatterProfile):
     """The Hernquist (1990) profile, rho = rho_s / (x (1 + x)^3), truncated at the halo radius (the default, as
     CCL) or not; its Fourier transform is analytic (with Si and Ci)."""
 
     mass_def: MassDef = eqx.field(static=True, converter=_mass_def)
     concentration: Callable = eqx.field(static=True)
     truncated: bool = eqx.field(static=True, default=True)
+
+    def _real_at(self, cosmo, r, m, a):
+        m, _, c, r_s = self._scale(cosmo, m, a)
+        x = r / _trailing(r_s, r)
+        return _trailing(m / (2 * np.pi * r_s**3 * (c / (1 + c)) ** 2), r) / (x * (1 + x) ** 3)
 
     def fourier(self, cosmo, k, m, a):
         m, _, c, r_s = self._scale(cosmo, m, a)
@@ -106,7 +195,7 @@ _EINASTO_Q = np.logspace(np.log10(EINASTO_Q_MIN), np.log10(EINASTO_Q_MAX), EINAS
 _GAUSS_X, _GAUSS_W = np.polynomial.legendre.leggauss(EINASTO_GAUSS_NODES)
 
 
-class HaloProfileEinasto(_MatterProfile):
+class HaloProfileEinasto(_Lens, _MatterProfile):
     """The Einasto (1965) profile, rho = rho_s exp(-2 (x^alpha - 1) / alpha), x = r / r_s, normalised to M within
     the halo radius; untruncated (the default, as CCL) or truncated there. alpha a number, or "cosmo": the fit
     of Gao et al. (2008), alpha = 0.155 + 0.0095 nu^2 with nu of the virial mass. The Fourier transform is
@@ -126,13 +215,24 @@ class HaloProfileEinasto(_MatterProfile):
         nu = 1.686 / sigma_m(cosmo, m_vir, a)
         return 0.155 + 0.0095 * nu**2
 
+    def _mass_within(self, c, alpha):
+        """M / (rho_s r_s^3) within the concentration c."""
+        s = 3 / alpha
+        return (np.pi * 2 ** (2 - s) * alpha ** (s - 1) * jnp.exp(2 / alpha) * jnp.exp(gammaln(s))
+                * gammainc(s, 2 / alpha * c**alpha))
+
+    def _real_at(self, cosmo, r, m, a):
+        m, _, c, r_s = self._scale(cosmo, m, a)
+        alpha = self.get_alpha(cosmo, m, a)
+        slope = _trailing(alpha, r)
+        x = r / _trailing(r_s, r)
+        return _trailing(m / r_s**3 / self._mass_within(c, alpha), r) * jnp.exp(-2 * (x**slope - 1) / slope)
+
     def fourier(self, cosmo, k, m, a):
         m, _, c, r_s = self._scale(cosmo, m, a)
         k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
         alpha = self.get_alpha(cosmo, m, a)
-        s = 3 / alpha
-        mass_within = (np.pi * 2 ** (2 - s) * alpha ** (s - 1) * jnp.exp(2 / alpha) * jnp.exp(gammaln(s))
-                       * gammainc(s, 2 / alpha * c**alpha))                    # M / (rho_s r_s^3)
+        mass_within = self._mass_within(c, alpha)
         q = k[None, :] * r_s[:, None]                                              # (n_m, n_k)
         if self.truncated:
             x = (jnp.asarray(_GAUSS_X)[None, :] + 1) / 2 * c[:, None]               # nodes on [0, c]
@@ -252,12 +352,13 @@ def _interp_extrapolated(x, xp, fp):
     return jnp.where(x < xp[0], low, jnp.where(x > xp[-1], high, inside))
 
 
-class HaloProfilePressureGNFW(_Profile):
+class HaloProfilePressureGNFW(_Spherical, _Profile):
     """The electron pressure of the generalised NFW profile (Arnaud et al. 2010), as CCL's HaloProfilePressureGNFW
     (defaults: Planck 2013 XX): P_e(r) = C P0 h70^P0_hexp (c500 x)^-gamma [1 + (c500 x)^alpha]^((gamma - beta) / alpha),
     x = r / R500c of the biased mass mass_bias M, C = 1.65 h70^2 E(z)^(8/3) (h70 mass_bias M / 3e14)^(2/3 + alpha_P),
-    in physical eV / cm^3. fourier(cosmo, k, m, a) = 4 pi R^3 C F(k R), F tabulated once per shape (c500, alpha,
-    beta, gamma, x_out are static) and interpolated in ln(k R); P0, alpha_P, mass_bias and P0_hexp are
+    in physical eV / cm^3. fourier(cosmo, k, m, a) = 4 pi R^3 C F(k R), F tabulated once per shape (c500, alpha, beta,
+    gamma, x_out are static) and interpolated in ln(k R); real and projected give P_e(r) and its line-of-sight
+    integral (the Compton y of a cluster, up to a factor). P0, alpha_P, mass_bias and P0_hexp are
     differentiable."""
 
     mass_def: MassDef = eqx.field(static=True, converter=_mass_def)
@@ -285,11 +386,11 @@ class HaloProfilePressureGNFW(_Profile):
     def _radius(self, cosmo, m, a):
         return self.mass_def.get_radius(cosmo, m * self.mass_bias, a) / a                 # comoving
 
-    def real(self, cosmo, r, m, a):
-        """P_e(r) in eV / cm^3 at comoving r (Mpc), shape (n_m, n_r)."""
-        m = jnp.atleast_1d(jnp.asarray(m, dtype=float))
-        r = jnp.atleast_1d(jnp.asarray(r, dtype=float))
-        return self._norm(cosmo, m, a)[:, None] * self.form_factor(r[None, :] / self._radius(cosmo, m, a)[:, None])
+    def _edge(self, cosmo, m, a):
+        return min(self.x_out, PROJECTION_REACH) * self._radius(cosmo, m, a)
+
+    def _real_at(self, cosmo, r, m, a):
+        return _trailing(self._norm(cosmo, m, a), r) * self.form_factor(r / _trailing(self._radius(cosmo, m, a), r))
 
     def fourier(self, cosmo, k, m, a):
         m = jnp.atleast_1d(jnp.asarray(m, dtype=float))

@@ -189,8 +189,12 @@ theorem.
   (2008), Klypin et al. (2011), Prada et al. (2012), Bhattacharya et al. (2013), Diemer & Kravtsov (2015)
   and Ishiyama et al. (2021); NFW and Hernquist profiles (analytic transforms), Einasto (FFTLog or
   Gauss–Legendre, checked against brute force); galaxies by a halo occupation distribution (HOD); integrals
-  over $\log_{10} M$ with CCL's Simpson rule and low-mass correction; the halo-model $P(k)$, the 1-halo
-  trispectrum and the super-sample response with the number-counts counterterm. Root-finding (Ishiyama et
+  over $\log_{10} M$ with CCL's Simpson rule and low-mass correction; the halo-model $P(k)$, the trispectrum of one
+  to four halos, and the super-sample response with the number-counts counterterm (or with linear bias); cluster
+  counts for any selection in mass and scale factor; the profiles in real space and projected, and the shear,
+  convergence and magnification of one halo, by quadrature along the line of sight (truncated or not, Einasto and
+  the pressure included). In the 4-halo term the parts from $F_2$ and $F_3$ cancel for $k_1 \ll k_2$, as
+  $(k_2/k_1)^2$: the angular averages of the kernels are taken in closed form. Root-finding (Ishiyama et
   al., the mass conversion) ends with a Newton step, so derivatives are exact. The halos' matter is that of
   `cosmo.matter` (CCL uses all matter).
 - **Smaller functions**: densities of each species, the critical surface density, $\sigma_V$, $k_\mathrm{NL}$,
@@ -198,7 +202,8 @@ theorem.
 - **Covariances** (`covariances`): the Gaussian covariance of binned $C_\ell$ with shape and shot noise,
   so that a Fisher matrix needs only `jax.jacfwd` of the data vector; the connected non-Gaussian and
   super-sample covariances in the Limber approximation, from trispectra tabulated as `Tk3D` (the halo
-  model's, interpolated in $\ln T$), with $\sigma_B^2$ of a disc whose window is precomputed.
+  model's, interpolated in $\ln T$ on triangles that follow its ridge at $k_1 = k_2$), with $\sigma_B^2$ of a disc whose
+  window is precomputed. The redshift grid is log-spaced near $z = 0$, where the 1-halo term of low multipoles comes from.
 
 ## 4. Software design
 
@@ -288,7 +293,8 @@ boltzemu/
 │   │   ├── baryons.py      # baryonic feedback: van Daalen et al. (2019), Schneider & Teyssier (2015)
 │   │   ├── names.py        # CCL-named wrappers (a scalar a gives arrays shaped like k)
 │   │   └── halos/          # the halo model, as ccl.halos: massdef, hmfunc, hbias, concentration, profiles
-│   │                       #   (NFW, Hernquist, Einasto, HOD, electron pressure, CIB, satellite shear), calculator, pk
+│   │                       #   (NFW, Hernquist, Einasto, HOD, electron pressure, CIB, satellite shear), calculator, pk,
+│   │                       #   pk_4pt (trispectrum of 2 to 4 halos)
 │   ├── log.py              # messages: the "boltzemu" logger shown with rich; set_logging, progress
 │   └── plotting/           # figure style (boltzemu.mplstyle) and helpers
 ├── configs/                # TOML files that override emulator/core/config.py for a run
@@ -445,6 +451,10 @@ Notebook `tutorials/jaxccl/01_observables.ipynb` (the Fisher forecast: `tutorial
 | $C_\ell$ of clustering with RSD (Limber) | exact non-Limber $C_\ell$ (CCL, FKEM) | 1.3% at $\ell = 10$, 0.2% at $\ell = 20$ (CCL's Limber: 11%, 3%) |
 | $w(\theta)$, $\gamma_t(\theta)$, $\xi_\pm(\theta)$, 1′ to 5° | integer-$\ell$ sum with a cubic spline | 0.03% of the largest value |
 | $\xi_{0,2,4}(r)$, $1 \le r \le 200$ Mpc | brute-force integral | 0.007% of the largest value |
+| Trispectrum of 2, 3 and 4 halos, matter and galaxies, $10^{-3} \le k \le 5$ Mpc⁻¹, smooth $P(k)$ | brute force from the wavevectors | 0.002% |
+| Connected covariance of cosmic shear, default table, $20 \le \ell \le 3000$ | projection without a table | 0.2% on the diagonal (CCL: 4.6%), 0.8% elsewhere |
+| Cluster counts, $M > 10^{14}$ to $10^{14.6}\,M_\odot$, $0.1 < z < 1.5$ | CCL | 0.024% |
+| Shear, convergence and magnification of one halo (NFW, Hernquist) | CCL | 0.03% |
 | Derivatives of a 3×2pt data vector (5 parameters, under `jit`) | finite differences | 0.000002% |
 
 Against the brute-force references, boltzemu's angular correlation functions are more accurate than

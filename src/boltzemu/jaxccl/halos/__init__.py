@@ -5,7 +5,9 @@ and the halo-model power spectrum, trispectrum and super-sample response.
                                 halo_bias=bp.halos.HaloBiasTinker10(mass_def="200m"), mass_def="200m")
     nfw = bp.halos.HaloProfileNFW(mass_def="200m", concentration=bp.halos.ConcentrationDuffy08(mass_def="200m"))
     pk = bp.halos.halomod_power_spectrum(cosmo, hmc, k, a, nfw)
-    tk = bp.halos.halomod_Tk3D_1h(cosmo, hmc, nfw)                   # for bp.angular_cl_cov_cNG(..., t_of_kk_a=tk)
+    tk = bp.halos.halomod_Tk3D_cNG(cosmo, hmc, nfw)                  # for bp.angular_cl_cov_cNG(..., t_of_kk_a=tk)
+    n = hmc.number_counts(cosmo, selection=lambda m, a: m > 1e14)    # per steradian
+    g = nfw.shear(cosmo, r, m, a_lens=0.7, a_source=0.4)             # lensing by one halo
     hod = bp.halos.HaloProfileHOD(mass_def="200m", concentration=bp.halos.ConcentrationDuffy08(mass_def="200m"))
     p_gg = bp.halos.halomod_Pk2D(cosmo, hmc, hod)                     # for bp.angular_cl(..., p_of_k_a=p_gg)
 
@@ -35,7 +37,8 @@ Everything is JAX on fixed grids, so jit and grad apply to the cosmological para
 The package follows CCL's layout: massdef (mass definitions, densities, sigma(M)), hmfunc (mass functions), hbias
 (halo bias), concentration (concentration-mass relations, mass conversion), profiles (NFW, Hernquist, Einasto, HOD,
 the electron pressure, the CIB, the shear of satellites; Profile2pt), calculator (HMCalculator) and pk (spectra,
-trispectrum, super-sample response, Tk3D tables, HaloModelPk2D). Every public name is available here, as
+one-halo trispectrum, super-sample response, Tk3D tables, HaloModelPk2D) and pk_4pt (the trispectrum of two to four
+halos). Every public name is available here, as
 bp.halos.<name>.
 """
 
@@ -85,12 +88,25 @@ from boltzemu.jaxccl.halos.massdef import (  # noqa: F401
 )
 from boltzemu.jaxccl.halos.pk import (  # noqa: F401
     HaloModelPk2D,
+    halomod_bias_1pt,
+    halomod_mean_profile_1pt,
     halomod_Pk2D,
     halomod_power_spectrum,
     halomod_ssc_response,
     halomod_Tk3D_1h,
     halomod_Tk3D_SSC,
     halomod_trispectrum_1h,
+)
+from boltzemu.jaxccl.halos.pk_4pt import (  # noqa: F401
+    halomod_Tk3D_2h,
+    halomod_Tk3D_3h,
+    halomod_Tk3D_4h,
+    halomod_Tk3D_cNG,
+    halomod_Tk3D_SSC_linear_bias,
+    halomod_trispectrum_2h_13,
+    halomod_trispectrum_2h_22,
+    halomod_trispectrum_3h,
+    halomod_trispectrum_4h,
 )
 from boltzemu.jaxccl.halos.profiles import (  # noqa: F401
     HaloProfileCIBShang12,
@@ -106,6 +122,15 @@ from boltzemu.jaxccl.halos.profiles import (  # noqa: F401
 )
 
 __all__ = [
+    "halomod_Tk3D_2h",
+    "halomod_Tk3D_3h",
+    "halomod_Tk3D_4h",
+    "halomod_Tk3D_cNG",
+    "halomod_Tk3D_SSC_linear_bias",
+    "halomod_trispectrum_2h_13",
+    "halomod_trispectrum_2h_22",
+    "halomod_trispectrum_3h",
+    "halomod_trispectrum_4h",
     "ConcentrationBhattacharya13", "ConcentrationConstant", "ConcentrationDiemer15", "ConcentrationDuffy08",
     "ConcentrationIshiyama21", "ConcentrationKlypin11", "ConcentrationPrada12", "convert_concentration",
     "HaloBiasBhattacharya11", "HaloBiasSheth01", "HaloBiasSheth99", "HaloBiasTinker10", "halomod_Pk2D",
@@ -116,4 +141,5 @@ __all__ = [
     "MassFuncDespali16", "MassFuncJenkins01", "MassFuncPress74", "MassFuncSheth99", "MassFuncTinker08",
     "MassFuncTinker10", "MassFuncWatson13", "omega_m_of_a", "Profile2pt", "Profile2ptHOD", "rho_m", "sigma_m",
     "HaloProfilePressureGNFW", "HaloProfileCIBShang12", "Profile2ptCIB", "SatelliteShearHOD",
+    "halomod_mean_profile_1pt", "halomod_bias_1pt",
 ]

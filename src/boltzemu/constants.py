@@ -72,6 +72,13 @@ H_GHZ_OVER_K_B = 0.0479924466          # h (1 GHz) / k_B in K: the CIB's dust sp
 CIB_GAUSS_NODES = 96                  # Gauss-Legendre nodes of the CIB's subhalo-luminosity integral
 SATELLITE_SHEAR_GAUSS_NODES = 512     # radial nodes of the satellite-shear transform (k R up to several hundred)
 SATELLITE_SHEAR_X_MAX, SATELLITE_SHEAR_N_X = 2000.0, 100001      # its angular kernel, tabulated in x = k r
+PROJECTION_GAUSS_NODES = 128          # Gauss-Legendre nodes of the projected halo profiles
+PROJECTION_REACH = 1e4                # ... of untruncated halos: integrated out to this many halo radii
+COUNTS_A_MIN = 0.1                    # number counts start here by default (z = 9), as CCL
+# trispectrum of 2, 3 and 4 halos: angles between k1 and -k2, nodes in ln(angle) below the split and linear above
+TRISPECTRUM_ANGLE_MIN, TRISPECTRUM_ANGLE_SPLIT = 1e-6, 0.3
+TRISPECTRUM_N_SMALL, TRISPECTRUM_N_LARGE, TRISPECTRUM_N_K = 96, 48, 2000
+TRISPECTRUM_SQUEEZED = 3.0         # ratio of wavenumbers above which the trispectrum's cancellations are analytic
 EINASTO_GAUSS_NODES = 512            # Gauss-Legendre nodes of the truncated Einasto transform
 EINASTO_Q_MIN, EINASTO_Q_MAX, EINASTO_N_Q = 1e-4, 1e6, 4000   # k r_s of the untruncated transform's table
 IA_C1_RHO_CRIT = 5e-14 * 2.7753662724e11      # C1 rho_crit of intrinsic alignments, C1 = 5e-14 Mpc^3 / (h^2 M_sun)

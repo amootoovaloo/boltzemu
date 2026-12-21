@@ -37,8 +37,8 @@ hmc = bp.halos.HMCalculator(mass_function=bp.halos.MassFuncTinker08(mass_def="20
                             halo_bias=bp.halos.HaloBiasTinker10(mass_def="200m"), mass_def="200m")
 nfw = bp.halos.HaloProfileNFW(mass_def="200m", concentration=bp.halos.ConcentrationDuffy08(mass_def="200m"))
 p_hm = bp.halos.halomod_power_spectrum(cosmo, hmc, k, a, nfw)
-cov_cng = bp.angular_cl_cov_cNG(cosmo, shear, shear, ell=ell, t_of_kk_a=bp.halos.halomod_Tk3D_1h(cosmo, hmc, nfw),
-                                fsky=0.3)
+cov_cng = bp.angular_cl_cov_cNG(cosmo, shear, shear, ell=ell, t_of_kk_a=bp.halos.halomod_Tk3D_cNG(cosmo, hmc, nfw),
+                                fsky=0.3)                                         # one to four halos
 cov_ssc = bp.angular_cl_cov_SSC(cosmo, shear, shear, ell=ell, t_of_kk_a=bp.halos.halomod_Tk3D_SSC(cosmo, hmc, nfw),
                                 fsky=0.3)
 
@@ -53,6 +53,8 @@ cl_matrix = bp.angular_cl_matrix(cosmo, [counts, shear], ell)        # (2, 2, n_
   `03_gas_dust_alignments.ipynb` (thermal SZ, CIB, satellite alignments), and in the tests.
 - Perturbation theory, as CCL's `nl_pt`: nonlinear galaxy bias and TATT alignments at one loop,
   `bp.nl_pt.EulerianPTCalculator` (`tutorials/jaxccl/06_perturbation_theory.ipynb`; no FAST-PT needed).
+- Clusters: `hmc.number_counts(cosmo, selection=...)`, and the lensing by one halo, `nfw.shear(cosmo, r, m, a_lens=..., a_source=...)`
+  (`tutorials/jaxccl/07_clusters.ipynb`, with the trispectrum of one to four halos).
 - Modified gravity (mu-Sigma), as in CCL: `bp.Cosmology(..., mg_parametrization=bp.MuSigmaMG(mu_0=0.1, sigma_0=0.05))`;
   `mu_0` needs `growth="ode"` (`tutorials/jaxccl/04_modified_gravity.ipynb`).
 - Differences from CCL: flat cosmologies; the spectrum is that of `matter` ("cb" or "total") rather than a

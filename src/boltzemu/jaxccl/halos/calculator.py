@@ -3,14 +3,17 @@
 from typing import Callable
 
 import equinox as eqx
+import jax
 import jax.numpy as jnp
 import numpy as np
 
 from boltzemu.constants import (
+    COUNTS_A_MIN,
     HALO_LOG10_M_MAX,
     HALO_LOG10_M_MIN,
     HALO_N_M,
 )
+from boltzemu.jaxccl import distances
 from boltzemu.jaxccl.halos.massdef import MassDef, MassDef200m, _mass_def, rho_m
 from boltzemu.jaxccl.halos.profiles import Profile2pt, Profile2ptHOD
 
@@ -66,6 +69,11 @@ class HMCalculator(eqx.Module):
         """int dlog10 M n(M) values(M) + mf0 values(M_min); M on the last axis."""
         return jnp.sum(self._weights() * mf * values, axis=-1) + mf0 * values[..., 0]
 
+    def _products_over_mf(self, u1, u2, mf, mf0):
+        """_over_mf of u1(k1|M) u2(k2|M) for every pair of k, shape (n_k2, n_k1), as one matrix product."""
+        weights = (self._weights() * mf).at[0].add(mf0)
+        return (u2 * weights) @ u1.T
+
     def integrate_over_massfunc(self, func, cosmo, a):
         """int dlog10 M n(M) func(M)."""
         mf, mf0, _, _ = self.ingredients(cosmo, a)
@@ -99,7 +107,21 @@ class HMCalculator(eqx.Module):
         u12 = self._product(cosmo, k, a, prof, prof2, prof12_2pt)              # (n_k, n_M)
         u34 = self._product(cosmo, k, a, prof3, prof4 if prof4 is not None else prof2,
                             prof12_2pt if prof34_2pt is None else prof34_2pt)
-        return self._over_mf(u12[None, :, :] * u34[:, None, :], mf, mf0)
+        return self._products_over_mf(u12, u34, mf, mf0)
+
+    def number_counts(self, cosmo, *, selection, a_min=COUNTS_A_MIN, a_max=1.0, na=128):
+        """The number of halos per steradian that a survey selects, int da dV/da/dOmega int dlog10 M n(M, a)
+        selection(M, a), between two scale factors. selection: a function of the masses (n_M,) and a scale factor,
+        written with jax.numpy. For counts in bins of mass or redshift, call it once per bin: the edges in redshift are
+        best given by a_min and a_max, and those in mass by smooth functions, such as the scatter of an observable."""
+        a = jnp.linspace(a_min, a_max, na)
+        m, w = jnp.asarray(self.mass), self._weights()
+
+        def per_a(value):
+            return jnp.sum(w * self.mass_function(cosmo, m, value) * selection(m, value))
+
+        weights = jnp.asarray(_simpson_weights(na, 1.0)) * (a_max - a_min) / (na - 1)
+        return jnp.sum(weights * distances.comoving_volume_element(cosmo, a) * jax.lax.map(per_a, a))
 
     def _product(self, cosmo, k, a, prof, prof2, prof_2pt=None):
         """<u1 u2>(k|M), shape (n_k, n_M): prof_2pt's, or by default the HOD's variance for a galaxy profile with

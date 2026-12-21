@@ -42,6 +42,20 @@ def _each_a(function, a):
     return jax.jit(lambda values: jax.lax.map(function, values))(jnp.asarray(a, dtype=float))
 
 
+def halomod_mean_profile_1pt(cosmo, hmc, k, a, prof):
+    """int dlog10 M n(M) u(k|M) over the profile's normalisation: the mean of the field at k -> 0 (for example the
+    mean electron pressure). Shape (n_a, n_k), or (n_k,) for a number a."""
+    k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
+    return _each_a(lambda a: hmc.I_0_1(cosmo, k, a, prof) / prof.get_normalization(cosmo, a, hmc), a)
+
+
+def halomod_bias_1pt(cosmo, hmc, k, a, prof):
+    """int dlog10 M n(M) b(M) u(k|M) over the profile's normalisation: at k -> 0 the linear bias of a galaxy sample
+    (HaloProfileHOD), 1 for matter. Shape (n_a, n_k), or (n_k,) for a number a."""
+    k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
+    return _each_a(lambda a: hmc.I_1_1(cosmo, k, a, prof) / prof.get_normalization(cosmo, a, hmc), a)
+
+
 def halomod_power_spectrum(cosmo, hmc, k, a, prof, *, prof2=None, prof_2pt=None, p_of_k_a=None, get_1h=True,
                            get_2h=True, smooth_transition=None, suppress_1h=None):
     """P(k, a) of the halo model: [I_1_1(prof) I_1_1(prof2) P_lin + I_0_2] / (rho1 rho2). smooth_transition
