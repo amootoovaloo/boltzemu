@@ -12,6 +12,7 @@ from boltzemu.backends.nonlinear import halofit
 from boltzemu.backends.transfer import eisenstein_hu, emulator as transfer_emulator
 from boltzemu.background import Expansion, radiation_density
 from boltzemu.constants import C_KM_S, K_PIVOT, SIGMA8_K_MAX, SIGMA8_K_MIN, SIGMA8_N_K, SIGMA8_R
+from boltzemu.modified_gravity import MuSigmaMG
 
 # every backend is JAX, so jit, vmap and grad apply; CLASS itself is the reference (backends.class_runs: training
 # data, tests and notebooks), never a backend
@@ -50,6 +51,10 @@ class Cosmology(eqx.Module):
     matter="cb" and "total" both use it unless it was trained for both. matter_power_spectrum= is "halofit"
     or an emulator of the nonlinear P(k, z). The growth backend still gives D(z) and f(z) (redshift-space
     distortions, ISW, P above the emulator's redshifts).
+
+    mg_parametrization=MuSigmaMG(mu_0=..., sigma_0=...) modifies gravity, as in CCL (boltzemu.modified_gravity):
+    mu changes the growth of structure, Sigma the lensing. The growth networks and the emulators of P(k, z) itself
+    assume general relativity: mu_0 needs growth="ode".
     """
 
     omega_cdm: float
@@ -66,10 +71,11 @@ class Cosmology(eqx.Module):
     growth: Union[str, Callable] = eqx.field(static=True, default="ode")
     matter: str = eqx.field(static=True, default="cb")
     matter_power_spectrum: Union[str, Callable] = eqx.field(static=True, default="halofit")
+    mg_parametrization: Optional[MuSigmaMG] = None
 
     def __init__(self, omega_cdm=None, omega_b=None, h=None, n_s=None, sigma8=None, A_s=None, m_nu=0.0, w0=-1.0,
                  wa=0.0, n_massive_nu=0, transfer="eisenstein_hu", growth="ode", matter="cb", *,
-                 matter_power_spectrum="halofit", Omega_c=None, Omega_b=None):  # noqa: N803 (CCL's names)
+                 matter_power_spectrum="halofit", mg_parametrization=None, Omega_c=None, Omega_b=None):  # noqa: N803 (CCL's names)
         """The densities are physical, omega = Omega h^2 (omega_cdm, omega_b). CCL's density parameters
         Omega_c and Omega_b are accepted instead and converted with h."""
         if h is None or n_s is None:
@@ -83,7 +89,7 @@ class Cosmology(eqx.Module):
         self.h, self.n_s, self.sigma8, self.A_s = h, n_s, sigma8, A_s
         self.m_nu, self.w0, self.wa, self.n_massive_nu = m_nu, w0, wa, n_massive_nu
         self.transfer, self.growth, self.matter = transfer, growth, matter
-        self.matter_power_spectrum = matter_power_spectrum
+        self.matter_power_spectrum, self.mg_parametrization = matter_power_spectrum, mg_parametrization
 
     def __check_init__(self):
         if not callable(self.transfer) and self.transfer not in TRANSFER_BACKENDS:
@@ -99,6 +105,15 @@ class Cosmology(eqx.Module):
             raise ValueError("give exactly one of sigma8 or A_s")
         if not isinstance(self.m_nu, jax.core.Tracer) and float(self.m_nu) > 0 and self.n_massive_nu == 0:
             raise ValueError("m_nu > 0 needs n_massive_nu >= 1 (the number of degenerate massive species)")
+        if self.mg_parametrization is not None:
+            if not isinstance(self.mg_parametrization, MuSigmaMG):
+                raise ValueError("mg_parametrization must be None or a MuSigmaMG")
+            if self.mg_parametrization.changes_growth():
+                if self.growth == "pinn" or isinstance(self.growth, growth_pinn.GrowthNetworks):
+                    raise ValueError('the growth networks assume general relativity: with mu_0, use growth="ode"')
+                if self.emulated_linear_power or callable(self.matter_power_spectrum):
+                    raise ValueError("an emulator of P(k, z) itself does not know mu_0: use an emulator of the "
+                                     "transfer function (transfer='emulator') and halofit")
 
     def is_lcdm(self):
         """True for flat LCDM with massless neutrinos (what every backend supports)."""
@@ -134,7 +149,14 @@ class Cosmology(eqx.Module):
     def expansion(self):
         """The background expansion history (boltzemu.background.Expansion)."""
         return Expansion(omega_cb=self.omega_m, omega_r=self.omega_r, h=self.h, m_nu=self.m_nu,
-                         w0=self.w0, wa=self.wa, n_massive=self.n_massive_nu)
+                         w0=self.w0, wa=self.wa, n_massive=self.n_massive_nu,
+                         mu_0=0.0 if self.mg_parametrization is None else self.mg_parametrization.mu_0)
+
+    def lensing_strength(self, a):
+        """1 + Sigma(a): how much stronger gravity bends light than in general relativity (modified_gravity)."""
+        if self.mg_parametrization is None:
+            return 1.0
+        return 1.0 + self.mg_parametrization.sigma_0 * self.expansion.dark_energy_ratio(a)
 
     @property
     def H0(self):

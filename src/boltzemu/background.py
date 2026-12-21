@@ -57,6 +57,17 @@ class Expansion(eqx.Module):
     w0: float = -1.0
     wa: float = 0.0
     n_massive: int = eqx.field(static=True, default=0)
+    mu_0: float = 0.0                   # modified gravity: strength of the growth source (modified_gravity)
+
+    def dark_energy_ratio(self, a):
+        """Omega_de(a) / Omega_de(1), density parameters: the time dependence of mu and Sigma."""
+        return self.omega_de(a) / self.hubble_ratio(a) ** 2 / self.omega_de(1.0)
+
+    def growth_source(self, a):
+        """1 + mu(a): how much stronger gravity pulls on matter than in general relativity."""
+        if isinstance(self.mu_0, (int, float)) and self.mu_0 == 0:
+            return 1.0
+        return 1.0 + self.mu_0 * self.dark_energy_ratio(a)
 
     def omega_nu(self, a):
         """Massive-neutrino density at a, in units of today's critical density."""

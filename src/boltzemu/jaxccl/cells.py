@@ -33,6 +33,9 @@ baryon models of boltzemu.jaxccl.baryons are such functions. The
 integral runs over CELL_N_Z redshifts from CELL_Z_MIN to the largest redshift of the tracers' n(z)
 (concrete arrays, so that the grid is known when the function is compiled).
 
+In mu-Sigma modified gravity (boltzemu.modified_gravity) the lensing kernels (shear, magnification, CMB lensing) are
+multiplied by 1 + Sigma(a).
+
 The thermal SZ effect and the CIB (CCL's tSZTracer, CIBTracer) have the kernel W = A (1 + z)^-1 up to z_max
 (ZPower; f_ell = 1); their three-dimensional spectrum (electron pressure, CIB emissivity) is the one passed as
 power= or p_of_k_a=, a halo-model HaloModelPk2D from bp.halos.
@@ -195,6 +198,12 @@ def _lensing_kernel(weight, grid):
     return 1.5 * grid.h0**2 * grid.omega_m * grid.chi * (1 + grid.z) * integral
 
 
+def _plane_kernel(tracer, grid, cosmo):
+    """The lensing kernel of a source plane: (3/2) H0^2 Omega_m (chi / a) (1 - chi / chi_s)."""
+    chi_source = distances.comoving_radial_distance(cosmo, 1 / (1 + tracer.z_source))
+    return 1.5 * grid.h0**2 * grid.omega_m * grid.chi * (1 + grid.z) * jnp.clip(1 - grid.chi / chi_source, 0.0)
+
+
 def _shear_prefactor(ell):
     return jnp.sqrt(jnp.clip((ell + 2) * (ell + 1) * ell * (ell - 1), 0.0)) / (ell + 0.5) ** 2
 
@@ -213,11 +222,9 @@ def _isw_prefactor(ell):
 
 def tracer_terms(tracer, grid, cosmo):
     """(kind, W on the grid, ell prefactor function, spectrum) for each term of a tracer."""
+    lensing = cosmo.lensing_strength(1 / (1 + grid.z))                          # 1 + Sigma(a); 1 in general relativity
     if isinstance(tracer, CMBLensing):
-        chi_source = distances.comoving_radial_distance(cosmo, 1 / (1 + tracer.z_source))
-        kernel = (1.5 * grid.h0**2 * grid.omega_m * grid.chi * (1 + grid.z)
-                  * jnp.clip(1 - grid.chi / chi_source, 0.0))
-        return [("cmb_lensing", kernel, _magnification_prefactor, "total")]
+        return [("cmb_lensing", lensing * _plane_kernel(tracer, grid, cosmo), _magnification_prefactor, "total")]
     if isinstance(tracer, ISW):
         e = grid.hubble / grid.h0
         rate = ode.rate_of_a(1 / (1 + grid.z), cosmo.expansion, clustering="matter")    # neutrinos cluster too
@@ -229,7 +236,7 @@ def tracer_terms(tracer, grid, cosmo):
         return [("z_power", kernel, _unit_prefactor, "cb")]
     nz = _normalised(tracer, grid)
     if isinstance(tracer, WeakLensing):
-        terms = [("shear", _lensing_kernel(nz, grid), _shear_prefactor, "total")] if tracer.has_shear else []
+        terms = [("shear", lensing * _lensing_kernel(nz, grid), _shear_prefactor, "total")] if tracer.has_shear else []
         if tracer.ia_amplitude is not None:
             kernel = _on_grid(tracer.z, tracer.ia_amplitude, grid) * nz * grid.hubble
             if tracer.use_A_ia:
@@ -243,7 +250,8 @@ def tracer_terms(tracer, grid, cosmo):
             terms.append(("rsd", grid.rate * grid.growth * nz * grid.hubble, _unit_prefactor, "cb"))
         if tracer.magnification is not None:
             s = _on_grid(tracer.z, tracer.magnification, grid)
-            terms.append(("magnification", _lensing_kernel(nz * (5 * s - 2), grid), _magnification_prefactor, "total"))
+            kernel = lensing * _lensing_kernel(nz * (5 * s - 2), grid)
+            terms.append(("magnification", kernel, _magnification_prefactor, "total"))
         return terms
     raise TypeError(f"unknown tracer {type(tracer).__name__}")
 
@@ -375,5 +383,4 @@ def kappa_kernel(cosmo, z_source=Z_CMB_SOURCE):
     """(chi, W) of lensing by a source plane at z_source (CMB lensing by default)."""
     tracer = CMBLensing(z_source=float(z_source))
     grid = limber_grid(cosmo, grid_redshifts([tracer]))
-    (_, kernel, _, _), = tracer_terms(tracer, grid, cosmo)
-    return grid.chi, kernel
+    return grid.chi, _plane_kernel(tracer, grid, cosmo)

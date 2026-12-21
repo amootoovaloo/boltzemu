@@ -51,6 +51,8 @@ cl_matrix = bp.angular_cl_matrix(cosmo, [counts, shear], ell)        # (2, 2, n_
   Batch cosmologies with `jax.vmap`; `uv run python scripts/benchmark.py --device gpu --batch 1 64 1024 8192` times it.
 - Every feature is compared with CCL in `tutorials/jaxccl/02_ccl_comparison.ipynb` and
   `03_gas_dust_alignments.ipynb` (thermal SZ, CIB, satellite alignments), and in the tests.
+- Modified gravity (mu-Sigma), as in CCL: `bp.Cosmology(..., mg_parametrization=bp.MuSigmaMG(mu_0=0.1, sigma_0=0.05))`;
+  `mu_0` needs `growth="ode"` (`tutorials/jaxccl/04_modified_gravity.ipynb`).
 - Differences from CCL: flat cosmologies; the spectrum is that of `matter` ("cb" or "total") rather than a
   `p_of_k_a` argument; Limber angular spectra only; `Cosmology` methods take z, the functions take a.
 - `src/boltzemu/`: the package; `backends/` compute P(k, z) for `Cosmology`, `emulator/` holds the trained networks

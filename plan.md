@@ -215,6 +215,7 @@ cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0
                      transfer="emulator",   # or "eisenstein_hu", or an emulator
                      growth="pinn",         # or "ode", or a family of growth networks
                      matter="cb")           # or "total"; sigma8 is that of this spectrum
+# mg_parametrization=bp.MuSigmaMG(mu_0=..., sigma_0=...): modified gravity, with growth="ode"
 
 pk = cosmo.linear_power(k, z)      # equation (1), normalised with equation (4); shape (n_z, n_k)
 pnl = cosmo.nonlinear_power(k, z)  # halofit
@@ -294,7 +295,7 @@ boltzemu/
 ├── tests/                  # core at the top (with test_architecture.py); emulator/ and jaxccl/: against
 │                           #   the ODE, CLASS, CCL and held-out cosmologies
 └── tutorials/            # notebooks (and their figures) for users and for Section 5: emulation/ (01-03),
-                            #   jaxccl/ (01-03), inference/ (01 derivatives, 02 Fisher forecast), 00_getting_started,
+                            #   jaxccl/ (01-04), inference/ (01 derivatives, 02 Fisher forecast), 00_getting_started,
                             #   emulation/04_train_your_own (+ script); numbered within each folder;
                             #   tutorials/README.md says what each needs
 ```
@@ -503,7 +504,7 @@ Deferred (17 December 2026): the MCMC demonstration of a 3×2pt analysis with a 
 - A single massive species (Planck's baseline) as an alternative to three degenerate ones.
 - CAMB as a second reference.
 - Which of CCL's remaining features to add: non-Limber $C_\ell$ at low $\ell$, perturbation theory (CCL's
-  `nl_pt`), modified gravity ($\mu$–$\Sigma$). Not planned: the mass functions of Bocquet et al. (2020) and
+  `nl_pt`). Not planned: the mass functions of Bocquet et al. (2020) and
   Nishimichi et al. (2019), which in CCL call external emulators.
 
 ## References

@@ -91,6 +91,7 @@ from boltzemu.jaxccl.names import (
     tSZTracer,
 )
 from boltzemu.jaxccl.neutrinos import nu_masses
+from boltzemu.modified_gravity import MuSigmaMG  # noqa: E402
 
 __all__ = [
     "age_of_universe", "angular_cl", "angular_cl_cov_cNG", "angular_cl_cov_SSC", "angular_cl_matrix",
@@ -103,5 +104,5 @@ __all__ = [
     "kNL", "linear_matter_power", "lookback_time", "luminosity_distance", "nonlin_matter_power", "NumberCounts",
     "neutrinos", "nu_masses", "NumberCountsTracer", "omega_x", "power", "rho_x", "scale_factor_of_chi",
     "sigma2_B_disc", "sigma2_B_from_mask", "sigma8", "sigma_critical", "sigmaM", "sigmaR", "sigmaV", "Tk3D",
-    "WeakLensing", "WeakLensingTracer", "CIBTracer", "tSZTracer", "ZPower",
+    "WeakLensing", "WeakLensingTracer", "CIBTracer", "tSZTracer", "ZPower", "MuSigmaMG",
 ]

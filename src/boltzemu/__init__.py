@@ -83,6 +83,7 @@ from boltzemu.jaxccl import (  # noqa: E402
     tSZTracer,
 )
 from boltzemu.log import set_logging  # noqa: E402
+from boltzemu.modified_gravity import MuSigmaMG  # noqa: E402
 
 __all__ = [
     "age_of_universe", "angular_cl", "angular_cl_cov_cNG", "angular_cl_cov_SSC", "angular_cl_matrix",
@@ -96,7 +97,7 @@ __all__ = [
     "neutrinos", "nu_masses", "NumberCountsTracer", "omega_x", "power", "rho_x", "scale_factor_of_chi",
     "sigma2_B_disc", "sigma2_B_from_mask", "sigma8", "sigma_critical", "sigmaM", "sigmaR", "sigmaV", "Tk3D",
     "WeakLensing", "WeakLensingTracer", "emulator", "jaxccl", "device", "on_device", "set_device", "set_logging",
-    "CIBTracer", "tSZTracer", "ZPower",
+    "CIBTracer", "tSZTracer", "ZPower", "MuSigmaMG",
 ]
 
 _from_environment()   # BOLTZEMU_DEVICE=cpu|gpu|auto

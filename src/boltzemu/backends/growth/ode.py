@@ -5,7 +5,8 @@ In x = ln a, with primes d/dx,
     D'' + (2 + d ln H / d ln a) D' - 3/2 Omega_cb(a) D = 0,
 
 with the full expansion history of background.Expansion (radiation, massive neutrinos, dark
-energy). Only cold dark matter and baryons cluster: for massive neutrinos this is the growth on
+energy); in modified gravity the source is multiplied by 1 + mu(a) (boltzemu.modified_gravity).
+Only cold dark matter and baryons cluster: for massive neutrinos this is the growth on
 scales well below their free-streaming length (scale-independent). clustering="matter" lets the massive
 neutrinos cluster too (source 3/2 Omega_m(a), their full density counted, as in CCL): the growth on scales
 well above the free-streaming length, which the ISW effect probes. It starts at
@@ -33,7 +34,8 @@ def _rhs(x, y, expansion, clustering="cb"):
     a = jnp.exp(x)
     growth, growth_prime = y                                  # D and dD/dln a
     omega = expansion.omega_cb_of_a(a) if clustering == "cb" else expansion.omega_matter_of_a(a)
-    return jnp.stack([growth_prime, -(2 + expansion.dlnh_dlna(a)) * growth_prime + 1.5 * omega * growth])
+    source = 1.5 * omega * expansion.growth_source(a)
+    return jnp.stack([growth_prime, -(2 + expansion.dlnh_dlna(a)) * growth_prime + source * growth])
 
 
 def trajectory(omega_m, omega_r, expansion=None, clustering="cb"):
