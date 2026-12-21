@@ -140,10 +140,11 @@ def _extent(tracer):
     return float(np.max(np.asarray(tracer.z)))
 
 
-def grid_redshifts(tracers):
+def grid_redshifts(tracers, nearby=False):
     """The redshifts of the Limber integral (numpy, known when compiling): uniform up to the galaxies,
     then uniform in ln(1 + z) up to the farthest tracer. With a ZPower tracer, whose kernel does not vanish at
-    z = 0 (nearby halos dominate its low multipoles), log-spaced below CELL_Z_LOW, and with its z_min and z_max."""
+    z = 0 (nearby halos dominate its low multipoles), log-spaced below CELL_Z_LOW, and with its z_min and z_max.
+    nearby: log-spaced there for any tracer, as the covariances need."""
     galaxies = [_extent(t) for t in tracers if not isinstance(t, (CMBLensing, ISW, ZPower))]
     z_far = max(_extent(t) for t in tracers)
     z_near = max(galaxies) if galaxies else min(z_far, 3.0)
@@ -151,7 +152,7 @@ def grid_redshifts(tracers):
     if z_far > z_near:
         z = np.concatenate([z, np.expm1(np.linspace(np.log1p(z_near), np.log1p(z_far), CELL_N_Z_HIGH + 1))[1:]])
     steps = [t for t in tracers if isinstance(t, ZPower)]
-    if steps:
+    if steps or nearby:
         low = np.geomspace(CELL_Z_MIN_LOW, CELL_Z_LOW, CELL_N_Z_LOW)
         edges = [edge * (1 + shift) for t in steps for edge in (t.z_min, t.z_max) for shift in (-1e-9, 0.0, 1e-9)]
         z = np.concatenate([low, z[z > CELL_Z_LOW], [e for e in edges if CELL_Z_MIN_LOW < e <= z_far]])

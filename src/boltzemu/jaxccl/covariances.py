@@ -75,10 +75,13 @@ def gaussian_covariance(cl, noise, ell, delta_ell, f_sky):
 
 
 class Tk3D(eqx.Module):
-    """A trispectrum T(k1, k2, a) on a grid of scale factors a (increasing) and ln k (uniform): a full table
+    """A trispectrum T(k1, k2, a) on a grid of scale factors a (increasing) and ln k: a full table
     (n_a, n_k, n_k), indexed [a, k1, k2], or, when it factorises as T = pk1(k1, a) pk2(k2, a), the two
     (n_a, n_k) arrays. Outside the grid the nearest value is used. is_log: the arrays hold ln T (ln pk1, ln pk2),
-    interpolated as such: more accurate for positive, power-law-like trispectra such as the halo model's."""
+    interpolated as such: more accurate for positive, power-law-like trispectra such as the halo model's.
+
+    In k1 and k2 the interpolation is linear on triangles, the grid's cells cut along k1 = k2: the trispectrum of
+    several halos has a narrow ridge there, which bilinear interpolation would mix with its sides."""
 
     a: jax.Array
     ln_k: jax.Array
@@ -98,12 +101,21 @@ class Tk3D(eqx.Module):
         at_a = self._in_a(self.table, a)                                       # (n_a', n_k, n_k)
 
         def one(table, x1, x2):
-            along_k2 = jax.vmap(lambda row: jnp.interp(jnp.log(x2), self.ln_k, row))(table)      # (n_k, n2)
-            return jax.vmap(lambda column: jnp.interp(jnp.log(x1), self.ln_k, column), in_axes=1, out_axes=1)(
-                along_k2)                                                                        # (n1, n2)
+            (i, s), (j, t) = self._cell(x1), self._cell(x2)
+            i, s, j, t = i[:, None], s[:, None], j[None, :], t[None, :]
+            corner = jnp.where(s > t, table[i + 1, j], table[i, j + 1])
+            return (1 - jnp.maximum(s, t)) * table[i, j] + jnp.abs(s - t) * corner + jnp.minimum(s, t) * table[
+                i + 1, j + 1]
 
         values = jax.vmap(one)(at_a, jnp.asarray(k1), jnp.asarray(k2))
         return jnp.exp(values) if self.is_log else values
+
+    def _cell(self, k):
+        """The interval of the grid that holds each k, and the position in it from 0 to 1."""
+        grid = jnp.asarray(self.ln_k)
+        x = jnp.clip(jnp.log(k), grid[0], grid[-1])
+        i = jnp.clip(jnp.searchsorted(grid, x, side="right") - 1, 0, len(grid) - 2)
+        return i, (x - grid[i]) / (grid[i + 1] - grid[i])
 
     def _in_a(self, values, a):
         """values (n_a, ...) linearly interpolated in a: (n_a', ...)."""
@@ -167,7 +179,7 @@ def _projected(cosmo, tracers, ell, ell2, chi_power, weight_of_a, t_of_kk_a):
     tracer1, tracer2, tracer3, tracer4 = tracers
     ell = jnp.atleast_1d(jnp.asarray(ell, dtype=float))
     ell2 = ell if ell2 is None else jnp.atleast_1d(jnp.asarray(ell2, dtype=float))
-    z = cells.grid_redshifts(list(tracers))
+    z = cells.grid_redshifts(list(tracers), nearby=True)             # the 1-halo term at low ell: z < 0.01
     grid = cells.limber_grid(cosmo, z)
     a = 1 / (1 + grid.z)
     k1 = (ell[None, :] + 0.5) / grid.chi[:, None]                               # (n_z, n_ell)

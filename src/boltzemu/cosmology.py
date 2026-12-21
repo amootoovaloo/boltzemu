@@ -133,7 +133,7 @@ class Cosmology(eqx.Module):
         """Raise if a backend that supports only LCDM is asked for anything else."""
         if not self.is_lcdm():
             raise NotImplementedError(f"the {backend} backend supports only flat LCDM with massless neutrinos "
-                                      "(m_nu = 0, w0 = -1, wa = 0); use the 'class' backend")
+                                      "(m_nu = 0, w0 = -1, wa = 0)")
 
     @property
     def omega_m(self):

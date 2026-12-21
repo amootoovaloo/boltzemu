@@ -145,15 +145,17 @@ def test_tk3d_and_derivatives():
     cosmo = cosmology()
     hmc = halos.HMCalculator(mass_function=halos.MassFuncTinker08(), halo_bias=halos.HaloBiasTinker10())
     nfw = halos.HaloProfileNFW(mass_def="200m", concentration=halos.ConcentrationDuffy08(mass_def="200m"))
-    # a factorised Tk3D and the full table of the same product agree (at scale factors of the grid, where
-    # interpolating the product and multiplying the interpolated factors are the same)
-    a, ln_k = np.array([0.3, 0.5, 0.65, 0.8, 1.0]), np.log(np.logspace(-3, 1, 30))
+    # a factorised Tk3D and the full table of the same product: equal on the grid; between its points, the full table
+    # is linear on triangles and the product of two linear factors is not, a small difference
+    a, ln_k = np.array([0.3, 0.5, 0.65, 0.8, 1.0]), np.log(np.logspace(-3, 1, 160))
     response = halos.halomod_ssc_response(cosmo, hmc, np.exp(ln_k), a, nfw)
     product = response[:, :, None] * response[:, None, :]
     full = covariances.Tk3D(a=a, ln_k=ln_k, table=product)
     factorised = covariances.Tk3D(a=a, ln_k=ln_k, pk1=response)
     k1, k2, at = np.full((2, 4), [0.01, 0.1, 0.3, 1.0]), np.full((2, 3), [0.02, 0.2, 2.0]), np.array([0.5, 0.8])
-    assert np.allclose(full(k1, k2, at), factorised(k1, k2, at), rtol=1e-12, atol=0)
+    on_grid = np.exp(np.broadcast_to(ln_k[::20], (2, 8)))
+    assert np.allclose(full(on_grid, on_grid, at), factorised(on_grid, on_grid, at), rtol=1e-10, atol=0)
+    assert np.allclose(full(k1, k2, at), factorised(k1, k2, at), rtol=1e-2, atol=0)
     k = np.logspace(-2, 1, 5)
 
     def total(omega_cdm):
