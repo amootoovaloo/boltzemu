@@ -28,11 +28,11 @@ def setup():
     cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator",
                          growth="ode")
     a, k = np.linspace(1 / 11, 1, 60), np.logspace(-4.5, 2.5, 800)
-    spectra = {"pk_linear": cosmo.linear_power, "pk_nonlin": cosmo.nonlinear_power}
+    spectra = {"pk_linear": cosmo.linear_matter_power, "pk_nonlin": cosmo.nonlin_matter_power}
     cc = ccl.CosmologyCalculator(
         Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81,
         T_CMB=PHYSICS.t_cmb, Neff=PHYSICS.n_eff,
-        **{name: {"a": a, "k": k, "delta_matter:delta_matter": np.asarray(f(k, 1 / a - 1))}
+        **{name: {"a": a, "k": k, "delta_matter:delta_matter": np.asarray(f(k, a))}
            for name, f in spectra.items()})
     duffy, duffy_c = halos.ConcentrationDuffy08(mass_def="200m"), ccl.halos.ConcentrationDuffy08(mass_def="200m")
     ours = dict(hod=halos.HaloProfileHOD(mass_def="200m", concentration=duffy, **HOD),

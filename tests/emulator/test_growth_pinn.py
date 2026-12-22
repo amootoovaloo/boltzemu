@@ -46,8 +46,8 @@ def test_backend_chooses_model():
     base = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.8, m_nu=0.15, n_massive_nu=3,
                 w0=-0.9, wa=-0.5)
     z = np.array([0.0, 1.0, 3.0])
-    d_net = np.asarray(bp.Cosmology(**base, growth="pinn").growth_factor(z))
-    d_ode = np.asarray(bp.Cosmology(**base, growth="ode").growth_factor(z))
+    d_net = np.asarray(bp.Cosmology(**base, growth="pinn").growth_factor_unnorm(1 / (1 + z)))
+    d_ode = np.asarray(bp.Cosmology(**base, growth="ode").growth_factor_unnorm(1 / (1 + z)))
     assert np.allclose(d_net, d_ode, rtol=5e-4, atol=0)
 
 
@@ -73,7 +73,7 @@ def test_before_network_domain():
 def test_outside_range():
     cosmo = bp.Cosmology(omega_cdm=0.3, omega_b=0.05, h=0.6, n_s=0.96, sigma8=0.8, growth="pinn")
     with pytest.raises(ValueError):
-        cosmo.growth_factor(0.0)
+        cosmo.growth_factor_unnorm(1.0)
 
 
 def test_priors_inside_training_range():

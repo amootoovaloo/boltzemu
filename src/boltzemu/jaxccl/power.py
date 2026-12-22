@@ -27,7 +27,7 @@ def linear_power(cosmo, k, a):
     Returns:
         $P_\mathrm{lin}(k, a)$ in $\mathrm{Mpc}^3$, shaped (n_a, *k.shape).
     """
-    return cosmo.linear_power(k, _z(a))
+    return cosmo._linear_power(k, _z(a))
 
 
 def nonlinear_power(cosmo, k, a):
@@ -41,7 +41,7 @@ def nonlinear_power(cosmo, k, a):
     Returns:
         $P_\mathrm{nl}(k, a)$ in $\mathrm{Mpc}^3$, shaped (n_a, *k.shape).
     """
-    return cosmo.nonlinear_power(k, _z(a))
+    return cosmo._nonlinear_power(k, _z(a))
 
 
 def sigma_r(cosmo, radius, a=1.0):
@@ -107,20 +107,20 @@ def k_nl(cosmo, a):
 
 def growth_factor_unnorm(cosmo, a):
     r"""The growth factor as the growth backend gives it, normalised to $D = a$ deep in matter domination."""
-    return cosmo.growth_factor(_z(a))
+    return cosmo._growth(_z(a))
 
 
 def growth_factor(cosmo, a):
     r"""The growth factor normalised today, $D(a)/D(1)$."""
     z = _z(a)
-    return cosmo.growth_factor(z) / cosmo.growth_factor(jnp.zeros(1))[0]
+    return cosmo._growth(z) / cosmo._growth(jnp.zeros(1))[0]
 
 
 def growth_rate(cosmo, a):
     r"""The growth rate $f(a) = d\ln D/d\ln a$, by automatic differentiation of the growth backend."""
 
     def log_d(ln_a):
-        return jnp.log(cosmo.growth_factor(jnp.atleast_1d(jnp.exp(-ln_a) - 1))[0])
+        return jnp.log(cosmo._growth(jnp.atleast_1d(jnp.exp(-ln_a) - 1))[0])
 
     return jax.vmap(jax.grad(log_d))(jnp.log(jnp.atleast_1d(jnp.asarray(a, dtype=float))))
 

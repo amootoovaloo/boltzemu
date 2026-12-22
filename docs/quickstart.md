@@ -9,13 +9,14 @@ import boltzemu as bp
 cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
                      transfer_function="emulator")
 k = np.geomspace(1e-4, 10, 200)  # (1)!
-p_lin = cosmo.linear_power(k, z=[0.0, 1.0])  # (2)!
-p_nl = cosmo.nonlinear_power(k, z=0.5)  # (3)!
+p_lin = cosmo.linear_matter_power(k, [1.0, 0.5])  # (2)!
+p_nl = cosmo.nonlin_matter_power(k, 0.5)  # (3)!
 ```
 
 1. Wavenumbers in $\mathrm{Mpc}^{-1}$.
-2. The linear $P(k, z)$ in $\mathrm{Mpc}^3$, of shape (2, 200): one row per redshift.
-3. The nonlinear $P(k, z)$, from halofit on the linear spectrum.
+2. The linear $P(k, a)$ in $\mathrm{Mpc}^3$ at $a = 1$ and $0.5$ ($z = 0$ and 1), of shape (2, 200): one row per
+   scale factor, as in CCL.
+3. The nonlinear $P(k, a)$ at $z = 1$, from halofit on the linear spectrum: shaped like `k`.
 
 `transfer_function="emulator"` uses the shipped emulators of CLASS; the default, `transfer_function="eisenstein_hu"`, is the
 analytic fit. The growth factor comes from the growth equation (`growth="ode"`, the default), for every cosmology;

@@ -134,9 +134,9 @@ def ccl_calculator(cosmo, nonlinear="boltzemu", k=None, z=None):
     else:
         z = np.sort(np.asarray(z, dtype=float))[::-1]
     table = {"a": 1 / (1 + z), "k": k}
-    tables = {"pk_linear": {**table, "delta_matter:delta_matter": np.asarray(cosmo.linear_power(k, z))}}
+    tables = {"pk_linear": {**table, "delta_matter:delta_matter": np.asarray(cosmo._linear_power(k, z))}}
     if nonlinear == "boltzemu":
-        tables["pk_nonlin"] = {**table, "delta_matter:delta_matter": np.asarray(cosmo.nonlinear_power(k, z))}
+        tables["pk_nonlin"] = {**table, "delta_matter:delta_matter": np.asarray(cosmo._nonlinear_power(k, z))}
     elif nonlinear == "halofit":
         tables["nonlinear_model"] = "halofit"
     return pyccl.CosmologyCalculator(**ccl_parameters(cosmo), **tables)

@@ -12,6 +12,7 @@ from typing import Callable, Optional, Union
 import equinox as eqx
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 from boltzemu.backends.growth import ode as growth_ode, pinn as growth_pinn
 from boltzemu.backends.nonlinear import halofit
@@ -21,8 +22,19 @@ from boltzemu.constants import PHYSICS, SIGMA8
 from boltzemu.modified_gravity import MuSigmaMG
 from boltzemu.neutrinos import minimum_sum, nu_masses
 
+
 # every backend is JAX, so jit, vmap and grad apply; CLASS itself is the reference (backends.class_runs: training
 # data, tests and notebooks), never a backend
+def _redshift(a):
+    """The redshifts of scale factors, with a leading axis always."""
+    return 1 / jnp.atleast_1d(jnp.asarray(a, dtype=float)) - 1
+
+
+def _ccl_shape(values, a):
+    """CCL's shape: without the leading axis of the scale factors when a is a number."""
+    return values[0] if np.ndim(a) == 0 else values
+
+
 TRANSFER_BACKENDS = {"eisenstein_hu": eisenstein_hu.transfer, "emulator": transfer_emulator.transfer}
 HIERARCHIES = ("normal", "inverted")
 MASS_SPLITS = ("equal", "single", *HIERARCHIES)
@@ -96,7 +108,7 @@ class Cosmology(eqx.Module):
         ```python
         cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965,
                              sigma8=0.81, transfer_function="emulator")
-        pk = cosmo.linear_power(k, z)        # Mpc^3, shape (n_z, n_k)
+        pk = cosmo.linear_matter_power(k, a)   # Mpc^3: shaped like k for a number a
         ```
     """
 
@@ -252,19 +264,105 @@ class Cosmology(eqx.Module):
         r"""The Hubble constant in $\mathrm{Mpc}^{-1}$, with $c = 1$."""
         return 100 * self.h / PHYSICS.c_km_s
 
-    def transfer(self, k, z=0.0):
-        r"""The transfer function of the selected backend.
+    # --------------------------------------------------------------------------------------------------------
+    # CCL's methods: functions of the scale factor, of CCL's names and shapes (a number a gives an array shaped
+    # like k; an array of a adds a leading axis)
 
-        Only the emulator depends on $z$ (it includes CLASS's scale-dependent growth near the horizon); the other
-        backends return the same $T(k)$ at every redshift.
+    def linear_matter_power(self, k, a):
+        r"""The linear matter power spectrum of `matter`, CCL's `linear_matter_power`.
 
         Args:
             k: Wavenumbers, $\mathrm{Mpc}^{-1}$ (any shape).
-            z: Redshifts (a number or an array).
+            a: Scale factors (a number or an array).
 
         Returns:
-            $T(k, z)$, of shape (n_z, *k.shape).
+            $P(k, a)$ in $\mathrm{Mpc}^3$: shaped like `k` for a number `a`, (n_a, *k.shape) for an array.
+
+        Notes:
+            $$
+            P(k, a) = \frac{8\pi^2}{25} \frac{A_s}{\Omega_m^2 H_0^4} \left(\frac{k}{k_\mathrm{pivot}}\right)^{n_s - 1}
+            k\, T^2(k, a)\, D^2(a),
+            $$
+
+            with $k_\mathrm{pivot} = 0.05\ \mathrm{Mpc}^{-1}$; an emulator of $P(k, z)$ itself is used as it is.
         """
+        return _ccl_shape(self._linear_power(k, _redshift(a)), a)
+
+    def nonlin_matter_power(self, k, a):
+        r"""The nonlinear matter power spectrum of `matter`, from `matter_power_spectrum`, CCL's
+        `nonlin_matter_power`.
+
+        Halofit (Takahashi et al. 2012, with Bird et al.'s neutrino correction) on the linear spectrum, or an
+        emulator.
+
+        Args:
+            k: Wavenumbers, $\mathrm{Mpc}^{-1}$ (any shape).
+            a: Scale factors (a number or an array).
+
+        Returns:
+            $P_\mathrm{NL}(k, a)$ in $\mathrm{Mpc}^3$, shaped as `linear_matter_power`.
+        """
+        return _ccl_shape(self._nonlinear_power(k, _redshift(a)), a)
+
+    def growth_factor(self, a):
+        r"""The growth factor of cold dark matter and baryons, normalised today, $D(a)/D(1)$: CCL's
+        `growth_factor`.
+
+        Args:
+            a: Scale factors (a number or an array).
+
+        Returns:
+            $D(a)/D(1)$, shaped like `a`.
+        """
+        return _ccl_shape(self._growth(_redshift(a)) / self._growth(jnp.zeros(1))[0], a)
+
+    def growth_factor_unnorm(self, a):
+        r"""The growth factor normalised to $D = a$ deep in matter domination, CCL's `growth_factor_unnorm`.
+
+        Args:
+            a: Scale factors (a number or an array).
+
+        Returns:
+            $D(a)$, shaped like `a`.
+        """
+        return _ccl_shape(self._growth(_redshift(a)), a)
+
+    def growth_rate(self, a):
+        r"""The growth rate $f(a) = d\ln D / d\ln a$, CCL's `growth_rate`, by automatic differentiation of the growth
+        backend.
+
+        Args:
+            a: Scale factors (a number or an array).
+
+        Returns:
+            $f(a)$, shaped like `a`.
+        """
+        def log_d(ln_a):
+            return jnp.log(self._growth(jnp.atleast_1d(jnp.exp(-ln_a) - 1))[0])
+
+        rate = jax.vmap(jax.grad(log_d))(jnp.log(jnp.atleast_1d(jnp.asarray(a, dtype=float))))
+        return _ccl_shape(rate, a)
+
+    def transfer(self, k, a=1.0):
+        r"""The transfer function of the selected backend (CCL has no counterpart).
+
+        Only the emulator depends on $a$ (it includes CLASS's scale-dependent growth near the horizon); the other
+        backends return the same $T(k)$ at every time.
+
+        Args:
+            k: Wavenumbers, $\mathrm{Mpc}^{-1}$ (any shape).
+            a: Scale factors (a number or an array).
+
+        Returns:
+            $T(k, a)$, shaped as `linear_matter_power`.
+        """
+        return _ccl_shape(self._transfer(k, _redshift(a)), a)
+
+    # --------------------------------------------------------------------------------------------------------
+    # the same, of the redshift, with a leading axis always: what the backends and the CCL port use
+
+    def _transfer(self, k, z=0.0):
+        """T(k, z) of shape (n_z, *k.shape)."""
         if self.emulated_linear_power:
             raise ValueError("transfer_function= is an emulator of the linear P(k, z) itself: there is no separate "
                              "T(k)")
@@ -277,15 +375,8 @@ class Cosmology(eqx.Module):
             return backend(self, k, z)
         return jnp.broadcast_to(backend(self, k), (len(z),) + k.shape)
 
-    def growth_factor(self, z):
-        r"""The growth factor of cold dark matter and baryons.
-
-        Args:
-            z: Redshifts.
-
-        Returns:
-            $D(z)$, normalised to $D = a$ deep in matter domination.
-        """
+    def _growth(self, z):
+        """D(z) of cold dark matter and baryons, normalised to D = a deep in matter domination."""
         backend = self.growth if callable(self.growth) else GROWTH_BACKENDS[self.growth]
         return backend(self, z)
 
@@ -294,8 +385,8 @@ class Cosmology(eqx.Module):
         if self.emulated_linear_power:
             return self.transfer_function(self, k, z)
         k = jnp.asarray(k, dtype=float)
-        transfer = self.transfer(k, z)                # (n_z, *k.shape)
-        growth = jnp.reshape(self.growth_factor(z), (-1,) + (1,) * k.ndim)
+        transfer = self._transfer(k, z)               # (n_z, *k.shape)
+        growth = jnp.reshape(self._growth(z), (-1,) + (1,) * k.ndim)
         prefactor = 8 * jnp.pi**2 / 25 * A_s / (self.omega_m**2 * self.H0**4)
         if not self.is_flat():                                    # the Poisson equation: (k^2 - 3 K) Phi
             transfer = transfer * (1 + 3 * self.Omega_k * self.H0**2 / k**2)
@@ -341,39 +432,12 @@ class Cosmology(eqx.Module):
             return self.A_s
         return (self.sigma8 / self.sigma_r(SIGMA8.radius / self.h, 1.0)) ** 2
 
-    def linear_power(self, k, z):
-        r"""The linear power spectrum of `matter`.
-
-        Args:
-            k: Wavenumbers, $\mathrm{Mpc}^{-1}$ (any shape).
-            z: Redshifts (a number or an array).
-
-        Returns:
-            $P(k, z)$ in $\mathrm{Mpc}^3$, of shape (n_z, *k.shape).
-
-        Notes:
-            $$
-            P(k, z) = \frac{8\pi^2}{25} \frac{A_s}{\Omega_m^2 H_0^4} \left(\frac{k}{k_\mathrm{pivot}}\right)^{n_s - 1}
-            k\, T^2(k, z)\, D^2(z),
-            $$
-
-            with $k_\mathrm{pivot} = 0.05\ \mathrm{Mpc}^{-1}$; an emulator of $P(k, z)$ itself is used as it is.
-        """
+    def _linear_power(self, k, z):
+        """The linear P(k, z) of `matter`, shape (n_z, *k.shape)."""
         return self._power(k, z, self.amplitude())
 
-    def nonlinear_power(self, k, z):
-        r"""The nonlinear power spectrum of `matter`, from `matter_power_spectrum`.
-
-        Halofit (Takahashi et al. 2012, with Bird et al.'s neutrino correction) on the linear spectrum, or an
-        emulator.
-
-        Args:
-            k: Wavenumbers, $\mathrm{Mpc}^{-1}$ (any shape).
-            z: Redshifts (a number or an array).
-
-        Returns:
-            $P_\mathrm{NL}(k, z)$ in $\mathrm{Mpc}^3$, of shape (n_z, *k.shape).
-        """
+    def _nonlinear_power(self, k, z):
+        """The nonlinear P(k, z) of `matter`, shape (n_z, *k.shape)."""
         if callable(self.matter_power_spectrum):
             return self.matter_power_spectrum(self, k, jnp.atleast_1d(jnp.asarray(z, dtype=float)))
         return halofit.nonlinear_power(self, k, z)

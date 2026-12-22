@@ -29,7 +29,7 @@ def against_class(cosmo):
     run = class_runs.for_cosmology(cosmo, A_s=2.1e-9)
     ratios = {}
     for matter in ("cb", "total") if cosmo.n_massive_nu else ("cb",):
-        ours = np.asarray(cosmo.with_matter(matter).linear_power(K, Z))
+        ours = np.asarray(cosmo.with_matter(matter).linear_matter_power(K, 1 / (1 + Z)))
         theirs = np.array([class_runs.linear_power(run, K, z, cb=matter == "cb" and cosmo.n_massive_nu > 0) for z in Z])
         ratios[matter] = ours / theirs
     return ratios
@@ -86,7 +86,7 @@ def test_the_curvature_scale():
     k = np.geomspace(3e-4, 2e-3, 20)
     for omega_k in (0.05, -0.05):
         cosmo, flat = cosmology(Omega_k=omega_k), cosmology()
-        ours = np.asarray(cosmo.linear_power(k, 0.0) / flat.linear_power(k, 0.0))[0]
+        ours = np.asarray(cosmo.linear_matter_power(k, 1.0) / flat.linear_matter_power(k, 1.0))
         theirs = (class_runs.linear_power(class_runs.for_cosmology(cosmo, A_s=2.1e-9), k, 0.0)
                   / class_runs.linear_power(class_runs.for_cosmology(flat, A_s=2.1e-9), k, 0.0))
         assert np.allclose(ours, theirs, rtol=1e-3, atol=0)
@@ -104,7 +104,7 @@ def test_halofit_in_a_curved_universe():
         run.set(settings)
         run.compute()
         for z in (0.0, 1.0):
-            ours = np.asarray(cosmo.nonlinear_power(k, z) / cosmo.linear_power(k, z))[0]
+            ours = np.asarray(cosmo.nonlin_matter_power(k, 1 / (1 + z)) / cosmo.linear_matter_power(k, 1 / (1 + z)))
             theirs = class_runs.nonlinear_power(run, k, z) / class_runs.linear_power(run, k, z)
             assert np.allclose(ours, theirs, rtol=2e-3, atol=0)
 
@@ -136,10 +136,11 @@ def test_cmb_lensing_in_a_curved_universe():
 def test_inside_jit():
     # a Cosmology passed through jit has traced fields: the general formulas must give the same numbers
     cosmo = cosmology(Omega_k=0.02, T_CMB=2.75)
-    direct = cosmo.linear_power(K, Z)
-    assert np.allclose(jax.jit(lambda c: c.linear_power(K, Z))(cosmo), direct, rtol=1e-10, atol=0)
+    direct = cosmo.linear_matter_power(K, 1 / (1 + Z))
+    assert np.allclose(jax.jit(lambda c: c.linear_matter_power(K, 1 / (1 + Z)))(cosmo), direct, rtol=1e-10, atol=0)
     flat = cosmology()
-    assert np.allclose(jax.jit(lambda c: c.linear_power(K, Z))(flat), flat.linear_power(K, Z), rtol=1e-10, atol=0)
+    assert np.allclose(jax.jit(lambda c: c.linear_matter_power(K, 1 / (1 + Z)))(flat),
+                       flat.linear_matter_power(K, 1 / (1 + Z)), rtol=1e-10, atol=0)
     tracer = bp.WeakLensing(np.linspace(0, 2, 100), np.exp(-((np.linspace(0, 2, 100) - 1) / 0.2) ** 2))
     ell = np.geomspace(10, 1000, 5)
     assert np.allclose(jax.jit(lambda c: bp.angular_cl(c, tracer, tracer, ell))(cosmo),
@@ -154,9 +155,9 @@ def test_what_is_refused():
     for extension in (dict(Omega_k=0.01), dict(N_eff=3.5), dict(T_CMB=2.8), dict(m_nu=0.1, mass_split="normal")):
         with pytest.raises(ValueError, match="growth"):
             bp.Cosmology(**BASE, sigma8=0.8, transfer_function="emulator", growth="pinn",
-                         **extension).growth_factor(0.5)
+                         **extension).growth_factor_unnorm(1 / 1.5)
     with pytest.raises(NotImplementedError, match="N_eff"):
-        bp.Cosmology(**BASE, sigma8=0.8, N_eff=3.5).linear_power(K, 0.0)
+        bp.Cosmology(**BASE, sigma8=0.8, N_eff=3.5).linear_matter_power(K, 1.0)
     curved = cosmology(Omega_k=0.02)
     tracer = bp.NumberCounts(np.linspace(0, 1, 50), np.ones(50), np.ones(50))
     with pytest.raises(NotImplementedError, match="flat"):
@@ -165,7 +166,7 @@ def test_what_is_refused():
     @jax.jit
     def traced(n_eff):
         return bp.Cosmology(**BASE, sigma8=0.8, transfer_function="emulator", growth="pinn",
-                            N_eff=n_eff).growth_factor(0.5)
+                            N_eff=n_eff).growth_factor_unnorm(1 / 1.5)
 
     with pytest.raises(Exception, match="growth"):
         traced(3.5)

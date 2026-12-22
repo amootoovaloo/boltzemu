@@ -10,11 +10,11 @@ import boltzemu as bp
 
 cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
                      transfer_function="emulator")
-pk = cosmo.linear_power(k, z)  # (1)!
+pk = cosmo.linear_matter_power(k, a)  # (1)!
 cl = bp.angular_cl(cosmo, shear, shear, ell)  # (2)!
 ```
 
-1. The linear $P(k, z)$ in $\mathrm{Mpc}^3$, for $k$ in $\mathrm{Mpc}^{-1}$.
+1. The linear $P(k, a)$ in $\mathrm{Mpc}^3$, for $k$ in $\mathrm{Mpc}^{-1}$ and the scale factor $a$, as in CCL.
 2. CCL's names and signatures: code written for CCL runs with `bp` in place of `ccl`.
 
 ## What is in it

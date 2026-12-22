@@ -337,11 +337,11 @@ class EulerianPTCalculator(eqx.Module):
 
     def _ingredients(self, cosmo):
         z = 1 / self.a_s - 1
-        terms = one_loop_terms(self.k_s, lambda k: cosmo.linear_power(k, 0.0)[0])
+        terms = one_loop_terms(self.k_s, lambda k: cosmo.linear_matter_power(k, 1.0))
         growth4 = power.growth_factor(cosmo, self.a_s) ** 4
         leading = {}
         for kind in {self.b1_pk_kind, self.bk2_pk_kind}:
-            leading[kind] = (cosmo.nonlinear_power if kind == "nonlinear" else cosmo.linear_power)(self.k_s, z)
+            leading[kind] = (cosmo._nonlinear_power if kind == "nonlinear" else cosmo._linear_power)(self.k_s, z)
             if kind == "pt":
                 leading[kind] = leading[kind] + growth4[:, None] * terms["one_loop"]
         return terms, growth4, leading

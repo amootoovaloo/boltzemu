@@ -40,14 +40,15 @@ def test_growth_and_linear_power(model):
     ccl = pytest.importorskip("pyccl")
     gr, mg, gr_c, mg_c = ours(), ours(**model), theirs(ccl), theirs(ccl, **model)
     ratio = mg_c.growth_factor_unnorm(A) / gr_c.growth_factor_unnorm(A)
-    assert np.allclose(mg.growth_factor(1 / A - 1) / gr.growth_factor(1 / A - 1), ratio, rtol=1e-5, atol=0)
+    assert np.allclose(mg.growth_factor_unnorm(A) / gr.growth_factor_unnorm(A),
+                       ratio, rtol=1e-5, atol=0)
     assert np.allclose(bp.growth_rate(mg, A), mg_c.growth_rate(A), rtol=1e-4, atol=0)
     # at fixed sigma8 the spectrum today is unchanged; at fixed A_s it follows the growth
-    p = np.asarray(mg.linear_power(K, 1 / A - 1) / gr.linear_power(K, 1 / A - 1))
+    p = np.asarray(mg.linear_matter_power(K, A) / gr.linear_matter_power(K, A))
     expected = [mg_c.linear_matter_power(K, a) / gr_c.linear_matter_power(K, a) for a in A]
     assert np.allclose(p, expected, rtol=1e-4, atol=0) and np.allclose(p[-1], 1.0)
     early = dict(A_s=2.1e-9)
-    fixed = ours(early, **model).linear_power(K, 1 / A - 1) / ours(early).linear_power(K, 1 / A - 1)
+    fixed = ours(early, **model).linear_matter_power(K, A) / ours(early).linear_matter_power(K, A)
     assert np.allclose(fixed, np.repeat(ratio[:, None] ** 2, 3, axis=1), rtol=2e-5, atol=0)
 
 
@@ -90,7 +91,8 @@ def test_kernels_and_options():
                        bp.get_kappa_kernel(gr, z_source=1100.0, n_samples=100)[1], rtol=1e-12, atol=0)
     assert np.allclose(mg.lensing_strength(np.array([1.0])), 1.2, rtol=1e-12, atol=0)
     neutral = ours(mu_0=0.0, sigma_0=0.0)
-    assert np.array_equal(np.asarray(neutral.linear_power(K, 0.5)), np.asarray(gr.linear_power(K, 0.5)))
+    assert np.array_equal(np.asarray(neutral.linear_matter_power(K, 1 / 1.5)),
+                          np.asarray(gr.linear_matter_power(K, 1 / 1.5)))
     base = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81)
     with pytest.raises(ValueError, match="general relativity"):
         bp.Cosmology(**base, growth="pinn", mg_parametrization=bp.MuSigmaMG(mu_0=0.1))

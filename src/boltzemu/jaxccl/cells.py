@@ -419,7 +419,7 @@ class _Grid(eqx.Module):
 def limber_grid(cosmo, z):
     z = jnp.asarray(z)
     a = 1 / (1 + z)
-    d = cosmo.growth_factor(jnp.concatenate([jnp.zeros(1), z]))
+    d = cosmo._growth(jnp.concatenate([jnp.zeros(1), z]))
     growth = d[1:] / d[0]
     omega_m = cosmo.omega_m + (cosmo.expansion.omega_nu(1.0) if cosmo.n_massive_nu else 0.0)
     chi = distances.comoving_radial_distance(cosmo, a)
@@ -571,8 +571,8 @@ def effective_kernel(kind, kernel, ell, grid):
 def default_power(nonlinear=True):
     """The spectrum angular_cl uses unless told otherwise: halofit, or the linear spectrum."""
     if nonlinear:
-        return lambda cosmo, k, z: cosmo.nonlinear_power(k, z)
-    return lambda cosmo, k, z: cosmo.linear_power(k, z)
+        return lambda cosmo, k, z: cosmo._nonlinear_power(k, z)
+    return lambda cosmo, k, z: cosmo._linear_power(k, z)
 
 
 def _power_tables(cosmo, grid, power, z):
@@ -592,7 +592,7 @@ def _power_tables(cosmo, grid, power, z):
         if matter == "total" and cosmo.n_massive_nu:
             d = ode.growth_of_a(1 / (1 + z_high), None, None, cosmo.expansion, clustering="matter")
         else:
-            d = species.growth_factor(z_high)
+            d = species._growth(z_high)
         high = edge[None, :] + 2 * jnp.log(d[1:] / d[0])[:, None]
         signs = jnp.concatenate([jnp.sign(values), jnp.broadcast_to(jnp.sign(last), high.shape)])
         tables[matter] = jnp.concatenate([low, high]), signs

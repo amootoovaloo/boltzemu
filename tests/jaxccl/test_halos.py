@@ -32,8 +32,8 @@ def calculator(ccl, cosmo, neutrinos=False):
         Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81,
         T_CMB=PHYSICS.t_cmb, Neff=PHYSICS.n_eff,
         **(dict(m_nu=0.1, mass_split="equal") if neutrinos else {}),
-        pk_linear={"a": a, "k": k, "delta_matter:delta_matter": np.asarray(cosmo.linear_power(k, 1 / a - 1))},
-        pk_nonlin={"a": a, "k": k, "delta_matter:delta_matter": np.asarray(cosmo.nonlinear_power(k, 1 / a - 1))})
+        pk_linear={"a": a, "k": k, "delta_matter:delta_matter": np.asarray(cosmo.linear_matter_power(k, a))},
+        pk_nonlin={"a": a, "k": k, "delta_matter:delta_matter": np.asarray(cosmo.nonlin_matter_power(k, a))})
 
 
 @pytest.fixture(scope="module")

@@ -27,7 +27,7 @@ every code.
 | $N_\mathrm{eff}$ | `N_eff` | `Neff` | none |
 | $T_\mathrm{CMB}$ | `T_CMB` | `T_CMB` | K |
 | Wavenumbers | `k` | `k` | $\mathrm{Mpc}^{-1}$ |
-| Time | `z` or `a` | `a` | none |
+| Time | `a` | `a` | none |
 | Radii, separations | `R`, `r` | `R`, `r` | Mpc, comoving |
 | Angles | `theta` | `theta` | degrees |
 | Halo masses | `M` | `M` | $M_\odot$ |
@@ -36,23 +36,24 @@ every code.
 
 The densities of `Cosmology` are physical, $\omega = \Omega h^2$, since that is what the emulators are trained
 on; CCL's `Omega_c` and `Omega_b` are accepted instead, and `bp.to_ccl(cosmo)` makes the same cosmology in
-pyccl. $A_s$ is the amplitude at $k = 0.05\ \mathrm{Mpc}^{-1}$; CCL's `m_nu` also takes a list of masses. The
-methods of `Cosmology` take the redshift $z$, the functions with CCL's names the scale factor $a$.
+pyccl. $A_s$ is the amplitude at $k = 0.05\ \mathrm{Mpc}^{-1}$; CCL's `m_nu` also takes a list of masses.
 
-## Redshift or scale factor
+## The scale factor
 
-The two ways of calling boltzemu take different time variables and return different shapes:
+As in CCL, everything takes the scale factor $a = 1/(1 + z)$, the functions and the methods of `Cosmology`
+alike, with CCL's shapes:
 
 <div class="bz-nowrap" markdown>
 
-| | Time | $P(k)$ at one time | $P(k)$ at several times |
-|---|---|---|---|
-| `cosmo.linear_power(k, z)` | redshift $z$ | shape `(1, n_k)` | shape `(n_z, n_k)` |
-| `bp.linear_matter_power(cosmo, k, a)` | scale factor $a$ | shape `(n_k,)`, as CCL | shape `(n_a, n_k)` |
+| | $P(k)$ at one time | $P(k)$ at several times |
+|---|---|---|
+| `cosmo.linear_matter_power(k, a)` | `a` a number: shape `(n_k,)` | `a` an array: shape `(n_a, n_k)` |
+| `bp.linear_matter_power(cosmo, k, a)` | the same | the same |
 
 </div>
 
-They give the same numbers: `cosmo.linear_power(k, 1.0)[0]` equals `bp.linear_matter_power(cosmo, k, 0.5)`.
+They give the same numbers. Only the redshift distributions of tracers, `dndz=(z, n)`, are given in $z$, as in
+CCL.
 
 ## What comes out
 
@@ -86,16 +87,14 @@ Each function has the same name and arguments in boltzemu (`bp.`) and in CCL (`c
 
 </div>
 
-The methods of `Cosmology`, which CCL does not have:
+The same quantities are methods of `Cosmology`, as in CCL: `cosmo.linear_matter_power(k, a)`, and so on. A few are
+boltzemu's own:
 
 <div class="bz-nowrap" markdown>
 
 | Quantity | Method | Units |
 |---|---|---|
-| Linear $P(k)$ | `cosmo.linear_power(k, z)` | $\mathrm{Mpc}^3$ |
-| Nonlinear $P(k)$ | `cosmo.nonlinear_power(k, z)` | $\mathrm{Mpc}^3$ |
-| Transfer function | `cosmo.transfer(k, z)` | none, $T \to 1$ as $k \to 0$ |
-| Growth factor | `cosmo.growth_factor(z)` | none, $D = a$ in matter domination |
+| Transfer function | `cosmo.transfer(k, a)` | none, $T \to 1$ as $k \to 0$ |
 | Hubble constant | `cosmo.H0` | $\mathrm{Mpc}^{-1}$, with $c = 1$ |
 
 </div>
@@ -121,7 +120,7 @@ The other way round, to evaluate boltzemu at wavenumbers given in $h\,\mathrm{Mp
 
 ```python
 k_h = jnp.logspace(-3, 1, 200)                       # h/Mpc
-pk_h = cosmo.linear_power(k_h * cosmo.h, z) * cosmo.h**3   # (Mpc/h)^3
+pk_h = cosmo.linear_matter_power(k_h * cosmo.h, a) * cosmo.h**3   # (Mpc/h)^3
 ```
 
 ## Conventions that differ from CCL
@@ -137,7 +136,6 @@ pyccl, so that the two compute the same thing.
 | How $\sum m_\nu$ is shared, `mass_split` | `"equal"` | `"normal"` |
 | Neutrino temperature, `T_ncdm` | $(4/11)^{1/3} (N_\mathrm{eff}/3)^{1/4} = 0.71637$ | 0.71611 |
 | Matter of $P(k)$ and halos, `matter` | `"cb"`, cold dark matter and baryons | all matter |
-| Time of the `Cosmology` methods | $z$ | $a$ |
 
 </div>
 

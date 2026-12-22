@@ -53,7 +53,7 @@ def power_benchmark(model, batches, repeats):
     k, z = jnp.logspace(-4, 0, 500), jnp.array([0.0, 0.5, 1.0, 2.0])
 
     def log_power(row):
-        return jnp.log(cosmology(model, row).linear_power(k, z))
+        return jnp.log(cosmology(model, row).linear_matter_power(k, 1 / (1 + z)))
 
     spectra = jax.jit(jax.vmap(log_power))
     gradient = jax.jit(jax.vmap(jax.grad(lambda row: jnp.sum(log_power(row)))))

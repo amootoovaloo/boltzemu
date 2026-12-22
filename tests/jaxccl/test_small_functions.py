@@ -28,9 +28,9 @@ def setup():
                   mass_split="equal", T_ncdm=PHYSICS.neutrino_temperature_ratio, **EXTENDED)
     cc = ccl.Cosmology(transfer_function="eisenstein_hu", **common)
     a, k = np.linspace(1 / 11, 1, 60), np.logspace(-4.5, 2.5, 800)
-    spectra = {"pk_linear": cosmo.linear_power, "pk_nonlin": cosmo.nonlinear_power}
+    spectra = {"pk_linear": cosmo.linear_matter_power, "pk_nonlin": cosmo.nonlin_matter_power}
     calc = ccl.CosmologyCalculator(**common, **{name: {"a": a, "k": k, "delta_matter:delta_matter":
-                                                       np.asarray(f(k, 1 / a - 1))} for name, f in spectra.items()})
+                                                       np.asarray(f(k, a))} for name, f in spectra.items()})
     return ccl, cosmo, cc, calc
 
 
@@ -145,7 +145,7 @@ def test_sigma2_b_from_mask_against_ccl():
                                  T_CMB=PHYSICS.t_cmb, Neff=PHYSICS.n_eff,
                                  pk_linear={"a": a_tab, "k": k,
                                                                                      "delta_matter:delta_matter":
-                                                                     np.asarray(cosmo.linear_power(k, 1 / a_tab - 1))})
+                                                                     np.asarray(cosmo.linear_matter_power(k, a_tab))})
     ell = np.arange(1500)
     mask_wl = (2 * ell + 1) / (4 * np.pi) * np.exp(-((ell / 60.0) ** 2)) / 0.024
     a = np.array([1.0, 0.9, 0.6, 0.3])

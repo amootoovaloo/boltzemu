@@ -25,7 +25,7 @@ def cosmology(**extension):
 def over_class(cosmo):
     pytest.importorskip("classy")
     run = class_runs.for_cosmology(cosmo, A_s=2.1e-9)
-    return {matter: np.asarray(cosmo.with_matter(matter).linear_power(K, Z))
+    return {matter: np.asarray(cosmo.with_matter(matter).linear_matter_power(K, 1 / (1 + Z)))
             / np.array([class_runs.linear_power(run, K, z, cb=matter == "cb" and cosmo.n_massive_nu > 0) for z in Z])
             for matter in (("cb", "total") if cosmo.n_massive_nu else ("cb",))}
 
@@ -58,15 +58,15 @@ def test_the_corrections_vanish_at_the_reference():
     # w0 and wa are traced too, so the most general emulator, nu_w0wa, is chosen in place of nu: 0.04% apart.)
     for extension, tolerance in (({}, 1e-12), (dict(m_nu=0.1, n_massive_nu=3), 1e-3)):
         cosmo = cosmology(**extension)
-        traced = jax.jit(lambda c: c.linear_power(K, Z))(cosmo)
-        assert np.allclose(traced, cosmo.linear_power(K, Z), rtol=tolerance, atol=0)
+        traced = jax.jit(lambda c: c.linear_matter_power(K, 1 / (1 + Z)))(cosmo)
+        assert np.allclose(traced, cosmo.linear_matter_power(K, 1 / (1 + Z)), rtol=tolerance, atol=0)
 
 
 @pytest.mark.slow
 def test_derivatives():
     def power(n_eff, m_nu):
         return bp.Cosmology(**BASE, sigma8=0.8, transfer_function="emulator", growth="ode", N_eff=n_eff, m_nu=m_nu,
-                            mass_split="normal").linear_power(K, 0.5)[0]
+                            mass_split="normal").linear_matter_power(K, 1 / 1.5)
 
     exact = jax.jacfwd(power, argnums=(0, 1))(3.2, 0.1)
     finite = ((power(3.2 + 1e-3, 0.1) - power(3.2 - 1e-3, 0.1)) / 2e-3,
@@ -82,4 +82,4 @@ def test_the_shipped_corrections():
         description = descriptions.read(folder)
         assert description["kind"] == "correction" and description["test_max_error"] < 2e-3
     with pytest.raises(ValueError, match="outside the training range"):
-        cosmology(N_eff=6.0).linear_power(K, 0.0)
+        cosmology(N_eff=6.0).linear_matter_power(K, 1.0)

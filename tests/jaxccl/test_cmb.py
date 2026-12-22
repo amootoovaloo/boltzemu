@@ -34,7 +34,7 @@ def table(ccl, cosmo, nonlinear):
     """Our P(k, z) of all matter on 0 <= z <= 10, as a CCL Pk2D."""
     z, k = np.linspace(0, 10, 300)[::-1], np.logspace(-5, 3, 600)
     total = cosmo.with_matter("total")
-    p = total.nonlinear_power(k, z) if nonlinear else total.linear_power(k, z)
+    p = total.nonlin_matter_power(k, 1 / (1 + z)) if nonlinear else total.linear_matter_power(k, 1 / (1 + z))
     return ccl.Pk2D(a_arr=1 / (1 + z), lk_arr=np.log(k), pk_arr=np.log(np.asarray(p)), is_logp=True)
 
 
@@ -59,7 +59,7 @@ def test_isw_against_ccl(extended):
     # cross term uses sqrt(P_cb P_m) in both codes
     ccl, cosmo, cc = cosmologies(extended)
     z, k = np.linspace(0, 10, 300)[::-1], np.logspace(-5, 3, 600)
-    p_cb, p_m = (np.asarray(cosmo.with_matter(m).linear_power(k, z)) for m in ("cb", "total"))
+    p_cb, p_m = (np.asarray(cosmo.with_matter(m).linear_matter_power(k, 1 / (1 + z))) for m in ("cb", "total"))
 
     def table(p):
         return ccl.Pk2D(a_arr=1 / (1 + z), lk_arr=np.log(k), pk_arr=np.log(p), is_logp=True)
@@ -91,7 +91,7 @@ def test_power_function_only_below_z_10():
 
     def power(c, k, z):
         assert np.max(np.asarray(z)) <= 10.0, "called above z = 10"
-        return 1.01 * c.nonlinear_power(k, z)
+        return 1.01 * c.nonlin_matter_power(k, 1 / (1 + z))
 
     kappa, ell = cells.CMBLensing(), np.geomspace(10, 1000, 5)
     assert np.allclose(cells.angular_cl(cosmo, kappa, kappa, ell, power=power),

@@ -34,7 +34,7 @@ _VAN_DAALEN_19 = {"500c": (2.215, 0.1276, 1.309, -5.99, -0.5107), "200c": (2.111
 
 
 def _halofit(cosmo, k, z):
-    return cosmo.nonlinear_power(k, z)
+    return cosmo._nonlinear_power(k, z)
 
 
 class _Baryons(eqx.Module):

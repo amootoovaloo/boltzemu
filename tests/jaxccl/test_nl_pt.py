@@ -49,8 +49,8 @@ def setup():
     pytest.importorskip("fastpt")
     cosmo = cosmology()
     a, k = np.linspace(1 / 11, 1, 60), np.logspace(-5, 3, 1600)
-    spectra = {name: {"a": a, "k": k, "delta_matter:delta_matter": np.asarray(p(k, 1 / a - 1))}
-               for name, p in (("pk_linear", cosmo.linear_power), ("pk_nonlin", cosmo.nonlinear_power))}
+    spectra = {name: {"a": a, "k": k, "delta_matter:delta_matter": np.asarray(p(k, a))}
+               for name, p in (("pk_linear", cosmo.linear_matter_power), ("pk_nonlin", cosmo.nonlin_matter_power))}
     cc = ccl.CosmologyCalculator(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81,
                                  T_CMB=PHYSICS.t_cmb, Neff=PHYSICS.n_eff,
                                  **spectra)
@@ -64,7 +64,7 @@ def test_terms_against_fast_pt():
     cosmo = cosmology()
 
     def linear(k):
-        return cosmo.linear_power(k, 0.0)[0]
+        return cosmo.linear_matter_power(k, 1.0)
 
     # P to 1000 1/Mpc: FAST-PT's power law beyond its grid, if that ends at 100, costs 1.5% at k = 10
     grid, k = np.logspace(-5, 3, 960), np.logspace(-3, 1, 40)
@@ -85,7 +85,7 @@ def test_terms_against_fast_pt():
 
 def test_convergence():
     cosmo, k = cosmology(), np.logspace(-3, 1, 12)
-    coarse, fine = (nl_pt.one_loop_terms(k, lambda q: cosmo.linear_power(q, 0.0)[0], **nodes)
+    coarse, fine = (nl_pt.one_loop_terms(k, lambda q: cosmo.linear_matter_power(q, 1.0), **nodes)
                     for nodes in ({}, dict(n_mu=128, per_octave=44)))
     for name, value in fine.items():
         assert np.max(np.abs(coarse[name] - value)) < 1e-3 * np.max(np.abs(value)), name

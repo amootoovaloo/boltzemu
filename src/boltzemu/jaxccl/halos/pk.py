@@ -16,7 +16,7 @@ from boltzemu.jaxccl.pk2d import Pk2D
 
 
 def _linear(cosmo, k, a):
-    return cosmo.linear_power(k, 1 / a - 1)[0]
+    return cosmo.linear_matter_power(k, a)
 
 
 def _spectrum(p_of_k_a):

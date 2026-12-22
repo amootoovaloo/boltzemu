@@ -44,14 +44,15 @@ def test_power_function_replaces_halofit():
     cosmo = cosmology()
     shear = bp.WeakLensing(Z, NZ)
     halofit = bp.angular_cl(cosmo, shear, shear, ELL)
-    doubled = bp.angular_cl(cosmo, shear, shear, ELL, p_of_k_a=lambda c, k, z: 2 * c.nonlinear_power(k, z))
+    doubled = bp.angular_cl(cosmo, shear, shear, ELL, p_of_k_a=lambda c, k, z: 2 * c.nonlin_matter_power(k,
+                                                                                                         1 / (1 + z)))
     assert np.allclose(doubled, 2 * halofit, rtol=1e-12, atol=0)
     linear = cells.angular_cl(cosmo, shear, shear, ELL, nonlinear=False)
-    assert np.allclose(cells.angular_cl(cosmo, shear, shear, ELL, power=lambda c, k, z: c.linear_power(k, z)), linear,
-                       rtol=1e-12, atol=0)
+    own = cells.angular_cl(cosmo, shear, shear, ELL, power=lambda c, k, z: c.linear_matter_power(k, 1 / (1 + z)))
+    assert np.allclose(own, linear, rtol=1e-12, atol=0)
     r = np.linspace(20, 150, 8)
-    assert np.allclose(bp.correlation_3d(cosmo, r=r, a=1.0, p_of_k_a=lambda c, k, z: 3 * c.nonlinear_power(k, z)),
-                       3 * bp.correlation_3d(cosmo, r=r, a=1.0), rtol=1e-10, atol=0)
+    tripled = bp.correlation_3d(cosmo, r=r, a=1.0, p_of_k_a=lambda c, k, z: 3 * c.nonlin_matter_power(k, 1 / (1 + z)))
+    assert np.allclose(tripled, 3 * bp.correlation_3d(cosmo, r=r, a=1.0), rtol=1e-10, atol=0)
 
 
 @pytest.mark.parametrize("name", list(MODELS))
@@ -66,7 +67,7 @@ def test_angular_cl_with_baryons_against_ccl(name):
                        Neff=PHYSICS.n_eff, m_nu=0.1, mass_split="equal", transfer_function="eisenstein_hu")
     z_tab, k_tab = np.linspace(0, 3.5, 120)[::-1], np.logspace(-5, 3, 600)
     pk = ccl.Pk2D(a_arr=1 / (1 + z_tab), lk_arr=np.log(k_tab),
-                  pk_arr=np.log(np.asarray(cosmo.with_matter("total").nonlinear_power(k_tab, z_tab))),
+                  pk_arr=np.log(np.asarray(cosmo.with_matter("total").nonlin_matter_power(k_tab, 1 / (1 + z_tab)))),
                   is_logp=True)                                       # shear sees all matter
     expected = ccl.angular_cl(cc, *[ccl.WeakLensingTracer(cc, dndz=(Z, NZ))] * 2, ELL,
                               p_of_k_a=theirs.include_baryonic_effects(cc, pk))
@@ -80,9 +81,10 @@ def test_angular_cl_with_baryons_against_ccl(name):
 def test_ccl_names_and_derivatives():
     cosmo = cosmology()
     assert bp.BaryonsvanDaalen19(fbar=0.6) == baryons.VanDaalen19(fbar=0.6)
-    model = bp.BaryonsSchneider15(log10Mc=13.8).include_baryonic_effects(cosmo, lambda c, k, z: c.linear_power(k, z))
+    model = bp.BaryonsSchneider15(log10Mc=13.8).include_baryonic_effects(cosmo, lambda c, k,
+                                                                         z: c.linear_matter_power(k, 1 / (1 + z)))
     k = jnp.logspace(-2, 0, 5)
-    assert np.allclose(model(cosmo, k, 0.0), cosmo.linear_power(k, 0.0) * model.boost_factor(cosmo, k, 0.0))
+    assert np.allclose(model(cosmo, k, 0.0), cosmo.linear_matter_power(k, 1.0) * model.boost_factor(cosmo, k, 0.0))
     shear = bp.WeakLensing(Z, NZ)
 
     def total(fbar):

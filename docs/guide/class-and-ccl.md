@@ -108,7 +108,7 @@ cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0
 c = bp.to_ccl(cosmo, matter_power_spectrum="halofit")  # (2)!
 
 k = np.geomspace(1e-4, 50, 200)
-p_boltzemu = cosmo.linear_power(k, 0.0)[0]
+p_boltzemu = cosmo.linear_matter_power(k, 1.0)
 p_ccl = ccl.linear_matter_power(c, k, 1.0)
 ```
 

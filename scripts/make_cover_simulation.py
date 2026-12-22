@@ -60,20 +60,20 @@ class Cosmology:
         self.cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
                                   transfer_function="emulator")
         self.omega_m = float(self.cosmo.omega_m)
-        self.d0 = float(self.cosmo.growth_factor(0.0)[0])
+        self.d0 = float(self.cosmo.growth_factor_unnorm(1.0))
 
     def e(self, a):
         return float(np.asarray(bp.h_over_h0(self.cosmo, a)).ravel()[0])
 
     def growth(self, a):
-        return float(self.cosmo.growth_factor(1 / a - 1)[0]) / self.d0
+        return float(self.cosmo.growth_factor_unnorm(a)) / self.d0
 
     def rate(self, a):
         return float(np.asarray(bp.growth_rate(self.cosmo, a)).ravel()[0])
 
     def power(self, k):
         table = np.geomspace(1e-4, 50, 3000)
-        p = np.asarray(self.cosmo.linear_power(table, 0.0))[0]
+        p = np.asarray(self.cosmo.linear_matter_power(table, 1.0))
         return np.exp(np.interp(np.log(np.where(k > 0, k, 1e-4)), np.log(table), np.log(p)))
 
 

@@ -35,7 +35,8 @@ def brute_force(cosmo, ell):
     chi = np.asarray(bp.comoving_radial_distance(cosmo, a))
     hubble = np.asarray(cosmo.H0 * bp.h_over_h0(cosmo, a))
     omega_m = float(cosmo.omega_m + cosmo.expansion.omega_nu(1.0))
-    root = {s: np.sqrt(np.asarray(jnp.concatenate([cosmo.with_matter(s).linear_power(k, part) for part in
+    root = {s: np.sqrt(np.asarray(jnp.concatenate([cosmo.with_matter(s).linear_matter_power(k,
+                                                                                            1 / (1 + part)) for part in
                                                    np.array_split(z, 10)]))) for s in ("cb", "total")}
 
     def distribution(n):
@@ -88,7 +89,8 @@ def test_against_ccl():
     def table(p):
         return ccl.Pk2D(a_arr=1 / (1 + z), lk_arr=np.log(k), pk_arr=np.log(np.asarray(p)), is_logp=True)
 
-    linear, nonlinear = table(cosmo.linear_power(k, z)), table(cosmo.nonlinear_power(k, z))
+    linear, nonlinear = table(cosmo.linear_matter_power(k, 1 / (1 + z))), table(cosmo.nonlin_matter_power(k,
+                                                                                                          1 / (1 + z)))
 
     def tracers(module, c):
         return dict(counts=module.NumberCountsTracer(c, dndz=(Z, N_LENS), bias=(Z, ONES), has_rsd=True),
@@ -122,7 +124,7 @@ def test_options():
              + bp.angular_cl(cosmo, counts, counts, ell, p_of_k_a=full)
              - bp.angular_cl(cosmo, counts, counts, ell, p_of_k_a=two))
     assert np.allclose(cl, parts, rtol=1e-10, atol=0)
-    matter = bp.angular_cl(cosmo, counts, counts, ell, p_of_k_a=lambda c, k, z: c.nonlinear_power(k, z),
+    matter = bp.angular_cl(cosmo, counts, counts, ell, p_of_k_a=lambda c, k, z: c.nonlin_matter_power(k, 1 / (1 + z)),
                            p_of_k_a_lin="delta_matter:delta_matter", l_limber=100)
     assert np.allclose(matter, exact, rtol=1e-10, atol=0)
     with pytest.raises(ValueError, match="p_of_k_a_lin"):

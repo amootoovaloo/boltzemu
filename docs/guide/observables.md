@@ -3,7 +3,8 @@
 `boltzemu.jaxccl` follows CCL's layout and names, and its functions are also at the top level: `bp.angular_cl`,
 `bp.comoving_radial_distance`, `bp.halos.HMCalculator`... The differences from CCL:
 
-- `Cosmology` methods take $z$, the functions take $a$, as in CCL;
+- everything takes the scale factor $a$, as in CCL, and `Cosmology` has CCL's methods
+  (`cosmo.linear_matter_power(k, a)`, `cosmo.growth_factor(a)`...);
 - the spectrum is that of `cosmo.matter` (`"cb"` or `"total"`), rather than a `p_of_k_a` argument; `p_of_k_a=`
   passes any spectrum of one's own;
 - angular spectra use the Limber approximation unless `l_limber=` is given.

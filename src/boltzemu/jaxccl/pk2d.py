@@ -113,7 +113,7 @@ class Pk2D(eqx.Module):
         if cosmo is None:
             return p
         early = a < self.a[0]
-        growth = cosmo.growth_factor(1 / a - 1) / cosmo.growth_factor(jnp.atleast_1d(1 / self.a[0] - 1))[0]
+        growth = cosmo._growth(1 / a - 1) / cosmo._growth(jnp.atleast_1d(1 / self.a[0] - 1))[0]
         return p * jnp.where(early, growth**2, 1.0)[:, None]
 
     def eval(self, k, a, cosmo=None):

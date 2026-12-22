@@ -80,7 +80,7 @@ def test_errors(emulator, points, power):
     for i in range(len(power)):
         cosmo = bp.Cosmology(omega_cdm=points["omega_cdm"][i], omega_b=points["omega_b"][i], h=points["h"][i],
                              n_s=points["n_s"][i], A_s=np.exp(points["ln10_10_A_s"][i]) / 1e10, transfer_function=emulator)
-        errors.append(100 * (np.asarray(cosmo.linear_power(K, Z)) / power[i] - 1))
+        errors.append(100 * (np.asarray(cosmo.linear_matter_power(K, 1 / (1 + Z))) / power[i] - 1))
     return np.array(errors)
 
 

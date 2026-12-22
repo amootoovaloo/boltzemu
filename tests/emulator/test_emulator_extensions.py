@@ -37,8 +37,8 @@ def test_held_out_cosmologies(model, index, matter):
     assert list(test["species"]) == ["cb", "total"]
     for params, t_class in zip(test["params"], test["transfer"][:, index]):
         cosmo = cosmology(model, params, matter=matter)
-        d = np.asarray(cosmo.growth_factor(test["z"]))
-        t = np.asarray(cosmo.transfer(test["k"], test["z"])) * (d / d[0])[:, None]
+        d = np.asarray(cosmo.growth_factor_unnorm(1 / (1 + (test["z"]))))
+        t = np.asarray(cosmo.transfer(test["k"], 1 / (1 + (test["z"])))) * (d / d[0])[:, None]
         assert np.max(np.abs(t / t_class - 1)) < 5e-3
 
 
@@ -54,7 +54,7 @@ def test_power_against_class(matter):
                          n_massive_nu=3, w0=-0.9, wa=-0.5, transfer_function="emulator", matter=matter)
     k = np.logspace(-4, 0, 60)
     for z in (0.0, 2.0, 8.0):
-        pk = np.asarray(cosmo.linear_power(k, z))[0]
+        pk = np.asarray(cosmo.linear_matter_power(k, 1 / (1 + z)))
         assert np.max(np.abs(pk / class_runs.linear_power(c, k, z, cb=matter == "cb") - 1)) < 2e-3
 
 
@@ -65,8 +65,8 @@ def test_total_matter_is_lower():
     base = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, A_s=2.1e-9, m_nu=0.3, n_massive_nu=3,
                 transfer_function="emulator")
     k = np.array([1e-4, 1.0])
-    cb = np.asarray(be.Cosmology(**base).linear_power(k, 0.0))[0]
-    total = np.asarray(be.Cosmology(**base, matter="total").linear_power(k, 0.0))[0]
+    cb = np.asarray(be.Cosmology(**base).linear_matter_power(k, 1.0))
+    total = np.asarray(be.Cosmology(**base, matter="total").linear_matter_power(k, 1.0))
     assert abs(total[0] / cb[0] - 1) < 1e-3 and total[1] / cb[1] < 0.98
 
 

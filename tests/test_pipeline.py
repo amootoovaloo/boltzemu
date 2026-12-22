@@ -61,5 +61,5 @@ def test_eisenstein_hu_against_class():
     k = np.logspace(-3, 0, 50)
     z = np.array([0.0, 1.0, 2.0])
     pk_class = np.array([class_runs.linear_power(c, k, zi) for zi in z])
-    eh = np.asarray(bp.Cosmology(**PARAMS, sigma8=c.sigma8()).linear_power(k, z))
+    eh = np.asarray(bp.Cosmology(**PARAMS, sigma8=c.sigma8()).linear_matter_power(k, 1 / (1 + z)))
     assert np.max(np.abs(eh / pk_class - 1)) < 0.05

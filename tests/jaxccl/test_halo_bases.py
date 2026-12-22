@@ -164,7 +164,7 @@ def test_named_spectra():
                                                                                                     a_grid))))
     expected = 2 * bp.linear_matter_power(cosmo, k, 0.5)
     assert percent(bp.linear_power(cosmo, k, 0.5, p_of_k_a=table), expected).max() < 0.1     # the table's interpolation
-    tripled = lambda c, k, z: 3 * c.linear_power(k, z)                                    # noqa: E731
+    tripled = lambda c, k, z: 3 * c.linear_matter_power(k, 1 / (1 + z))                                    # noqa: E731
     assert np.allclose(bp.nonlin_power(cosmo, k, 0.5, p_of_k_a=tripled), 3 * bp.linear_matter_power(cosmo, k, 0.5),
                        rtol=1e-12, atol=0)
     with pytest.raises(ValueError):

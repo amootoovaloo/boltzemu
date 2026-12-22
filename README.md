@@ -27,7 +27,7 @@ cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0
                      transfer_function="emulator")
 
 k = np.logspace(-4, 1, 200)                      # 1/Mpc
-pk = cosmo.linear_power(k, z=[0.0, 1.0])         # Mpc^3, shape (2, 200)
+pk = cosmo.linear_matter_power(k, [1.0, 0.5])    # a = 1 and 0.5; Mpc^3, shape (2, 200)
 
 z = np.linspace(0, 3, 300)                       # cosmic shear, with CCL's names
 shear = bp.WeakLensingTracer(cosmo, dndz=(z, np.exp(-0.5 * ((z - 1.0) / 0.2) ** 2)))

@@ -16,7 +16,7 @@ def power(omega_cdm, transfer_function="emulator", growth="pinn", z=0.0):
     cosmo = bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
                          transfer_function=transfer_function,
                          growth=growth)
-    return cosmo.linear_power(K, z)[0]
+    return cosmo.linear_matter_power(K, 1 / (1 + z))
 
 
 @pytest.mark.slow
@@ -51,8 +51,10 @@ def test_nan_for_samplers_only_where_outside():
 def test_growth_networks_and_options():
     growth = bp.emulator.load("default/growth", outside_box="nan")
     cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.85, n_s=0.965, sigma8=0.81, growth=growth)
-    assert np.all(np.isnan(cosmo.growth_factor(np.array([0.0, 1.0]))))               # h = 0.85 > 0.82
+    assert np.all(np.isnan(cosmo.growth_factor_unnorm(1 / (1 + (np.array([0.0,
+                                                                          1.0]))))))               # h = 0.85 > 0.82
     with pytest.raises(ValueError, match="h = 0.85"):
-        bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.85, n_s=0.965, sigma8=0.81, growth="pinn").growth_factor(0.0)
+        bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.85, n_s=0.965, sigma8=0.81,
+                     growth="pinn").growth_factor_unnorm(1.0)
     with pytest.raises(ValueError, match="outside_box"):
         power(INSIDE, bp.emulator.load("default/transfer", outside_box="clip"))

@@ -135,7 +135,8 @@ def ccl_setup():
     cc = ccl.CosmologyCalculator(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81,
                                  T_CMB=PHYSICS.t_cmb, Neff=PHYSICS.n_eff,
                                  pk_linear={"a": a, "k": k, "delta_matter:delta_matter":
-                                                        np.asarray(COSMO.linear_power(k, 1 / a - 1))})
+                                                        np.asarray(COSMO.linear_matter_power(k,
+                                                                                             a))})
     h = ccl.halos
     hmc = h.HMCalculator(mass_function=h.MassFuncTinker08(mass_def="200c"),
                          halo_bias=h.HaloBiasTinker10(mass_def="200c"), mass_def="200c")

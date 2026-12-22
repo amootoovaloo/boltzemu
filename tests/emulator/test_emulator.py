@@ -27,8 +27,8 @@ def test_held_out_cosmologies():
     test = data.load("lcdm", "test", transfer=True, rows=slice(20))
     for params, t_class in zip(test["params"], test["transfer"][:, 0]):     # one species without neutrinos
         cosmo = cosmology(params)
-        d = np.asarray(cosmo.growth_factor(test["z"]))
-        t = np.asarray(cosmo.transfer(test["k"], test["z"])) * (d / d[0])[:, None]
+        d = np.asarray(cosmo.growth_factor_unnorm(1 / (1 + (test["z"]))))
+        t = np.asarray(cosmo.transfer(test["k"], 1 / (1 + (test["z"])))) * (d / d[0])[:, None]
         assert np.max(np.abs(t / t_class - 1)) < 2e-3
 
 
@@ -41,13 +41,13 @@ def test_largest_scales_at_high_redshift():
                          transfer_function="emulator")
     k = np.logspace(-4, -2, 50)
     for z in (1.0, 4.0, 9.0):
-        pk = np.asarray(cosmo.linear_power(k, z))[0]
+        pk = np.asarray(cosmo.linear_matter_power(k, 1 / (1 + z)))
         assert np.max(np.abs(pk / class_runs.linear_power(c, k, z) - 1)) < 5e-4
 
 
 def test_gradient():
     def pk(omega_cdm):
-        return cosmology((omega_cdm, 0.0224, 0.67)).linear_power(np.array([0.1]), 2.0)[0, 0]
+        return cosmology((omega_cdm, 0.0224, 0.67)).linear_matter_power(np.array([0.1]), 1 / 3)[0]
     assert np.isfinite(float(jax.grad(pk)(0.12)))
 
 
@@ -55,7 +55,7 @@ def test_outside_box():
     with pytest.raises(ValueError):
         cosmology((0.2, 0.0224, 0.67)).transfer(np.array([0.1]))
     with pytest.raises(ValueError):
-        cosmology((0.12, 0.0224, 0.67)).transfer(np.array([0.1]), 11.0)
+        cosmology((0.12, 0.0224, 0.67)).transfer(np.array([0.1]), 1 / 12)
 
 
 def test_first_call_under_jit():
@@ -64,7 +64,7 @@ def test_first_call_under_jit():
     emulator.clear_cache()
     pinn.clear_cache()
     power = jax.jit(lambda om: bp.Cosmology(omega_cdm=om, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.8,
-                                            transfer_function="emulator", growth="pinn").linear_power(np.array([0.1]),
-                                                                                                      1.0))
+                                            transfer_function="emulator", growth="pinn").linear_matter_power(
+                                                np.array([0.1]), 0.5))
     first = power(0.12)
-    assert np.allclose(power(0.12), first) and np.isfinite(float(jax.grad(lambda om: power(om)[0, 0])(0.12)))
+    assert np.allclose(power(0.12), first) and np.isfinite(float(jax.grad(lambda om: power(om)[0])(0.12)))

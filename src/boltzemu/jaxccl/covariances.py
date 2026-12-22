@@ -198,7 +198,7 @@ def sigma2_B_disc(cosmo, a, fsky=1.0):  # noqa: N802 (CCL's name)
     a = jnp.atleast_1d(jnp.asarray(a, dtype=float))
     radius = distances.comoving_angular_distance(cosmo, a) * np.arccos(1 - 2 * fsky)
     k = cells.K_LIMBER
-    p = cosmo.linear_power(k, 1 / a - 1)                                        # (n_a, n_K)
+    p = cosmo.linear_matter_power(k, a)                                        # (n_a, n_K)
     ln_x = jnp.log(k)[None, :] + jnp.log(jnp.maximum(radius, 1e-30))[:, None]
     window2 = jnp.interp(ln_x, jnp.asarray(_DISC_LN_X), jnp.asarray(_DISC_WINDOW2), left=1.0, right=0.0)
     return jnp.trapezoid(k**2 * p * window2, jnp.log(k), axis=1) / (2 * np.pi)
@@ -228,7 +228,7 @@ def sigma2_B_from_mask(cosmo, a, *, mask_wl):  # noqa: N802 (CCL's name)
     ell = jnp.arange(mask_wl.size, dtype=float)
     today = 1 - a < 1e-6
     chi = jnp.where(today, 1.0, distances.comoving_angular_distance(cosmo, a))       # 1: any value, unused
-    power = jax.vmap(lambda chi_i, a_i: cosmo.linear_power((ell + 0.5) / chi_i, 1 / a_i - 1)[0])(chi, a)
+    power = jax.vmap(lambda chi_i, a_i: cosmo.linear_matter_power((ell + 0.5) / chi_i, a_i))(chi, a)
     projected = jnp.sum(power * mask_wl, axis=1) / chi**2
     return jnp.where(today, sigma2_B_disc(cosmo, a), projected)
 

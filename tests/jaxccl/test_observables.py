@@ -64,7 +64,7 @@ def test_halofit_against_class(extended, matter):
                          matter=matter, **(EXTENDED if extended else {}))
     k, z = np.logspace(-3, np.log10(30), 80), np.array([0.0, 1.0, 3.0])
     reference = np.array([class_runs.nonlinear_power(c, k, zi, cb=use_cb) for zi in z])
-    assert np.max(np.abs(np.asarray(cosmo.nonlinear_power(k, z)) / reference - 1)) < 1e-3
+    assert np.max(np.abs(np.asarray(cosmo.nonlin_matter_power(k, 1 / (1 + z))) / reference - 1)) < 1e-3
 
 
 def test_halofit_formula_with_class_linear_input():
@@ -98,7 +98,7 @@ def _ccl_setup(cosmo):
     z_tab = np.linspace(0, 3.5, 120)[::-1]
     k_tab = np.logspace(-5, 3, 600)
     pk = ccl.Pk2D(a_arr=1 / (1 + z_tab), lk_arr=np.log(k_tab),
-                  pk_arr=np.log(np.asarray(cosmo.nonlinear_power(k_tab, z_tab))), is_logp=True)
+                  pk_arr=np.log(np.asarray(cosmo.nonlin_matter_power(k_tab, 1 / (1 + z_tab)))), is_logp=True)
     return ccl, cc, pk
 
 
@@ -132,7 +132,7 @@ def test_rsd_against_exact():
     z_tab = np.linspace(0, 3.5, 120)[::-1]
     k_tab = np.logspace(-5, 3, 600)
     pk = ccl.Pk2D(a_arr=1 / (1 + z_tab), lk_arr=np.log(k_tab),
-                  pk_arr=np.log(np.asarray(cosmo.linear_power(k_tab, z_tab))), is_logp=True)
+                  pk_arr=np.log(np.asarray(cosmo.linear_matter_power(k_tab, 1 / (1 + z_tab)))), is_logp=True)
     bias = 1.5 * np.ones_like(Z)
     theirs = ccl.NumberCountsTracer(cc, has_rsd=True, dndz=(Z, NZ_LENS), bias=(Z, bias))
     ell = np.array([20.0, 50.0, 100.0, 200.0])
@@ -163,7 +163,7 @@ def test_3d_correlations():
 
     cosmo = cosmology()
     k = np.concatenate([np.logspace(-5, -1, 4000), np.arange(0.1, 300, 2e-4)[1:]])
-    p = np.asarray(cosmo.linear_power(k, 0.0))[0]
+    p = np.asarray(cosmo.linear_matter_power(k, 1.0))
     r = np.array([1.0, 10.0, 50.0, 100.0])
     beta = 0.5
     factors = {0: 1 + 2 * beta / 3 + beta**2 / 5, 2: 4 * beta / 3 + 4 * beta**2 / 7, 4: 8 * beta**2 / 35}
