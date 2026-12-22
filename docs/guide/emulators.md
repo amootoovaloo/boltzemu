@@ -10,6 +10,9 @@ folder with its network and a `description.json`: its inputs, its training box a
 uv run boltzemu-emulator describe default        # what each emulator covers
 ```
 
+The CLASS settings they were trained with, their boxes, and the same universe in CCL are in
+[CLASS, the emulators and CCL](class-and-ccl.md).
+
 The model is chosen from the cosmology. Outside an emulator's training box it refuses, also inside `jit`: load it
 with `outside_box="nan"` to get NaN instead, for a sampler.
 

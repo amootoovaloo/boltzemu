@@ -77,6 +77,7 @@ nav:
       - The cosmology: guide/cosmology.md
       - Units and conventions: guide/units.md
       - Emulators: guide/emulators.md
+      - CLASS, emulators and CCL: guide/class-and-ccl.md
       - Observables: guide/observables.md
       - Accuracy: guide/accuracy.md
   - Tutorials:
