@@ -65,6 +65,7 @@ def test_curved_volumes_and_derivatives():
 @pytest.mark.parametrize("extension", [dict(Omega_k=0.05), dict(Omega_k=-0.05), dict(T_CMB=2.65), dict(T_CMB=2.8),
                                        dict(Omega_k=0.08, m_nu=0.2, n_massive_nu=3, w0=-0.9, wa=-0.3),
                                        dict(T_CMB=2.8, Omega_k=-0.03, m_nu=0.1, n_massive_nu=3, w0=-0.8)])
+@pytest.mark.slow
 def test_power_spectrum_against_class(extension):
     # the extension alone: boltzemu over CLASS, divided by the same for the cosmology without it; shapes only (each
     # normalised at the smallest k), as the A_s normalisation is not exact with massive neutrinos
@@ -91,6 +92,7 @@ def test_the_curvature_scale():
         assert np.allclose(ours, theirs, rtol=1e-3, atol=0)
 
 
+@pytest.mark.slow
 def test_halofit_in_a_curved_universe():
     classy = pytest.importorskip("classy")
     k = np.geomspace(1e-3, 10, 60)
@@ -107,6 +109,7 @@ def test_halofit_in_a_curved_universe():
             assert np.allclose(ours, theirs, rtol=2e-3, atol=0)
 
 
+@pytest.mark.slow
 def test_cmb_lensing_in_a_curved_universe():
     # the change from the flat universe, against CLASS's own C_ell of the lensing potential
     classy = pytest.importorskip("classy")
@@ -129,6 +132,7 @@ def test_cmb_lensing_in_a_curved_universe():
         assert np.allclose(ours / flat[0], theirs / flat[1], rtol=1.5e-3, atol=0)
 
 
+@pytest.mark.slow
 def test_inside_jit():
     # a Cosmology passed through jit has traced fields: the general formulas must give the same numbers
     cosmo = cosmology(Omega_k=0.02, T_CMB=2.75)

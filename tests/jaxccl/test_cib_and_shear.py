@@ -67,6 +67,7 @@ def test_cib_spectrum_and_satellites(setup):
 
 
 @pytest.mark.parametrize("a", [1.0, 0.4])
+@pytest.mark.slow
 def test_cib_power_spectra(setup, a):
     ccl, cosmo, cc, ours, theirs = setup
     pairs = [("low", "low", halos.Profile2ptCIB(), ccl.halos.Profile2ptCIB()),
@@ -81,6 +82,7 @@ def test_cib_power_spectra(setup, a):
                                      prof_2pt=halos.Profile2ptCIB())
 
 
+@pytest.mark.slow
 def test_cib_angular_spectrum(setup):
     # from z = 0.3: at ell = 10 CCL is 0.5% off a direct integral if the kernel reaches z = 0 (boltzemu 0.01%)
     ccl, cosmo, cc, ours, theirs = setup
@@ -112,6 +114,7 @@ def test_satellite_shear_profile(setup, b):
         assert np.abs(transform[i] - expected).max() < 5e-5 * np.abs(expected).max()
 
 
+@pytest.mark.slow
 def test_satellite_shear_spectra(setup):
     ccl, cosmo, cc, ours, theirs = setup
     mine = halos.SatelliteShearHOD(**HOD, **ours["duffy"])
@@ -138,6 +141,7 @@ def test_satellite_shear_spectra(setup):
         halos.SatelliteShearHOD(lmax=14, **ours["duffy"])
 
 
+@pytest.mark.slow
 def test_derivatives(setup):
     _, _, _, ours, _ = setup
     ell = np.array([100.0, 1000.0])

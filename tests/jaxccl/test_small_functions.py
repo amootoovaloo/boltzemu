@@ -101,6 +101,7 @@ def test_kernels_against_ccl(setup):
         assert np.max(np.abs(on_ccl[large] / kernel_c[large] - 1)) < 2e-3
 
 
+@pytest.mark.slow
 def test_redshift_space_correlations_against_ccl(setup):
     # errors relative to the largest value: xi(r, mu = 1) crosses zero near 45 Mpc
     ccl, cosmo, _, calc = setup

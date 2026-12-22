@@ -54,6 +54,7 @@ def test_mass_functions_against_ccl(setup, a):
 
 
 @pytest.mark.parametrize("a", [1.0, 0.5])
+@pytest.mark.slow
 def test_concentrations_against_ccl(setup, a):
     ccl, cosmo, cc = setup
     pairs = [(halos.ConcentrationBhattacharya13(), ccl.halos.ConcentrationBhattacharya13(mass_def="200c"), 1e-5),

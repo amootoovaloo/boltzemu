@@ -2,7 +2,8 @@
 
 ```bash
 uv sync --extra dev --extra class
-uv run pytest                            # CCL and CLASS are the references
+uv run pytest -n 8                       # the whole suite in parallel, about 3 minutes (CCL and CLASS are the references)
+uv run pytest -n 8 -m "not slow"         # the quick tests, under a minute
 uvx ruff check                           # lint: the package, tests, scripts and notebooks
 uv run mkdocs serve                      # this site (uv sync --extra docs)
 ```
@@ -14,3 +15,7 @@ uv run mkdocs serve                      # this site (uv sync --extra docs)
 - **Docstrings** follow the Google style (`Args:`, `Returns:`, `Attributes:`), which the API reference renders.
 - **Tests** compare with a reference at a tolerance in relative terms (`atol=0`): a default absolute tolerance can
   hide large errors in small numbers.
+- **Slow tests** (5 s or more: comparisons with CLASS and CCL, derivative checks, training) carry
+  `@pytest.mark.slow`. Continuous integration runs lint, the quick tests and the strict documentation build on every
+  push and pull request, and the whole suite every night (`.github/workflows/ci.yml`). Tests that need the CLASS
+  training sets in `data/` skip without them.

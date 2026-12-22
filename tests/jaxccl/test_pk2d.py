@@ -51,6 +51,7 @@ def test_growth_before_the_table():
     assert np.allclose(early, expected, rtol=1e-10, atol=0)
 
 
+@pytest.mark.slow
 def test_in_angular_cl_and_differentiable():
     z = np.linspace(0, 3, 300)
     shear = bp.WeakLensing(z, np.exp(-0.5 * ((z - 0.8) / 0.15) ** 2))

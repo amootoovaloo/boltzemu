@@ -51,6 +51,6 @@ The tutorials are also in [`tutorials/`](tutorials/), starting with `00_getting_
 
 ```bash
 uv sync --extra dev --extra class                # CCL and CLASS, the references
-uv run pytest
+uv run pytest -n 8                               # or -m "not slow" for the quick tests
 uvx ruff check
 ```

@@ -39,6 +39,7 @@ def table(ccl, cosmo, nonlinear):
 
 
 @pytest.mark.parametrize("extended", [False, True])
+@pytest.mark.slow
 def test_cmb_lensing_against_ccl(extended):
     ccl, cosmo, cc = cosmologies(extended)
     pk = table(ccl, cosmo, nonlinear=True)
@@ -52,6 +53,7 @@ def test_cmb_lensing_against_ccl(extended):
 
 
 @pytest.mark.parametrize("extended", [False, True])
+@pytest.mark.slow
 def test_isw_against_ccl(extended):
     # ISW with the growth rate of all matter (neutrinos clustering, as CCL); counts trace cdm + baryons, so the
     # cross term uses sqrt(P_cb P_m) in both codes
@@ -83,6 +85,7 @@ def test_growth_rate_of_all_matter_against_ccl():
     assert np.allclose(f_cb, ode.growth_rate(a, None, None, cosmo.expansion), rtol=1e-5, atol=0)
 
 
+@pytest.mark.slow
 def test_power_function_only_below_z_10():
     cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer="emulator")
 
@@ -95,6 +98,7 @@ def test_power_function_only_below_z_10():
                        1.01 * cells.angular_cl(cosmo, kappa, kappa, ell), rtol=1e-10, atol=0)
 
 
+@pytest.mark.slow
 def test_galaxy_spectra_unchanged_by_a_cmb_tracer():
     # adding a CMB tracer extends the grid beyond the galaxies, which must not change galaxy-only spectra
     cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer="emulator")
@@ -104,6 +108,7 @@ def test_galaxy_spectra_unchanged_by_a_cmb_tracer():
     assert np.allclose(together, alone, rtol=2e-4, atol=0)
 
 
+@pytest.mark.slow
 def test_cmb_lensing_derivative():
     kappa, ell = cells.CMBLensing(), np.geomspace(10, 1000, 6)
 

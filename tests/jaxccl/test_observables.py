@@ -102,6 +102,7 @@ def _ccl_setup(cosmo):
     return ccl, cc, pk
 
 
+@pytest.mark.slow
 def test_angular_cl_against_ccl():
     # same nonlinear P(k, z) in both codes: this tests the kernels, prefactors and the Limber integral
     cosmo = cosmology()
@@ -187,6 +188,7 @@ def test_gaussian_covariance():
     assert np.allclose(cov, cov.T) and np.all(np.linalg.eigvalsh(np.asarray(cov)) > 0)
 
 
+@pytest.mark.slow
 def test_derivatives():
     # d C_ell / d parameter: automatic differentiation (under jit) against finite differences
     ell = np.geomspace(20, 2000, 8)

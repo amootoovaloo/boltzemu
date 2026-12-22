@@ -49,6 +49,7 @@ def test_pressure_profile(setup, a):
     assert np.allclose(ours["pressure"].real(cosmo, r, M, a), theirs["pressure"].real(cc, r, M, a), rtol=1e-6, atol=0)
 
 
+@pytest.mark.slow
 def test_pressure_spectra(setup):
     ccl, cosmo, cc, ours, theirs = setup
     k = np.logspace(-3, 1, 60)
@@ -61,6 +62,7 @@ def test_pressure_spectra(setup):
                                                                 prof2=theirs["nfw"]), rtol=2e-4, atol=0)
 
 
+@pytest.mark.slow
 def test_compton_y_angular_spectra(setup):
     ccl, cosmo, cc, ours, theirs = setup
     ell = np.geomspace(5, 3000, 12)         # low multipoles come from z < 0.01, where the kernel does not vanish

@@ -61,6 +61,7 @@ def test_hod_profile_against_ccl(setup, a):
 
 
 @pytest.mark.parametrize("a", [1.0, 0.6])
+@pytest.mark.slow
 def test_galaxy_spectra_against_ccl(setup, a):
     ccl, cosmo, cc, ours, theirs = setup
     k = np.logspace(-3, 1.5, 40)
@@ -86,6 +87,7 @@ def test_ssc_response_with_counterterm_against_ccl(setup):
     assert np.all(np.max(np.abs(mine - expected), axis=1) / np.max(np.abs(expected), axis=1) < 3e-3)
 
 
+@pytest.mark.slow
 def test_halo_model_galaxy_cl_and_ssc_covariance_against_ccl(setup):
     ccl, cosmo, cc, ours, theirs = setup
     counts, counts_c = bp.NumberCounts(Z, NZ, 1 + 0 * Z), ccl.NumberCountsTracer(cc, has_rsd=False, dndz=(Z, NZ),
@@ -107,6 +109,7 @@ def test_halo_model_galaxy_cl_and_ssc_covariance_against_ccl(setup):
     assert np.max(np.abs(mine - expected)) / np.max(np.abs(expected)) < 1e-2
 
 
+@pytest.mark.slow
 def test_hod_parameters_are_differentiable(setup):
     _, cosmo, _, ours, _ = setup
     k = np.logspace(-2, 0.5, 5)
@@ -121,6 +124,7 @@ def test_hod_parameters_are_differentiable(setup):
     assert np.isclose(jax.grad(total)(12.1), numerical, rtol=1e-4)
 
 
+@pytest.mark.slow
 def test_two_point_profiles_as_in_ccl(setup):
     # CCL's default for the one-halo term is the plain product, also for the HOD; boltzemu's default for a galaxy
     # profile with itself is the HOD variance, and either can be asked for explicitly

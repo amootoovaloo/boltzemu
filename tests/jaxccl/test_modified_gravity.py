@@ -76,6 +76,7 @@ def lensing(code, spectrum, **kw):
 
 @pytest.mark.parametrize("spectrum", ["linear", "halofit"])
 @pytest.mark.parametrize("model", MODELS)
+@pytest.mark.slow
 def test_lensing(model, spectrum):
     ratio = lensing("boltzemu", spectrum, **model) / lensing("boltzemu", spectrum)
     expected = lensing("ccl", spectrum, **model) / lensing("ccl", spectrum)
@@ -104,6 +105,7 @@ def test_kernels_and_options():
     bp.Cosmology(**base, growth="pinn", mg_parametrization=bp.MuSigmaMG(sigma_0=0.1))      # Sigma alone: no growth
 
 
+@pytest.mark.slow
 def test_derivatives_and_neutrinos():
     # with the emulator and massive neutrinos; exact derivatives in (mu_0, sigma_0) against finite differences
     shear = bp.WeakLensing(Z, NZ)

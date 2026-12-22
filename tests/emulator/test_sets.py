@@ -37,6 +37,7 @@ def test_default_set_and_its_descriptions():
         assert set(entry["ranges"]) == set(entry["parameters"])
 
 
+@pytest.mark.slow
 def test_a_second_set_beside_the_default(copied_set):
     # the same networks, loaded from another folder, give the same spectra as the default set
     other = bp.emulator.load(copied_set)

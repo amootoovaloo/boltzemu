@@ -27,9 +27,12 @@ def cosmology(model, params, **kw):
 
 @pytest.mark.parametrize("model", MODELS)
 @pytest.mark.parametrize("index, matter", [(0, "cb"), (1, "total")])
+@pytest.mark.slow
 def test_held_out_cosmologies(model, index, matter):
     if not trained(model):
         pytest.skip(f"'{model}' emulator not trained")
+    if not (data.DATA / model / "class_transfer_test.npz").exists():
+        pytest.skip("CLASS test set not generated (boltzemu-emulator transfer generate)")
     test = data.load(model, "test", transfer=True, rows=slice(20))
     assert list(test["species"]) == ["cb", "total"]
     for params, t_class in zip(test["params"], test["transfer"][:, index]):

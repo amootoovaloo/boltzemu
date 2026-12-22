@@ -84,6 +84,7 @@ def test_ingredients_against_ccl(setup, a):
         assert np.allclose(ours.fourier(cosmo, k, M, a), theirs.fourier(cc, k, M, a), rtol=1e-9, atol=0)
 
 
+@pytest.mark.slow
 def test_halo_model_spectra_against_ccl(setup):
     ccl, cosmo, cc = setup
     ours, theirs = models(ccl)
@@ -115,6 +116,7 @@ def test_mass_function_of_all_matter_with_neutrinos():
                        rtol=2e-4, atol=0)
 
 
+@pytest.mark.slow
 def test_covariances_against_ccl(setup):
     ccl, cosmo, cc = setup
     ours, theirs = models(ccl)
@@ -142,6 +144,7 @@ def test_covariances_against_ccl(setup):
                            rtol=1e-2, atol=0)
 
 
+@pytest.mark.slow
 def test_tk3d_and_derivatives():
     cosmo = cosmology()
     hmc = halos.HMCalculator(mass_function=halos.MassFuncTinker08(), halo_bias=halos.HaloBiasTinker10())

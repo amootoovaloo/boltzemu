@@ -11,6 +11,8 @@ from scipy.stats import qmc
 import boltzemu as bp
 from boltzemu.emulator.core.config import EmulatorConfig
 
+pytestmark = pytest.mark.slow                 # every test uses the emulator trained once below
+
 K = np.logspace(-3, 1, 100)
 Z = np.array([0.0, 0.5, 1.0, 2.0])
 BOX = {"omega_cdm": (0.11, 0.13), "h": (0.64, 0.72), "sigma8": (0.75, 0.87)}

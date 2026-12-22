@@ -40,6 +40,7 @@ def test_modified_gravity_is_passed():
     assert (mg.mu_0, mg.sigma_0) == (0.1, 0.05)
 
 
+@pytest.mark.slow
 def test_ccl_on_boltzemus_spectra():
     ours = bp.Cosmology(**BASE, m_nu=0.15, n_massive_nu=3, transfer="emulator", matter="total")
     theirs = bp.ccl_calculator(ours, k=np.geomspace(1e-5, 1e3, 400))

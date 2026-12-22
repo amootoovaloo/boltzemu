@@ -93,6 +93,7 @@ def test_convergence():
 @pytest.mark.parametrize("pair", [("galaxies", "galaxies"), ("galaxies", "others"), ("galaxies", "matter"),
                                   ("galaxies", "shapes"), ("matter", "shapes"), ("shapes", "shapes"),
                                   ("matter", "matter"), ("shapes", "shapes", "bb")])
+@pytest.mark.slow
 def test_spectra_against_ccl(setup, pair):
     ccl, cosmo, cc, reference, calculator = setup
     ours, theirs = pt_tracers(nl_pt, cosmo), pt_tracers(ccl.nl_pt, cc)
@@ -118,6 +119,7 @@ def test_linear_alignments_against_ccl(setup):
                        atol=0)
 
 
+@pytest.mark.slow
 def test_templates_and_options(setup):
     ccl, cosmo, cc, reference, calculator = setup
     k = np.logspace(-3, 0.5, 20)
@@ -153,6 +155,7 @@ def test_templates_and_options(setup):
                        theirs.get_biased_pk2d(reference_tracers["galaxies"])(k, 0.5, cc), rtol=3e-3, atol=0)
 
 
+@pytest.mark.slow
 def test_derivatives():
     @jax.jit
     def cl(p):

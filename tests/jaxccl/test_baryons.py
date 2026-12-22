@@ -39,6 +39,7 @@ def test_boost_factor_against_ccl(name):
     assert np.allclose(ours.boost_factor(cosmology(), k, 1 / a - 1), expected, rtol=1e-12, atol=0)
 
 
+@pytest.mark.slow
 def test_power_function_replaces_halofit():
     cosmo = cosmology()
     shear = bp.WeakLensing(Z, NZ)
@@ -54,6 +55,7 @@ def test_power_function_replaces_halofit():
 
 
 @pytest.mark.parametrize("name", list(MODELS))
+@pytest.mark.slow
 def test_angular_cl_with_baryons_against_ccl(name):
     # CCL given our halofit spectrum with its own boost; boltzemu with the baryon model as power
     ccl = pytest.importorskip("pyccl")
@@ -74,6 +76,7 @@ def test_angular_cl_with_baryons_against_ccl(name):
     assert np.max(np.abs(np.asarray(mine) / bp.angular_cl(cosmo, shear, shear, ELL) - 1)) > 1e-3   # an effect
 
 
+@pytest.mark.slow
 def test_ccl_names_and_derivatives():
     cosmo = cosmology()
     assert bp.BaryonsvanDaalen19(fbar=0.6) == baryons.VanDaalen19(fbar=0.6)

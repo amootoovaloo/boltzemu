@@ -35,6 +35,7 @@ def over_class(cosmo):
     dict(m_nu=0.11, mass_split="inverted"), dict(m_nu=0.15, mass_split="single"),
     dict(N_eff=2.6, m_nu=0.2, n_massive_nu=3), dict(N_eff=4.2, m_nu=0.4, n_massive_nu=3, w0=-0.8, wa=-0.6),
     dict(N_eff=3.3, m_nu=0.1, mass_split="normal", Omega_k=0.03, T_CMB=2.75)])
+@pytest.mark.slow
 def test_with_massive_neutrinos_against_class(extension):
     # the shape of the extension's effect (each z normalised at the smallest k): the A_s normalisation is not exact
     # with massive neutrinos
@@ -61,6 +62,7 @@ def test_the_corrections_vanish_at_the_reference():
         assert np.allclose(traced, cosmo.linear_power(K, Z), rtol=tolerance, atol=0)
 
 
+@pytest.mark.slow
 def test_derivatives():
     def power(n_eff, m_nu):
         return bp.Cosmology(**BASE, sigma8=0.8, transfer="emulator", growth="ode", N_eff=n_eff, m_nu=m_nu,

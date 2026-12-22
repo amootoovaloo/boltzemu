@@ -18,6 +18,7 @@ def power(omega_cdm, transfer="emulator", growth="pinn", z=0.0):
     return cosmo.linear_power(K, z)[0]
 
 
+@pytest.mark.slow
 def test_an_error_also_inside_jit_and_vmap():
     with pytest.raises(ValueError, match="omega_cdm = 0.15 is outside the training range"):
         power(OUTSIDE)

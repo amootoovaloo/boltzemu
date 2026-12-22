@@ -96,6 +96,7 @@ def tree_level():
 
 
 @pytest.mark.parametrize("names", ["mm,mm", "mm,gg", "mg,mg", "mg,gg"])
+@pytest.mark.slow
 def test_against_an_independent_calculation(tree_level, names):
     profiles = [MATTER if n == "m" else GALAXIES for n in names.replace(",", "")]
     mf, _, bf, mbf0 = HMC.ingredients(COSMO, A)
@@ -163,6 +164,7 @@ def test_ssc_with_linear_bias_against_ccl(ccl_setup):
 
 
 @pytest.mark.parametrize("profiles", [(MATTER, GALAXIES), (DUST, DUST)], ids=["matter-galaxies", "cib"])
+@pytest.mark.slow
 def test_the_whole_table_is_the_sum_of_its_terms(profiles):
     # the CIB with itself has a pair term of its own (no central with itself), which every term has to use
     a, ln_k = np.array([0.5, 1.0]), np.log(np.geomspace(1e-3, 10, 12))
@@ -204,6 +206,7 @@ def shear_covariance():
     return covariance, (z, sources), ell
 
 
+@pytest.mark.slow
 def test_covariance_with_tables_against_the_exact_trispectrum(shear_covariance):
     # the trispectrum evaluated at each k1, k2 and a of the projection, without a table. The ridge at k1 = k2 makes
     # the diagonal 8% too large with bilinear interpolation of the default table

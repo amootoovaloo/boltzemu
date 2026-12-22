@@ -62,6 +62,7 @@ def brute_force(cosmo, ell):
             ((counts, counts), (counts, shear), (shear, shear))]
 
 
+@pytest.mark.slow
 def test_against_brute_force():
     cosmo = cosmology(m_nu=0.3, n_massive_nu=3)
     tracers = [bp.NumberCounts(Z, N_LENS, 1.5 * ONES, 0.4 * ONES, rsd=True), bp.WeakLensing(Z, N_SOURCE)]
@@ -74,6 +75,7 @@ def test_against_brute_force():
         assert np.allclose([cl[0, 0, i], cl[0, 1, i], cl[1, 1, i]], expected, rtol=2e-3, atol=0), value
 
 
+@pytest.mark.slow
 def test_against_ccl():
     # CCL from ell = 5: at ell = 2 its lensing kernels are off (shear 6%, CMB lensing 28% from brute force)
     ccl = pytest.importorskip("pyccl")
@@ -101,6 +103,7 @@ def test_against_ccl():
         assert np.allclose(bp.angular_cl(cosmo, ours[one], ours[two], ell, l_limber=100), expected, rtol=2e-3, atol=0)
 
 
+@pytest.mark.slow
 def test_options():
     cosmo = cosmology()
     counts = bp.NumberCounts(Z, N_LENS, ONES, rsd=True)
@@ -129,6 +132,7 @@ def test_options():
         bp.angular_cl(cosmo, counts, counts, ell, l_limber="auto")
 
 
+@pytest.mark.slow
 def test_derivatives_with_ccl_named_tracers_inside_jit():
     ell = np.array([2.0, 10.0, 50.0])
 

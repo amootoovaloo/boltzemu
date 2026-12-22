@@ -22,6 +22,8 @@ def cosmology(params, **kw):
 def test_held_out_cosmologies():
     # T(k, z) D(z) / D(0) against CLASS's effective transfer function (which includes the growth from z
     # to 0), on the whole (z, k) grid, for cosmologies the emulator never saw
+    if not (data.DATA / "lcdm" / "class_transfer_test.npz").exists():
+        pytest.skip("CLASS test set not generated (boltzemu-emulator transfer generate)")
     test = data.load("lcdm", "test", transfer=True, rows=slice(20))
     for params, t_class in zip(test["params"], test["transfer"][:, 0]):     # one species without neutrinos
         cosmo = cosmology(params)
