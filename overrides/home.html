@@ -4,6 +4,12 @@
   {{ super() }}
   <section class="bz-hero">
     <canvas class="bz-hero__animation" id="bz-hero-animation" aria-hidden="true"></canvas>
+    <div class="bz-hero__shade" aria-hidden="true"></div>
+    <div class="bz-hero__caption" aria-hidden="true">
+      <canvas class="bz-hero__spectrum" id="bz-hero-spectrum"></canvas>
+      <span><span class="bz-hero__redshift" id="bz-hero-redshift">z = 0.0</span> · the cosmic web from boltzemu's
+        <i>P</i>(<i>k</i>) and growth factor</span>
+    </div>
     <div class="md-grid bz-hero__content">
       <h1 class="bz-wordmark">boltz<span>emu</span></h1>
       <p>Differentiable cosmology in JAX: neural emulators of the matter power spectrum, trained on CLASS, and the
