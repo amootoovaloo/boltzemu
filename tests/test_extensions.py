@@ -35,9 +35,9 @@ def against_class(cosmo):
     return ratios
 
 
-@pytest.mark.parametrize("extension", [dict(Omega_k=0.05), dict(Omega_k=-0.05), dict(N_eff=3.6), dict(T_CMB=2.8),
+@pytest.mark.parametrize("extension", [dict(Omega_k=0.05), dict(Omega_k=-0.05), dict(Neff=3.6), dict(T_CMB=2.8),
                                        dict(m_nu=0.12, mass_split="normal"), dict(m_nu=0.12, mass_split="inverted"),
-                                       dict(m_nu=0.1, mass_split="single", Omega_k=0.03, N_eff=2.8, T_CMB=2.7)])
+                                       dict(m_nu=0.1, mass_split="single", Omega_k=0.03, Neff=2.8, T_CMB=2.7)])
 def test_background_against_class(extension):
     pytest.importorskip("classy")
     cosmo = cosmology(**extension)
@@ -63,8 +63,8 @@ def test_curved_volumes_and_derivatives():
 
 
 @pytest.mark.parametrize("extension", [dict(Omega_k=0.05), dict(Omega_k=-0.05), dict(T_CMB=2.65), dict(T_CMB=2.8),
-                                       dict(Omega_k=0.08, m_nu=0.2, n_massive_nu=3, w0=-0.9, wa=-0.3),
-                                       dict(T_CMB=2.8, Omega_k=-0.03, m_nu=0.1, n_massive_nu=3, w0=-0.8)])
+                                       dict(Omega_k=0.08, m_nu=0.2, w0=-0.9, wa=-0.3),
+                                       dict(T_CMB=2.8, Omega_k=-0.03, m_nu=0.1, w0=-0.8)])
 @pytest.mark.slow
 def test_power_spectrum_against_class(extension):
     # the extension alone: boltzemu over CLASS, divided by the same for the cosmology without it; shapes only (each
@@ -152,12 +152,12 @@ def test_what_is_refused():
         cosmology(m_nu=0.08, mass_split="inverted")
     with pytest.raises(ValueError, match="mass_split"):
         cosmology(m_nu=0.1, mass_split="degenerate")
-    for extension in (dict(Omega_k=0.01), dict(N_eff=3.5), dict(T_CMB=2.8), dict(m_nu=0.1, mass_split="normal")):
+    for extension in (dict(Omega_k=0.01), dict(Neff=3.5), dict(T_CMB=2.8), dict(m_nu=0.1, mass_split="normal")):
         with pytest.raises(ValueError, match="growth"):
             bp.Cosmology(**BASE, sigma8=0.8, transfer_function="emulator", growth="pinn",
                          **extension).growth_factor_unnorm(1 / 1.5)
     with pytest.raises(NotImplementedError, match="N_eff"):
-        bp.Cosmology(**BASE, sigma8=0.8, N_eff=3.5).linear_matter_power(K, 1.0)
+        bp.Cosmology(**BASE, sigma8=0.8, Neff=3.5).linear_matter_power(K, 1.0)
     curved = cosmology(Omega_k=0.02)
     tracer = bp.NumberCounts(np.linspace(0, 1, 50), np.ones(50), np.ones(50))
     with pytest.raises(NotImplementedError, match="flat"):
@@ -166,7 +166,7 @@ def test_what_is_refused():
     @jax.jit
     def traced(n_eff):
         return bp.Cosmology(**BASE, sigma8=0.8, transfer_function="emulator", growth="pinn",
-                            N_eff=n_eff).growth_factor_unnorm(1 / 1.5)
+                            Neff=n_eff).growth_factor_unnorm(1 / 1.5)
 
     with pytest.raises(Exception, match="growth"):
         traced(3.5)

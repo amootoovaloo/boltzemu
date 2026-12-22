@@ -19,7 +19,7 @@ import numpy as np
 import boltzemu as bp
 from boltzemu.emulator.core.priors import EMULATOR_MODELS, EMULATOR_RANGES
 
-CASES = {"lcdm": {}, "nu": dict(n_massive_nu=3), "nu_w": dict(n_massive_nu=3), "nu_w0wa": dict(n_massive_nu=3)}
+CASES = {"lcdm": {}, "nu": {}, "nu_w": {}, "nu_w0wa": {}}
 
 
 def draws(model, n, seed=0):
@@ -73,8 +73,8 @@ def angular_benchmark(repeats):
     ell = jnp.geomspace(20, 2000, 20)
 
     def data(p):
-        cosmo = bp.Cosmology(omega_cdm=p[0], omega_b=0.0224, h=0.67, n_s=0.965, sigma8=p[1], m_nu=0.1,
-                             n_massive_nu=3, w0=p[2], wa=p[3], transfer_function="emulator", growth="pinn",
+        cosmo = bp.Cosmology(omega_cdm=p[0], omega_b=0.0224, h=0.67, n_s=0.965, sigma8=p[1], m_nu=0.1, w0=p[2],
+                             wa=p[3], transfer_function="emulator", growth="pinn",
                              matter="total")
         tracers = ([bp.NumberCounts(z, n, 1.4 * jnp.ones_like(z), rsd=True) for n in lens]
                    + [bp.WeakLensing(z, n, 0.5 * jnp.ones_like(z)) for n in sources])

@@ -22,7 +22,7 @@ NEUTRINOS = dict(m_nu=0.1, w0=-0.9, wa=-0.3)
 def cosmologies(extended):
     ccl = pytest.importorskip("pyccl")
     ours = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator",
-                        **(dict(NEUTRINOS, n_massive_nu=3) if extended else {}))
+                        **(dict(NEUTRINOS) if extended else {}))
     theirs = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=PHYSICS.t_cmb,
                            Neff=PHYSICS.n_eff, transfer_function="eisenstein_hu",
                            **(dict(NEUTRINOS, mass_split="equal") if extended else {}))

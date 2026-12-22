@@ -24,7 +24,7 @@ every code.
 | Neutrino masses | `m_nu`, the sum | `m_nu` | eV |
 | Dark energy | `w0`, `wa` | `w0`, `wa` | none |
 | Curvature | `Omega_k` | `Omega_k` | none |
-| $N_\mathrm{eff}$ | `N_eff` | `Neff` | none |
+| $N_\mathrm{eff}$ | `Neff` | `Neff` | none |
 | $T_\mathrm{CMB}$ | `T_CMB` | `T_CMB` | K |
 | Wavenumbers | `k` | `k` | $\mathrm{Mpc}^{-1}$ |
 | Time | `a` | `a` | none |

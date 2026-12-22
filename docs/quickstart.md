@@ -30,11 +30,12 @@ CCL's `Omega_c` and `Omega_b` are accepted too. Every unit, input and output, is
 ```python
 cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
                      m_nu=0.12, mass_split="normal",  # (1)!
-                     w0=-0.9, wa=-0.3, Omega_k=0.01, N_eff=3.2, T_CMB=2.7255,
+                     w0=-0.9, wa=-0.3, Omega_k=0.01, Neff=3.2, T_CMB=2.7255,
                      transfer_function="emulator", matter="total")
 ```
 
-1. A sum of masses split as in the normal hierarchy; or `n_massive_nu=3` for three equal masses.
+1. A sum of masses split as in the normal hierarchy; or the default, `mass_split="equal"`, for three equal masses,
+   as in CCL.
 
 See [the cosmology](guide/cosmology.md) for what each parameter needs.
 

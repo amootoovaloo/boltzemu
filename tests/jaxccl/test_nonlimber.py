@@ -66,7 +66,7 @@ def brute_force(cosmo, ell):
 
 @pytest.mark.slow
 def test_against_brute_force():
-    cosmo = cosmology(m_nu=0.3, n_massive_nu=3)
+    cosmo = cosmology(m_nu=0.3)
     tracers = [bp.NumberCounts(Z, N_LENS, 1.5 * ONES, 0.4 * ONES, rsd=True), bp.WeakLensing(Z, N_SOURCE)]
     ell = np.array([2.0, 20.0])
     cl = np.asarray(cells.angular_cl_matrix(cosmo, tracers, ell, nonlinear=False, l_limber=100))
@@ -141,7 +141,7 @@ def test_derivatives_with_ccl_named_tracers_inside_jit():
 
     @jax.jit
     def cl(p):
-        cosmo = cosmology(p[0], m_nu=p[1], n_massive_nu=3)
+        cosmo = cosmology(p[0], m_nu=p[1])
         counts = bp.NumberCountsTracer(cosmo, dndz=(Z, N_LENS), bias=(Z, p[2] * ONES), has_rsd=True)
         return bp.angular_cl(cosmo, counts, bp.WeakLensingTracer(cosmo, dndz=(Z, N_SOURCE)), ell, l_limber=100)
 

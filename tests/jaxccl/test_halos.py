@@ -20,7 +20,7 @@ NZ_LENS = np.exp(-0.5 * ((Z - 0.5) / 0.08) ** 2)
 
 
 def cosmology(neutrinos=False):
-    extra = dict(m_nu=0.1, n_massive_nu=3, matter="total") if neutrinos else {}
+    extra = dict(m_nu=0.1, matter="total") if neutrinos else {}
     return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator",
                         **extra)
 

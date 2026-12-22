@@ -39,9 +39,9 @@ boltzemu's.
 | Hubble parameter | `h` | `h` |
 | Amplitude | `sigma8` or `A_s` | `sigma8` or `A_s` |
 | Spectral index | `n_s` | `n_s` |
-| Neutrino masses | `m_nu`, `n_massive_nu=3` | `m_nu`, `mass_split="equal"` |
-| Their temperature | from `N_eff`: $0.71637$ | `T_ncdm=0.71637` (not passed on to CLASS) |
-| Light species | `N_eff=3.044` | `Neff=3.044` |
+| Neutrino masses | `m_nu`, three equal masses by default | `m_nu`, `mass_split="equal"` |
+| Their temperature | from `Neff`: $0.71637$ | `T_ncdm=0.71637` (not passed on to CLASS) |
+| Light species | `Neff=3.044` | `Neff=3.044` |
 | CMB temperature | `T_CMB=2.7255` | `T_CMB=2.7255` |
 | Dark energy | `w0`, `wa` | `w0`, `wa` |
 | Curvature | `Omega_k` | `Omega_k` |
@@ -96,9 +96,9 @@ n_s = 0.965
 sigma8 = 0.81         # of all matter
 m_nu = 0.1            # eV: three equal masses (nu, nu_w, nu_w0wa)
 w0, wa = -0.9, -0.2   # w(a) = w0 + wa (1 - a)
-N_eff = 3.044
+Neff = 3.044
 T_CMB = 2.7255        # K
-T_ncdm = (4 / 11) ** (1 / 3) * (N_eff / 3) ** (1 / 4)  # 0.71637
+T_ncdm = (4 / 11) ** (1 / 3) * (Neff / 3) ** (1 / 4)  # 0.71637
 
 k = np.geomspace(1e-4, 50, 200)  # 1/Mpc
 z = 1.0
@@ -128,7 +128,7 @@ that of all matter too (`matter="total"`), as CCL's and CLASS's are.
         "output": "mPk", "P_k_max_1/Mpc": 60, "z_max_pk": 10,
         "omega_cdm": omega_cdm, "omega_b": omega_b, "h": h,
         "n_s": n_s, "sigma8": sigma8, "T_cmb": T_CMB,
-        "N_ur": N_eff,
+        "N_ur": Neff,
     })
     cosmo.compute()
     p_class = cosmo.get_pk_all(k, z, pk_output="linear")  # Mpc^3
@@ -141,7 +141,7 @@ that of all matter too (`matter="total"`), as CCL's and CLASS's are.
 
     cosmo = bp.Cosmology(
         omega_cdm=omega_cdm, omega_b=omega_b, h=h, n_s=n_s, sigma8=sigma8,
-        N_eff=N_eff, T_CMB=T_CMB, matter="total", transfer_function="emulator",
+        Neff=Neff, T_CMB=T_CMB, matter="total", transfer_function="emulator",
     )
     p_boltzemu = cosmo.linear_matter_power(k, a)  # Mpc^3
     ```
@@ -153,7 +153,7 @@ that of all matter too (`matter="total"`), as CCL's and CLASS's are.
 
     cosmo = ccl.Cosmology(
         Omega_c=omega_cdm / h**2, Omega_b=omega_b / h**2, h=h, n_s=n_s, sigma8=sigma8,
-        Neff=N_eff, T_CMB=T_CMB, transfer_function="boltzmann_class",
+        Neff=Neff, T_CMB=T_CMB, transfer_function="boltzmann_class",
     )
     p_ccl = ccl.linear_matter_power(cosmo, k, a)  # Mpc^3
     ```
@@ -178,7 +178,7 @@ that of all matter too (`matter="total"`), as CCL's and CLASS's are.
         "output": "mPk", "P_k_max_1/Mpc": 60, "z_max_pk": 10,
         "omega_cdm": omega_cdm, "omega_b": omega_b, "h": h,
         "n_s": n_s, "sigma8": sigma8, "T_cmb": T_CMB,
-        "N_ur": 0.0, "N_ncdm": 3,  # N_eff carried by the massive species
+        "N_ur": 0.0, "N_ncdm": 3,  # Neff carried by the massive species
         "m_ncdm": ",".join([str(m_nu / 3)] * 3),
         "T_ncdm": ",".join([str(T_ncdm)] * 3),
     })
@@ -193,8 +193,8 @@ that of all matter too (`matter="total"`), as CCL's and CLASS's are.
 
     cosmo = bp.Cosmology(
         omega_cdm=omega_cdm, omega_b=omega_b, h=h, n_s=n_s, sigma8=sigma8,
-        m_nu=m_nu, n_massive_nu=3,
-        N_eff=N_eff, T_CMB=T_CMB, matter="total", transfer_function="emulator",
+        m_nu=m_nu,
+        Neff=Neff, T_CMB=T_CMB, matter="total", transfer_function="emulator",
     )
     p_boltzemu = cosmo.linear_matter_power(k, a)  # Mpc^3
     ```
@@ -207,7 +207,7 @@ that of all matter too (`matter="total"`), as CCL's and CLASS's are.
     cosmo = ccl.Cosmology(
         Omega_c=omega_cdm / h**2, Omega_b=omega_b / h**2, h=h, n_s=n_s, sigma8=sigma8,
         m_nu=m_nu, mass_split="equal", T_ncdm=T_ncdm,
-        Neff=N_eff, T_CMB=T_CMB, transfer_function="boltzmann_class",
+        Neff=Neff, T_CMB=T_CMB, transfer_function="boltzmann_class",
     )
     p_ccl = ccl.linear_matter_power(cosmo, k, a)  # Mpc^3
     ```
@@ -232,7 +232,7 @@ that of all matter too (`matter="total"`), as CCL's and CLASS's are.
         "output": "mPk", "P_k_max_1/Mpc": 60, "z_max_pk": 10,
         "omega_cdm": omega_cdm, "omega_b": omega_b, "h": h,
         "n_s": n_s, "sigma8": sigma8, "T_cmb": T_CMB,
-        "N_ur": 0.0, "N_ncdm": 3,  # N_eff carried by the massive species
+        "N_ur": 0.0, "N_ncdm": 3,  # Neff carried by the massive species
         "m_ncdm": ",".join([str(m_nu / 3)] * 3),
         "T_ncdm": ",".join([str(T_ncdm)] * 3),
         "Omega_Lambda": 0.0, "w0_fld": w0, "wa_fld": 0.0,
@@ -248,8 +248,8 @@ that of all matter too (`matter="total"`), as CCL's and CLASS's are.
 
     cosmo = bp.Cosmology(
         omega_cdm=omega_cdm, omega_b=omega_b, h=h, n_s=n_s, sigma8=sigma8,
-        m_nu=m_nu, n_massive_nu=3, w0=w0,
-        N_eff=N_eff, T_CMB=T_CMB, matter="total", transfer_function="emulator",
+        m_nu=m_nu, w0=w0,
+        Neff=Neff, T_CMB=T_CMB, matter="total", transfer_function="emulator",
     )
     p_boltzemu = cosmo.linear_matter_power(k, a)  # Mpc^3
     ```
@@ -262,7 +262,7 @@ that of all matter too (`matter="total"`), as CCL's and CLASS's are.
     cosmo = ccl.Cosmology(
         Omega_c=omega_cdm / h**2, Omega_b=omega_b / h**2, h=h, n_s=n_s, sigma8=sigma8,
         m_nu=m_nu, mass_split="equal", T_ncdm=T_ncdm, w0=w0,
-        Neff=N_eff, T_CMB=T_CMB, transfer_function="boltzmann_class",
+        Neff=Neff, T_CMB=T_CMB, transfer_function="boltzmann_class",
     )
     p_ccl = ccl.linear_matter_power(cosmo, k, a)  # Mpc^3
     ```
@@ -288,7 +288,7 @@ that of all matter too (`matter="total"`), as CCL's and CLASS's are.
         "output": "mPk", "P_k_max_1/Mpc": 60, "z_max_pk": 10,
         "omega_cdm": omega_cdm, "omega_b": omega_b, "h": h,
         "n_s": n_s, "sigma8": sigma8, "T_cmb": T_CMB,
-        "N_ur": 0.0, "N_ncdm": 3,  # N_eff carried by the massive species
+        "N_ur": 0.0, "N_ncdm": 3,  # Neff carried by the massive species
         "m_ncdm": ",".join([str(m_nu / 3)] * 3),
         "T_ncdm": ",".join([str(T_ncdm)] * 3),
         "Omega_Lambda": 0.0, "w0_fld": w0, "wa_fld": wa,
@@ -304,8 +304,8 @@ that of all matter too (`matter="total"`), as CCL's and CLASS's are.
 
     cosmo = bp.Cosmology(
         omega_cdm=omega_cdm, omega_b=omega_b, h=h, n_s=n_s, sigma8=sigma8,
-        m_nu=m_nu, n_massive_nu=3, w0=w0, wa=wa,
-        N_eff=N_eff, T_CMB=T_CMB, matter="total", transfer_function="emulator",
+        m_nu=m_nu, w0=w0, wa=wa,
+        Neff=Neff, T_CMB=T_CMB, matter="total", transfer_function="emulator",
     )
     p_boltzemu = cosmo.linear_matter_power(k, a)  # Mpc^3
     ```
@@ -318,7 +318,7 @@ that of all matter too (`matter="total"`), as CCL's and CLASS's are.
     cosmo = ccl.Cosmology(
         Omega_c=omega_cdm / h**2, Omega_b=omega_b / h**2, h=h, n_s=n_s, sigma8=sigma8,
         m_nu=m_nu, mass_split="equal", T_ncdm=T_ncdm, w0=w0, wa=wa,
-        Neff=N_eff, T_CMB=T_CMB, transfer_function="boltzmann_class",
+        Neff=Neff, T_CMB=T_CMB, transfer_function="boltzmann_class",
     )
     p_ccl = ccl.linear_matter_power(cosmo, k, a)  # Mpc^3
     ```

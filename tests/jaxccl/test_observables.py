@@ -18,7 +18,7 @@ from boltzemu.constants import PHYSICS
 
 warnings.filterwarnings("ignore")
 H = 0.67
-EXTENDED = dict(m_nu=0.15, n_massive_nu=3, w0=-0.9, wa=-0.5)
+EXTENDED = dict(m_nu=0.15, w0=-0.9, wa=-0.5)
 Z = np.linspace(0, 3, 600)
 NZ_LENS = np.exp(-0.5 * ((Z - 0.5) / 0.1) ** 2)
 NZ_SOURCE = np.exp(-0.5 * ((Z - 1.0) / 0.15) ** 2)
@@ -194,8 +194,8 @@ def test_derivatives():
     ell = np.geomspace(20, 2000, 8)
 
     def data(omega_cdm, bias, a_ia, wa):
-        cosmo = bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, m_nu=0.15,
-                             n_massive_nu=3, w0=-0.9, wa=wa, transfer_function="emulator", growth="pinn")
+        cosmo = bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, m_nu=0.15, w0=-0.9,
+                             wa=wa, transfer_function="emulator", growth="pinn")
         tracers = [bp.NumberCounts(Z, NZ_LENS, bias * jnp.ones_like(Z), rsd=True),
                    bp.WeakLensing(Z, NZ_SOURCE, a_ia * jnp.ones_like(Z))]
         return covariances.data_vector(bp.angular_cl_matrix(cosmo, tracers, ell))

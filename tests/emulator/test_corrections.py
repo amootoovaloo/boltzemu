@@ -33,14 +33,14 @@ def over_class(cosmo):
 @pytest.mark.parametrize("extension", [
     dict(m_nu=0.07, mass_split="normal"), dict(m_nu=0.3, mass_split="normal", w0=-0.85, wa=-0.4),
     dict(m_nu=0.11, mass_split="inverted"), dict(m_nu=0.15, mass_split="single"),
-    dict(N_eff=2.6, m_nu=0.2, n_massive_nu=3), dict(N_eff=4.2, m_nu=0.4, n_massive_nu=3, w0=-0.8, wa=-0.6),
-    dict(N_eff=3.3, m_nu=0.1, mass_split="normal", Omega_k=0.03, T_CMB=2.75)])
+    dict(Neff=2.6, m_nu=0.2), dict(Neff=4.2, m_nu=0.4, w0=-0.8, wa=-0.6),
+    dict(Neff=3.3, m_nu=0.1, mass_split="normal", Omega_k=0.03, T_CMB=2.75)])
 @pytest.mark.slow
 def test_with_massive_neutrinos_against_class(extension):
     # the shape of the extension's effect (each z normalised at the smallest k): the A_s normalisation is not exact
     # with massive neutrinos
     dark_energy = {p: extension[p] for p in ("w0", "wa") if p in extension}
-    reference = dict(m_nu=extension["m_nu"], n_massive_nu=3, **dark_energy)
+    reference = dict(m_nu=extension["m_nu"], **dark_energy)
     ours, theirs = over_class(cosmology(**extension)), over_class(cosmology(**reference))
     for matter in ours:
         ratio = ours[matter] / theirs[matter]
@@ -50,13 +50,13 @@ def test_with_massive_neutrinos_against_class(extension):
 @pytest.mark.parametrize("n_eff", [2.3, 3.6, 4.6])
 def test_n_eff_without_massive_neutrinos_against_class(n_eff):
     # without massive neutrinos A_s is exact: the spectrum itself
-    assert np.allclose(over_class(cosmology(N_eff=n_eff))["cb"], 1.0, rtol=0, atol=3.5e-3)
+    assert np.allclose(over_class(cosmology(Neff=n_eff))["cb"], 1.0, rtol=0, atol=3.5e-3)
 
 
 def test_the_corrections_vanish_at_the_reference():
     # inside jit N_eff is traced, and the correction is evaluated: it is exactly zero at 3.044. (With massive neutrinos
     # w0 and wa are traced too, so the most general emulator, nu_w0wa, is chosen in place of nu: 0.04% apart.)
-    for extension, tolerance in (({}, 1e-12), (dict(m_nu=0.1, n_massive_nu=3), 1e-3)):
+    for extension, tolerance in (({}, 1e-12), (dict(m_nu=0.1), 1e-3)):
         cosmo = cosmology(**extension)
         traced = jax.jit(lambda c: c.linear_matter_power(K, 1 / (1 + Z)))(cosmo)
         assert np.allclose(traced, cosmo.linear_matter_power(K, 1 / (1 + Z)), rtol=tolerance, atol=0)
@@ -65,7 +65,7 @@ def test_the_corrections_vanish_at_the_reference():
 @pytest.mark.slow
 def test_derivatives():
     def power(n_eff, m_nu):
-        return bp.Cosmology(**BASE, sigma8=0.8, transfer_function="emulator", growth="ode", N_eff=n_eff, m_nu=m_nu,
+        return bp.Cosmology(**BASE, sigma8=0.8, transfer_function="emulator", growth="ode", Neff=n_eff, m_nu=m_nu,
                             mass_split="normal").linear_matter_power(K, 1 / 1.5)
 
     exact = jax.jacfwd(power, argnums=(0, 1))(3.2, 0.1)
@@ -82,4 +82,4 @@ def test_the_shipped_corrections():
         description = descriptions.read(folder)
         assert description["kind"] == "correction" and description["test_max_error"] < 2e-3
     with pytest.raises(ValueError, match="outside the training range"):
-        cosmology(N_eff=6.0).linear_matter_power(K, 1.0)
+        cosmology(Neff=6.0).linear_matter_power(K, 1.0)

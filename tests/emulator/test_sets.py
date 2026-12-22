@@ -16,7 +16,7 @@ from boltzemu.emulator.growth.network import load_growth, save_growth
 
 K, Z = np.logspace(-3, 0, 40), np.array([0.0, 1.0])
 LCDM = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81)
-NU = dict(LCDM, m_nu=0.1, n_massive_nu=3)
+NU = dict(LCDM, m_nu=0.1)
 
 
 @pytest.fixture()

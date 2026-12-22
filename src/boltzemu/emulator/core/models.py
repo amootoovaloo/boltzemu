@@ -51,7 +51,7 @@ def standard_background(cosmo, what, result):
                'neutrino masses: use growth="ode"')
     if getattr(cosmo, "mass_split", "equal") != "equal":
         raise ValueError(message)
-    fields = ((cosmo.Omega_k, 0.0), (cosmo.N_eff, PHYSICS.n_eff), (cosmo.T_CMB, PHYSICS.t_cmb))
+    fields = ((cosmo.Omega_k, 0.0), (cosmo.Neff, PHYSICS.n_eff), (cosmo.T_CMB, PHYSICS.t_cmb))
     if all(concrete(v) for v, _ in fields):
         if any(float(v) != default for v, default in fields):
             raise ValueError(message)

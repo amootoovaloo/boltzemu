@@ -32,6 +32,14 @@ def of_scale_factors(power, cosmo, k, a):
     return jnp.reshape(power(k, a, cosmo), a.shape + k.shape)
 
 
+def _massive_species(m_nu, mass_split):
+    """The number of massive neutrino species, as CCL counts them: none without mass, one for "single", three
+    otherwise. Under jit or grad, where m_nu has no value, the masses are taken to be nonzero."""
+    if not isinstance(m_nu, jax.core.Tracer) and float(np.asarray(m_nu)) == 0:
+        return 0
+    return 1 if mass_split == "single" else 3
+
+
 def _redshift(a):
     """The redshifts of scale factors, with a leading axis always."""
     return 1 / jnp.atleast_1d(jnp.asarray(a, dtype=float)) - 1
@@ -83,8 +91,8 @@ class Cosmology(eqx.Module):
         m_nu: Sum of the neutrino masses, eV.
         w0: Dark-energy equation of state today, $w(a) = w_0 + w_a (1 - a)$.
         wa: Its evolution, $w_a$.
-        n_massive_nu: Number of massive species, of equal masses $\sum m_\nu / n$ (3 under a hierarchy, 1 for
-            `"single"`).
+        n_massive_nu: The number of massive species, from `m_nu` and `mass_split` as CCL counts them (not an
+            argument): none if $\sum m_\nu = 0$, one for `"single"`, three otherwise.
         transfer_function: Transfer backend, CCL's name: `"emulator"`, `"eisenstein_hu"`, a family of emulators, an
             emulator of the linear $P$ itself, or a function `(k, a, cosmo) -> T`, as CCL's spectra are called.
         growth: Growth backend: `"ode"`, `"pinn"`, a family of growth networks, or a function `(a, cosmo) -> D`,
@@ -95,10 +103,10 @@ class Cosmology(eqx.Module):
             `(k, a, cosmo) -> P` (a `Pk2D`, as in CCL).
         mg_parametrization: $\mu$-$\Sigma$ modified gravity (`bp.MuSigmaMG`); $\mu_0$ needs `growth="ode"`.
         Omega_k: Curvature today, $\Omega_k = -K/H_0^2$, positive for an open universe.
-        N_eff: Effective number of neutrino species, the massive ones included.
+        Neff: Effective number of neutrino species, the massive ones included (CCL's name).
         T_CMB: CMB temperature today, K.
-        mass_split: How $\sum m_\nu$ is shared: `"equal"` (`n_massive_nu` equal masses), `"normal"` or `"inverted"`
-            (three masses with the measured splittings) or `"single"` (one massive species), as CCL's `mass_split`. Note
+        mass_split: How $\sum m_\nu$ is shared: `"equal"` (three equal masses), `"normal"` or `"inverted"` (three
+            masses with the measured splittings) or `"single"` (one massive species), as CCL's `mass_split`. Note
             that CCL's default is `"normal"`; `bp.to_ccl` passes boltzemu's.
 
     Notes:
@@ -130,21 +138,21 @@ class Cosmology(eqx.Module):
     m_nu: float = 0.0
     w0: float = -1.0
     wa: float = 0.0
-    n_massive_nu: int = eqx.field(static=True, default=0)
+    n_massive_nu: int = eqx.field(static=True, init=False, default=0)
     transfer_function: Union[str, Callable] = eqx.field(static=True, default="eisenstein_hu")
     growth: Union[str, Callable] = eqx.field(static=True, default="ode")
     matter: str = eqx.field(static=True, default="cb")
     matter_power_spectrum: Union[str, Callable] = eqx.field(static=True, default="halofit")
     mg_parametrization: Optional[MuSigmaMG] = None
     Omega_k: float = 0.0  # noqa: N815 (CCL's name)
-    N_eff: float = PHYSICS.n_eff  # noqa: N815
+    Neff: float = PHYSICS.n_eff  # noqa: N815 (CCL's name)
     T_CMB: float = PHYSICS.t_cmb  # noqa: N815
     mass_split: str = eqx.field(static=True, default="equal")
 
     def __init__(self, omega_cdm=None, omega_b=None, h=None, n_s=None, sigma8=None, A_s=None, m_nu=0.0, w0=-1.0,
-                 wa=0.0, n_massive_nu=0, transfer_function="eisenstein_hu", growth="ode", matter="cb", *,
+                 wa=0.0, transfer_function="eisenstein_hu", growth="ode", matter="cb", *,
                  matter_power_spectrum="halofit", mg_parametrization=None, Omega_c=None, Omega_b=None,  # noqa: N803 (CCL's names)
-                 Omega_k=0.0, N_eff=PHYSICS.n_eff, T_CMB=PHYSICS.t_cmb, mass_split="equal"):  # noqa: N803
+                 Omega_k=0.0, Neff=PHYSICS.n_eff, T_CMB=PHYSICS.t_cmb, mass_split="equal"):  # noqa: N803
         """Build a cosmology; the arguments are the attributes (see the class), with CCL's `Omega_c` and `Omega_b`
         accepted in place of `omega_cdm` and `omega_b`."""
         if h is None or n_s is None:
@@ -157,9 +165,8 @@ class Cosmology(eqx.Module):
         self.omega_b = omega_b if omega_b is not None else Omega_b * h**2
         self.h, self.n_s, self.sigma8, self.A_s = h, n_s, sigma8, A_s
         self.m_nu, self.w0, self.wa = m_nu, w0, wa
-        self.Omega_k, self.N_eff, self.T_CMB, self.mass_split = Omega_k, N_eff, T_CMB, mass_split
-        # a hierarchy has three massive species, "single" one
-        self.n_massive_nu = {"equal": n_massive_nu, "single": 1}.get(mass_split, 3)
+        self.Omega_k, self.Neff, self.T_CMB, self.mass_split = Omega_k, Neff, T_CMB, mass_split
+        self.n_massive_nu = _massive_species(m_nu, mass_split)
         self.transfer_function, self.growth, self.matter = transfer_function, growth, matter
         self.matter_power_spectrum, self.mg_parametrization = matter_power_spectrum, mg_parametrization
 
@@ -190,8 +197,6 @@ class Cosmology(eqx.Module):
         if self.mass_split in HIERARCHIES and float(self.m_nu) < minimum_sum(self.mass_split):
             raise ValueError(f"m_nu = {float(self.m_nu)} eV is below the smallest sum the {self.mass_split} hierarchy "
                              f"allows, {minimum_sum(self.mass_split):.4f} eV")
-        if float(self.m_nu) > 0 and self.n_massive_nu == 0:
-            raise ValueError("m_nu > 0 needs n_massive_nu >= 1 (the number of degenerate massive species)")
 
     def _check_modified_gravity(self):
         if self.mg_parametrization is None:
@@ -210,7 +215,7 @@ class Cosmology(eqx.Module):
         r"""True for ΛCDM with massless neutrinos and $N_\mathrm{eff} = 3.044$, what every backend supports (with any
         curvature).
         """
-        if self.n_massive_nu or isinstance(self.N_eff, jax.core.Tracer) or float(self.N_eff) != PHYSICS.n_eff:
+        if self.n_massive_nu or isinstance(self.Neff, jax.core.Tracer) or float(self.Neff) != PHYSICS.n_eff:
             return False
         values = (self.w0, self.wa)
         if any(isinstance(v, jax.core.Tracer) for v in values):
@@ -250,7 +255,7 @@ class Cosmology(eqx.Module):
     @property
     def omega_r(self):
         """Radiation density parameter today: photons and the massless neutrino species."""
-        return radiation_density(self.h, self.n_massive_nu, self.N_eff, self.T_CMB)
+        return radiation_density(self.h, self.n_massive_nu, self.Neff, self.T_CMB)
 
     @property
     def expansion(self):
@@ -260,7 +265,7 @@ class Cosmology(eqx.Module):
         return Expansion(omega_cb=self.omega_m, omega_r=self.omega_r, h=self.h, m_nu=self.m_nu,
                          w0=self.w0, wa=self.wa, n_massive=self.n_massive_nu,
                          mu_0=0.0 if self.mg_parametrization is None else self.mg_parametrization.mu_0,
-                         omega_k=self.Omega_k, n_eff=self.N_eff, t_cmb=self.T_CMB, masses=masses)
+                         omega_k=self.Omega_k, n_eff=self.Neff, t_cmb=self.T_CMB, masses=masses)
 
     def lensing_strength(self, a):
         r"""$1 + \Sigma(a)$: how much more strongly gravity bends light than in general relativity."""

@@ -18,11 +18,10 @@ with $T$ from the transfer backend and $D$ from the growth backend. Give either 
 | `h`, `n_s` | Hubble parameter, spectral index | required |
 | `sigma8` or `A_s` | amplitude | one of the two |
 | `m_nu` | sum of the neutrino masses, eV | 0 |
-| `n_massive_nu` | massive species of equal masses | 0 |
-| `mass_split` | `"equal"` (equal masses), `"normal"`, `"inverted"` (three masses with the measured splittings), `"single"` (one massive species): CCL's values and meanings | `"equal"` (CCL's default is `"normal"`) |
+| `mass_split` | `"equal"` (three equal masses), `"normal"`, `"inverted"` (three masses with the measured splittings), `"single"` (one massive species): CCL's values and meanings | `"equal"` (CCL's default is `"normal"`) |
 | `w0`, `wa` | dark energy, $w(a) = w_0 + w_a (1 - a)$ | $-1$, 0 |
 | `Omega_k` | curvature, positive for an open universe | 0 |
-| `N_eff` | effective number of neutrino species, the massive ones included | 3.044 |
+| `Neff` | effective number of neutrino species, the massive ones included | 3.044 |
 | `T_CMB` | CMB temperature today, K | 2.7255 |
 | `matter` | `"cb"` (cold dark matter and baryons) or `"total"` (with the massive neutrinos) | `"cb"` |
 | `mg_parametrization` | $\mu$–$\Sigma$ modified gravity, `bp.MuSigmaMG(mu_0, sigma_0)` | none |

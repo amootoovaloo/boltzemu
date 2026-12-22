@@ -15,18 +15,16 @@ BASE = dict(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81)
 
 
 def test_parameters_are_set_explicitly():
-    cosmo = bp.Cosmology(**BASE, m_nu=0.15, n_massive_nu=3, N_eff=3.3)
+    cosmo = bp.Cosmology(**BASE, m_nu=0.15, Neff=3.3)
     p = bp.ccl_parameters(cosmo)
     assert p["mass_split"] == "equal"                       # CCL's default is "normal"
     assert np.isclose(p["T_ncdm"], (4 / 11) ** (1 / 3) * (3.3 / 3) ** 0.25, rtol=1e-12, atol=0)
     assert np.isclose(p["Omega_c"], 0.12 / H**2, rtol=1e-12, atol=0) and p["Neff"] == 3.3
-    assert bp.ccl_parameters(bp.Cosmology(**BASE, m_nu=0.06, n_massive_nu=1))["mass_split"] == "single"
-    with pytest.raises(ValueError, match="degenerate"):
-        bp.ccl_parameters(bp.Cosmology(**BASE, m_nu=0.06, n_massive_nu=2))
+    assert bp.ccl_parameters(bp.Cosmology(**BASE, m_nu=0.06, mass_split="single"))["mass_split"] == "single"
 
 
-@pytest.mark.parametrize("extension", [dict(), dict(m_nu=0.15, n_massive_nu=3, w0=-0.9, wa=-0.5),
-                                       dict(m_nu=0.12, mass_split="normal", N_eff=3.3, T_CMB=2.73, Omega_k=0.02),
+@pytest.mark.parametrize("extension", [dict(), dict(m_nu=0.15, w0=-0.9, wa=-0.5),
+                                       dict(m_nu=0.12, mass_split="normal", Neff=3.3, T_CMB=2.73, Omega_k=0.02),
                                        dict(m_nu=0.12, mass_split="inverted", Omega_k=-0.02),
                                        dict(m_nu=0.06, mass_split="single")])
 def test_the_background_is_ccls(extension):
@@ -45,7 +43,7 @@ def test_modified_gravity_is_passed():
 
 @pytest.mark.slow
 def test_ccl_on_boltzemus_spectra():
-    ours = bp.Cosmology(**BASE, m_nu=0.15, n_massive_nu=3, transfer_function="emulator", matter="total")
+    ours = bp.Cosmology(**BASE, m_nu=0.15, transfer_function="emulator", matter="total")
     theirs = bp.ccl_calculator(ours, k=np.geomspace(1e-5, 1e3, 400))
     k = np.geomspace(1e-3, 5, 50)
     assert np.allclose(ccl.nonlin_matter_power(theirs, k, 0.6), bp.nonlin_matter_power(ours, k, 0.6),

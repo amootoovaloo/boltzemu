@@ -28,13 +28,7 @@ def _number(value):
 
 def _mass_split(cosmo):
     """CCL's mass_split for cosmo's neutrinos (CCL's default is `"normal"`; boltzemu's is `"equal"`)."""
-    if cosmo.mass_split != "equal":
-        return cosmo.mass_split
-    if cosmo.n_massive_nu in (0, 3):
-        return "equal"
-    if cosmo.n_massive_nu == 1:
-        return "single"
-    raise ValueError(f"CCL has no counterpart for {cosmo.n_massive_nu} degenerate massive species (use 1 or 3)")
+    return cosmo.mass_split
 
 
 def _mg(cosmo):
@@ -62,7 +56,7 @@ def ccl_parameters(cosmo):
         `Neff`, `T_CMB`, `T_ncdm` and `mg_parametrization`.
     """
     h = _number(cosmo.h)
-    n_eff = _number(cosmo.N_eff)
+    n_eff = _number(cosmo.Neff)
     return dict(Omega_c=_number(cosmo.omega_cdm) / h**2, Omega_b=_number(cosmo.omega_b) / h**2, h=h,
                 n_s=_number(cosmo.n_s), sigma8=_number(cosmo.sigma8), A_s=_number(cosmo.A_s),
                 m_nu=_number(cosmo.m_nu), mass_split=_mass_split(cosmo), w0=_number(cosmo.w0), wa=_number(cosmo.wa),

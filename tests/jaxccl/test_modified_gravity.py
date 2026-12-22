@@ -113,7 +113,7 @@ def test_derivatives_and_neutrinos():
     shear = bp.WeakLensing(Z, NZ)
 
     def cl(p):
-        cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81, m_nu=0.15, n_massive_nu=3,
+        cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81, m_nu=0.15,
                              transfer_function="emulator", mg_parametrization=bp.MuSigmaMG(mu_0=p[0], sigma_0=p[1]))
         return bp.angular_cl(cosmo, shear, shear, ELL)
 

@@ -132,7 +132,7 @@ class TransferEmulators:
         network, arrays, description = self.model(name)
         t, omega_cdm, omega_b, h = reference(cosmo)
         fields = {"omega_cdm": omega_cdm, "omega_b": omega_b, "h": h, "m_nu": cosmo.m_nu, "w0": cosmo.w0,
-                  "wa": cosmo.wa, "N_eff": cosmo.N_eff}
+                  "wa": cosmo.wa, "N_eff": cosmo.Neff}
         k = jnp.asarray(k, dtype=float) / t
         z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
         if not (isinstance(t, float) and t == 1.0):
@@ -154,7 +154,7 @@ class TransferEmulators:
     def corrections(cosmo):
         """The corrections a `Cosmology` needs (`boltzemu.emulator.transfer.corrections`)."""
         needed = [cosmo.mass_split] if cosmo.mass_split in ("normal", "inverted", "single") else []
-        if not _known(cosmo.N_eff, PHYSICS.n_eff):
+        if not _known(cosmo.Neff, PHYSICS.n_eff):
             needed.append("n_eff_nu" if cosmo.n_massive_nu else "n_eff")
         return needed
 

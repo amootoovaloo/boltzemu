@@ -23,8 +23,7 @@ def trained(model):
 
 def cosmology(model, row):
     values = dict(zip(EMULATOR_MODELS[model], row))
-    neutrinos = {} if model == "lcdm" else dict(n_massive_nu=3)
-    return bp.Cosmology(n_s=0.965, sigma8=0.81, transfer_function="emulator", growth="pinn", **values, **neutrinos)
+    return bp.Cosmology(n_s=0.965, sigma8=0.81, transfer_function="emulator", growth="pinn", **values)
 
 
 @pytest.mark.parametrize("model", list(ROWS))

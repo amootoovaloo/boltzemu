@@ -51,7 +51,7 @@ def run(omega_cdm, omega_b, h, n_s, A_s=CLASS.a_s, m_nu=0.0, n_massive=0, w0=-1.
 
 def for_cosmology(cosmo, A_s=CLASS.a_s):
     return run(float(cosmo.omega_cdm), float(cosmo.omega_b), float(cosmo.h), float(cosmo.n_s), A_s,
-               float(cosmo.m_nu), cosmo.n_massive_nu, float(cosmo.w0), float(cosmo.wa), N_eff=float(cosmo.N_eff),
+               float(cosmo.m_nu), cosmo.n_massive_nu, float(cosmo.w0), float(cosmo.wa), N_eff=float(cosmo.Neff),
                T_cmb=float(cosmo.T_CMB), Omega_k=float(cosmo.Omega_k), mass_split=cosmo.mass_split)
 
 

@@ -43,7 +43,7 @@ def test_models_match_ode(model, values):
 
 @pytest.mark.skipif(not trained("nu_w0wa"), reason="growth network not trained")
 def test_backend_chooses_model():
-    base = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.8, m_nu=0.15, n_massive_nu=3,
+    base = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.8, m_nu=0.15,
                 w0=-0.9, wa=-0.5)
     z = np.array([0.0, 1.0, 3.0])
     d_net = np.asarray(bp.Cosmology(**base, growth="pinn").growth_factor_unnorm(1 / (1 + z)))
