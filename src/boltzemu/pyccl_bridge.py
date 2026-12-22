@@ -9,8 +9,12 @@ cc = bp.ccl_calculator(cosmo)    # (2)!
 2. A `pyccl.CosmologyCalculator` on the linear and nonlinear $P(k, z)$ of `cosmo`: CCL's observables from
    boltzemu's emulators.
 
-pyccl is optional (the `dev` extra); it is imported only when these functions are called.
+pyccl is optional (the `dev` extra); it is imported only when these functions are called. CCL's CLASS
+(`transfer_function="boltzmann_class"`, the default of `to_ccl` for the emulators) needs classy too, which pyccl
+does not install (the `class` extra, or `pip install classy`); `ccl_calculator` needs neither.
 """
+
+import importlib.util
 
 import numpy as np
 
@@ -78,14 +82,24 @@ def to_ccl(cosmo, **options):
     Returns:
         A `pyccl.Cosmology`.
 
+    Raises:
+        ImportError: For CCL's CLASS without classy, which pyccl does not install.
+
     Notes:
         CCL's $P(k)$ is that of all matter: cold dark matter, baryons and massive neutrinos. With massive neutrinos,
-        compare it with `cosmo.with_matter("total")`.
+        compare it with `cosmo.with_matter("total")`. CCL's call to CLASS does not pass `T_ncdm`, so CLASS uses its
+        own default there, 0.71611, while the emulators assume 0.71637: with massive neutrinos CCL's $P(k)$ is then
+        about 0.07% from the emulators' CLASS.
     """
     import pyccl  # noqa: PLC0415 (optional dependency)
 
     default = "eisenstein_hu" if cosmo.transfer == "eisenstein_hu" else "boltzmann_class"
-    return pyccl.Cosmology(**{"transfer_function": default, **ccl_parameters(cosmo), **options})
+    options = {"transfer_function": default, **options}
+    if options["transfer_function"] == "boltzmann_class" and importlib.util.find_spec("classy") is None:
+        raise ImportError('CCL\'s transfer_function="boltzmann_class" needs classy, which pyccl does not install: '
+                          "pip install classy (or uv sync --extra class); or pass transfer_function=... yourself, "
+                          "or use bp.ccl_calculator(cosmo), CCL on boltzemu's own P(k, z)")
+    return pyccl.Cosmology(**{**ccl_parameters(cosmo), **options})
 
 
 def ccl_calculator(cosmo, nonlinear="boltzemu", k=None, z=None):

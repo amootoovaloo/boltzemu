@@ -5,6 +5,10 @@ The emulators reproduce CLASS run with the settings below. CCL can call the same
 matches. `bp.to_ccl(cosmo)` sets every parameter explicitly, because some of CCL's defaults differ from
 boltzemu's.
 
+!!! note "CCL's CLASS needs classy"
+    pyccl does not install CLASS: `transfer_function="boltzmann_class"` needs classy, from `pip install classy` or
+    boltzemu's `class` extra (`uv sync --extra class`). Without it, see [without classy](#without-classy).
+
 ## The CLASS runs
 
 <div class="bz-nowrap" markdown>
@@ -36,7 +40,7 @@ boltzemu's.
 | Amplitude | `sigma8` or `A_s` | `sigma8` or `A_s` |
 | Spectral index | `n_s` | `n_s` |
 | Neutrino masses | `m_nu`, `n_massive_nu=3` | `m_nu`, `mass_split="equal"` |
-| Their temperature | from `N_eff`: $0.71637$ | `T_ncdm=0.71637` |
+| Their temperature | from `N_eff`: $0.71637$ | `T_ncdm=0.71637` (not passed on to CLASS) |
 | Light species | `N_eff=3.044` | `Neff=3.044` |
 | CMB temperature | `T_CMB=2.7255` | `T_CMB=2.7255` |
 | Dark energy | `w0`, `wa` | `w0`, `wa` |
@@ -85,7 +89,8 @@ lists the same, from each emulator's `description.json`.
   for $\sum m_\nu = 0.1$ eV), and CCL's `sigma8` is that of all matter, as is boltzemu's with
   `matter="total"`.
 - **The neutrinos.** CCL's defaults are `mass_split="normal"` and `T_ncdm=0.71611`; the emulators assume three
-  equal masses and $T_\mathrm{ncdm} = 0.71637$. Without `bp.to_ccl`, pass both.
+  equal masses and $T_\mathrm{ncdm} = 0.71637$. Without `bp.to_ccl`, pass both. CCL's call to CLASS, however, does
+  not pass `T_ncdm` on, so CLASS uses its own default there, 0.71611.
 - **Beyond the box.** Outside the ranges above, and beyond $k = 50\ \mathrm{Mpc}^{-1}$ or $z = 10$, the emulators
   do not reproduce CLASS; CCL with `boltzmann_class` runs CLASS itself, for any parameters.
 
@@ -123,3 +128,18 @@ differences are:
 | `nu_w0wa` ($w_0 = -0.9$, $w_a = -0.2$) | 0.06% | 0.07% | 0.08% |
 
 </div>
+
+The 0.03% of CCL against CLASS is CCL's interpolation of its table of $P(k, z)$. With massive neutrinos the rest
+comes from the neutrino temperature that CCL does not pass on to CLASS: against CLASS run with CLASS's default,
+CCL is within 0.03% again.
+
+## Without classy
+
+Two comparisons need no CLASS at all:
+
+- **CCL on boltzemu's spectrum.** `bp.ccl_calculator(cosmo)` is a `pyccl.CosmologyCalculator` on the emulated
+  linear and nonlinear $P(k, z)$, so that every function of CCL (angular spectra, the halo model, covariances)
+  runs on the emulators and can be compared with boltzemu's own
+  ([the emulators in CCL](../tutorials/jaxccl/08_emulators_in_ccl.ipynb)).
+- **The analytic fit.** For a cosmology with `transfer="eisenstein_hu"`, `bp.to_ccl` chooses CCL's
+  `"eisenstein_hu"`: the two compute the same fit, without the emulators.

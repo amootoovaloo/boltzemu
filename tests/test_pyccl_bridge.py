@@ -1,9 +1,12 @@
 """bp.to_ccl and bp.ccl_calculator: the same universe in pyccl, and pyccl running on boltzemu's P(k, z)."""
 
+import importlib.util
+
 import numpy as np
 import pytest
 
 import boltzemu as bp
+import boltzemu.pyccl_bridge as bridge
 
 ccl = pytest.importorskip("pyccl")
 H = 0.67
@@ -56,3 +59,13 @@ def test_ccl_on_boltzemus_spectra():
                        rtol=1e-3, atol=0)
     with pytest.raises(ValueError, match="nonlinear"):
         bp.ccl_calculator(ours, nonlinear="takahashi")
+
+
+def test_class_needed(monkeypatch):
+    """Without classy, CCL's CLASS is refused with a clear message; another transfer function is not."""
+    real = importlib.util.find_spec
+    monkeypatch.setattr(bridge.importlib.util, "find_spec", lambda name: None if name == "classy" else real(name))
+    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81, transfer="emulator")
+    with pytest.raises(ImportError, match="classy"):
+        bp.to_ccl(cosmo)
+    assert bp.to_ccl(cosmo, transfer_function="eisenstein_hu") is not None
