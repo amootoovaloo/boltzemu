@@ -3,6 +3,8 @@ name = "boltzemu"
 version = "0.0.1"
 description = "Differentiable cosmology in JAX: neural emulators of the matter power spectrum, trained on CLASS, and the observables of the Core Cosmology Library built on them"
 readme = "README.md"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 keywords = ["cosmology", "emulator", "power spectrum", "jax", "neural networks", "large-scale structure", "CCL", "CLASS"]
 classifiers = [

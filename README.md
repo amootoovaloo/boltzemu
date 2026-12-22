@@ -54,3 +54,7 @@ uv sync --extra dev --extra class                # CCL and CLASS, the references
 uv run pytest -n 8                               # or -m "not slow" for the quick tests
 uvx ruff check
 ```
+
+## Licence
+
+BSD 3-Clause; see [`LICENSE`](LICENSE).
