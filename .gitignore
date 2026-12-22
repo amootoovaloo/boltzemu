@@ -7,3 +7,6 @@ data/
 my-emulators/
 site/
 .cache/
+
+# local planning notes, not part of the repository
+plan/
