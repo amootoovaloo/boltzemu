@@ -21,7 +21,8 @@ NZ_LENS = np.exp(-0.5 * ((Z - 0.5) / 0.08) ** 2)
 
 def cosmology(neutrinos=False):
     extra = dict(m_nu=0.1, n_massive_nu=3, matter="total") if neutrinos else {}
-    return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer="emulator", **extra)
+    return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator",
+                        **extra)
 
 
 def calculator(ccl, cosmo, neutrinos=False):
@@ -163,7 +164,7 @@ def test_tk3d_and_derivatives():
     k = np.logspace(-2, 1, 5)
 
     def total(omega_cdm):
-        c = bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer="emulator",
+        c = bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator",
                          growth="pinn")
         return halos.halomod_power_spectrum(c, hmc, k, 1.0, nfw).sum()
 

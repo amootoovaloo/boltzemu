@@ -7,7 +7,7 @@ The same steps as the notebook 04_train_your_own.ipynb:
     3. spectra: CLASS's linear P(k, z) at each point (any other source works the same way)
     4. training: bp.emulator.train
     5. saving: emulator.save(folder)
-    6. using it: bp.Cosmology(..., transfer=bp.emulator.load(folder)), checked against the test set
+    6. using it: bp.Cosmology(..., transfer_function=bp.emulator.load(folder)), checked against the test set
 
     uv run --extra class python tutorials/emulation/train_your_own.py --out my-emulators/linear_power
     uv run --extra class python tutorials/emulation/train_your_own.py --n-train 2000 --priors my_box.toml
@@ -79,7 +79,7 @@ def test_errors(emulator, points, power):
     errors = []
     for i in range(len(power)):
         cosmo = bp.Cosmology(omega_cdm=points["omega_cdm"][i], omega_b=points["omega_b"][i], h=points["h"][i],
-                             n_s=points["n_s"][i], A_s=np.exp(points["ln10_10_A_s"][i]) / 1e10, transfer=emulator)
+                             n_s=points["n_s"][i], A_s=np.exp(points["ln10_10_A_s"][i]) / 1e10, transfer_function=emulator)
         errors.append(100 * (np.asarray(cosmo.linear_power(K, Z)) / power[i] - 1))
     return np.array(errors)
 
@@ -113,7 +113,7 @@ def main(argv=None):
     errors = np.abs(test_errors(bp.emulator.load(arguments.out), *sets["test"]))
     logger.info("test set (%d cosmologies, all k and z): max |error| %.3f %%, 99th percentile %.3f %%, median %.4f %%",
                 len(errors), errors.max(), np.percentile(errors, 99), np.median(errors))
-    logger.info("use it: bp.Cosmology(..., A_s=..., transfer=bp.emulator.load(%r))", arguments.out)
+    logger.info("use it: bp.Cosmology(..., A_s=..., transfer_function=bp.emulator.load(%r))", arguments.out)
 
 
 if __name__ == "__main__":

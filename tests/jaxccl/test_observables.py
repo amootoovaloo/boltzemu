@@ -25,7 +25,7 @@ NZ_SOURCE = np.exp(-0.5 * ((Z - 1.0) / 0.15) ** 2)
 
 
 def cosmology(extended=False, **kw):
-    return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer="emulator",
+    return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator",
                         **(EXTENDED if extended else {}), **kw)
 
 
@@ -60,7 +60,7 @@ def test_halofit_against_class(extended, matter):
     c = class_run(extended, nonlinear=True)
     use_cb = extended and matter == "cb"
     sigma8 = c.sigma8_cb() if use_cb else c.sigma8()
-    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=sigma8, transfer="emulator",
+    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=sigma8, transfer_function="emulator",
                          matter=matter, **(EXTENDED if extended else {}))
     k, z = np.logspace(-3, np.log10(30), 80), np.array([0.0, 1.0, 3.0])
     reference = np.array([class_runs.nonlinear_power(c, k, zi, cb=use_cb) for zi in z])
@@ -195,7 +195,7 @@ def test_derivatives():
 
     def data(omega_cdm, bias, a_ia, wa):
         cosmo = bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, m_nu=0.15,
-                             n_massive_nu=3, w0=-0.9, wa=wa, transfer="emulator", growth="pinn")
+                             n_massive_nu=3, w0=-0.9, wa=wa, transfer_function="emulator", growth="pinn")
         tracers = [bp.NumberCounts(Z, NZ_LENS, bias * jnp.ones_like(Z), rsd=True),
                    bp.WeakLensing(Z, NZ_SOURCE, a_ia * jnp.ones_like(Z))]
         return covariances.data_vector(bp.angular_cl_matrix(cosmo, tracers, ell))

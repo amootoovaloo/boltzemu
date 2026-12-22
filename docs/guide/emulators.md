@@ -17,7 +17,7 @@ The model is chosen from the cosmology. Outside an emulator's training box it re
 with `outside_box="nan"` to get NaN instead, for a sampler.
 
 ```python
-cosmo = bp.Cosmology(..., transfer=bp.emulator.load("default/transfer", outside_box="nan"))
+cosmo = bp.Cosmology(..., transfer_function=bp.emulator.load("default/transfer", outside_box="nan"))
 ```
 
 ## Your own
@@ -27,7 +27,7 @@ An emulator of $P(k, z)$ from arrays, from any source (CLASS, another code, simu
 ```python
 emulator = bp.emulator.train("linear_power", inputs={"omega_cdm": ..., "h": ...}, k=k, z=z, values=p)
 emulator.save("my-emulators/plin")
-cosmo = bp.Cosmology(..., transfer=bp.emulator.load("my-emulators/plin"))
+cosmo = bp.Cosmology(..., transfer_function=bp.emulator.load("my-emulators/plin"))
 ```
 
 See the tutorial [train your own](../tutorials/emulation/04_train_your_own.ipynb), or the script

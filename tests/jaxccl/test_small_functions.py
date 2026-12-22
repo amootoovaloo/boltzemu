@@ -20,7 +20,7 @@ NZ = np.exp(-0.5 * ((Z - 1.0) / 0.2) ** 2)
 @pytest.fixture(scope="module")
 def setup():
     ccl = pytest.importorskip("pyccl")
-    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer="emulator",
+    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator",
                          growth="ode", n_massive_nu=3, matter="total", **EXTENDED)
     # CCL with boltzemu's neutrino temperature (CLASS's), so that the neutrino densities are the same
     common = dict(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=PHYSICS.t_cmb,
@@ -139,7 +139,7 @@ def test_neutrino_masses_against_ccl():
 def test_sigma2_b_from_mask_against_ccl():
     # a mask's angular power spectrum (a cap of 1000 deg^2, smoothed), given to both; CCL with boltzemu's P_lin
     ccl = pytest.importorskip("pyccl")
-    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81, transfer="emulator")
+    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81, transfer_function="emulator")
     a_tab, k = np.linspace(1 / 11, 1, 60), np.logspace(-4.5, 2.5, 800)
     cc = ccl.CosmologyCalculator(Omega_c=0.12 / 0.67**2, Omega_b=0.0224 / 0.67**2, h=0.67, n_s=0.965, sigma8=0.81,
                                  T_CMB=PHYSICS.t_cmb, Neff=PHYSICS.n_eff,

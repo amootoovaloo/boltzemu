@@ -17,7 +17,7 @@ NZ = np.exp(-0.5 * ((Z - 0.8) / 0.15) ** 2)
 
 
 def physical():
-    return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, transfer="emulator", **PARAMS)
+    return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, transfer_function="emulator", **PARAMS)
 
 
 def ccl_cosmology(ccl):
@@ -26,7 +26,7 @@ def ccl_cosmology(ccl):
 
 
 def test_density_parameters_as_in_ccl():
-    ours = bp.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, transfer="emulator", **PARAMS)
+    ours = bp.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, transfer_function="emulator", **PARAMS)
     k = np.logspace(-3, 0, 50)
     assert np.allclose(bp.linear_matter_power(ours, k, 1.0), bp.linear_matter_power(physical(), k, 1.0),
                        rtol=1e-12, atol=0)

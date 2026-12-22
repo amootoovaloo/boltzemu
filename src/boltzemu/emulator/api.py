@@ -2,8 +2,8 @@ r"""`bp.emulator`: load emulators by name or path, describe them, and train powe
 
 ```python
 bp.emulator.load("default")             # a set: .transfer, .growth (families of networks)
-bp.emulator.load("default/transfer")    # a family: Cosmology(..., transfer=...)
-bp.emulator.load("my_runs/plin")        # one emulator: Cosmology(..., transfer=...) for a linear P(k)
+bp.emulator.load("default/transfer")    # a family: Cosmology(..., transfer_function=...)
+bp.emulator.load("my_runs/plin")        # one emulator: Cosmology(..., transfer_function=...) for a linear P(k)
 bp.emulator.describe("default")         # what each emulator covers: kind, inputs, box, conventions
 bp.emulator.train("linear_power", inputs={...}, k=k, z=z, values=p)
 ```
@@ -79,7 +79,8 @@ def load(name, outside_box="error"):
             samplers; `core.models.guard_box`).
 
     Returns:
-        A TransferEmulators or GrowthNetworks family (for `Cosmology(transfer=..., growth=...)`), a PowerEmulator, or
+        A TransferEmulators or GrowthNetworks family (for `Cosmology(transfer_function=...,
+                                                                     growth=...)`), a PowerEmulator, or
         an EmulatorSet whose members are loaded on access.
     """
     folder = resolve(name)

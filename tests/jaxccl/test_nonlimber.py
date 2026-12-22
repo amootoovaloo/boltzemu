@@ -22,7 +22,8 @@ N_SOURCE = np.where(Z > 0.2, np.exp(-0.5 * ((Z - 1.0) / 0.2) ** 2), 0.0)
 
 
 def cosmology(sigma8=0.81, **kw):
-    return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=sigma8, transfer="emulator", **kw)
+    return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=sigma8, transfer_function="emulator",
+                        **kw)
 
 
 def brute_force(cosmo, ell):

@@ -24,7 +24,7 @@ import numpy as np
 import boltzemu as bp
 
 cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
-                     transfer="emulator")
+                     transfer_function="emulator")
 
 k = np.logspace(-4, 1, 200)                      # 1/Mpc
 pk = cosmo.linear_power(k, z=[0.0, 1.0])         # Mpc^3, shape (2, 200)

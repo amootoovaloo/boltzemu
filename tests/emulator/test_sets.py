@@ -42,8 +42,8 @@ def test_a_second_set_beside_the_default(copied_set):
     # the same networks, loaded from another folder, give the same spectra as the default set
     other = bp.emulator.load(copied_set)
     for parameters in (LCDM, NU):
-        default = bp.Cosmology(**parameters, transfer="emulator", growth="pinn").linear_power(K, Z)
-        copied = bp.Cosmology(**parameters, transfer=other.transfer, growth=other.growth).linear_power(K, Z)
+        default = bp.Cosmology(**parameters, transfer_function="emulator", growth="pinn").linear_power(K, Z)
+        copied = bp.Cosmology(**parameters, transfer_function=other.transfer, growth=other.growth).linear_power(K, Z)
         assert np.array_equal(np.asarray(default), np.asarray(copied))
     assert other.transfer != bp.emulator.load("default/transfer")              # different folders
     assert other.transfer == bp.emulator.load(copied_set / "transfer")         # the same folder
@@ -61,11 +61,11 @@ def test_a_family_falls_back_to_a_more_general_model(copied_set):
     for name in ("lcdm", "nu", "nu_w"):
         shutil.rmtree(copied_set / "transfer" / name)
     only = bp.emulator.load(copied_set / "transfer")
-    pk = bp.Cosmology(**NU, transfer=only, growth="pinn").linear_power(K, Z)       # served by nu_w0wa
-    reference = bp.Cosmology(**NU, transfer="emulator", growth="pinn").linear_power(K, Z)
+    pk = bp.Cosmology(**NU, transfer_function=only, growth="pinn").linear_power(K, Z)       # served by nu_w0wa
+    reference = bp.Cosmology(**NU, transfer_function="emulator", growth="pinn").linear_power(K, Z)
     assert np.allclose(pk, reference, rtol=2e-3, atol=0)
     with pytest.raises(NotImplementedError, match="lcdm"):
-        bp.Cosmology(**LCDM, transfer=only).linear_power(K, Z)
+        bp.Cosmology(**LCDM, transfer_function=only).linear_power(K, Z)
 
 
 def test_conventions_and_format_are_checked(copied_set):

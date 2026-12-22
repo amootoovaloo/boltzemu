@@ -20,7 +20,7 @@ Z = np.array([0.0, 1.0, 3.0])
 
 
 def cosmology(**extension):
-    return bp.Cosmology(**BASE, A_s=2.1e-9, transfer="emulator", growth="ode", **extension)
+    return bp.Cosmology(**BASE, A_s=2.1e-9, transfer_function="emulator", growth="ode", **extension)
 
 
 def against_class(cosmo):
@@ -153,7 +153,8 @@ def test_what_is_refused():
         cosmology(m_nu=0.1, mass_split="degenerate")
     for extension in (dict(Omega_k=0.01), dict(N_eff=3.5), dict(T_CMB=2.8), dict(m_nu=0.1, mass_split="normal")):
         with pytest.raises(ValueError, match="growth"):
-            bp.Cosmology(**BASE, sigma8=0.8, transfer="emulator", growth="pinn", **extension).growth_factor(0.5)
+            bp.Cosmology(**BASE, sigma8=0.8, transfer_function="emulator", growth="pinn",
+                         **extension).growth_factor(0.5)
     with pytest.raises(NotImplementedError, match="N_eff"):
         bp.Cosmology(**BASE, sigma8=0.8, N_eff=3.5).linear_power(K, 0.0)
     curved = cosmology(Omega_k=0.02)
@@ -163,7 +164,8 @@ def test_what_is_refused():
 
     @jax.jit
     def traced(n_eff):
-        return bp.Cosmology(**BASE, sigma8=0.8, transfer="emulator", growth="pinn", N_eff=n_eff).growth_factor(0.5)
+        return bp.Cosmology(**BASE, sigma8=0.8, transfer_function="emulator", growth="pinn",
+                            N_eff=n_eff).growth_factor(0.5)
 
     with pytest.raises(Exception, match="growth"):
         traced(3.5)

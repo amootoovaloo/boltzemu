@@ -43,15 +43,16 @@ class Cosmology(eqx.Module):
 
     Which backends cover what:
 
-    - `transfer="emulator"`: ΛCDM, three equal massive neutrinos, $w_0$ and $w_a$ (dark energy other than Λ only
-      with massive neutrinos); through corrections, a hierarchy, one massive species and $N_\mathrm{eff}$;
+    - `transfer_function="emulator"`: ΛCDM, three equal massive neutrinos, $w_0$ and $w_a$ (dark energy other than
+      Λ only with massive neutrinos); through corrections, a hierarchy, one massive species and $N_\mathrm{eff}$;
       $\Omega_k$ and $T_\mathrm{CMB}$ without training.
-    - `transfer="eisenstein_hu"`: ΛCDM with massless neutrinos and the standard $N_\mathrm{eff}$, any $\Omega_k$
-      and $T_\mathrm{CMB}$.
+    - `transfer_function="eisenstein_hu"`: ΛCDM with massless neutrinos and the standard $N_\mathrm{eff}$, any
+      $\Omega_k$ and $T_\mathrm{CMB}$.
     - `growth="ode"`: the growth equation with the full background, everything above.
     - `growth="pinn"`: the growth networks; flat, standard $N_\mathrm{eff}$ and $T_\mathrm{CMB}$, equal masses.
-    - `bp.emulator.load(...)`: another trained family, as `transfer=` or `growth=`; `transfer=` also takes an
-      emulator of the linear $P(k, z)$ itself, and `matter_power_spectrum=` one of the nonlinear $P(k, z)$.
+    - `bp.emulator.load(...)`: another trained family, as `transfer_function=` or `growth=`; `transfer_function=`
+      also takes an emulator of the linear $P(k, z)$ itself, and `matter_power_spectrum=` one of the nonlinear
+      $P(k, z)$.
 
     Attributes:
         omega_cdm: Physical density of cold dark matter, $\Omega_c h^2$.
@@ -65,7 +66,8 @@ class Cosmology(eqx.Module):
         wa: Its evolution, $w_a$.
         n_massive_nu: Number of massive species, of equal masses $\sum m_\nu / n$ (3 under a hierarchy, 1 for
             "single").
-        transfer: Transfer backend: "emulator", "eisenstein_hu", a family of emulators, or a function.
+        transfer_function: Transfer backend, CCL's name: "emulator", "eisenstein_hu", a family of emulators, or a
+            function.
         growth: Growth backend: "ode", "pinn", a family of growth networks, or a function.
         matter: The spectrum: "cb" (cold dark matter and baryons, what galaxies trace) or "total" (with the massive
             neutrinos, what lensing sees). `sigma8` is that of this spectrum.
@@ -93,7 +95,7 @@ class Cosmology(eqx.Module):
     Example:
         ```python
         cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965,
-                             sigma8=0.81, transfer="emulator")
+                             sigma8=0.81, transfer_function="emulator")
         pk = cosmo.linear_power(k, z)        # Mpc^3, shape (n_z, n_k)
         ```
     """
@@ -108,7 +110,7 @@ class Cosmology(eqx.Module):
     w0: float = -1.0
     wa: float = 0.0
     n_massive_nu: int = eqx.field(static=True, default=0)
-    transfer: Union[str, Callable] = eqx.field(static=True, default="eisenstein_hu")
+    transfer_function: Union[str, Callable] = eqx.field(static=True, default="eisenstein_hu")
     growth: Union[str, Callable] = eqx.field(static=True, default="ode")
     matter: str = eqx.field(static=True, default="cb")
     matter_power_spectrum: Union[str, Callable] = eqx.field(static=True, default="halofit")
@@ -119,7 +121,7 @@ class Cosmology(eqx.Module):
     mass_split: str = eqx.field(static=True, default="equal")
 
     def __init__(self, omega_cdm=None, omega_b=None, h=None, n_s=None, sigma8=None, A_s=None, m_nu=0.0, w0=-1.0,
-                 wa=0.0, n_massive_nu=0, transfer="eisenstein_hu", growth="ode", matter="cb", *,
+                 wa=0.0, n_massive_nu=0, transfer_function="eisenstein_hu", growth="ode", matter="cb", *,
                  matter_power_spectrum="halofit", mg_parametrization=None, Omega_c=None, Omega_b=None,  # noqa: N803 (CCL's names)
                  Omega_k=0.0, N_eff=PHYSICS.n_eff, T_CMB=PHYSICS.t_cmb, mass_split="equal"):  # noqa: N803
         """Build a cosmology; the arguments are the attributes (see the class), with CCL's `Omega_c` and `Omega_b`
@@ -137,7 +139,7 @@ class Cosmology(eqx.Module):
         self.Omega_k, self.N_eff, self.T_CMB, self.mass_split = Omega_k, N_eff, T_CMB, mass_split
         # a hierarchy has three massive species, "single" one
         self.n_massive_nu = {"equal": n_massive_nu, "single": 1}.get(mass_split, 3)
-        self.transfer, self.growth, self.matter = transfer, growth, matter
+        self.transfer_function, self.growth, self.matter = transfer_function, growth, matter
         self.matter_power_spectrum, self.mg_parametrization = matter_power_spectrum, mg_parametrization
 
     def __check_init__(self):
@@ -148,8 +150,9 @@ class Cosmology(eqx.Module):
         self._check_modified_gravity()
 
     def _check_backends(self):
-        if not callable(self.transfer) and self.transfer not in TRANSFER_BACKENDS:
-            raise ValueError(f"transfer must be one of {tuple(TRANSFER_BACKENDS)}, or a function (cosmo, k) -> T")
+        if not callable(self.transfer_function) and self.transfer_function not in TRANSFER_BACKENDS:
+            raise ValueError(f"transfer_function must be one of {tuple(TRANSFER_BACKENDS)}, or a function "
+                             "(cosmo, k) -> T")
         if not callable(self.growth) and self.growth not in GROWTH_BACKENDS:
             raise ValueError(f"growth must be one of {tuple(GROWTH_BACKENDS)}, or a function (cosmo, z) -> D")
         if not callable(self.matter_power_spectrum) and self.matter_power_spectrum != "halofit":
@@ -180,7 +183,7 @@ class Cosmology(eqx.Module):
             raise ValueError('the growth networks assume general relativity: with mu_0, use growth="ode"')
         if self.emulated_linear_power or callable(self.matter_power_spectrum):
             raise ValueError("an emulator of P(k, z) itself does not know mu_0: use an emulator of the "
-                             "transfer function (transfer='emulator') and halofit")
+                             "transfer function (transfer_function='emulator') and halofit")
 
     def is_lcdm(self):
         r"""True for ΛCDM with massless neutrinos and $N_\mathrm{eff} = 3.044$, what every backend supports (with any
@@ -204,8 +207,8 @@ class Cosmology(eqx.Module):
 
     @property
     def emulated_linear_power(self):
-        r"""True if `transfer=` is an emulator of the linear $P(k, z)$ itself."""
-        return getattr(self.transfer, "kind", None) == "linear_power"
+        r"""True if `transfer_function=` is an emulator of the linear $P(k, z)$ itself."""
+        return getattr(self.transfer_function, "kind", None) == "linear_power"
 
     def require_lcdm(self, backend):
         """Raise if a backend that supports only LCDM is asked for anything else."""
@@ -249,7 +252,7 @@ class Cosmology(eqx.Module):
         r"""The Hubble constant in $\mathrm{Mpc}^{-1}$, with $c = 1$."""
         return 100 * self.h / PHYSICS.c_km_s
 
-    def transfer_function(self, k, z=0.0):
+    def transfer(self, k, z=0.0):
         r"""The transfer function of the selected backend.
 
         Only the emulator depends on $z$ (it includes CLASS's scale-dependent growth near the horizon); the other
@@ -263,8 +266,10 @@ class Cosmology(eqx.Module):
             $T(k, z)$, of shape (n_z, *k.shape).
         """
         if self.emulated_linear_power:
-            raise ValueError("transfer= is an emulator of the linear P(k, z) itself: there is no separate T(k)")
-        backend = self.transfer if callable(self.transfer) else TRANSFER_BACKENDS[self.transfer]
+            raise ValueError("transfer_function= is an emulator of the linear P(k, z) itself: there is no separate "
+                             "T(k)")
+        backend = (self.transfer_function if callable(self.transfer_function)
+                   else TRANSFER_BACKENDS[self.transfer_function])
         z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
         k = jnp.asarray(k, dtype=float)
         if getattr(backend, "redshift_dependent", False) or getattr(backend, "__module__", None) == \
@@ -287,9 +292,9 @@ class Cosmology(eqx.Module):
     def _power(self, k, z, A_s):
         # equation (1); an emulated linear spectrum is used as it is
         if self.emulated_linear_power:
-            return self.transfer(self, k, z)
+            return self.transfer_function(self, k, z)
         k = jnp.asarray(k, dtype=float)
-        transfer = self.transfer_function(k, z)                # (n_z, *k.shape)
+        transfer = self.transfer(k, z)                # (n_z, *k.shape)
         growth = jnp.reshape(self.growth_factor(z), (-1,) + (1,) * k.ndim)
         prefactor = 8 * jnp.pi**2 / 25 * A_s / (self.omega_m**2 * self.H0**4)
         if not self.is_flat():                                    # the Poisson equation: (k^2 - 3 K) Phi

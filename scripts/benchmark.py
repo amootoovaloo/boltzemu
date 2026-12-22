@@ -33,7 +33,7 @@ def cosmology(model, row):
     """The Cosmology of one row. Batched over rows (not over Cosmology objects), parameters the model does
     not vary (w0 = -1 for "nu") stay fixed numbers, so the model's own networks are used."""
     values = dict(zip(EMULATOR_MODELS[model], row))
-    return bp.Cosmology(n_s=0.965, sigma8=0.81, transfer="emulator", growth="pinn", **values, **CASES[model])
+    return bp.Cosmology(n_s=0.965, sigma8=0.81, transfer_function="emulator", growth="pinn", **values, **CASES[model])
 
 
 def timed(function, *args, repeats):
@@ -74,7 +74,8 @@ def angular_benchmark(repeats):
 
     def data(p):
         cosmo = bp.Cosmology(omega_cdm=p[0], omega_b=0.0224, h=0.67, n_s=0.965, sigma8=p[1], m_nu=0.1,
-                             n_massive_nu=3, w0=p[2], wa=p[3], transfer="emulator", growth="pinn", matter="total")
+                             n_massive_nu=3, w0=p[2], wa=p[3], transfer_function="emulator", growth="pinn",
+                             matter="total")
         tracers = ([bp.NumberCounts(z, n, 1.4 * jnp.ones_like(z), rsd=True) for n in lens]
                    + [bp.WeakLensing(z, n, 0.5 * jnp.ones_like(z)) for n in sources])
         return bp.covariances.data_vector(bp.angular_cl_matrix(cosmo, tracers, ell))

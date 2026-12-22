@@ -93,7 +93,7 @@ def to_ccl(cosmo, **options):
     """
     import pyccl  # noqa: PLC0415 (optional dependency)
 
-    default = "eisenstein_hu" if cosmo.transfer == "eisenstein_hu" else "boltzmann_class"
+    default = "eisenstein_hu" if cosmo.transfer_function == "eisenstein_hu" else "boltzmann_class"
     options = {"transfer_function": default, **options}
     if options["transfer_function"] == "boltzmann_class" and importlib.util.find_spec("classy") is None:
         raise ImportError('CCL\'s transfer_function="boltzmann_class" needs classy, which pyccl does not install: '

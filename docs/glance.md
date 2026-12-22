@@ -9,7 +9,7 @@ spectra, correlation functions, the halo model and covariances. Everything is wr
 import boltzemu as bp
 
 cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
-                     transfer="emulator")
+                     transfer_function="emulator")
 pk = cosmo.linear_power(k, z)  # (1)!
 cl = bp.angular_cl(cosmo, shear, shear, ell)  # (2)!
 ```

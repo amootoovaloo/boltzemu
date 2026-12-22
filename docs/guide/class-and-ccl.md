@@ -6,8 +6,9 @@ matches. `bp.to_ccl(cosmo)` sets every parameter explicitly, because some of CCL
 boltzemu's.
 
 !!! note "CCL's CLASS needs classy"
-    pyccl does not install CLASS: `transfer_function="boltzmann_class"` needs classy, from `pip install classy` or
-    boltzemu's `class` extra (`uv sync --extra class`). Without it, see [without classy](#without-classy).
+    `transfer_function="boltzmann_class"` is an option of pyccl, but pyccl does not install CLASS itself: install
+    `classy` alongside it (`pip install classy`, or boltzemu's `class` extra, `uv sync --extra class`). Without it,
+    see [without classy](#without-classy).
 
 ## The CLASS runs
 
@@ -33,7 +34,7 @@ boltzemu's.
 
 | | boltzemu `Cosmology` | CCL `pyccl.Cosmology` |
 |---|---|---|
-| Linear $P(k)$ | `transfer="emulator"` | `transfer_function="boltzmann_class"` |
+| Linear $P(k)$ | `transfer_function="emulator"` | `transfer_function="boltzmann_class"` |
 | Nonlinear $P(k)$ | halofit, the default | `matter_power_spectrum="halofit"` |
 | Densities | `omega_cdm`, `omega_b` | `Omega_c` $= \omega_c / h^2$, `Omega_b` $= \omega_b / h^2$ |
 | Hubble parameter | `h` | `h` |
@@ -102,7 +103,7 @@ import pyccl as ccl
 import boltzemu as bp
 
 cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
-                     m_nu=0.1, n_massive_nu=3, transfer="emulator",
+                     m_nu=0.1, n_massive_nu=3, transfer_function="emulator",
                      matter="total")  # (1)!
 c = bp.to_ccl(cosmo, matter_power_spectrum="halofit")  # (2)!
 
@@ -141,5 +142,5 @@ Two comparisons need no CLASS at all:
   linear and nonlinear $P(k, z)$, so that every function of CCL (angular spectra, the halo model, covariances)
   runs on the emulators and can be compared with boltzemu's own
   ([the emulators in CCL](../tutorials/jaxccl/08_emulators_in_ccl.ipynb)).
-- **The analytic fit.** For a cosmology with `transfer="eisenstein_hu"`, `bp.to_ccl` chooses CCL's
+- **The analytic fit.** For a cosmology with `transfer_function="eisenstein_hu"`, `bp.to_ccl` chooses CCL's
   `"eisenstein_hu"`: the two compute the same fit, without the emulators.

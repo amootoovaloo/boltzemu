@@ -23,7 +23,7 @@ MODELS = {"vanDaalen19": (baryons.VanDaalen19(fbar=0.6), dict(fbar=0.6)),
 
 
 def cosmology():
-    return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer="emulator",
+    return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator",
                         m_nu=0.1, n_massive_nu=3)
 
 

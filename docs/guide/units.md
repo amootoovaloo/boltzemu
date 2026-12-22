@@ -94,7 +94,7 @@ The methods of `Cosmology`, which CCL does not have:
 |---|---|---|
 | Linear $P(k)$ | `cosmo.linear_power(k, z)` | $\mathrm{Mpc}^3$ |
 | Nonlinear $P(k)$ | `cosmo.nonlinear_power(k, z)` | $\mathrm{Mpc}^3$ |
-| Transfer function | `cosmo.transfer_function(k, z)` | none, $T \to 1$ as $k \to 0$ |
+| Transfer function | `cosmo.transfer(k, z)` | none, $T \to 1$ as $k \to 0$ |
 | Growth factor | `cosmo.growth_factor(z)` | none, $D = a$ in matter domination |
 | Hubble constant | `cosmo.H0` | $\mathrm{Mpc}^{-1}$, with $c = 1$ |
 

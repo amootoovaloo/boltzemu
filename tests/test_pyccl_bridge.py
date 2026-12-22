@@ -45,7 +45,7 @@ def test_modified_gravity_is_passed():
 
 @pytest.mark.slow
 def test_ccl_on_boltzemus_spectra():
-    ours = bp.Cosmology(**BASE, m_nu=0.15, n_massive_nu=3, transfer="emulator", matter="total")
+    ours = bp.Cosmology(**BASE, m_nu=0.15, n_massive_nu=3, transfer_function="emulator", matter="total")
     theirs = bp.ccl_calculator(ours, k=np.geomspace(1e-5, 1e3, 400))
     k = np.geomspace(1e-3, 5, 50)
     assert np.allclose(ccl.nonlin_matter_power(theirs, k, 0.6), bp.nonlin_matter_power(ours, k, 0.6),
@@ -65,7 +65,7 @@ def test_class_needed(monkeypatch):
     """Without classy, CCL's CLASS is refused with a clear message; another transfer function is not."""
     real = importlib.util.find_spec
     monkeypatch.setattr(bridge.importlib.util, "find_spec", lambda name: None if name == "classy" else real(name))
-    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81, transfer="emulator")
+    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81, transfer_function="emulator")
     with pytest.raises(ImportError, match="classy"):
         bp.to_ccl(cosmo)
     assert bp.to_ccl(cosmo, transfer_function="eisenstein_hu") is not None

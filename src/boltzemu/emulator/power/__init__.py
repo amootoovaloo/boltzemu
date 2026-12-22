@@ -5,7 +5,7 @@ CAMB, simulations): a table emulator (`core.table`) of $\ln P$ on a $(z, k)$ gri
 emu = bp.emulator.train("linear_power", inputs={"omega_cdm": oc, "h": h, "sigma8": s8},
                         k=k, z=z, values=p)    # p: (n_samples, n_z, n_k), or (n_samples, n_k) at one z
 emu.save("my_runs/plin")
-cosmo = bp.Cosmology(..., transfer=bp.emulator.load("my_runs/plin"))              # as CCL's transfer_function
+cosmo = bp.Cosmology(..., transfer_function=bp.emulator.load("my_runs/plin"))              # as CCL's transfer_function
 cosmo = bp.Cosmology(..., matter_power_spectrum=bp.emulator.load("my_runs/pnl"))  # as CCL's
 ```
 

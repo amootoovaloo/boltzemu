@@ -1,4 +1,4 @@
-"""Emulators of P(k, z) trained from arrays, used as CCL uses its emulators: in Cosmology (transfer= for the
+"""Emulators of P(k, z) trained from arrays, used as CCL uses its emulators: in Cosmology (transfer_function= for the
 linear spectrum, matter_power_spectrum= for the nonlinear one) and per call (p_of_k_a=). The training data
 here are Eisenstein-Hu with halofit, so the answer is known; the networks are small and briefly trained, so
 accuracies are loose and exactness is checked where the emulator is used as it is."""
@@ -42,7 +42,7 @@ def test_saved_and_loaded(emulators, tmp_path):
     linear, _ = emulators
     linear.save(tmp_path / "plin")
     loaded = bp.emulator.load(tmp_path / "plin")
-    cosmo = reference(0.12, 0.67, 0.81, transfer=linear)
+    cosmo = reference(0.12, 0.67, 0.81, transfer_function=linear)
     assert loaded.kind == "linear_power" and loaded.parameters == list(BOX)
     assert np.array_equal(np.asarray(loaded(cosmo, K, Z)), np.asarray(linear(cosmo, K, Z)))
     assert bp.emulator.describe(tmp_path / "plin")["."]["ranges"] == {p: list(b) for p, b in BOX.items()}
@@ -51,9 +51,9 @@ def test_saved_and_loaded(emulators, tmp_path):
 
 
 def test_linear_spectrum_in_cosmology(emulators):
-    # transfer= an emulator of P(k) itself: the linear spectrum everywhere, as CCL's transfer_function=
+    # transfer_function= an emulator of P(k) itself: the linear spectrum everywhere, as CCL's transfer_function=
     linear, _ = emulators
-    emulated = reference(0.12, 0.67, 0.81, transfer=linear)
+    emulated = reference(0.12, 0.67, 0.81, transfer_function=linear)
     exact = reference(0.12, 0.67, 0.81)
     assert np.allclose(emulated.linear_power(K, Z), exact.linear_power(K, Z), rtol=1e-2, atol=0)
     assert np.array_equal(np.asarray(emulated.linear_power(K, Z)), np.asarray(linear(emulated, K, Z)))
@@ -62,7 +62,7 @@ def test_linear_spectrum_in_cosmology(emulators):
     assert np.allclose(emulated.nonlinear_power(k, Z), exact.nonlinear_power(k, Z), rtol=2e-2, atol=0)   # halofit on it
     assert np.allclose(emulated.with_matter("total").linear_power(K, Z), emulated.linear_power(K, Z))
     with pytest.raises(ValueError, match="no separate T"):
-        emulated.transfer_function(K)
+        emulated.transfer(K)
 
 
 def test_nonlinear_spectrum_in_cosmology_and_per_call(emulators):
@@ -81,11 +81,12 @@ def test_nonlinear_spectrum_in_cosmology_and_per_call(emulators):
 def test_inputs_box_and_redshifts_are_checked(emulators):
     linear, _ = emulators
     with pytest.raises(ValueError, match="training range"):
-        reference(0.15, 0.67, 0.81, transfer=linear).linear_power(K, Z)
+        reference(0.15, 0.67, 0.81, transfer_function=linear).linear_power(K, Z)
     with pytest.raises(ValueError, match="z = 3 is outside the training range"):
-        reference(0.12, 0.67, 0.81, transfer=linear).linear_power(K, 3.0)
+        reference(0.12, 0.67, 0.81, transfer_function=linear).linear_power(K, 3.0)
     with pytest.raises(ValueError, match="takes sigma8"):
-        bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, A_s=2.1e-9, transfer=linear).linear_power(K, Z)
+        bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, A_s=2.1e-9,
+                     transfer_function=linear).linear_power(K, Z)
     with pytest.raises(ValueError, match="unknown emulator inputs"):
         bp.emulator.train("linear_power", {"tau": np.ones(4)}, K, np.ones((4, len(K))))
 
@@ -94,7 +95,7 @@ def test_derivatives_through_the_emulator(emulators):
     linear, _ = emulators
 
     def total(sigma8):
-        return reference(0.12, 0.67, sigma8, transfer=linear).linear_power(K, Z).sum()
+        return reference(0.12, 0.67, sigma8, transfer_function=linear).linear_power(K, Z).sum()
 
     step = 1e-4
     numerical = (total(0.81 + step) - total(0.81 - step)) / (2 * step)
@@ -105,7 +106,7 @@ def test_outside_the_box_inside_jit(emulators):
     linear, _ = emulators
 
     def p(omega_cdm, emulator):
-        return reference(omega_cdm, 0.67, 0.81, transfer=emulator).linear_power(K, Z)
+        return reference(omega_cdm, 0.67, 0.81, transfer_function=emulator).linear_power(K, Z)
 
     with pytest.raises(Exception, match="outside the training box"):
         jax.block_until_ready(jax.jit(lambda oc: p(oc, linear))(0.15))

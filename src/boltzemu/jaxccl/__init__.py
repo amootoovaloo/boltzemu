@@ -2,7 +2,7 @@
 
     from boltzemu import jaxccl as ccl               # reads like CCL code (also available as bp.<name>)
 
-    cosmo = ccl.Cosmology(Omega_c=0.27, Omega_b=0.05, h=0.67, n_s=0.965, sigma8=0.81, transfer="emulator")
+    cosmo = ccl.Cosmology(Omega_c=0.27, Omega_b=0.05, h=0.67, n_s=0.965, sigma8=0.81, transfer_function="emulator")
     chi = ccl.comoving_radial_distance(cosmo, a)
     shear = ccl.WeakLensingTracer(cosmo, dndz=(z, n))
     cl = ccl.angular_cl(cosmo, shear, shear, ell)

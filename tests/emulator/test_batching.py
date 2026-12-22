@@ -24,7 +24,7 @@ def trained(model):
 def cosmology(model, row):
     values = dict(zip(EMULATOR_MODELS[model], row))
     neutrinos = {} if model == "lcdm" else dict(n_massive_nu=3)
-    return bp.Cosmology(n_s=0.965, sigma8=0.81, transfer="emulator", growth="pinn", **values, **neutrinos)
+    return bp.Cosmology(n_s=0.965, sigma8=0.81, transfer_function="emulator", growth="pinn", **values, **neutrinos)
 
 
 @pytest.mark.parametrize("model", list(ROWS))
@@ -48,7 +48,7 @@ def test_vmap_over_lcdm_cosmologies():
 def test_lcdm_networks_refuse_dark_energy_inside_jit():
     def power(w0):
         return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81, w0=w0,
-                            transfer="emulator", growth="pinn").linear_power(K, 0.0)
+                            transfer_function="emulator", growth="pinn").linear_power(K, 0.0)
 
     assert np.all(np.isfinite(jax.jit(power)(-1.0)))
     with pytest.raises(Exception, match="cosmological constant"):

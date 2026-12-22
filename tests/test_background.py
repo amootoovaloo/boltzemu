@@ -56,9 +56,9 @@ def test_differentiable_in_new_parameters():
 
 @pytest.mark.parametrize("backend", ["eisenstein_hu", "emulator"])
 def test_lcdm_only_backends_refuse(backend):
-    cosmo = bp.Cosmology(**BASE, m_nu=0.06, n_massive_nu=1, transfer=backend)
+    cosmo = bp.Cosmology(**BASE, m_nu=0.06, n_massive_nu=1, transfer_function=backend)
     with pytest.raises(NotImplementedError):
-        cosmo.transfer_function(np.array([0.1]))
+        cosmo.transfer(np.array([0.1]))
 
 
 def test_massive_neutrinos_need_species():

@@ -21,7 +21,7 @@ NEUTRINOS = dict(m_nu=0.1, w0=-0.9, wa=-0.3)
 
 def cosmologies(extended):
     ccl = pytest.importorskip("pyccl")
-    ours = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer="emulator",
+    ours = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator",
                         **(dict(NEUTRINOS, n_massive_nu=3) if extended else {}))
     theirs = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=PHYSICS.t_cmb,
                            Neff=PHYSICS.n_eff, transfer_function="eisenstein_hu",
@@ -87,7 +87,7 @@ def test_growth_rate_of_all_matter_against_ccl():
 
 @pytest.mark.slow
 def test_power_function_only_below_z_10():
-    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer="emulator")
+    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator")
 
     def power(c, k, z):
         assert np.max(np.asarray(z)) <= 10.0, "called above z = 10"
@@ -101,7 +101,7 @@ def test_power_function_only_below_z_10():
 @pytest.mark.slow
 def test_galaxy_spectra_unchanged_by_a_cmb_tracer():
     # adding a CMB tracer extends the grid beyond the galaxies, which must not change galaxy-only spectra
-    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer="emulator")
+    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator")
     shear, ell = bp.WeakLensing(Z, NZ), np.geomspace(10, 2000, 8)
     alone = bp.angular_cl(cosmo, shear, shear, ell)
     together = bp.angular_cl_matrix(cosmo, [shear, cells.CMBLensing()], ell)[0, 0]
@@ -113,7 +113,8 @@ def test_cmb_lensing_derivative():
     kappa, ell = cells.CMBLensing(), np.geomspace(10, 1000, 6)
 
     def total(omega_cdm):
-        cosmo = bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer="emulator",
+        cosmo = bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81,
+                             transfer_function="emulator",
                              growth="pinn")
         return bp.angular_cl(cosmo, kappa, kappa, ell).sum()
 

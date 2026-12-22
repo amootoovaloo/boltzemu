@@ -19,7 +19,7 @@ Z = np.array([0.0, 1.0, 3.0])
 
 
 def cosmology(**extension):
-    return bp.Cosmology(**BASE, A_s=2.1e-9, transfer="emulator", growth="ode", **extension)
+    return bp.Cosmology(**BASE, A_s=2.1e-9, transfer_function="emulator", growth="ode", **extension)
 
 
 def over_class(cosmo):
@@ -65,7 +65,7 @@ def test_the_corrections_vanish_at_the_reference():
 @pytest.mark.slow
 def test_derivatives():
     def power(n_eff, m_nu):
-        return bp.Cosmology(**BASE, sigma8=0.8, transfer="emulator", growth="ode", N_eff=n_eff, m_nu=m_nu,
+        return bp.Cosmology(**BASE, sigma8=0.8, transfer_function="emulator", growth="ode", N_eff=n_eff, m_nu=m_nu,
                             mass_split="normal").linear_power(K, 0.5)[0]
 
     exact = jax.jacfwd(power, argnums=(0, 1))(3.2, 0.1)

@@ -22,10 +22,10 @@ NZ = np.where(Z < 0.3, 0.0, np.exp(-0.5 * ((Z - 1.0) / 0.2) ** 2))
 MODELS = (dict(mu_0=0.3), dict(sigma_0=0.2), dict(mu_0=-0.3, sigma_0=0.2))
 
 
-def ours(amplitude=None, transfer=lambda cosmo, k: jnp.exp(-k), **kw):
+def ours(amplitude=None, transfer_function=lambda cosmo, k: jnp.exp(-k), **kw):
     gravity = None if not kw else bp.MuSigmaMG(**kw)
     return bp.Cosmology(Omega_c=0.27, Omega_b=0.05, h=0.67, n_s=0.965, w0=-0.9, wa=-0.3, mg_parametrization=gravity,
-                        transfer=transfer, **(amplitude or dict(sigma8=0.81)))
+                        transfer_function=transfer_function, **(amplitude or dict(sigma8=0.81)))
 
 
 def theirs(ccl, spectrum="linear", **kw):
@@ -71,7 +71,7 @@ def lensing(code, spectrum, **kw):
     if code == "ccl":
         ccl = pytest.importorskip("pyccl")
         return spectra(ccl, theirs(ccl, spectrum, **kw))
-    return spectra(bp, ours(transfer=eisenstein_hu_of_any, **kw), nonlinear=spectrum == "halofit")
+    return spectra(bp, ours(transfer_function=eisenstein_hu_of_any, **kw), nonlinear=spectrum == "halofit")
 
 
 @pytest.mark.parametrize("spectrum", ["linear", "halofit"])
@@ -112,7 +112,7 @@ def test_derivatives_and_neutrinos():
 
     def cl(p):
         cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81, m_nu=0.15, n_massive_nu=3,
-                             transfer="emulator", mg_parametrization=bp.MuSigmaMG(mu_0=p[0], sigma_0=p[1]))
+                             transfer_function="emulator", mg_parametrization=bp.MuSigmaMG(mu_0=p[0], sigma_0=p[1]))
         return bp.angular_cl(cosmo, shear, shear, ELL)
 
     p = jnp.array([0.1, 0.1])

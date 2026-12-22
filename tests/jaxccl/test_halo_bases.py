@@ -137,7 +137,7 @@ def test_fourier_of_ones_own():
 
 def test_helpers_against_ccl():
     ccl = pytest.importorskip("pyccl")
-    cosmo = cosmology(transfer="emulator")
+    cosmo = cosmology(transfer_function="emulator")
     c = bp.to_ccl(cosmo)
     a = np.array([0.3, 0.6, 1.0])
     for kind in ("EdS", "EdS_approx", "NakamuraSuto97", "Mead16"):
@@ -174,7 +174,7 @@ def test_named_spectra():
 
 def test_vanilla():
     ccl = pytest.importorskip("pyccl")
-    mine, theirs = bp.CosmologyVanillaLCDM(transfer="emulator"), ccl.CosmologyVanillaLCDM()
+    mine, theirs = bp.CosmologyVanillaLCDM(transfer_function="emulator"), ccl.CosmologyVanillaLCDM()
     for name in ("Omega_c", "Omega_b", "h", "n_s", "sigma8"):
         assert np.isclose(bp.ccl_parameters(mine)[name], theirs[name], rtol=1e-12, atol=0), name
     with pytest.raises(ValueError):

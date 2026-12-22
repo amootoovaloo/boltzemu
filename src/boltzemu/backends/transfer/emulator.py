@@ -1,7 +1,7 @@
 """Transfer function from the emulators of CLASS, at any redshift: T(k, z) = T_EH(k) exp[y_emu(k, z)].
 
-A family of transfer emulators is a folder of models (TransferEmulators); Cosmology(transfer="emulator")
-uses the shipped default set's, and any other family is passed as transfer=bp.emulator.load(...). The model is
+A family of transfer emulators is a folder of models (TransferEmulators); Cosmology(transfer_function="emulator")
+uses the shipped default set's, and any other family is passed as transfer_function=bp.emulator.load(...). The model is
 chosen from the cosmology (core.models.choose_model: "lcdm", "nu", "nu_w" or "nu_w0wa"), or the most specific
 more general one the family has. The network gives y on its (species, z, k) table; the species is
 Cosmology.matter ("cb": cold dark matter and baryons; "total": all matter, the same as "cb" without massive
@@ -91,7 +91,7 @@ def _models(folder):
 
 class TransferEmulators:
     """A family of transfer emulators (one folder per model, or one model's folder), as a Cosmology backend:
-    transfer=TransferEmulators(folder), or bp.emulator.load(name). outside_box: "error" (the default) or "nan"
+    transfer_function=TransferEmulators(folder), or bp.emulator.load(name). outside_box: "error" (the default) or "nan"
     (core.models.guard_box). Equal for the same folder and outside_box."""
 
     redshift_dependent = True
@@ -175,7 +175,7 @@ def correction(cosmo, k, z):
 
 
 def transfer(cosmo, k, z=0.0):
-    """T(k, z) from the default set (Cosmology's transfer="emulator")."""
+    """T(k, z) from the default set (Cosmology's transfer_function="emulator")."""
     return DEFAULT(cosmo, k, z)
 
 

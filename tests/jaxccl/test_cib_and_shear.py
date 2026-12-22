@@ -24,7 +24,7 @@ HOD = dict(log10Mmin_0=12.1, log10M1_0=13.4, log10M0_0=11.0)
 
 
 def cosmology(sigma8=0.81):
-    return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=sigma8, transfer="emulator")
+    return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=sigma8, transfer_function="emulator")
 
 
 def ingredients(h):

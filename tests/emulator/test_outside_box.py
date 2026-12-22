@@ -12,8 +12,9 @@ K = np.array([0.01, 0.1])
 INSIDE, OUTSIDE = 0.12, 0.15                       # omega_cdm: the transfer emulators' box is [0.096, 0.144]
 
 
-def power(omega_cdm, transfer="emulator", growth="pinn", z=0.0):
-    cosmo = bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81, transfer=transfer,
+def power(omega_cdm, transfer_function="emulator", growth="pinn", z=0.0):
+    cosmo = bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
+                         transfer_function=transfer_function,
                          growth=growth)
     return cosmo.linear_power(K, z)[0]
 

@@ -58,7 +58,7 @@ def palette():
 class Cosmology:
     def __init__(self):
         self.cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
-                                  transfer="emulator")
+                                  transfer_function="emulator")
         self.omega_m = float(self.cosmo.omega_m)
         self.d0 = float(self.cosmo.growth_factor(0.0)[0])
 

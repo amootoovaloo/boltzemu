@@ -26,7 +26,7 @@ KINDS = ("linear_power", "nonlinear_power")
 class PowerEmulator:
     r"""An emulator of $P(k, z)$, linear or nonlinear: a function `(cosmo, k, z) -> P` (see the package docstring)."""
 
-    redshift_dependent = True                 # as a transfer= backend, it is called with z
+    redshift_dependent = True                 # as a transfer_function= backend, it is called with z
 
     def __init__(self, network, arrays, description, folder=None, outside_box="error"):
         if description.get("kind") not in KINDS:

@@ -23,7 +23,8 @@ ELL = np.array([30.0, 300.0, 2000.0])
 
 
 def cosmology(omega_cdm=0.12, sigma8=0.81):
-    return bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=H, n_s=0.965, sigma8=sigma8, transfer="emulator")
+    return bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=H, n_s=0.965, sigma8=sigma8,
+                        transfer_function="emulator")
 
 
 def pt_tracers(module, cosmo):

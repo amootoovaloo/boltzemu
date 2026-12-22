@@ -7,7 +7,7 @@ import numpy as np
 import boltzemu as bp
 
 cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
-                     transfer="emulator")
+                     transfer_function="emulator")
 k = np.geomspace(1e-4, 10, 200)  # (1)!
 p_lin = cosmo.linear_power(k, z=[0.0, 1.0])  # (2)!
 p_nl = cosmo.nonlinear_power(k, z=0.5)  # (3)!
@@ -17,7 +17,7 @@ p_nl = cosmo.nonlinear_power(k, z=0.5)  # (3)!
 2. The linear $P(k, z)$ in $\mathrm{Mpc}^3$, of shape (2, 200): one row per redshift.
 3. The nonlinear $P(k, z)$, from halofit on the linear spectrum.
 
-`transfer="emulator"` uses the shipped emulators of CLASS; the default, `transfer="eisenstein_hu"`, is the
+`transfer_function="emulator"` uses the shipped emulators of CLASS; the default, `transfer_function="eisenstein_hu"`, is the
 analytic fit. The growth factor comes from the growth equation (`growth="ode"`, the default), for every cosmology;
 `growth="pinn"` swaps in the growth networks, about three times faster per call, for flat ΛCDM, equal neutrino
 masses and $w_0 w_a$ only (for a likelihood called many times). Densities are physical, $\omega = \Omega h^2$;
@@ -30,7 +30,7 @@ CCL's `Omega_c` and `Omega_b` are accepted too. Every unit, input and output, is
 cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
                      m_nu=0.12, mass_split="normal",  # (1)!
                      w0=-0.9, wa=-0.3, Omega_k=0.01, N_eff=3.2, T_CMB=2.7255,
-                     transfer="emulator", matter="total")
+                     transfer_function="emulator", matter="total")
 ```
 
 1. A sum of masses split as in the normal hierarchy; or `n_massive_nu=3` for three equal masses.
@@ -55,7 +55,7 @@ import jax
 
 def shear_spectrum(omega_cdm):
     c = bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
-                     transfer="emulator")
+                     transfer_function="emulator")
     return bp.angular_cl(c, bp.WeakLensing(z, n_z), bp.WeakLensing(z, n_z), ell)
 
 jacobian = jax.jacfwd(shear_spectrum)(0.12)  # (1)!
