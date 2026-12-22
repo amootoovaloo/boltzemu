@@ -21,7 +21,8 @@ p_nl = cosmo.nonlinear_power(k, z=0.5)  # (3)!
 analytic fit. The growth factor comes from the growth equation (`growth="ode"`, the default), for every cosmology;
 `growth="pinn"` swaps in the growth networks, about three times faster per call, for flat ΛCDM, equal neutrino
 masses and $w_0 w_a$ only (for a likelihood called many times). Densities are physical, $\omega = \Omega h^2$;
-CCL's `Omega_c` and `Omega_b` are accepted too.
+CCL's `Omega_c` and `Omega_b` are accepted too. Every unit, input and output, is listed in
+[units and conventions](guide/units.md): there is no $h$ in any of them.
 
 ## Beyond ΛCDM
 

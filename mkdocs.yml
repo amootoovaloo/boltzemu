@@ -75,6 +75,7 @@ nav:
       - Quick start: quickstart.md
   - Guide:
       - The cosmology: guide/cosmology.md
+      - Units and conventions: guide/units.md
       - Emulators: guide/emulators.md
       - Observables: guide/observables.md
       - Accuracy: guide/accuracy.md
