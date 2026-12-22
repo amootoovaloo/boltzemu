@@ -3,26 +3,31 @@
 {% block tabs %}
   {{ super() }}
   <section class="bz-hero">
-    <canvas class="bz-hero__animation" id="bz-hero-animation" aria-hidden="true"></canvas>
-    <div class="bz-hero__shade" aria-hidden="true"></div>
-    <div class="bz-hero__caption" aria-hidden="true">
-      <canvas class="bz-hero__spectrum" id="bz-hero-spectrum"></canvas>
-      <span><span class="bz-hero__redshift" id="bz-hero-redshift">z = 0.0</span> · the cosmic web from boltzemu's
-        <i>P</i>(<i>k</i>) and growth factor</span>
-    </div>
     <div class="md-grid bz-hero__content">
-      <div class="bz-hero__brand">
-        <img class="bz-hero__logo" src="{{ 'assets/logo/mark-256.png' | url }}" alt="" width="128" height="128">
-        <h1 class="bz-wordmark">boltz<span>emu</span></h1>
+      <div class="bz-hero__text">
+        <div class="bz-hero__brand">
+          <img class="bz-hero__logo" src="{{ 'assets/logo/mark-256.png' | url }}" alt="" width="128" height="128">
+          <h1 class="bz-wordmark">boltz<span>emu</span></h1>
+        </div>
+        <p>Differentiable cosmology in JAX: neural emulators of the matter power spectrum, trained on CLASS, and the
+          observables of the Core Cosmology Library built on them.</p>
+        <nav class="bz-hero__buttons" aria-label="Start here">
+          <a href="{{ 'glance/' | url }}" class="bz-button bz-button--primary">Quick glance</a>
+          <a href="{{ 'quickstart/' | url }}" class="bz-button">Get started</a>
+          <a href="{{ 'tutorials/' | url }}" class="bz-button">Tutorials</a>
+          <a href="{{ 'api/' | url }}" class="bz-button">API</a>
+        </nav>
       </div>
-      <p>Differentiable cosmology in JAX: neural emulators of the matter power spectrum, trained on CLASS, and the
-        observables of the Core Cosmology Library built on them.</p>
-      <nav class="bz-hero__buttons" aria-label="Start here">
-        <a href="{{ 'glance/' | url }}" class="bz-button bz-button--primary">Quick glance</a>
-        <a href="{{ 'quickstart/' | url }}" class="bz-button">Get started</a>
-        <a href="{{ 'tutorials/' | url }}" class="bz-button">Tutorials</a>
-        <a href="{{ 'api/' | url }}" class="bz-button">API reference</a>
-      </nav>
+      <figure class="bz-hero__panel" aria-hidden="true">
+        <video id="bz-hero-video" muted loop playsinline preload="auto"
+               poster="{{ 'assets/cover/simulation.webp' | url }}"
+               data-timeline="{{ 'assets/cover/simulation.json' | url }}">
+          <source src="{{ 'assets/cover/simulation.webm' | url }}" type="video/webm">
+          <source src="{{ 'assets/cover/simulation.mp4' | url }}" type="video/mp4">
+        </video>
+        <figcaption><span class="bz-hero__redshift" id="bz-hero-redshift">z = 0.0</span> · dark matter in an
+          N-body simulation from boltzemu's <i>P</i>(<i>k</i>)</figcaption>
+      </figure>
     </div>
   </section>
 {% endblock %}
