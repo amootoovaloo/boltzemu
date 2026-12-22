@@ -311,3 +311,15 @@
   height: 1.6rem;
   border-radius: 0.3rem;
 }
+
+/* tables whose cells stay on one line (a narrow screen scrolls them instead) */
+.md-typeset .bz-nowrap th,
+.md-typeset .bz-nowrap td {
+  white-space: nowrap;
+}
+
+/* justified prose hyphenates words, but never code */
+.md-typeset code {
+  hyphens: none;
+  -webkit-hyphens: none;
+}
