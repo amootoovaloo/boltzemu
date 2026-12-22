@@ -184,3 +184,32 @@
   overflow-wrap: normal;
   word-break: keep-all;
 }
+
+/* notebook cells that only draw a figure: the code folded, the figure shown */
+details.bz-fold {
+  margin: 0.4rem 0;
+}
+details.bz-fold > summary {
+  display: inline-block;
+  padding: 0.2rem 0.8rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 1rem;
+  color: var(--md-default-fg-color--light);
+  font-size: 0.7rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+details.bz-fold > summary::-webkit-details-marker {
+  display: none;
+}
+details.bz-fold > summary::before {
+  content: "▸ ";
+}
+details.bz-fold[open] > summary::before {
+  content: "▾ ";
+}
+details.bz-fold > summary:hover {
+  color: var(--md-accent-fg-color);
+  border-color: var(--md-accent-fg-color);
+}
