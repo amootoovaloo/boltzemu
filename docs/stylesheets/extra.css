@@ -284,29 +284,8 @@
   border-left: 2px solid var(--md-accent-fg-color);
 }
 
-/* the logo drafts page */
-.bz-drafts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3rem;
-  justify-content: center;
-}
-.bz-drafts figure {
-  margin: 0;
-  text-align: center;
-}
-.bz-drafts__sizes {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.8rem;
-  margin-top: 0.8rem;
-}
-.bz-drafts__dark {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.8rem;
-  padding: 0.5rem 0.8rem;
-  border-radius: 0.4rem;
-  background: #1e2129;
+/* the logo in the header: a little larger than Material's icon */
+.md-header__button.md-logo img {
+  height: 1.6rem;
+  border-radius: 0.3rem;
 }
