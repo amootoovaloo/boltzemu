@@ -25,7 +25,8 @@ DEFS = """
       <stop offset="1" stop-color="#ff8a80"/>
     </radialGradient>
     <radialGradient id="halo" cx="50%" cy="50%" r="50%">
-      <stop offset="0" stop-color="#ffd180" stop-opacity="0.55"/><stop offset="1" stop-color="#ffd180" stop-opacity="0"/>
+      <stop offset="0" stop-color="#ffd180" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffd180" stop-opacity="0"/>
     </radialGradient>
     <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.4"/></filter>
   </defs>"""
