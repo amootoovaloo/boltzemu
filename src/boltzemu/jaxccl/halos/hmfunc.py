@@ -14,6 +14,7 @@ import numpy as np
 
 from boltzemu.constants import PHYSICS
 from boltzemu.jaxccl.halos.massdef import (
+    HMIngredients,
     MassDef,
     MassDef200m,
     MassDefFof,
@@ -28,16 +29,29 @@ from boltzemu.jaxccl.halos.massdef import (
 # mass functions
 
 
-class _MassFunction(eqx.Module):
-    """dn/dlog10 M (1/Mpc^3) from a multiplicity function f(sigma); subclasses define fsigma."""
+class MassFunc(HMIngredients):
+    r"""A mass function of one's own, CCL's `MassFunc`: subclass it and define the multiplicity function
+    `_get_fsigma(cosmo, sigM, a, lnM)`, $f(\sigma)$ at $\sigma(M)$ and $\ln M$ (arrays of the masses).
 
-    def fsigma(self, cosmo, sigma, a, ln_m):
-        raise NotImplementedError
+    Called as `mass_function(cosmo, M, a)`, it gives $dn/d\log_{10} M$ in $\mathrm{Mpc}^{-3}$ (module
+    docstring).
 
-    def __call__(self, cosmo, m, a):
-        sigma, slope = _sigma_and_slope(cosmo, m, a)
-        ln_m = jnp.log(jnp.asarray(m, dtype=float))
-        return self.fsigma(cosmo, sigma, a, ln_m) * rho_m(cosmo) * -slope / jnp.asarray(m)
+    Example:
+        ```python
+        class PressSchechter(bp.halos.MassFunc):
+            def _get_fsigma(self, cosmo, sigM, a, lnM):
+                nu = 1.68647 / sigM
+                return jnp.sqrt(2 / jnp.pi) * nu * jnp.exp(-nu**2 / 2)
+        ```
+    """
+
+    def _get_fsigma(self, cosmo, sigM, a, lnM):  # noqa: N803 (CCL's names)
+        raise NotImplementedError(f"{type(self).__name__} defines no _get_fsigma")
+
+    def __call__(self, cosmo, M, a):  # noqa: N803 (CCL's names)
+        sigma, slope = _sigma_and_slope(cosmo, M, a)
+        ln_m = jnp.log(jnp.asarray(M, dtype=float))
+        return self._get_fsigma(cosmo, sigma, a, ln_m) * rho_m(cosmo) * -slope / jnp.asarray(M)
 
 
 _TINKER_DELTA = np.log10([200.0, 300.0, 400.0, 600.0, 800.0, 1200.0, 1600.0, 2400.0, 3200.0])
@@ -47,7 +61,7 @@ def _tinker(table, log_delta):
     return jnp.interp(log_delta, _TINKER_DELTA, jnp.asarray(table))
 
 
-class MassFuncTinker08(_MassFunction):
+class MassFuncTinker08(MassFunc):
     r"""The mass function of Tinker et al. (2008), for spherical-overdensity masses:
 
     $$
@@ -59,7 +73,7 @@ class MassFuncTinker08(_MassFunction):
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
 
-    def fsigma(self, cosmo, sigma, a, ln_m=None):
+    def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
         ld = jnp.log10(self.mass_def.delta_m(cosmo, a))
         big_a = _tinker([0.186, 0.2, 0.212, 0.218, 0.248, 0.255, 0.26, 0.26, 0.26], ld) * a**0.14
         small_a = _tinker([1.47, 1.52, 1.56, 1.61, 1.87, 2.13, 2.3, 2.53, 2.66], ld) * a**0.06
@@ -69,7 +83,7 @@ class MassFuncTinker08(_MassFunction):
         return big_a * ((b / sigma) ** small_a + 1) * jnp.exp(-c / sigma**2)
 
 
-class MassFuncTinker10(_MassFunction):
+class MassFuncTinker10(MassFunc):
     r"""The mass function of Tinker et al. (2010), for spherical-overdensity masses; `norm_all_z` normalises it at every
     redshift.
     """
@@ -77,7 +91,7 @@ class MassFuncTinker10(_MassFunction):
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
     norm_all_z: bool = eqx.field(static=True, default=False)
 
-    def fsigma(self, cosmo, sigma, a, ln_m=None):
+    def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
         ld = jnp.log10(self.mass_def.delta_m(cosmo, a))
         nu = 1.686 / sigma                                         # CCL's 'EdS_approx' threshold
         a_fit = jnp.clip(a, 0.25, 1.0)
@@ -95,7 +109,7 @@ class MassFuncTinker10(_MassFunction):
 
 
 
-class MassFuncSheth99(_MassFunction):
+class MassFuncSheth99(MassFunc):
     r"""The mass function of Sheth & Tormen (1999); `use_delta_c_fit` takes the threshold $\delta_c$ of Nakamura & Suto
     (1997).
     """
@@ -103,12 +117,12 @@ class MassFuncSheth99(_MassFunction):
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
     use_delta_c_fit: bool = eqx.field(static=True, default=False)
 
-    def fsigma(self, cosmo, sigma, a, ln_m=None):
+    def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
         nu = _delta_c(cosmo, a, self.use_delta_c_fit) / sigma
         return nu * 0.21615998645 * (1 + (0.707 * nu**2) ** -0.3) * jnp.exp(-0.707 * nu**2 / 2)
 
 
-class MassFuncPress74(_MassFunction):
+class MassFuncPress74(MassFunc):
     r"""The mass function of Press & Schechter (1974):
 
     $$
@@ -118,17 +132,17 @@ class MassFuncPress74(_MassFunction):
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
 
-    def fsigma(self, cosmo, sigma, a, ln_m=None):
+    def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
         nu = PHYSICS.delta_c_eds / sigma
         return np.sqrt(2 / np.pi) * nu * jnp.exp(-0.5 * nu**2)
 
 
-class MassFuncWatson13(_MassFunction):
+class MassFuncWatson13(MassFunc):
     r"""The mass function of Watson et al. (2013): friends-of-friends (`mass_def=\"fof\"`) or spherical overdensity."""
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
 
-    def fsigma(self, cosmo, sigma, a, ln_m=None):
+    def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
         if self.mass_def.delta == "fof":
             return 0.282 * ((1.406 / sigma) ** 2.163 + 1.0) * jnp.exp(-1.21 / sigma**2)
         om = omega_m_of_a(cosmo, a)
@@ -149,7 +163,7 @@ _DESPALI_16 = {True: (0.3953, -0.1768, 0.7057, 0.2125, 0.3268, 0.2206, 0.1937, -
                False: (0.3292, -0.1362, 0.7665, 0.2263, 0.4332, 0.2488, 0.2554, -0.1151)}
 
 
-class MassFuncDespali16(_MassFunction):
+class MassFuncDespali16(MassFunc):
     r"""The mass function of Despali et al. (2016), for any overdensity; `ellipsoidal` uses their fit with ellipsoidal
     halo finding.
     """
@@ -157,7 +171,7 @@ class MassFuncDespali16(_MassFunction):
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
     ellipsoidal: bool = eqx.field(static=True, default=False)
 
-    def fsigma(self, cosmo, sigma, a, ln_m=None):
+    def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
         a0, a1, b0, b1, b2, p0, p1, p2 = _DESPALI_16[self.ellipsoidal]
         x = jnp.log10(self.mass_def.get_delta(cosmo, a) / self.mass_def.get_delta_vir(cosmo, a))
         big_a, small_a, p = a0 + a1 * x, b0 + b1 * x + b2 * x**2, p0 + p1 * x + p2 * x**2
@@ -173,7 +187,7 @@ _BOCQUET_16 = {(True, "200m"): (0.228, 2.15, 1.69, 1.3, 0.285, -0.058, -0.366, -
                (False, "500c"): (0.241, 2.18, 2.35, 2.02, 0.37, 0.251, -0.698, -0.31)}
 
 
-class MassFuncBocquet16(_MassFunction):
+class MassFuncBocquet16(MassFunc):
     r"""The mass function of Bocquet et al. (2016), for 200m, 200c or 500c masses; `hydro` uses their hydrodynamical
     simulations.
     """
@@ -185,7 +199,7 @@ class MassFuncBocquet16(_MassFunction):
         if self.mass_def.name not in ("200m", "200c", "500c"):
             raise ValueError("Bocquet et al. (2016) is defined for 200m, 200c and 500c masses only")
 
-    def fsigma(self, cosmo, sigma, a, ln_m=None):
+    def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
         a0, s0, b0, c0, az, sz, bz, cz = _BOCQUET_16[(self.hydro, self.mass_def.name)]
         zp1 = 1 / a
         f = (a0 * zp1**az * ((sigma / (b0 * zp1**bz)) ** (-s0 * zp1**sz) + 1.0)
@@ -202,19 +216,19 @@ class MassFuncBocquet16(_MassFunction):
         return f
 
 
-class MassFuncAngulo12(_MassFunction):
+class MassFuncAngulo12(MassFunc):
     r"""The mass function of Angulo et al. (2012), for friends-of-friends masses."""
 
     mass_def: MassDef = eqx.field(static=True, default=MassDefFof, converter=_mass_def)
 
-    def fsigma(self, cosmo, sigma, a, ln_m=None):
+    def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
         return 0.201 * ((2.08 / sigma) ** 1.7 + 1.0) * jnp.exp(-1.172 / sigma**2)
 
 
-class MassFuncJenkins01(_MassFunction):
+class MassFuncJenkins01(MassFunc):
     r"""The mass function of Jenkins et al. (2001), for friends-of-friends masses."""
 
     mass_def: MassDef = eqx.field(static=True, default=MassDefFof, converter=_mass_def)
 
-    def fsigma(self, cosmo, sigma, a, ln_m=None):
+    def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
         return 0.315 * jnp.exp(-jnp.abs(0.61 - jnp.log(sigma)) ** 3.8)

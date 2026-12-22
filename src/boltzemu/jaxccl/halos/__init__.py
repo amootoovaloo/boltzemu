@@ -49,6 +49,7 @@ from boltzemu.jaxccl.halos.calculator import (  # noqa: F401
     HMCalculator,
 )
 from boltzemu.jaxccl.halos.concentration import (  # noqa: F401
+    Concentration,
     ConcentrationBhattacharya13,
     ConcentrationConstant,
     ConcentrationDiemer15,
@@ -60,12 +61,14 @@ from boltzemu.jaxccl.halos.concentration import (  # noqa: F401
     mass_translator,
 )
 from boltzemu.jaxccl.halos.hbias import (  # noqa: F401
+    HaloBias,
     HaloBiasBhattacharya11,
     HaloBiasSheth01,
     HaloBiasSheth99,
     HaloBiasTinker10,
 )
 from boltzemu.jaxccl.halos.hmfunc import (  # noqa: F401
+    MassFunc,
     MassFuncAngulo12,
     MassFuncBocquet16,
     MassFuncDespali16,
@@ -77,6 +80,7 @@ from boltzemu.jaxccl.halos.hmfunc import (  # noqa: F401
     MassFuncWatson13,
 )
 from boltzemu.jaxccl.halos.massdef import (  # noqa: F401
+    HMIngredients,
     MassDef,
     MassDef200c,
     MassDef200m,
@@ -84,7 +88,9 @@ from boltzemu.jaxccl.halos.massdef import (  # noqa: F401
     MassDefFof,
     MassDefVir,
     _mass_def,
+    get_delta_c,
     lagrangian_radius,
+    mass2radius_lagrangian,
     omega_m_of_a,
     rho_m,
     sigma_m,
@@ -112,11 +118,15 @@ from boltzemu.jaxccl.halos.pk_4pt import (  # noqa: F401
     halomod_trispectrum_4h,
 )
 from boltzemu.jaxccl.halos.profiles import (  # noqa: F401
+    HaloProfile,
+    HaloProfileCIB,
     HaloProfileCIBShang12,
     HaloProfileEinasto,
     HaloProfileHernquist,
     HaloProfileHOD,
+    HaloProfileMatter,
     HaloProfileNFW,
+    HaloProfilePressure,
     HaloProfilePressureGNFW,
     Profile2pt,
     Profile2ptCIB,
@@ -145,4 +155,6 @@ __all__ = [
     "MassFuncTinker10", "MassFuncWatson13", "omega_m_of_a", "Profile2pt", "Profile2ptHOD", "rho_m", "sigma_m",
     "HaloProfilePressureGNFW", "HaloProfileCIBShang12", "Profile2ptCIB", "SatelliteShearHOD",
     "halomod_mean_profile_1pt", "halomod_bias_1pt",
+    "HMIngredients", "MassFunc", "HaloBias", "Concentration", "HaloProfile", "HaloProfileMatter",
+    "HaloProfilePressure", "HaloProfileCIB", "get_delta_c", "mass2radius_lagrangian",
 ]

@@ -10,7 +10,16 @@ import jax.numpy as jnp
 import numpy as np
 
 from boltzemu.constants import PHYSICS
-from boltzemu.jaxccl import power
+from boltzemu.jaxccl import distances, power
+
+# ------------------------------------------------------------------------------------------------------------
+# the base of the ingredients
+
+
+class HMIngredients(eqx.Module):
+    """The base of the ingredients of the halo model (CCL's `HMIngredients`): `MassFunc`, `HaloBias` and
+    `Concentration`."""
+
 
 # ------------------------------------------------------------------------------------------------------------
 # densities of the halos' matter
@@ -121,6 +130,12 @@ def lagrangian_radius(cosmo, m):
     return (3 * jnp.asarray(m) / (4 * np.pi * rho_m(cosmo))) ** (1 / 3)
 
 
+def mass2radius_lagrangian(cosmo, M):  # noqa: N803 (CCL's names)
+    r"""CCL's name for `lagrangian_radius`: $R = (3M / 4\pi\bar\rho_m)^{1/3}$, comoving Mpc, for $M$ in
+    $M_\odot$. $\bar\rho_m$ is that of `cosmo.matter`; CCL's includes the massive neutrinos (`matter="total"`)."""
+    return lagrangian_radius(cosmo, M)
+
+
 def sigma_m(cosmo, m, a):
     r"""$\sigma(M, a)$ of the linear spectrum of `cosmo.matter`, for an array of masses at one scale factor."""
     return power.sigma_r(cosmo, lagrangian_radius(cosmo, m), a)[0]
@@ -132,6 +147,34 @@ def _sigma_and_slope(cosmo, m, a):
     ln_sigma, slope = jax.jvp(lambda x: jnp.log(sigma_m(cosmo, jnp.exp(x), a)), (ln_m,), (jnp.ones_like(ln_m),))
     return jnp.exp(ln_sigma), slope * np.log(10.0)
 
+
+
+def get_delta_c(cosmo, a, kind="EdS"):
+    r"""The linear collapse threshold $\delta_c$, CCL's `get_delta_c`.
+
+    Args:
+        cosmo: The cosmology.
+        a: Scale factor (a number or an array).
+        kind: "EdS", spherical collapse in Einstein-de Sitter, $\delta_c = (3/20)(12\pi)^{2/3}$; "EdS_approx",
+            1.686; "NakamuraSuto97", $\delta_c [1 + 0.012299 \log_{10}\Omega_m(a)]$ (Nakamura & Suto 1997); or
+            "Mead16", $[1.59 + 0.0314 \ln\sigma_8(a)]\, [1 + 0.0123 \log_{10}\Omega_m(a)]$ (Mead et al. 2016).
+
+    Returns:
+        $\delta_c$. $\Omega_m(a)$ and $\sigma_8(a)$ are those of all matter, as in CCL.
+    """
+    if kind == "EdS":
+        return PHYSICS.delta_c_eds
+    if kind == "EdS_approx":
+        return 1.686
+    if kind not in ("NakamuraSuto97", "Mead16"):
+        raise ValueError(f"unknown threshold kind {kind!r}: use 'EdS', 'EdS_approx', 'NakamuraSuto97' or 'Mead16'")
+    a = jnp.asarray(a, dtype=float)
+    total = cosmo.with_matter("total")
+    log_omega = jnp.log10(distances.omega_x(total, a, "matter"))
+    if kind == "NakamuraSuto97":
+        return PHYSICS.delta_c_eds * (1 + 0.012299 * log_omega)
+    sigma8 = power.sigma8(total, jnp.atleast_1d(a)).reshape(a.shape)
+    return (1.59 + 0.0314 * jnp.log(sigma8)) * (1 + 0.0123 * log_omega)
 
 
 def _delta_c(cosmo, a, fit):

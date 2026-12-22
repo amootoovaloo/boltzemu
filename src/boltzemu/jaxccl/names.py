@@ -19,8 +19,9 @@ p_of_k_a, as in CCL, replaces the spectrum: a function `(cosmo, k, z) -> P(k, z)
 such as a baryon model (BaryonsvanDaalen19, BaryonsSchneider15). It is called with the cosmology of each
 spectrum (cold dark matter and baryons, or all matter), which boltzemu keeps apart where CCL does not.
 
-What differs from CCL: angular spectra are Limber only; correlation's "fftlog" method is an exact Bessel
-sum here; P(k, z) is a function, not a Pk2D table.
+What differs from CCL: angular spectra are Limber except at ell <= l_limber, where the linear part is integrated
+exactly; correlation's "fftlog" method is an exact Bessel sum here; the cosmology's P(k, z) is a function, not a
+Pk2D table, and it stores no other named spectra (p_of_k_a is a Pk2D or a function instead).
 """
 
 import jax
@@ -28,7 +29,9 @@ import jax.numpy as jnp
 import numpy as np
 
 from boltzemu.constants import LIMBER, PHYSICS
+from boltzemu.cosmology import Cosmology
 from boltzemu.jaxccl import baryons, cells, correlations, distances, halos, power
+from boltzemu.jaxccl.pk2d import Pk2D
 
 
 def _at_a(values, a):
@@ -44,6 +47,45 @@ def linear_matter_power(cosmo, k, a):
 def nonlin_matter_power(cosmo, k, a):
     """Nonlinear P(k, a) in Mpc^3 (halofit), k in 1/Mpc."""
     return _at_a(power.nonlinear_power(cosmo, k, a), a)
+
+
+DEFAULT_POWER_SPECTRUM = "delta_matter:delta_matter"   # CCL's name of the matter spectrum
+
+
+def _evaluated(p_of_k_a, cosmo, k, a, default):
+    """A spectrum named as CCL names it, at (k, a): the matter spectrum, a Pk2D, or a function (cosmo, k, z)."""
+    if p_of_k_a is None or (isinstance(p_of_k_a, str) and p_of_k_a == DEFAULT_POWER_SPECTRUM):
+        return default(cosmo, k, a)
+    if isinstance(p_of_k_a, Pk2D):
+        return p_of_k_a.eval(k, a, cosmo)
+    if callable(p_of_k_a):
+        z = 1 / jnp.atleast_1d(jnp.asarray(a, dtype=float)) - 1
+        return _at_a(p_of_k_a(cosmo, jnp.asarray(k, dtype=float), z), a)
+    raise ValueError(f"p_of_k_a must be {DEFAULT_POWER_SPECTRUM!r}, a Pk2D or a function `(cosmo, k, z) -> P(k, z)`;"
+                     " boltzemu's Cosmology stores no other named spectra")
+
+
+def linear_power(cosmo, k, a, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):
+    """CCL's linear_power: the linear matter spectrum (Mpc^3, k in 1/Mpc), or the spectrum p_of_k_a (a Pk2D or a
+    function `(cosmo, k, z) -> P(k, z)`)."""
+    return _evaluated(p_of_k_a, cosmo, k, a, linear_matter_power)
+
+
+def nonlin_power(cosmo, k, a, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):
+    """CCL's nonlin_power: the nonlinear matter spectrum (the cosmology's matter_power_spectrum), or p_of_k_a."""
+    return _evaluated(p_of_k_a, cosmo, k, a, nonlin_matter_power)
+
+
+_VANILLA = dict(Omega_c=0.25, Omega_b=0.05, h=0.67, n_s=0.96, sigma8=0.81)
+
+
+def CosmologyVanillaLCDM(**kwargs):  # noqa: N802 (CCL's name)
+    """CCL's flat LambdaCDM of typical parameters (Omega_c = 0.25, Omega_b = 0.05, h = 0.67, n_s = 0.96,
+    sigma8 = 0.81, no massive neutrinos); kwargs (transfer=, growth=, ...) go to Cosmology."""
+    fixed = set(_VANILLA) | {"omega_cdm", "omega_b", "A_s"}
+    if fixed & set(kwargs):
+        raise ValueError(f"the LambdaCDM parameters are fixed: {sorted(_VANILLA)}")
+    return Cosmology(**_VANILLA, **kwargs)
 
 
 def sigmaR(cosmo, R, a=1.0):

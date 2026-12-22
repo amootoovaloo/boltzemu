@@ -33,6 +33,7 @@ from boltzemu.jaxccl.cells import (
     ISW,
     CMBLensing,
     NumberCounts,
+    Tracer,
     WeakLensing,
     ZPower,
     angular_cl_matrix,
@@ -59,10 +60,12 @@ from boltzemu.jaxccl.distances import (
     scale_factor_of_chi,
 )
 from boltzemu.jaxccl.names import (
+    DEFAULT_POWER_SPECTRUM,
     BaryonsSchneider15,
     BaryonsvanDaalen19,
     CIBTracer,
     CMBLensingTracer,
+    CosmologyVanillaLCDM,
     ISWTracer,
     NumberCountsTracer,
     WeakLensingTracer,
@@ -81,7 +84,9 @@ from boltzemu.jaxccl.names import (
     growth_rate,
     kNL,
     linear_matter_power,
+    linear_power,
     nonlin_matter_power,
+    nonlin_power,
     omega_x,
     rho_x,
     sigma8,
@@ -106,5 +111,6 @@ __all__ = [
     "kNL", "linear_matter_power", "lookback_time", "luminosity_distance", "nonlin_matter_power", "NumberCounts",
     "neutrinos", "nl_pt", "nu_masses", "NumberCountsTracer", "omega_x", "power", "rho_x", "scale_factor_of_chi",
     "sigma2_B_disc", "sigma2_B_from_mask", "sigma8", "sigma_critical", "sigmaM", "sigmaR", "sigmaV", "Pk2D", "Tk3D",
-    "WeakLensing", "WeakLensingTracer", "CIBTracer", "tSZTracer", "ZPower", "MuSigmaMG",
+    "WeakLensing", "WeakLensingTracer", "CIBTracer", "tSZTracer", "ZPower", "MuSigmaMG", "Tracer",
+    "DEFAULT_POWER_SPECTRUM", "CosmologyVanillaLCDM", "linear_power", "nonlin_power",
 ]

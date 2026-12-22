@@ -10,7 +10,7 @@ from boltzemu.constants import HALOS
 from boltzemu.interpolation import linear_extrapolated
 from boltzemu.jaxccl import distances
 from boltzemu.jaxccl.halos.massdef import MassDef, _mass_def
-from boltzemu.jaxccl.halos.profiles.base import _Profile, _Spherical, _trailing
+from boltzemu.jaxccl.halos.profiles.base import HaloProfilePressure, _trailing
 
 
 def _gnfw_fourier_table(c500, alpha, beta, gamma, q_min, q_max, n_q, x_out):
@@ -26,7 +26,7 @@ def _gnfw_fourier_table(c500, alpha, beta, gamma, q_min, q_max, n_q, x_out):
 
 
 
-class HaloProfilePressureGNFW(_Spherical, _Profile):
+class HaloProfilePressureGNFW(HaloProfilePressure):
     r"""The electron pressure of the generalised NFW profile (Arnaud et al. 2010), as CCL's `HaloProfilePressureGNFW`.
 
     The defaults are those of Planck 2013 XX. In physical $\mathrm{eV\,cm^{-3}}$,

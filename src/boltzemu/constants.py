@@ -236,6 +236,12 @@ class HaloModel:
         einasto_q_min: Smallest $k r_s$ of the table of the untruncated Einasto transform.
         einasto_q_max: Largest $k r_s$ of that table.
         einasto_n_q: Points of that table.
+        fourier_n_per_decade: Log-spaced radii per decade of the FFTLog that transforms a profile of one's own
+            (`HaloProfile`).
+        fourier_x_min: Its smallest radius, in halo radii.
+        fourier_padding: Its largest radius, in radii of the profile's edge (zeros beyond the edge).
+        fourier_bias: The power-law bias of that transform: below $3 - \gamma$ for a cusp $\rho \propto r^{-\gamma}$,
+            which the periodic transform places beyond its largest radius (0.5 serves cusps to $r^{-2}$).
     """
     log10_m_min: float = 8.0
     log10_m_max: float = 16.0
@@ -251,6 +257,10 @@ class HaloModel:
     einasto_q_min: float = 1e-4
     einasto_q_max: float = 1e6
     einasto_n_q: int = 4000
+    fourier_n_per_decade: int = 200
+    fourier_x_min: float = 1e-10
+    fourier_padding: float = 100.0
+    fourier_bias: float = 0.5
 
 
 @dataclass(frozen=True)

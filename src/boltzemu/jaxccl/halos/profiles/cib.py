@@ -8,13 +8,13 @@ import numpy as np
 
 from boltzemu.constants import HALOS, PHYSICS
 from boltzemu.jaxccl.halos.massdef import MassDef, _mass_def
-from boltzemu.jaxccl.halos.profiles.base import _Profile
+from boltzemu.jaxccl.halos.profiles.base import HaloProfileCIB
 from boltzemu.jaxccl.halos.profiles.matter import HaloProfileNFW
 
 _CIB_X, _CIB_W = np.polynomial.legendre.leggauss(HALOS.cib_gauss_nodes)
 
 
-class HaloProfileCIBShang12(_Profile):
+class HaloProfileCIBShang12(HaloProfileCIB):
     r"""The CIB emissivity of Shang et al. (2012), as CCL's `HaloProfileCIBShang12`, at the observed frequency `nu_GHz`.
 
     $$

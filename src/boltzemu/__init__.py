@@ -17,6 +17,7 @@ jax.config.update("jax_enable_x64", True)   # percent-level accuracy needs doubl
 from boltzemu import emulator, jaxccl  # noqa: E402
 from boltzemu.device import _from_environment, device, on_device, set_device  # noqa: E402
 from boltzemu.jaxccl import (  # noqa: E402
+    DEFAULT_POWER_SPECTRUM,
     ISW,
     BaryonsSchneider15,
     BaryonsvanDaalen19,
@@ -24,11 +25,13 @@ from boltzemu.jaxccl import (  # noqa: E402
     CMBLensing,
     CMBLensingTracer,
     Cosmology,
+    CosmologyVanillaLCDM,
     ISWTracer,
     NumberCounts,
     NumberCountsTracer,
     Pk2D,
     Tk3D,
+    Tracer,
     WeakLensing,
     WeakLensingTracer,
     ZPower,
@@ -66,11 +69,13 @@ from boltzemu.jaxccl import (  # noqa: E402
     hubble_distance,
     kNL,
     linear_matter_power,
+    linear_power,
     lookback_time,
     luminosity_distance,
     neutrinos,
     nl_pt,
     nonlin_matter_power,
+    nonlin_power,
     nu_masses,
     omega_x,
     power,
@@ -101,7 +106,8 @@ __all__ = [
     "neutrinos", "nl_pt", "nu_masses", "NumberCountsTracer", "omega_x", "power", "rho_x", "scale_factor_of_chi",
     "sigma2_B_disc", "sigma2_B_from_mask", "sigma8", "sigma_critical", "sigmaM", "sigmaR", "sigmaV", "Pk2D", "Tk3D",
     "WeakLensing", "WeakLensingTracer", "emulator", "jaxccl", "device", "on_device", "set_device", "set_logging",
-    "CIBTracer", "tSZTracer", "ZPower", "MuSigmaMG", "to_ccl", "ccl_calculator", "ccl_parameters",
+    "CIBTracer", "tSZTracer", "ZPower", "MuSigmaMG", "Tracer", "DEFAULT_POWER_SPECTRUM",
+    "CosmologyVanillaLCDM", "linear_power", "nonlin_power", "to_ccl", "ccl_calculator", "ccl_parameters",
 ]
 
 _from_environment()   # BOLTZEMU_DEVICE=cpu|gpu|auto

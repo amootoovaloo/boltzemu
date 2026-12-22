@@ -154,12 +154,220 @@ class ZPower(eqx.Module):
     z_max: float = eqx.field(static=True, default=6.0)
 
 
+class _Term(eqx.Module):
+    """One term of a generic `Tracer`: a radial kernel and a transfer function (CCL's `add_tracer`)."""
+
+    chi: Optional[jax.Array]           # kernel W(chi), zero outside chi; None: W = 1
+    kernel: Optional[jax.Array]
+    a_t: Optional[jax.Array]           # T_a(a), constant outside a
+    t_a: Optional[jax.Array]
+    lk_t: Optional[jax.Array]          # T_k(ln k), extrapolated by polynomials in ln k
+    t_k: Optional[jax.Array]
+    a_ka: Optional[jax.Array]          # T(a, ln k), not factorisable; T_a and T_k are then ignored
+    lk_ka: Optional[jax.Array]
+    t_ka: Optional[jax.Array]
+    der_bessel: int = eqx.field(static=True, default=0)
+    der_angles: int = eqx.field(static=True, default=0)
+    is_logt: bool = eqx.field(static=True, default=False)
+    extrap_order_lok: int = eqx.field(static=True, default=0)
+    extrap_order_hik: int = eqx.field(static=True, default=2)
+    matter: str = eqx.field(static=True, default="total")
+    z_range: tuple = eqx.field(static=True, default=(0.0, LIMBER.z_cmb_source))
+
+    def angular_factor(self, ell):
+        r"""$f_\ell$: CCL's angular prefactor, divided by $\nu^2$ for `der_bessel` $= -1$ (as in Limber)."""
+        ell = jnp.asarray(ell, dtype=float)
+        if self.der_angles == 1:
+            factor = ell * (ell + 1)
+        elif self.der_angles == 2:
+            factor = jnp.sqrt(jnp.clip((ell + 2) * (ell + 1) * ell * (ell - 1), 0.0))
+        else:
+            factor = jnp.ones_like(ell)
+        return factor / (ell + 0.5) ** 2 if self.der_bessel == -1 else factor
+
+    def radial(self, chi):
+        """W(chi), zero outside the distances it is given at."""
+        chi = jnp.asarray(chi, dtype=float)
+        if self.chi is None:
+            return jnp.ones_like(chi)
+        return jnp.interp(chi, self.chi, self.kernel, left=0.0, right=0.0)
+
+    def transfer(self, ln_k, a):
+        """T(k, a) at matching arrays ln k and a (any common shape)."""
+        ln_k, a = jnp.broadcast_arrays(jnp.asarray(ln_k, dtype=float), jnp.asarray(a, dtype=float))
+        if self.t_ka is not None:
+            flat_k, flat_a = ln_k.ravel(), a.ravel()
+            values = jax.vmap(lambda row: _extrapolated(flat_k, self.lk_ka, row, self.extrap_order_lok,
+                                                        self.extrap_order_hik))(self.t_ka)        # (n_a, n)
+            log_t = jax.vmap(lambda column, at: jnp.interp(at, self.a_ka, column), in_axes=(1, 0))(
+                values, flat_a).reshape(ln_k.shape)
+        else:
+            log_t = jnp.zeros_like(ln_k) if self.is_logt else jnp.ones_like(ln_k)
+            if self.t_a is not None:
+                at_a = jnp.interp(a, self.a_t, self.t_a)
+                log_t = log_t + at_a if self.is_logt else log_t * at_a
+            if self.t_k is not None:
+                at_k = _extrapolated(ln_k, self.lk_t, self.t_k, self.extrap_order_lok, self.extrap_order_hik)
+                log_t = log_t + at_k if self.is_logt else log_t * at_k
+        return jnp.exp(log_t) if self.is_logt else log_t
+
+    @property
+    def depends_on_k(self):
+        return self.t_ka is not None or self.t_k is not None
+
+
+def _extrapolated(x, xp, fp, order_low, order_high):
+    """fp(xp) interpolated linearly at x, and continued beyond each end by the polynomial of the given order (0, 1
+    or 2) with the end's value, slope and curvature from its two or three nearest points."""
+    inside = jnp.interp(x, xp, fp)
+
+    def continued(ends, values, order):
+        step = x - ends[0]
+        result = jnp.full_like(x, values[0])
+        if order >= 1:
+            slope = (values[1] - values[0]) / (ends[1] - ends[0])
+            if order >= 2 and len(ends) > 2:
+                slope_far = (values[2] - values[1]) / (ends[2] - ends[1])
+                curvature = 2 * (slope_far - slope) / (ends[2] - ends[0])
+                slope = slope - curvature * (ends[1] - ends[0]) / 2     # the slope at the end itself
+                result = result + 0.5 * curvature * step**2
+            result = result + slope * step
+        return result
+
+    low = continued(xp[:3], fp[:3], order_low)
+    high = continued(xp[::-1][:3], fp[::-1][:3], order_high)
+    return jnp.where(x < xp[0], low, jnp.where(x > xp[-1], high, inside))
+
+
+@jax.tree_util.register_pytree_node_class
+class Tracer:
+    r"""A tracer of one's own, CCL's generic `Tracer`: a sum of terms, each added by `add_tracer`.
+
+    Each term enters the angular spectrum through its radial kernel $W(\chi)$, its transfer function $T(k, a)$, the
+    derivative of the Bessel function it carries (`der_bessel`) and its angular prefactor (`der_angles`). In the
+    Limber approximation, with $\nu = \ell + 1/2$ and $k = \nu / r(\chi)$,
+
+    $$
+    \Delta_\ell(\chi) = f_\ell\, W(\chi)\, T(k, a(\chi)),
+    $$
+
+    and the spectrum of two tracers is $\int d\chi\, \Delta^1_\ell \Delta^2_\ell\, P(k, z) / r^2$. For
+    `der_bessel` $= 1$ and $2$ the kernel is evaluated at the distances of $j_{\ell \pm 1}$ and $j_{\ell \pm 2}$ (the
+    recurrences of the Bessel functions, as for redshift-space distortions), scaled by the growth between the two
+    distances. A tracer of one's own can be mixed with the shipped ones in `angular_cl` and in the covariances.
+
+    Unlike CCL's, the transfer function is not multiplied into $\sqrt{P}$: $P$ is the cosmology's spectrum of the
+    term's `matter` ("total", CCL's, by default) or the one passed as `power=`. In a curved universe a kernel of the
+    potential needs its own factor $k^2/(k^2 - 3K)$.
+
+    Example:
+        ```python
+        tracer = bp.Tracer()
+        tracer.add_tracer(cosmo, kernel=(chi, w), transfer_a=(a, b_of_a))
+        cl = bp.angular_cl(cosmo, tracer, tracer, ell)
+        ```
+    """
+
+    def __init__(self, terms=()):
+        self.terms = list(terms)
+
+    def tree_flatten(self):
+        return (self.terms,), None
+
+    @classmethod
+    def tree_unflatten(cls, _, children):
+        return cls(children[0])
+
+    def add_tracer(self, cosmo, *, kernel=None, transfer_ka=None, transfer_k=None, transfer_a=None, der_bessel=0,
+                   der_angles=0, is_logt=False, extrap_order_lok=0, extrap_order_hik=2, matter="total"):
+        r"""Add one term, in place (CCL's signature).
+
+        Args:
+            cosmo: The cosmology: it sets the redshifts the kernel covers.
+            kernel: $(\chi, W)$, $\chi$ in Mpc increasing; zero outside. None: $W = 1$.
+            transfer_ka: $(a, \ln k, T)$, $T$ of shape (n_a, n_k), $k$ in $\mathrm{Mpc}^{-1}$; it replaces
+                `transfer_k` and `transfer_a`.
+            transfer_k: $(\ln k, T_k)$, the dependence on $k$ of a factorisable transfer function.
+            transfer_a: $(a, T_a)$, its dependence on the scale factor; constant outside.
+            der_bessel: -1 ($j_\ell(x)/x^2$), 0 ($j_\ell$), 1 ($j_\ell'$) or 2 ($j_\ell''$).
+            der_angles: 0 (no prefactor), 1 ($\ell(\ell + 1)$) or 2 ($\sqrt{(\ell + 2)!/(\ell - 2)!}$).
+            is_logt: Whether the transfer functions are given as their logarithms.
+            extrap_order_lok: Order (0, 1, 2) of the polynomial in $\ln k$ below the wavenumbers given.
+            extrap_order_hik: The same above them.
+            matter: The spectrum of the term: "total" (all matter, CCL's) or "cb" (cold dark matter and baryons).
+
+        Returns:
+            The tracer itself.
+        """
+        if der_bessel not in (-1, 0, 1, 2):
+            raise ValueError("der_bessel must be -1, 0, 1 or 2")
+        if der_angles not in (0, 1, 2):
+            raise ValueError("der_angles must be 0, 1 or 2")
+        if matter not in ("total", "cb"):
+            raise ValueError('matter must be "total" or "cb"')
+
+        def arrays(values):
+            return (None,) * 2 if values is None else tuple(jnp.asarray(v, dtype=float) for v in values)
+
+        chi, w = arrays(kernel)
+        a_t, t_a = arrays(transfer_a if transfer_ka is None else None)
+        lk_t, t_k = arrays(transfer_k if transfer_ka is None else None)
+        a_ka, lk_ka, t_ka = (None,) * 3 if transfer_ka is None else tuple(jnp.asarray(v, dtype=float)
+                                                                          for v in transfer_ka)
+        self.terms.append(_Term(chi, w, a_t, t_a, lk_t, t_k, a_ka, lk_ka, t_ka, der_bessel, der_angles, is_logt,
+                                extrap_order_lok, extrap_order_hik, matter, _kernel_range(cosmo, kernel)))
+        return self
+
+    @classmethod
+    def from_z_power(cls, cosmo, *, A, alpha, z_min=0.0, z_max=6.0, n_chi=1024):  # noqa: N803 (CCL's names)
+        r"""CCL's `Tracer.from_z_power`: the kernel $A (1 + z)^{-\alpha}$ for $z_\mathrm{min} \le z \le
+        z_\mathrm{max}$, as a `ZPower` (n_chi is CCL's sampling, not needed here)."""
+        return ZPower(amplitude=A, alpha=float(alpha), z_min=float(z_min), z_max=float(z_max))
+
+    def get_kernel(self, chi):
+        r"""$W(\chi)$ of every term: shape (n_terms, *chi.shape)."""
+        return jnp.stack([term.radial(chi) for term in self.terms])
+
+    def get_transfer(self, lk, a):
+        r"""$T(k, a)$ of every term at $\ln k$ (n_k,) and a number $a$: shape (n_terms, n_k)."""
+        lk = jnp.asarray(lk, dtype=float)
+        return jnp.stack([term.transfer(lk, jnp.full_like(lk, a)) for term in self.terms])
+
+    def get_f_ell(self, ell):
+        r"""The angular prefactor of every term (without the $1/\nu^2$ of `der_bessel` $= -1$): (n_terms, n_ell)."""
+        ell = jnp.asarray(ell, dtype=float)
+        return jnp.stack([term.angular_factor(ell) * ((ell + 0.5) ** 2 if term.der_bessel == -1 else 1.0)
+                          for term in self.terms])
+
+    def get_bessel_derivative(self):
+        return np.array([term.der_bessel for term in self.terms])
+
+    def get_angles_derivative(self):
+        return np.array([term.der_angles for term in self.terms])
+
+
+def _kernel_range(cosmo, kernel):
+    """The redshifts (numbers) a kernel covers, for the grid of the Limber integral; everything up to the CMB if
+    the kernel is constant, or if the distances are not known when compiling."""
+    if kernel is None:
+        return (0.0, LIMBER.z_cmb_source)
+    try:
+        chi = np.asarray(jax.lax.stop_gradient(jnp.asarray(kernel[0], dtype=float)))
+        ends = np.asarray(jax.lax.stop_gradient(distances.scale_factor_of_chi(cosmo, jnp.asarray(chi[[0, -1]]))))
+    except jax.errors.ConcretizationTypeError:
+        return (0.0, LIMBER.z_cmb_source)
+    z_min, z_max = (float(1 / a - 1) for a in ends)
+    return (max(z_min, 0.0), z_max)
+
+
 def _extent(tracer):
     """The largest redshift a tracer reaches."""
     if isinstance(tracer, CMBLensing):
         return tracer.z_source
     if isinstance(tracer, (ISW, ZPower)):
         return tracer.z_max
+    if isinstance(tracer, Tracer):
+        return max(term.z_range[1] for term in tracer.terms)
     return float(np.max(np.asarray(tracer.z)))
 
 
@@ -167,19 +375,22 @@ def grid_redshifts(tracers, nearby=False):
     r"""The redshifts of the Limber integral (numpy, known when compiling).
 
     Uniform up to the galaxies, then uniform in $\ln(1 + z)$ up to the farthest tracer. With a `ZPower` tracer, whose
-    kernel does not vanish at $z = 0$ (nearby halos dominate its low multipoles), log-spaced below `LIMBER.z_low`,
-    and with its `z_min` and `z_max`. With `nearby`, log-spaced there for any tracer, as the covariances need.
+    kernel does not vanish at $z = 0$ (nearby halos dominate its low multipoles), or a `Tracer` of one's own,
+    log-spaced below `LIMBER.z_low`, and with the ends of their kernels. With `nearby`, log-spaced there for any
+    tracer, as the covariances need.
     """
-    galaxies = [_extent(t) for t in tracers if not isinstance(t, (CMBLensing, ISW, ZPower))]
+    galaxies = [_extent(t) for t in tracers if not isinstance(t, (CMBLensing, ISW, ZPower, Tracer))]
     z_far = max(_extent(t) for t in tracers)
     z_near = max(galaxies) if galaxies else min(z_far, 3.0)
     z = np.linspace(LIMBER.z_min, z_near, LIMBER.n_z)
     if z_far > z_near:
         z = np.concatenate([z, np.expm1(np.linspace(np.log1p(z_near), np.log1p(z_far), LIMBER.n_z_high + 1))[1:]])
-    steps = [t for t in tracers if isinstance(t, ZPower)]
-    if steps or nearby:
+    steps = [(t.z_min, t.z_max) for t in tracers if isinstance(t, ZPower)]
+    steps += [term.z_range for t in tracers if isinstance(t, Tracer) for term in t.terms if term.chi is not None]
+    own = any(isinstance(t, Tracer) for t in tracers)
+    if steps or own or nearby:
         low = np.geomspace(LIMBER.z_min_low, LIMBER.z_low, LIMBER.n_z_low)
-        edges = [edge * (1 + shift) for t in steps for edge in (t.z_min, t.z_max) for shift in (-1e-9, 0.0, 1e-9)]
+        edges = [edge * (1 + shift) for ends in steps for edge in ends for shift in (-1e-9, 0.0, 1e-9)]
         z = np.concatenate([low, z[z > LIMBER.z_low], [e for e in edges if LIMBER.z_min_low < e <= z_far]])
         z = np.unique(z[z <= z_far])
     return z
@@ -278,6 +489,8 @@ def tracer_terms(tracer, grid, cosmo):
         inside = (grid.z >= tracer.z_min) & (grid.z <= tracer.z_max)
         kernel = jnp.where(inside, tracer.amplitude * (1 + grid.z) ** (-tracer.alpha), 0.0)
         return [("z_power", kernel, _unit_prefactor, "cb")]
+    if isinstance(tracer, Tracer):
+        return [("custom", (term, term.radial(grid.chi)), term.angular_factor, term.matter) for term in tracer.terms]
     nz = _normalised(tracer, grid)
     if isinstance(tracer, WeakLensing):
         terms = [("shear", lensing * _lensing_kernel(nz, grid), _shear_prefactor, "total")] if tracer.has_shear else []
@@ -300,25 +513,59 @@ def tracer_terms(tracer, grid, cosmo):
     raise TypeError(f"unknown tracer {type(tracer).__name__}")
 
 
+def _second_derivative(at, ell):
+    """The Limber form of j_ell'': the kernel at the distances of j_(ell-2), j_ell and j_(ell+2) (an exact
+    recurrence), at(factor) giving it at chi * factor, shape (n_ell, n_z)."""
+    nu = ell[:, None] + 0.5
+    ell_col = ell[:, None]
+    lower = (ell_col * (ell_col - 1) / ((2 * ell_col - 1) * (2 * ell_col + 1))
+             * jnp.sqrt(nu / jnp.clip(nu - 2, 0.5)) * at((nu - 2) / nu))
+    centre = (2 * ell_col**2 + 2 * ell_col - 1) / ((2 * ell_col - 1) * (2 * ell_col + 3)) * at(1.0)
+    upper = ((ell_col + 1) * (ell_col + 2) / ((2 * ell_col + 1) * (2 * ell_col + 3))
+             * jnp.sqrt(nu / (nu + 2)) * at((nu + 2) / nu))
+    lower = jnp.where(ell_col >= 2, lower, 0.0)
+    return lower - centre + upper
+
+
+def _first_derivative(at, ell):
+    """The Limber form of j_ell' = (ell / x) j_ell - j_(ell+1), the same way."""
+    nu = ell[:, None] + 0.5
+    return ell[:, None] / nu * at(1.0) - jnp.sqrt(nu / (nu + 1)) * at((nu + 1) / nu)
+
+
+def _custom_kernel(term, radial, ell, grid):
+    """The kernel of a term of a `Tracer` at (ell, chi_j), shape (n_ell, n_z): W T(nu / r, a), and for
+    der_bessel 1 and 2 W D T at the shifted distances, divided by the D of the central redshift."""
+    nu = ell[:, None] + 0.5
+    ln_k = jnp.log(nu / grid.distance[None, :])
+    weighted = radial * grid.growth
+
+    def at(factor):
+        distance = grid.distance[None, :] * factor
+        z = jnp.interp(distance, grid.distance, grid.z)
+        values = jnp.interp(distance, grid.distance, weighted, left=0.0, right=0.0)
+        return values * term.transfer(ln_k, jnp.broadcast_to(1 / (1 + z), ln_k.shape))
+
+    if term.der_bessel == 2:
+        return _second_derivative(at, ell) / grid.growth[None, :]
+    if term.der_bessel == 1:
+        return _first_derivative(at, ell) / grid.growth[None, :]
+    return radial[None, :] * term.transfer(ln_k, jnp.broadcast_to(1 / (1 + grid.z), ln_k.shape))
+
+
 def effective_kernel(kind, kernel, ell, grid):
     """W_a at (ell, chi_j), shape (n_ell, n_z). For RSD, the Limber form of -f n H j_ell'' (module
     docstring); its kernel carries f D, divided here by the D of the central redshift."""
+    if kind == "custom":
+        return _custom_kernel(*kernel, ell, grid)
     if kind != "rsd":
         return jnp.broadcast_to(kernel, (len(ell), len(grid.z)))
-    nu = ell[:, None] + 0.5
-    ell_col = ell[:, None]
 
-    def kernel_at(factor):
+    def at(factor):
         """The kernel at chi * factor (zero outside the grid)."""
         return jnp.interp(grid.distance[None, :] * factor, grid.distance, kernel, left=0.0, right=0.0)
 
-    lower = (ell_col * (ell_col - 1) / ((2 * ell_col - 1) * (2 * ell_col + 1))
-             * jnp.sqrt(nu / jnp.clip(nu - 2, 0.5)) * kernel_at((nu - 2) / nu))
-    centre = (2 * ell_col**2 + 2 * ell_col - 1) / ((2 * ell_col - 1) * (2 * ell_col + 3)) * kernel_at(1.0)
-    upper = ((ell_col + 1) * (ell_col + 2) / ((2 * ell_col + 1) * (2 * ell_col + 3))
-             * jnp.sqrt(nu / (nu + 2)) * kernel_at((nu + 2) / nu))
-    lower = jnp.where(ell_col >= 2, lower, 0.0)
-    return -(lower - centre + upper) / grid.growth[None, :]
+    return -_second_derivative(at, ell) / grid.growth[None, :]
 
 
 def default_power(nonlinear=True):
@@ -407,12 +654,22 @@ def _exact(cosmo, terms, tables, ell, grid, power):
         growth["total"], today["total"] = growth["cb"], today["cb"]
 
     def exact_term(kind, kernel, prefactor, matter):
+        if kind == "custom":
+            return custom_term(*kernel, prefactor, matter)
         bessel = _BESSEL.get(kind, nonlimber.LENSING)
         if bessel == nonlimber.LENSING:                      # Limber's prefactors carry 1 / nu^2, from 1 / (k chi)^2
             return bessel, kernel, prefactor(jnp.asarray(ell)) * (ell + 0.5) ** 2, matter
         if bessel == nonlimber.RSD:                          # the kernel carries f D: W = -f n H
             return bessel, -kernel / grid.growth, prefactor(jnp.asarray(ell)), matter
         return bessel, kernel, prefactor(jnp.asarray(ell)), matter
+
+    def custom_term(term, radial, prefactor, matter):
+        if term.depends_on_k or term.der_bessel == 1:
+            raise NotImplementedError("without Limber, a Tracer's terms cannot depend on k, nor carry der_bessel=1")
+        bessel = {-1: nonlimber.LENSING, 0: nonlimber.DENSITY, 2: nonlimber.RSD}[term.der_bessel]
+        kernel = radial * term.transfer(jnp.zeros_like(grid.z), 1 / (1 + grid.z))
+        factor = prefactor(jnp.asarray(ell)) * ((ell + 0.5) ** 2 if term.der_bessel == -1 else 1.0)
+        return bessel, kernel, factor, matter
 
     exact_terms = [[exact_term(*term) for term in tracer] for tracer in terms]
     return nonlimber.linear_cl(ell, grid.chi, exact_terms, growth, today)
@@ -423,7 +680,7 @@ def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True, power=None, l_limber=
 
     Args:
         cosmo: The Cosmology.
-        tracers: A list of tracers (WeakLensing, NumberCounts, CMBLensing, ISW, ZPower).
+        tracers: A list of tracers (WeakLensing, NumberCounts, CMBLensing, ISW, ZPower, Tracer).
         ell: Multipoles.
         nonlinear: Halofit (True) or the linear spectrum (False), unless power is given.
         power: A function `(cosmo, k, z) -> P(k, z)` of shape (n_z, n_k), in place of either (CCL's p_of_k_a).

@@ -10,6 +10,7 @@ import numpy as np
 from boltzemu.constants import PHYSICS
 from boltzemu.jaxccl import power
 from boltzemu.jaxccl.halos.massdef import (
+    HMIngredients,
     MassDef,
     MassDef200c,
     MassDef500c,
@@ -26,10 +27,29 @@ from boltzemu.jaxccl.halos.massdef import (
 # ------------------------------------------------------------------------------------------------------------
 # concentration and profile
 
+
+class Concentration(HMIngredients):
+    r"""A concentration-mass relation of one's own, CCL's `Concentration`: subclass it and define
+    `_concentration(cosmo, M, a)`, $c(M)$ for masses $M$ in $M_\odot$. Called as `concentration(cosmo, M, a)`.
+
+    Example:
+        ```python
+        class PowerLaw(bp.halos.Concentration):
+            def _concentration(self, cosmo, M, a):
+                return 5 * (M / 1e14) ** -0.1
+        ```
+    """
+
+    def _concentration(self, cosmo, M, a):  # noqa: N803 (CCL's names)
+        raise NotImplementedError(f"{type(self).__name__} defines no _concentration")
+
+    def __call__(self, cosmo, M, a):  # noqa: N803 (CCL's names)
+        return self._concentration(cosmo, jnp.asarray(M, dtype=float), a)
+
 _DUFFY_08 = {"vir": (7.85, -0.081, -0.71), "200m": (10.14, -0.081, -1.01), "200c": (5.71, -0.084, -0.47)}
 
 
-class ConcentrationDuffy08(eqx.Module):
+class ConcentrationDuffy08(Concentration):
     r"""The concentration-mass relation of Duffy et al. (2008), for "vir", "200m" or "200c" masses.
 
     $$
@@ -119,7 +139,7 @@ def mass_translator(*, mass_in, mass_out, concentration):
     return translate
 
 
-class ConcentrationConstant(eqx.Module):
+class ConcentrationConstant(Concentration):
     r"""A constant concentration, $c(M) = c$."""
 
     c: float = 1.0
@@ -129,7 +149,7 @@ class ConcentrationConstant(eqx.Module):
         return jnp.full_like(jnp.asarray(m, dtype=float), self.c)
 
 
-class ConcentrationKlypin11(eqx.Module):
+class ConcentrationKlypin11(Concentration):
     r"""The concentration-mass relation of Klypin et al. (2011), for virial masses:
 
     $$
@@ -150,7 +170,7 @@ class ConcentrationKlypin11(eqx.Module):
 _BHATTACHARYA_13 = {"vir": (7.7, 0.9, -0.29), "200m": (9.0, 1.15, -0.29), "200c": (5.9, 0.54, -0.35)}
 
 
-class ConcentrationBhattacharya13(eqx.Module):
+class ConcentrationBhattacharya13(Concentration):
     r"""The concentration of Bhattacharya et al. (2013), $c = A\, D(a)^B \nu^C$ with $\nu = \delta_c / \sigma(M)$, for
     "vir", "200m" or "200c" masses.
     """
@@ -167,7 +187,7 @@ class ConcentrationBhattacharya13(eqx.Module):
         return big_a * power.growth_factor(cosmo, a)[0] ** big_b * nu**big_c
 
 
-class ConcentrationPrada12(eqx.Module):
+class ConcentrationPrada12(Concentration):
     r"""The concentration of Prada et al. (2012), for 200c masses."""
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def)
@@ -193,7 +213,7 @@ class ConcentrationPrada12(eqx.Module):
         return b0 * 2.881 * ((sigma / 1.257) ** 1.022 + 1) * jnp.exp(0.06 / sigma**2)
 
 
-class ConcentrationDiemer15(eqx.Module):
+class ConcentrationDiemer15(Concentration):
     r"""The concentration of Diemer & Kravtsov (2015), for 200c masses: from $\nu$ and the slope $n$ of $P_\mathrm{lin}$
     at $k = 2\pi / R_L$, with $R_L$ the Lagrangian radius.
     """
@@ -224,7 +244,7 @@ _ISHIYAMA_21 = {(True, True, 200): (1.79, 2.15, 2.06, 0.88, 9.24, 0.51),
                 (False, False, 500): (1.83, 1.95, 1.17, 3.57, 0.91, 0.26)}
 
 
-class ConcentrationIshiyama21(eqx.Module):
+class ConcentrationIshiyama21(Concentration):
     r"""The concentration of Ishiyama et al. (2021), for "vir", "200c" or "500c" masses.
 
     For relaxed halos only, or from the maximum circular velocity (`Vmax`, not with 500c), as in CCL.

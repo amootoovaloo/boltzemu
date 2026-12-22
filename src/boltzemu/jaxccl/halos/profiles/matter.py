@@ -12,10 +12,10 @@ from boltzemu.constants import HALOS
 from boltzemu.jaxccl import correlations
 from boltzemu.jaxccl.halos.concentration import _nfw_mass, mass_translator
 from boltzemu.jaxccl.halos.massdef import MassDef, _mass_def, sigma_m
-from boltzemu.jaxccl.halos.profiles.base import _Lens, _MatterProfile, _trailing
+from boltzemu.jaxccl.halos.profiles.base import HaloProfileMatter, _trailing
 
 
-class HaloProfileNFW(_Lens, _MatterProfile):
+class HaloProfileNFW(HaloProfileMatter):
     r"""The Navarro-Frenk-White matter profile, truncated at the halo radius (the default, as CCL) or not.
 
     $$
@@ -54,7 +54,7 @@ class HaloProfileNFW(_Lens, _MatterProfile):
         return p1[:, None] * (jnp.sin(x) * (0.5 * np.pi - si2) - jnp.cos(x) * ci2)
 
 
-class HaloProfileHernquist(_Lens, _MatterProfile):
+class HaloProfileHernquist(HaloProfileMatter):
     r"""The Hernquist (1990) profile, truncated at the halo radius (the default, as CCL) or not:
 
     $$
@@ -97,7 +97,7 @@ _EINASTO_Q = np.logspace(np.log10(HALOS.einasto_q_min), np.log10(HALOS.einasto_q
 _GAUSS_X, _GAUSS_W = np.polynomial.legendre.leggauss(HALOS.einasto_gauss_nodes)
 
 
-class HaloProfileEinasto(_Lens, _MatterProfile):
+class HaloProfileEinasto(HaloProfileMatter):
     r"""The Einasto (1965) profile, normalised to $M$ within the halo radius:
 
     $$

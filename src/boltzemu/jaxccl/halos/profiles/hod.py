@@ -14,10 +14,10 @@ from scipy import special
 from boltzemu.constants import HALOS
 from boltzemu.jaxccl.halos.concentration import _nfw_mass
 from boltzemu.jaxccl.halos.massdef import MassDef, _mass_def
-from boltzemu.jaxccl.halos.profiles.base import _MatterProfile
+from boltzemu.jaxccl.halos.profiles.base import HaloProfile
 
 
-class HaloProfileHOD(_MatterProfile):
+class HaloProfileHOD(HaloProfile):
     r"""Galaxies of a halo occupation distribution (Zheng et al. 2005, as CCL's `HaloProfileHOD`).
 
     Centrals, a fraction `fc` of them, sit at the centre; satellites follow an NFW profile with scale radius

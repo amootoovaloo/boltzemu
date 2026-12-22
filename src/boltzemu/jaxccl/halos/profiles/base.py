@@ -1,13 +1,19 @@
-"""What every profile shares: the profile in real space, its projection and lensing, and the
-normalisations. See the `halos` package docstring."""
+"""What every profile shares: the profile in real space, its projection and lensing, the normalisations, and the
+public base classes (CCL's `HaloProfile`, `HaloProfileMatter`, `HaloProfilePressure`, `HaloProfileCIB`). See the
+`halos` package docstring."""
+
+from functools import lru_cache
 
 import equinox as eqx
+import jax
 import jax.numpy as jnp
 import numpy as np
+from scipy.special import loggamma
 
 from boltzemu.constants import HALOS
+from boltzemu.interpolation import cubic
 from boltzemu.jaxccl import distances
-from boltzemu.jaxccl.halos.massdef import rho_m
+from boltzemu.jaxccl.halos.massdef import MassDef, _mass_def, rho_m
 
 _GAUSS_T, _GAUSS_V = np.polynomial.legendre.leggauss(HALOS.projection_gauss_nodes)
 _GAUSS_T, _GAUSS_V = 0.5 * (_GAUSS_T + 1), 0.5 * _GAUSS_V                                  # on [0, 1]
@@ -100,23 +106,80 @@ def _trailing(values, r):
     return values.reshape((-1,) + (1,) * (r.ndim - 1))
 
 
-class _Profile(eqx.Module):
-    """A halo profile that is not a matter density (pressure, emissivity): unit normalisation, as CCL's."""
+@lru_cache(maxsize=4)
+def _fftlog(reach):
+    """The FFTLog of a profile from radii x (in halo radii) to q = k R: (ln x, ln q, the factors of each Fourier
+    mode (the Mellin transform of j_0 at bias + i eta, times the phase of the two grids), the weights of the
+    profile). The edge of the profile, x = reach, is a point of the grid with half weight (the step
+    as the trapezoid sees it), and zeros pad it to `HALOS.fourier_padding` times the edge."""
+    step = np.log(10.0) / HALOS.fourier_n_per_decade
+    inside = int(round(np.log(reach / HALOS.fourier_x_min) / step))
+    padding = int(round(np.log(HALOS.fourier_padding) / step))
+    padding += (inside + padding + 1) % 2                                   # an even number of points
+    ln_x = np.log(reach) + step * np.arange(-inside, padding + 1)
+    n = len(ln_x)
+    ln_q = -ln_x[::-1]                                                      # q_0 = 1 / x_max
+    eta = 2 * np.pi * np.fft.fftfreq(n) * n / (n * step)
+    s = HALOS.fourier_bias + 1j * eta
+    mellin = 2 ** (s - 2) * np.sqrt(np.pi) * np.exp(loggamma(s / 2) - loggamma((3 - s) / 2))
+    mellin[n // 2] = 0.0                                                    # the Nyquist mode
+    factors = mellin * np.exp(-1j * eta * (ln_x[0] + ln_q[0]))
+    weights = np.ones(n)
+    weights[inside] = 0.5
+    weights[inside + 1:] = 0.0
+    return ln_x, ln_q, factors, weights
+
+
+class HaloProfile(_Spherical):
+    r"""A halo profile of one's own, CCL's `HaloProfile`: subclass it and define `_real`, `_fourier`, or both.
+
+    `_real(cosmo, r, M, a)` gives the profile at comoving radii $r$ (Mpc, shape (n_r,)) for masses $M$ ($M_\odot$,
+    shape (n_M,)), of shape (n_M, n_r); `real`, `projected`, `cumul2d` and, without `_fourier`, `fourier` follow
+    from it. The Fourier transform is then computed by FFTLog,
+
+    $$
+    \tilde\rho(k) = 4\pi \int_0^\infty r^2 \rho(r)\, j_0(kr)\, dr,
+    $$
+
+    with the power-law bias `HALOS.fourier_bias` (the profile's cusp must be shallower than $r^{-2.5}$),
+
+    on `HALOS.fourier_n_per_decade` radii per decade from `HALOS.fourier_x_min` halo radii to the edge (one halo
+    radius if `truncated`, `HALOS.projection_reach` otherwise), padded with zeros. `_fourier(cosmo, k, M, a)`, of shape
+    (n_M, n_k), replaces it. The normalisation is one; `HaloProfileMatter` divides by the matter density.
+
+    Example:
+        ```python
+        class Isothermal(bp.halos.HaloProfileMatter):
+            truncated: bool = True
+
+            def _real(self, cosmo, r, M, a):
+                radius = self.mass_def.get_radius(cosmo, M, a) / a          # comoving
+                return M[:, None] / (4 * jnp.pi * radius[:, None] * r[None, :] ** 2)
+
+        profile = Isothermal(mass_def="200m")
+        u = profile.fourier(cosmo, k, M, a)
+        ```
+
+    Attributes:
+        mass_def: The mass definition: a `MassDef` or its name ("200m", "200c", "500c", "vir", "fof").
+    """
+
+    mass_def: MassDef = eqx.field(static=True, converter=_mass_def)
 
     is_number_counts = False
 
     def get_normalization(self, cosmo, a, hmc=None):
+        r"""What turns the profile into the field it traces: one, as CCL's."""
         return 1.0
 
+    def _real(self, cosmo, r, M, a):  # noqa: N803 (CCL's names)
+        raise NotImplementedError(f"{type(self).__name__} defines neither _real nor _fourier")
 
-class _MatterProfile(eqx.Module):
-    """A matter profile: fourier(cosmo, k, m, a) in M_sun, shape (n_m, n_k), normalised by rho_m."""
-
-    is_number_counts = False
-
-    def get_normalization(self, cosmo, a, hmc=None):
-        r"""The matter density that turns the profile into a density contrast (CCL's normalisation)."""
-        return rho_m(cosmo)
+    def _real_at(self, cosmo, r, m, a):
+        """_real at radii r of shape (n_m, ...), one mass at a time."""
+        flat = r.reshape(r.shape[0], -1)
+        values = jax.vmap(lambda radii, mass: jnp.reshape(self._real(cosmo, radii, mass[None], a), (-1,)))(flat, m)
+        return values.reshape(r.shape)
 
     def _scale(self, cosmo, m, a):
         """(m, comoving halo radius, concentration, scale radius) as arrays."""
@@ -124,3 +187,40 @@ class _MatterProfile(eqx.Module):
         radius = self.mass_def.get_radius(cosmo, m, a) / a
         c = self.concentration(cosmo, m, a)
         return m, radius, c, radius / c
+
+    def fourier(self, cosmo, k, M, a):  # noqa: N803 (CCL's names)
+        r"""The Fourier transform of the profile, shape (n_M, n_k): `_fourier` if defined, else by FFTLog."""
+        m = jnp.atleast_1d(jnp.asarray(M, dtype=float))
+        k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
+        if hasattr(self, "_fourier"):
+            return jnp.reshape(self._fourier(cosmo, k, m, a), (len(m), len(k)))
+        reach = 1.0 if getattr(self, "truncated", False) else HALOS.projection_reach
+        ln_x, ln_q, factors, weights = _fftlog(reach)
+        radius = self.mass_def.get_radius(cosmo, m, a) / a                                  # comoving
+        x, ln_q = jnp.exp(jnp.asarray(ln_x)), jnp.asarray(ln_q)
+        values = self._real_at(cosmo, radius[:, None] * x[None, :], m, a) * jnp.asarray(weights)  # (n_m, n_x)
+        bias = HALOS.fourier_bias
+        modes = jnp.fft.fft(x ** (3 - bias) * values, axis=-1) / len(ln_x)
+        table = jnp.exp(-bias * ln_q) * jnp.real(jnp.fft.fft(modes * jnp.asarray(factors), axis=-1))  # (n_m, n_q)
+        at_k = jax.vmap(lambda ln_kr, row: cubic(ln_kr, jnp.asarray(ln_q), row))(
+            jnp.log(k[None, :] * radius[:, None]), table)
+        return 4 * np.pi * radius[:, None] ** 3 * at_k
+
+
+class HaloProfileMatter(_Lens, HaloProfile):
+    r"""A profile of matter, CCL's `HaloProfileMatter`: `fourier` in $M_\odot$, normalised by the matter density
+    $\bar\rho_m$ into a density contrast, and lensing by the halo (`convergence`, `shear`, `reduced_shear`,
+    `magnification`). Subclass it as `HaloProfile`."""
+
+    def get_normalization(self, cosmo, a, hmc=None):
+        r"""The matter density that turns the profile into a density contrast (CCL's normalisation)."""
+        return rho_m(cosmo)
+
+
+class HaloProfilePressure(HaloProfile):
+    r"""A profile of electron pressure, CCL's `HaloProfilePressure` (for the thermal SZ effect): unit
+    normalisation."""
+
+
+class HaloProfileCIB(HaloProfile):
+    r"""A profile of CIB emissivity, CCL's `HaloProfileCIB`: unit normalisation."""
