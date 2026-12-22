@@ -25,3 +25,11 @@ runs) is written to `data/`, which is not part of the repository.
 
 `bp.set_device("cpu" | "gpu" | "auto")` chooses where JAX runs (default `"auto"`: the GPU if there is one),
 `bp.on_device(...)` does it for one block, and `BOLTZEMU_DEVICE=cpu` does it without changing code.
+Batch cosmologies with `jax.vmap`; `uv run python scripts/benchmark.py --device gpu --batch 1 64 1024 8192` times
+it.
+
+## Messages
+
+Training, data generation and the command line report through Python's `logging`, under the `"boltzemu"` logger,
+shown with rich. `bp.set_logging("DEBUG" | "INFO" | "WARNING" | None)` sets how much (also
+`BOLTZEMU_LOG_LEVEL=off`), and `bp.set_logging(rich=False)` hands the messages to your own logging set-up.

@@ -1,6 +1,6 @@
 """Growth networks N(a, inputs): trial solution, training and storage, one network per model.
 
-The growth equation (3) of plan.md, with the full background of background.Expansion (radiation,
+The growth equation, with the full background of background.Expansion (radiation,
 massive neutrinos, CPL dark energy). With x = ln a and primes d/dx, write D = u g with
 u = a + 2 a_eq / 3, a_eq = (relativistic density at a_initial) / Omega_cb: u is the growing mode of the
 matter-radiation era (Meszaros), so g = 1 exactly early on, and stays between about 0.7 and 1. The

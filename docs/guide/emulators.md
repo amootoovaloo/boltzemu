@@ -30,6 +30,9 @@ cosmo = bp.Cosmology(..., transfer=bp.emulator.load("my-emulators/plin"))
 See the tutorial [train your own](../tutorials/emulation/04_train_your_own.ipynb), or the script
 `tutorials/emulation/train_your_own.py`.
 
+`bp.emulator.load(name)` looks a name up in the package's own sets, then in the folders listed in the environment
+variable `BOLTZEMU_EMULATORS`; a path works too. `bp.emulator.describe(name)` lists what an emulator covers.
+
 ## Retraining boltzemu's own
 
 ```bash

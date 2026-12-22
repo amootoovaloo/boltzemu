@@ -1,4 +1,4 @@
-"""Exact growth factor in flat LCDM without radiation, equation (4) of plan.md.
+"""Exact growth factor in flat LCDM without radiation.
 
     D(a) = (5 Omega_m / 2) E(a) int_0^a da' / [a' E(a')]^3,   normalised to D -> a as a -> 0.
 

@@ -5,7 +5,7 @@ CCL given the same spectra, or with a brute-force calculation where CCL is not a
 
 | Quantity | Reference | Largest error |
 |---|---|---|
-| Linear $P(k, z)$, emulators, $10^{-4} \le k \le 50$ Mpc⁻¹, $0 \le z \le 10$ | CLASS | about 0.1% (see `plan.md`, Section 5) |
+| Linear $P(k, z)$, emulators, $10^{-4} \le k \le 50$ Mpc⁻¹, $0 \le z \le 10$ | CLASS | about 0.1% ([ΛCDM](../tutorials/emulation/02_emulator.ipynb), [neutrinos and dark energy](../tutorials/emulation/03_emulator_extensions.ipynb)) |
 | Distances, $0.01 \le z \le 1000$, any curvature, $N_\mathrm{eff}$, $T_\mathrm{CMB}$, hierarchy | CLASS | 0.0003% |
 | Curvature, $\lvert\Omega_k\rvert \le 0.05$, $k > 10^{-3}$ Mpc⁻¹ | CLASS | 0.03% |
 | $T_\mathrm{CMB}$ (rescaling) | CLASS | 0.03% |

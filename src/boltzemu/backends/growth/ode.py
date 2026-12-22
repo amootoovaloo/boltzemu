@@ -1,4 +1,4 @@
-"""Growth factor with radiation: the reference solution of the growth equation (3) of plan.md.
+"""Growth factor with radiation: the reference solution of the growth equation.
 
 In x = ln a, with primes d/dx,
 
