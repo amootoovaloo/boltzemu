@@ -13,6 +13,7 @@ from pathlib import Path
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 from boltzemu.emulator.core.models import available_model, check_lambda, guard_box, standard_background
 from boltzemu.emulator.core.paths import GROWTH_WEIGHTS
@@ -46,9 +47,9 @@ class GrowthNetworks:
     r"""A family of growth networks, one folder per model or one model's folder, as a `Cosmology` backend:
     `growth=GrowthNetworks(folder)`, or `growth=bp.emulator.load(name)`.
 
-    Called as `networks(cosmo, z)`, it gives the growth factor $D(z)$, normalised to $D = a$ deep in matter
-    domination; the parameters must lie in the training ranges. Two families are equal for the same folder and
-    `outside_box`.
+    Called as `networks(a, cosmo)`, as CCL's functions of time, it gives the growth factor $D(a)$, normalised to
+    $D = a$ deep in matter domination and shaped like `a`; the parameters must lie in the training ranges. Two
+    families are equal for the same folder and `outside_box`.
 
     Args:
         folder: The family's folder.
@@ -96,7 +97,12 @@ class GrowthNetworks:
         fields = {"omega_cb": cosmo.omega_m, "h": cosmo.h, "m_nu": cosmo.m_nu, "w0": cosmo.w0, "wa": cosmo.wa}
         return [fields[p] for p in self.model(name)[1]["parameters"]]
 
-    def __call__(self, cosmo, z):
+    def __call__(self, a, cosmo):
+        r"""$D(a)$ as a `growth=` backend: shaped like `a`."""
+        values = self._at_redshifts(cosmo, 1 / jnp.atleast_1d(jnp.asarray(a, dtype=float)) - 1)
+        return values[0] if np.ndim(a) == 0 else values
+
+    def _at_redshifts(self, cosmo, z):
         """D(z) for a Cosmology; its parameters must lie in the training ranges (outside_box otherwise)."""
         name = available_model(cosmo, self.models)
         description = self.model(name)[1]
@@ -127,7 +133,7 @@ def inputs(cosmo, model):
 
 def growth(cosmo, z):
     """D(z) from the default set (Cosmology's growth="pinn")."""
-    return DEFAULT(cosmo, z)
+    return DEFAULT._at_redshifts(cosmo, z)
 
 
 def clear_cache():

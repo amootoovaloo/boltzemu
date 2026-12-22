@@ -25,6 +25,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from boltzemu.cosmology import of_scale_factors  # noqa: F401 (the CCL port imports it from here)
 from boltzemu.interpolation import cubic
 
 ORDERS = (0, 1, 2)
@@ -141,20 +142,3 @@ class Pk2D(eqx.Module):
     def __call__(self, k, a, cosmo=None):
         r"""$P(k, a)$ as CCL's `pk(k, a, cosmo=None)`: `eval`."""
         return self.eval(k, a, cosmo)
-
-
-def of_scale_factors(power, cosmo, k, a):
-    r"""A spectrum of one's own, CCL's `(k, a, cosmo) -> P`, with a leading axis of scale factors always.
-
-    Args:
-        power: A `Pk2D`, or any function `(k, a, cosmo)` with CCL's shapes.
-        cosmo: The cosmology it is called with.
-        k: Wavenumbers, $\mathrm{Mpc}^{-1}$.
-        a: Scale factors (a number or an array).
-
-    Returns:
-        $P(k, a)$ of shape (n_a, *k.shape).
-    """
-    a = jnp.atleast_1d(jnp.asarray(a, dtype=float))
-    k = jnp.asarray(k, dtype=float)
-    return jnp.reshape(power(k, a, cosmo), a.shape + k.shape)

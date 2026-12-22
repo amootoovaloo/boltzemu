@@ -25,6 +25,13 @@ from boltzemu.neutrinos import minimum_sum, nu_masses
 
 # every backend is JAX, so jit, vmap and grad apply; CLASS itself is the reference (backends.class_runs: training
 # data, tests and notebooks), never a backend
+def of_scale_factors(power, cosmo, k, a):
+    """A function (k, a, cosmo) with CCL's shapes, with a leading axis of scale factors always: (n_a, *k.shape)."""
+    a = jnp.atleast_1d(jnp.asarray(a, dtype=float))
+    k = jnp.asarray(k, dtype=float)
+    return jnp.reshape(power(k, a, cosmo), a.shape + k.shape)
+
+
 def _redshift(a):
     """The redshifts of scale factors, with a leading axis always."""
     return 1 / jnp.atleast_1d(jnp.asarray(a, dtype=float)) - 1
@@ -78,12 +85,14 @@ class Cosmology(eqx.Module):
         wa: Its evolution, $w_a$.
         n_massive_nu: Number of massive species, of equal masses $\sum m_\nu / n$ (3 under a hierarchy, 1 for
             `"single"`).
-        transfer_function: Transfer backend, CCL's name: `"emulator"`, `"eisenstein_hu"`, a family of emulators, or a
-            function.
-        growth: Growth backend: `"ode"`, `"pinn"`, a family of growth networks, or a function.
+        transfer_function: Transfer backend, CCL's name: `"emulator"`, `"eisenstein_hu"`, a family of emulators, an
+            emulator of the linear $P$ itself, or a function `(k, a, cosmo) -> T`, as CCL's spectra are called.
+        growth: Growth backend: `"ode"`, `"pinn"`, a family of growth networks, or a function `(a, cosmo) -> D`,
+            normalised to $D = a$ deep in matter domination.
         matter: The spectrum: `"cb"` (cold dark matter and baryons, what galaxies trace) or `"total"` (with the massive
             neutrinos, what lensing sees). `sigma8` is that of this spectrum.
-        matter_power_spectrum: The nonlinear spectrum: `"halofit"`, or an emulator of it.
+        matter_power_spectrum: The nonlinear spectrum: `"halofit"`, an emulator of it, or any spectrum
+            `(k, a, cosmo) -> P` (a `Pk2D`, as in CCL).
         mg_parametrization: $\mu$-$\Sigma$ modified gravity (`bp.MuSigmaMG`); $\mu_0$ needs `growth="ode"`.
         Omega_k: Curvature today, $\Omega_k = -K/H_0^2$, positive for an open universe.
         N_eff: Effective number of neutrino species, the massive ones included.
@@ -164,11 +173,11 @@ class Cosmology(eqx.Module):
     def _check_backends(self):
         if not callable(self.transfer_function) and self.transfer_function not in TRANSFER_BACKENDS:
             raise ValueError(f"transfer_function must be one of {tuple(TRANSFER_BACKENDS)}, or a function "
-                             "(cosmo, k) -> T")
+                             "(k, a, cosmo) -> T")
         if not callable(self.growth) and self.growth not in GROWTH_BACKENDS:
-            raise ValueError(f"growth must be one of {tuple(GROWTH_BACKENDS)}, or a function (cosmo, z) -> D")
+            raise ValueError(f"growth must be one of {tuple(GROWTH_BACKENDS)}, or a function (a, cosmo) -> D")
         if not callable(self.matter_power_spectrum) and self.matter_power_spectrum != "halofit":
-            raise ValueError('matter_power_spectrum must be "halofit" or a function `(cosmo, k, z) -> P`, such as an '
+            raise ValueError('matter_power_spectrum must be "halofit" or a function `(k, a, cosmo) -> P`, such as an '
                              "emulator of the nonlinear spectrum")
         if self.matter not in ("cb", "total"):
             raise ValueError('matter must be "cb" (cold dark matter and baryons) or "total"')
@@ -366,24 +375,26 @@ class Cosmology(eqx.Module):
         if self.emulated_linear_power:
             raise ValueError("transfer_function= is an emulator of the linear P(k, z) itself: there is no separate "
                              "T(k)")
-        backend = (self.transfer_function if callable(self.transfer_function)
-                   else TRANSFER_BACKENDS[self.transfer_function])
         z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
         k = jnp.asarray(k, dtype=float)
-        if getattr(backend, "redshift_dependent", False) or getattr(backend, "__module__", None) == \
-                transfer_emulator.__name__:
-            return backend(self, k, z)
-        return jnp.broadcast_to(backend(self, k), (len(z),) + k.shape)
+        if callable(self.transfer_function):                     # one's own, as CCL's: (k, a, cosmo)
+            values = self.transfer_function(k, 1 / (1 + z), self)
+            return jnp.broadcast_to(values, (len(z),) + k.shape)  # one independent of time is k-shaped
+        if self.transfer_function == "emulator":
+            return TRANSFER_BACKENDS["emulator"](self, k, z)
+        return jnp.broadcast_to(TRANSFER_BACKENDS[self.transfer_function](self, k), (len(z),) + k.shape)
 
     def _growth(self, z):
         """D(z) of cold dark matter and baryons, normalised to D = a deep in matter domination."""
-        backend = self.growth if callable(self.growth) else GROWTH_BACKENDS[self.growth]
-        return backend(self, z)
+        if callable(self.growth):                                # one's own, as CCL's functions of time: (a, cosmo)
+            z = jnp.asarray(z, dtype=float)
+            return jnp.reshape(self.growth(1 / (1 + z), self), z.shape)
+        return GROWTH_BACKENDS[self.growth](self, z)
 
     def _power(self, k, z, A_s):
         # equation (1); an emulated linear spectrum is used as it is
         if self.emulated_linear_power:
-            return self.transfer_function(self, k, z)
+            return of_scale_factors(self.transfer_function, self, k, 1 / (1 + jnp.atleast_1d(z)))
         k = jnp.asarray(k, dtype=float)
         transfer = self._transfer(k, z)               # (n_z, *k.shape)
         growth = jnp.reshape(self._growth(z), (-1,) + (1,) * k.ndim)
@@ -438,8 +449,8 @@ class Cosmology(eqx.Module):
 
     def _nonlinear_power(self, k, z):
         """The nonlinear P(k, z) of `matter`, shape (n_z, *k.shape)."""
-        if callable(self.matter_power_spectrum):
-            return self.matter_power_spectrum(self, k, jnp.atleast_1d(jnp.asarray(z, dtype=float)))
+        if callable(self.matter_power_spectrum):                 # an emulator, or any spectrum (k, a, cosmo)
+            return of_scale_factors(self.matter_power_spectrum, self, k, 1 / (1 + jnp.atleast_1d(z)))
         return halofit.nonlinear_power(self, k, z)
 
     def with_matter(self, matter):

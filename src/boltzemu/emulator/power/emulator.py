@@ -26,10 +26,9 @@ KINDS = ("linear_power", "nonlinear_power")
 class PowerEmulator:
     r"""An emulator of $P(k, z)$, linear or nonlinear (see the package docstring).
 
-    Called as a backend, `emulator(cosmo, k, z)` gives $P$ of shape (n_z, *k.shape); passed as a spectrum of one's
-    own (`p_of_k_a=`), it is called as CCL's spectra, `emulator(k, a, cosmo)`, with CCL's shapes."""
+    Called as CCL's spectra, `emulator(k, a, cosmo)`, it gives $P(k, a)$ with CCL's shapes, as a backend
+    (`transfer_function=`, `matter_power_spectrum=`) or as a spectrum of one's own (`p_of_k_a=`)."""
 
-    redshift_dependent = True                 # as a transfer_function= backend, it is called with z
 
     def __init__(self, network, arrays, description, folder=None, outside_box="error"):
         if description.get("kind") not in KINDS:
@@ -61,14 +60,10 @@ class PowerEmulator:
         where = f", {str(self.folder)!r}" if self.folder else ""
         return f"PowerEmulator({self.kind!r}, parameters={self.parameters}{where})"
 
-    def __call__(self, *args):
-        """As a backend, `(cosmo, k, z) -> P` of shape (n_z, *k.shape); as a spectrum of one's own (`p_of_k_a`),
-        CCL's `(k, a, cosmo) -> P`, with CCL's shapes."""
-        if len(args) == 3 and not hasattr(args[0], "omega_cdm"):            # CCL's order: k first, not a cosmology
-            k, a, cosmo = args
-            values = self._at_redshifts(cosmo, k, 1 / jnp.atleast_1d(jnp.asarray(a, dtype=float)) - 1)
-            return values[0] if np.ndim(a) == 0 else values
-        return self._at_redshifts(*args)
+    def __call__(self, k, a, cosmo):
+        r"""$P(k, a)$, as CCL's spectra are called, with CCL's shapes."""
+        values = self._at_redshifts(cosmo, k, 1 / jnp.atleast_1d(jnp.asarray(a, dtype=float)) - 1)
+        return values[0] if np.ndim(a) == 0 else values
 
     def _at_redshifts(self, cosmo, k, z=0.0):
         """P(k, z) of shape (n_z, *k.shape): the backend's call."""

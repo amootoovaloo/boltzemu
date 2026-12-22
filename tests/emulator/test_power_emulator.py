@@ -44,7 +44,7 @@ def test_saved_and_loaded(emulators, tmp_path):
     loaded = bp.emulator.load(tmp_path / "plin")
     cosmo = reference(0.12, 0.67, 0.81, transfer_function=linear)
     assert loaded.kind == "linear_power" and loaded.parameters == list(BOX)
-    assert np.array_equal(np.asarray(loaded(cosmo, K, Z)), np.asarray(linear(cosmo, K, Z)))
+    assert np.array_equal(np.asarray(loaded(K, 1 / (1 + Z), cosmo)), np.asarray(linear(K, 1 / (1 + Z), cosmo)))
     assert bp.emulator.describe(tmp_path / "plin")["."]["ranges"] == {p: list(b) for p, b in BOX.items()}
     with pytest.raises(FileExistsError):
         linear.save(tmp_path / "plin")
@@ -57,7 +57,8 @@ def test_linear_spectrum_in_cosmology(emulators):
     exact = reference(0.12, 0.67, 0.81)
     assert np.allclose(emulated.linear_matter_power(K, 1 / (1 + Z)), exact.linear_matter_power(K, 1 / (1 + Z)),
                        rtol=1e-2, atol=0)
-    assert np.array_equal(np.asarray(emulated.linear_matter_power(K, 1 / (1 + Z))), np.asarray(linear(emulated, K, Z)))
+    assert np.array_equal(np.asarray(emulated.linear_matter_power(K, 1 / (1 + Z))),
+                          np.asarray(linear(K, 1 / (1 + Z), emulated)))
     assert np.isclose(float(bp.sigma8(emulated)), 0.81, rtol=1e-2)               # sigma8 follows from it
     k = np.logspace(-2, 0.5, 30)
     assert np.allclose(emulated.nonlin_matter_power(k, 1 / (1 + Z)), exact.nonlin_matter_power(k, 1 / (1 + Z)),
@@ -72,7 +73,7 @@ def test_nonlinear_spectrum_in_cosmology_and_per_call(emulators):
     _, nonlinear = emulators
     cosmo = reference(0.12, 0.67, 0.81, matter_power_spectrum=nonlinear)
     plain = reference(0.12, 0.67, 0.81)
-    assert np.array_equal(np.asarray(bp.nonlin_matter_power(cosmo, K, 0.5)), np.asarray(nonlinear(cosmo, K, 1.0)[0]))
+    assert np.array_equal(np.asarray(bp.nonlin_matter_power(cosmo, K, 0.5)), np.asarray(nonlinear(K, 0.5, cosmo)))
     in_cosmology = np.asarray(bp.angular_cl(cosmo, SHEAR, SHEAR, ELL))
     per_call = np.asarray(bp.angular_cl(plain, SHEAR, SHEAR, ELL, p_of_k_a=nonlinear))     # CCL's Pk2D route
     assert np.allclose(in_cosmology, per_call, rtol=1e-12, atol=0)

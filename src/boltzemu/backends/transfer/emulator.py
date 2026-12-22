@@ -93,7 +93,8 @@ class TransferEmulators:
     r"""A family of transfer emulators, one folder per model or one model's folder, as a `Cosmology` backend:
     `transfer_function=TransferEmulators(folder)`, or `transfer_function=bp.emulator.load(name)`.
 
-    Called as `emulators(cosmo, k, z)`, it gives the transfer function $T(k, z)$, of shape (n_z, *k.shape). Two
+    Called as `emulators(k, a, cosmo)`, as CCL's spectra, it gives the transfer function $T(k, a)$: shaped like `k`
+    for a number `a`, (n_a, *k.shape) for an array. Two
     families are equal for the same folder and `outside_box`.
 
     Args:
@@ -102,7 +103,6 @@ class TransferEmulators:
             or `"nan"`, for samplers (`core.models.guard_box`).
     """
 
-    redshift_dependent = True
 
     def __init__(self, folder, outside_box="error"):
         self.folder = Path(folder).resolve()
@@ -169,7 +169,13 @@ class TransferEmulators:
         index = species.index(matter) if matter in species else 0               # without neutrinos: one spectrum
         return flat.reshape(len(species), len(arrays["z"]), len(arrays["k"]))[index]
 
-    def __call__(self, cosmo, k, z=0.0):
+    def __call__(self, k, a, cosmo):
+        r"""$T(k, a)$ as a `transfer_function=` backend, with CCL's shapes."""
+        values = self._at_redshifts(cosmo, k, 1 / jnp.atleast_1d(jnp.asarray(a, dtype=float)) - 1)
+        return values[0] if np.ndim(a) == 0 else values
+
+    def _at_redshifts(self, cosmo, k, z=0.0):
+        """T(k, z) of shape (n_z, *k.shape)."""
         t, omega_cdm, omega_b, _ = reference(cosmo)
         return transfer_of_k(jnp.asarray(k, dtype=float) / t, omega_cdm, omega_b) * jnp.exp(
             self.correction(cosmo, k, z))
@@ -185,7 +191,7 @@ def correction(cosmo, k, z):
 
 def transfer(cosmo, k, z=0.0):
     """T(k, z) from the default set (Cosmology's transfer_function="emulator")."""
-    return DEFAULT(cosmo, k, z)
+    return DEFAULT._at_redshifts(cosmo, k, z)
 
 
 def clear_cache():

@@ -22,7 +22,7 @@ NZ = np.where(Z < 0.3, 0.0, np.exp(-0.5 * ((Z - 1.0) / 0.2) ** 2))
 MODELS = (dict(mu_0=0.3), dict(sigma_0=0.2), dict(mu_0=-0.3, sigma_0=0.2))
 
 
-def ours(amplitude=None, transfer_function=lambda cosmo, k: jnp.exp(-k), **kw):
+def ours(amplitude=None, transfer_function=lambda k, a, cosmo: jnp.exp(-k), **kw):
     gravity = None if not kw else bp.MuSigmaMG(**kw)
     return bp.Cosmology(Omega_c=0.27, Omega_b=0.05, h=0.67, n_s=0.965, w0=-0.9, wa=-0.3, mg_parametrization=gravity,
                         transfer_function=transfer_function, **(amplitude or dict(sigma8=0.81)))
@@ -52,7 +52,7 @@ def test_growth_and_linear_power(model):
     assert np.allclose(fixed, np.repeat(ratio[:, None] ** 2, 3, axis=1), rtol=2e-5, atol=0)
 
 
-def eisenstein_hu_of_any(cosmo, k):
+def eisenstein_hu_of_any(k, a, cosmo):
     """Eisenstein & Hu's transfer function for any expansion history (the "eisenstein_hu" backend is LCDM only)."""
     return eisenstein_hu.transfer_of_k(k, cosmo.omega_cdm, cosmo.omega_b)
 
@@ -99,7 +99,7 @@ def test_kernels_and_options():
     with pytest.raises(ValueError, match="general relativity"):
         bp.Cosmology(**base, growth=bp.emulator.load("default/growth"), mg_parametrization=bp.MuSigmaMG(mu_0=0.1))
     with pytest.raises(ValueError, match="does not know mu_0"):
-        bp.Cosmology(**base, matter_power_spectrum=lambda c, k, z: k, mg_parametrization=bp.MuSigmaMG(mu_0=0.1))
+        bp.Cosmology(**base, matter_power_spectrum=lambda k, a, c: k, mg_parametrization=bp.MuSigmaMG(mu_0=0.1))
     with pytest.raises(ValueError, match="MuSigmaMG"):
         bp.Cosmology(**base, mg_parametrization=0.1)
     with pytest.raises(NotImplementedError, match="scale-dependent"):
