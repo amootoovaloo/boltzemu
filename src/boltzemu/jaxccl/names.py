@@ -15,7 +15,7 @@ leading axis. The distance functions (boltzemu.jaxccl.distances) already have CC
 exported unchanged. The tracers take cosmo only for CCL's signature: boltzemu builds the kernels when the
 spectra are computed, so one tracer serves any cosmology.
 
-p_of_k_a, as in CCL, replaces the spectrum: a function (cosmo, k, z) -> P(k, z) of shape (n_z, n_k),
+p_of_k_a, as in CCL, replaces the spectrum: a function `(cosmo, k, z) -> P(k, z)` of shape (n_z, n_k),
 such as a baryon model (BaryonsvanDaalen19, BaryonsSchneider15). It is called with the cosmology of each
 spectrum (cold dark matter and baryons, or all matter), which boltzemu keeps apart where CCL does not.
 
@@ -130,12 +130,12 @@ def NumberCountsTracer(cosmo, *, dndz, bias=None, mag_bias=None, has_rsd):
 
 
 def _power_function(p_of_k_a):
-    """CCL's p_of_k_a: None or "delta_matter:delta_matter" (halofit), or a function (cosmo, k, z) -> P."""
+    """CCL's p_of_k_a: None or "delta_matter:delta_matter" (halofit), or a function `(cosmo, k, z) -> P`."""
     if p_of_k_a is None or p_of_k_a == "delta_matter:delta_matter":
         return None
     if callable(p_of_k_a):
         return p_of_k_a
-    raise ValueError("p_of_k_a must be 'delta_matter:delta_matter' or a function (cosmo, k, z) -> P(k, z)")
+    raise ValueError("p_of_k_a must be 'delta_matter:delta_matter' or a function `(cosmo, k, z) -> P(k, z)`")
 
 
 def angular_cl(cosmo, tracer1, tracer2, ell, *, p_of_k_a=None, l_limber=-1, p_of_k_a_lin=None, nonlinear=True):

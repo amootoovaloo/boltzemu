@@ -1,4 +1,5 @@
-"""Concentration-mass relations, and the conversion between mass definitions (NFW). See the halos package docstring."""
+r"""Concentration-mass relations, and the conversion between mass definitions (NFW). See the `halos` package
+docstring."""
 
 
 import equinox as eqx
@@ -29,7 +30,14 @@ _DUFFY_08 = {"vir": (7.85, -0.081, -0.71), "200m": (10.14, -0.081, -1.01), "200c
 
 
 class ConcentrationDuffy08(eqx.Module):
-    """c(M) = fc_bar A (M h / 2 10^12 M_sun)^B a^-C of Duffy et al. (2008), for "vir", "200m" or "200c"."""
+    r"""The concentration-mass relation of Duffy et al. (2008), for "vir", "200m" or "200c" masses.
+
+    $$
+    c(M) = A \left(\frac{M h}{2 \times 10^{12} M_\odot}\right)^B a^{-C},
+    $$
+
+    with CCL's correction factor `fc_bar` applied to $A$.
+    """
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def)
     fc_bar: float = 1.0
@@ -69,20 +77,31 @@ def _solve_increasing(function, target, ln_low, ln_high, steps=60):
 
 
 def convert_concentration(cosmo, *, c_old, Delta_old, Delta_new):  # noqa: N803 (CCL's names)
-    """NFW concentration for overdensity delta_new of a halo with c_old at delta_old (both with respect to the
-    same density): delta c^3 / m(c) is the same for both, m(c) = ln(1 + c) - c / (1 + c)."""
+    r"""The NFW concentration at overdensity $\Delta_\mathrm{new}$ of a halo of concentration $c_\mathrm{old}$ at
+    $\Delta_\mathrm{old}$, both with respect to the same density.
+
+    Notes:
+        The solution of
+
+        $$
+        \frac{\Delta_\mathrm{new}\, c_\mathrm{new}^3}{m(c_\mathrm{new})} = \frac{\Delta_\mathrm{old}\,
+        c_\mathrm{old}^3}{m(c_\mathrm{old})}, \qquad m(c) = \ln(1 + c) - \frac{c}{1 + c}.
+        $$
+    """
     c_old = jnp.asarray(c_old, dtype=float)
     target = Delta_old * c_old**3 / _nfw_mass(c_old) / Delta_new
     return _solve_increasing(lambda c: c**3 / _nfw_mass(c), target, np.log(1e-3), np.log(1e4))
 
 
 def mass_translator(*, mass_in, mass_out, concentration):
-    """A function (cosmo, m, a) -> the mass in mass_out of halos of mass m in mass_in, for NFW profiles with
-    the given concentration (CCL's mass_translator)."""
+    r"""A function (cosmo, m, a) giving the mass in `mass_out` of halos of mass `m` in `mass_in`, for NFW profiles of
+    the
+    given concentration (CCL's `mass_translator`).
+    """
     mass_in, mass_out = _mass_def(mass_in), _mass_def(mass_out)
 
     def overdensity(mass_def, cosmo, a):
-        """Delta with respect to the critical density."""
+        r"""$\Delta$ with respect to the critical density."""
         delta = mass_def.get_delta(cosmo, a)
         return delta if mass_def.rho_type == "critical" else delta * omega_m_of_a(cosmo, a)
 
@@ -98,7 +117,7 @@ def mass_translator(*, mass_in, mass_out, concentration):
 
 
 class ConcentrationConstant(eqx.Module):
-    """c(M) = c for every mass."""
+    r"""A constant concentration, $c(M) = c$."""
 
     c: float = 1.0
     mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def)
@@ -108,7 +127,12 @@ class ConcentrationConstant(eqx.Module):
 
 
 class ConcentrationKlypin11(eqx.Module):
-    """c(M) = 9.6 (M h / 10^12 M_sun)^-0.075 of Klypin et al. (2011), for virial masses."""
+    r"""The concentration-mass relation of Klypin et al. (2011), for virial masses:
+
+    $$
+    c(M) = 9.6 \left(\frac{M h}{10^{12} M_\odot}\right)^{-0.075}.
+    $$
+    """
 
     mass_def: MassDef = eqx.field(static=True, default=MassDefVir, converter=_mass_def)
 
@@ -124,7 +148,9 @@ _BHATTACHARYA_13 = {"vir": (7.7, 0.9, -0.29), "200m": (9.0, 1.15, -0.29), "200c"
 
 
 class ConcentrationBhattacharya13(eqx.Module):
-    """c(M) = A D(a)^B nu^C of Bhattacharya et al. (2013), for "vir", "200m" or "200c" masses."""
+    r"""The concentration of Bhattacharya et al. (2013), $c = A\, D(a)^B \nu^C$ with $\nu = \delta_c / \sigma(M)$, for
+    "vir", "200m" or "200c" masses.
+    """
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def)
 
@@ -139,7 +165,7 @@ class ConcentrationBhattacharya13(eqx.Module):
 
 
 class ConcentrationPrada12(eqx.Module):
-    """Prada et al. (2012), for 200c masses."""
+    r"""The concentration of Prada et al. (2012), for 200c masses."""
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def)
 
@@ -165,7 +191,9 @@ class ConcentrationPrada12(eqx.Module):
 
 
 class ConcentrationDiemer15(eqx.Module):
-    """Diemer & Kravtsov (2015), for 200c masses: from nu and the slope n of P_lin at k = 2 pi / R_L."""
+    r"""The concentration of Diemer & Kravtsov (2015), for 200c masses: from $\nu$ and the slope $n$ of $P_\mathrm{lin}$
+    at $k = 2\pi / R_L$, with $R_L$ the Lagrangian radius.
+    """
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def)
 
@@ -194,8 +222,10 @@ _ISHIYAMA_21 = {(True, True, 200): (1.79, 2.15, 2.06, 0.88, 9.24, 0.51),
 
 
 class ConcentrationIshiyama21(eqx.Module):
-    """Ishiyama et al. (2021), for "vir", "200c" or "500c" masses (500c not with Vmax); relaxed halos only, or
-    the concentration from the maximum circular velocity (Vmax), as in CCL."""
+    r"""The concentration of Ishiyama et al. (2021), for "vir", "200c" or "500c" masses.
+
+    For relaxed halos only, or from the maximum circular velocity (`Vmax`, not with 500c), as in CCL.
+    """
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef500c, converter=_mass_def)
     relaxed: bool = eqx.field(static=True, default=False)

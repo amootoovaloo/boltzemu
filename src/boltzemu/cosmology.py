@@ -1,4 +1,10 @@
-"""The Cosmology object: parameters, backend selection, and equations (1) and (5) of plan.md."""
+r"""The Cosmology object: its parameters, the choice of backends, and the linear power spectrum built from them.
+
+$$
+P(k, z) = \frac{8\pi^2}{25} \frac{A_s}{\Omega_m^2 H_0^4} \left(\frac{k}{k_\mathrm{pivot}}\right)^{n_s - 1}
+k\, T^2(k, z)\, D^2(z).
+$$
+"""
 
 import dataclasses
 from typing import Callable, Optional, Union
@@ -24,59 +30,72 @@ GROWTH_BACKENDS = {"ode": growth_ode.growth, "pinn": growth_pinn.growth}
 
 
 def top_hat(x):
-    """Fourier transform of a spherical top hat, W(x) = 3 (sin x - x cos x) / x^3."""
+    r"""The Fourier transform of a spherical top hat, $W(x) = 3(\sin x - x\cos x)/x^3$."""
     return 3 * (jnp.sin(x) - x * jnp.cos(x)) / x**3
 
 
 class Cosmology(eqx.Module):
-    """A cosmology: its parameters, and how its power spectrum is computed.
+    r"""A cosmology: its parameters, and how its power spectrum is computed.
 
     Immutable (an Equinox module) and written in JAX, so `jit`, `vmap` and `grad` apply to every parameter. Give
-    exactly one of `sigma8` or `A_s`. The densities are physical, omega = Omega h^2; CCL's `Omega_c` and `Omega_b`
-    are accepted instead.
+    exactly one of `sigma8` or `A_s`. The densities are physical, $\omega = \Omega h^2$; CCL's `Omega_c` and
+    `Omega_b` are accepted instead.
 
     Which backends cover what:
 
-    - `transfer="emulator"` (the shipped emulators of CLASS): LCDM, three equal massive neutrinos, w0 and wa
-      (dark energy other than Lambda only with massive neutrinos), and through corrections a hierarchy, one massive
-      species and N_eff; `Omega_k` and `T_CMB` need no training (`backends.transfer.emulator`).
-    - `transfer="eisenstein_hu"`: LCDM with massless neutrinos and the standard N_eff (any curvature and T_CMB).
-    - `growth="ode"`: the growth equation with the full background, everything above. `growth="pinn"` (the growth
-      networks): a flat universe with the standard N_eff and T_CMB and equal masses only.
-    - Another trained family, `bp.emulator.load(...)`, as `transfer=` or `growth=`; `transfer=` also takes an
-      emulator of the linear P(k, z) itself, used as it is everywhere, and `matter_power_spectrum=` an emulator of
-      the nonlinear one.
-
-    The A_s normalisation is exact without massive neutrinos only: with them, normalise with sigma8.
+    - `transfer="emulator"`: ΛCDM, three equal massive neutrinos, $w_0$ and $w_a$ (dark energy other than Λ only
+      with massive neutrinos); through corrections, a hierarchy, one massive species and $N_\mathrm{eff}$;
+      $\Omega_k$ and $T_\mathrm{CMB}$ without training.
+    - `transfer="eisenstein_hu"`: ΛCDM with massless neutrinos and the standard $N_\mathrm{eff}$, any $\Omega_k$
+      and $T_\mathrm{CMB}$.
+    - `growth="ode"`: the growth equation with the full background, everything above.
+    - `growth="pinn"`: the growth networks; flat, standard $N_\mathrm{eff}$ and $T_\mathrm{CMB}$, equal masses.
+    - `bp.emulator.load(...)`: another trained family, as `transfer=` or `growth=`; `transfer=` also takes an
+      emulator of the linear $P(k, z)$ itself, and `matter_power_spectrum=` one of the nonlinear $P(k, z)$.
 
     Attributes:
-        omega_cdm: Physical density of cold dark matter, Omega_cdm h^2.
-        omega_b: Physical density of baryons, Omega_b h^2.
-        h: H0 / (100 km/s/Mpc).
+        omega_cdm: Physical density of cold dark matter, $\Omega_c h^2$.
+        omega_b: Physical density of baryons, $\Omega_b h^2$.
+        h: $H_0 / (100\ \mathrm{km\,s^{-1}\,Mpc^{-1}})$.
         n_s: Spectral index of the primordial spectrum.
-        sigma8: Amplitude of the linear spectrum of `matter` today, in spheres of 8 Mpc/h.
-        A_s: Amplitude of the primordial spectrum at k = 0.05 1/Mpc.
+        sigma8: Amplitude of the linear spectrum of `matter` today, in spheres of $8\,h^{-1}\mathrm{Mpc}$.
+        A_s: Amplitude of the primordial spectrum at $k = 0.05\ \mathrm{Mpc}^{-1}$.
         m_nu: Sum of the neutrino masses, eV.
-        w0: Dark-energy equation of state today, w(a) = w0 + wa (1 - a).
-        wa: Its evolution.
-        n_massive_nu: Number of massive species, of equal masses m_nu / n_massive_nu (3 under a hierarchy, 1 for
+        w0: Dark-energy equation of state today, $w(a) = w_0 + w_a (1 - a)$.
+        wa: Its evolution, $w_a$.
+        n_massive_nu: Number of massive species, of equal masses $\sum m_\nu / n$ (3 under a hierarchy, 1 for
             "single").
         transfer: Transfer backend: "emulator", "eisenstein_hu", a family of emulators, or a function.
         growth: Growth backend: "ode", "pinn", a family of growth networks, or a function.
         matter: The spectrum: "cb" (cold dark matter and baryons, what galaxies trace) or "total" (with the massive
-            neutrinos, what lensing sees). sigma8 is that of this spectrum.
+            neutrinos, what lensing sees). `sigma8` is that of this spectrum.
         matter_power_spectrum: The nonlinear spectrum: "halofit", or an emulator of it.
-        mg_parametrization: mu-Sigma modified gravity (`bp.MuSigmaMG`); mu_0 needs growth="ode".
-        Omega_k: Curvature today, positive for an open universe.
+        mg_parametrization: $\mu$-$\Sigma$ modified gravity (`bp.MuSigmaMG`); $\mu_0$ needs `growth="ode"`.
+        Omega_k: Curvature today, $\Omega_k = -K/H_0^2$, positive for an open universe.
         N_eff: Effective number of neutrino species, the massive ones included.
         T_CMB: CMB temperature today, K.
-        mass_split: How m_nu is shared: "equal" (n_massive_nu equal masses), "normal" or "inverted" (three masses with
-            the measured splittings) or "single" (one massive species), as CCL's `mass_split`.
+        mass_split: How $\sum m_\nu$ is shared: "equal" (`n_massive_nu` equal masses), "normal" or "inverted" (three
+            masses with the measured splittings) or "single" (one massive species), as CCL's `mass_split`. Note that
+            CCL's default is "normal"; `bp.to_ccl` passes boltzemu's.
+
+    Notes:
+        The linear spectrum is
+
+        $$
+        P(k, z) = \frac{8\pi^2}{25} \frac{A_s}{\Omega_m^2 H_0^4} \left(\frac{k}{k_\mathrm{pivot}}\right)^{n_s - 1}
+        k\, T^2(k, z)\, D^2(z),
+        $$
+
+        with $\Omega_m$ that of cold dark matter and baryons, and $T$ multiplied by $1 - 3K/k^2$ in a curved universe
+        (the Poisson equation, $(k^2 - 3K)\Phi \propto \delta$). With `sigma8`, $A_s$ is the one that gives it. The
+        $A_s$ normalisation is exact without massive neutrinos only: with them, normalise with `sigma8`.
 
     Example:
-        >>> cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
-        ...                      transfer="emulator", growth="pinn")
-        >>> cosmo.linear_power(k, z)
+        ```python
+        cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965,
+                             sigma8=0.81, transfer="emulator", growth="pinn")
+        pk = cosmo.linear_power(k, z)        # Mpc^3, shape (n_z, n_k)
+        ```
     """
 
     omega_cdm: float
@@ -127,7 +146,7 @@ class Cosmology(eqx.Module):
         if not callable(self.growth) and self.growth not in GROWTH_BACKENDS:
             raise ValueError(f"growth must be one of {tuple(GROWTH_BACKENDS)}, or a function (cosmo, z) -> D")
         if not callable(self.matter_power_spectrum) and self.matter_power_spectrum != "halofit":
-            raise ValueError('matter_power_spectrum must be "halofit" or a function (cosmo, k, z) -> P, such as an '
+            raise ValueError('matter_power_spectrum must be "halofit" or a function `(cosmo, k, z) -> P`, such as an '
                              "emulator of the nonlinear spectrum")
         if self.matter not in ("cb", "total"):
             raise ValueError('matter must be "cb" (cold dark matter and baryons) or "total"')
@@ -152,7 +171,9 @@ class Cosmology(eqx.Module):
                                      "transfer function (transfer='emulator') and halofit")
 
     def is_lcdm(self):
-        """True for LCDM with massless neutrinos and N_eff = 3.044 (what every backend supports; any curvature)."""
+        r"""True for ΛCDM with massless neutrinos and $N_\mathrm{eff} = 3.044$, what every backend supports (with any
+        curvature).
+        """
         if self.n_massive_nu or isinstance(self.N_eff, jax.core.Tracer) or float(self.N_eff) != PHYSICS.n_eff:
             return False
         values = (self.w0, self.wa)
@@ -161,17 +182,17 @@ class Cosmology(eqx.Module):
         return float(self.w0) == -1.0 and float(self.wa) == 0.0
 
     def is_flat(self):
-        """True if Omega_k is known to be zero (a traced Omega_k counts as curved)."""
+        r"""True if $\Omega_k$ is known to be zero (a traced $\Omega_k$ counts as curved)."""
         return not isinstance(self.Omega_k, jax.core.Tracer) and float(self.Omega_k) == 0.0
 
     @property
     def curvature(self):
-        """K = -Omega_k H0^2 in 1/Mpc^2: positive for a closed universe."""
+        r"""The curvature $K = -\Omega_k H_0^2$, in $\mathrm{Mpc}^{-2}$: positive for a closed universe."""
         return -self.Omega_k * self.H0**2
 
     @property
     def emulated_linear_power(self):
-        """True if transfer= is an emulator of the linear P(k, z) itself."""
+        r"""True if `transfer=` is an emulator of the linear $P(k, z)$ itself."""
         return getattr(self.transfer, "kind", None) == "linear_power"
 
     def require_lcdm(self, backend):
@@ -182,7 +203,12 @@ class Cosmology(eqx.Module):
 
     @property
     def omega_m(self):
-        """Clustering matter density parameter today, Omega_cb = (omega_cdm + omega_b) / h^2 (no neutrinos)."""
+        r"""The density parameter of clustering matter today, without the neutrinos:
+
+        $$
+        \Omega_{cb} = \frac{\omega_\mathrm{cdm} + \omega_b}{h^2}.
+        $$
+        """
         return (self.omega_cdm + self.omega_b) / self.h**2
 
     @property
@@ -201,28 +227,28 @@ class Cosmology(eqx.Module):
                          omega_k=self.Omega_k, n_eff=self.N_eff, t_cmb=self.T_CMB, masses=masses)
 
     def lensing_strength(self, a):
-        """1 + Sigma(a): how much stronger gravity bends light than in general relativity (modified_gravity)."""
+        r"""$1 + \Sigma(a)$: how much more strongly gravity bends light than in general relativity."""
         if self.mg_parametrization is None:
             return 1.0
         return 1.0 + self.mg_parametrization.sigma_0 * self.expansion.dark_energy_ratio(a)
 
     @property
     def H0(self):
-        """Hubble constant in 1/Mpc (c = 1)."""
+        r"""The Hubble constant in $\mathrm{Mpc}^{-1}$, with $c = 1$."""
         return 100 * self.h / PHYSICS.c_km_s
 
     def transfer_function(self, k, z=0.0):
-        """The transfer function of the selected backend.
+        r"""The transfer function of the selected backend.
 
-        Only the emulator depends on z (it includes CLASS's scale-dependent growth near the horizon); the other
-        backends return the same T(k) at every redshift.
+        Only the emulator depends on $z$ (it includes CLASS's scale-dependent growth near the horizon); the other
+        backends return the same $T(k)$ at every redshift.
 
         Args:
-            k: Wavenumbers, 1/Mpc (any shape).
+            k: Wavenumbers, $\mathrm{Mpc}^{-1}$ (any shape).
             z: Redshifts (a number or an array).
 
         Returns:
-            T(k, z), of shape (n_z, *k.shape).
+            $T(k, z)$, of shape (n_z, *k.shape).
         """
         if self.emulated_linear_power:
             raise ValueError("transfer= is an emulator of the linear P(k, z) itself: there is no separate T(k)")
@@ -235,13 +261,13 @@ class Cosmology(eqx.Module):
         return jnp.broadcast_to(backend(self, k), (len(z),) + k.shape)
 
     def growth_factor(self, z):
-        """The growth factor of cold dark matter and baryons.
+        r"""The growth factor of cold dark matter and baryons.
 
         Args:
             z: Redshifts.
 
         Returns:
-            D(z), normalised to D = a deep in matter domination.
+            $D(z)$, normalised to $D = a$ deep in matter domination.
         """
         backend = self.growth if callable(self.growth) else GROWTH_BACKENDS[self.growth]
         return backend(self, z)
@@ -259,22 +285,37 @@ class Cosmology(eqx.Module):
         return prefactor * (k / PHYSICS.k_pivot) ** (self.n_s - 1) * k * transfer**2 * growth**2
 
     def sigma_r(self, radius, A_s):
-        """The rms linear fluctuation in spheres of radius R today, for a given A_s (equation 5 of plan.md).
+        r"""The rms linear fluctuation in spheres of radius $R$ today, for a given $A_s$.
 
         Args:
-            radius: R, Mpc.
+            radius: $R$, Mpc.
             A_s: The primordial amplitude.
 
         Returns:
-            sigma(R).
+            $\sigma(R)$.
+
+        Notes:
+            $$
+            \sigma^2(R) = \int \frac{k^3 P(k, 0)}{2\pi^2}\, W^2(kR)\, d\ln k, \qquad
+            W(x) = \frac{3(\sin x - x\cos x)}{x^3}.
+            $$
         """
         k = jnp.logspace(jnp.log10(SIGMA8.k_min), jnp.log10(SIGMA8.k_max), SIGMA8.n_k)    # 1/Mpc
         integrand = k**3 * self._power(k, 0.0, A_s)[0] * top_hat(k * radius) ** 2 / (2 * jnp.pi**2)
         return jnp.sqrt(jnp.trapezoid(integrand, jnp.log(k)))
 
     def amplitude(self):
-        """The primordial amplitude: A_s if given, otherwise the one that gives sigma8 (1 for an emulated linear
-        spectrum, which takes sigma8 or A_s as an input)."""
+        r"""The primordial amplitude: $A_s$ if given, otherwise the one that gives $\sigma_8$.
+
+        Notes:
+            As $P \propto A_s$,
+
+            $$
+            A_s = \left[\frac{\sigma_8}{\sigma(8\,h^{-1}\mathrm{Mpc};\ A_s = 1)}\right]^2.
+            $$
+
+            For an emulated linear spectrum, which takes $\sigma_8$ or $A_s$ as an input, it is one.
+        """
         if self.emulated_linear_power:
             return jnp.asarray(1.0 if self.A_s is None else self.A_s)
         if self.A_s is not None:
@@ -282,35 +323,46 @@ class Cosmology(eqx.Module):
         return (self.sigma8 / self.sigma_r(SIGMA8.radius / self.h, 1.0)) ** 2
 
     def linear_power(self, k, z):
-        """The linear power spectrum of `matter`.
+        r"""The linear power spectrum of `matter`.
 
         Args:
-            k: Wavenumbers, 1/Mpc (any shape).
+            k: Wavenumbers, $\mathrm{Mpc}^{-1}$ (any shape).
             z: Redshifts (a number or an array).
 
         Returns:
-            P(k, z) in Mpc^3, of shape (n_z, *k.shape).
+            $P(k, z)$ in $\mathrm{Mpc}^3$, of shape (n_z, *k.shape).
+
+        Notes:
+            $$
+            P(k, z) = \frac{8\pi^2}{25} \frac{A_s}{\Omega_m^2 H_0^4} \left(\frac{k}{k_\mathrm{pivot}}\right)^{n_s - 1}
+            k\, T^2(k, z)\, D^2(z),
+            $$
+
+            with $k_\mathrm{pivot} = 0.05\ \mathrm{Mpc}^{-1}$; an emulator of $P(k, z)$ itself is used as it is.
         """
         return self._power(k, z, self.amplitude())
 
     def nonlinear_power(self, k, z):
-        """The nonlinear power spectrum of `matter`, from `matter_power_spectrum`: halofit on the linear spectrum
-        (`backends.nonlinear.halofit`), or an emulator.
+        r"""The nonlinear power spectrum of `matter`, from `matter_power_spectrum`.
+
+        Halofit (Takahashi et al. 2012, with Bird et al.'s neutrino correction) on the linear spectrum, or an
+        emulator.
 
         Args:
-            k: Wavenumbers, 1/Mpc (any shape).
+            k: Wavenumbers, $\mathrm{Mpc}^{-1}$ (any shape).
             z: Redshifts (a number or an array).
 
         Returns:
-            P_NL(k, z) in Mpc^3, of shape (n_z, *k.shape).
+            $P_\mathrm{NL}(k, z)$ in $\mathrm{Mpc}^3$, of shape (n_z, *k.shape).
         """
         if callable(self.matter_power_spectrum):
             return self.matter_power_spectrum(self, k, jnp.atleast_1d(jnp.asarray(z, dtype=float)))
         return halofit.nonlinear_power(self, k, z)
 
     def with_matter(self, matter):
-        """The same cosmology for another spectrum, at the same primordial amplitude (so that sigma8 keeps referring
-        to the spectrum it was given for).
+        r"""The same cosmology for another spectrum, at the same primordial amplitude.
+
+        So $\sigma_8$ keeps referring to the spectrum it was given for.
 
         Args:
             matter: "cb" or "total".

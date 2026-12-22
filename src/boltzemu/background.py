@@ -1,19 +1,30 @@
-"""Background expansion of the universe: matter, radiation, massive neutrinos, curvature and dark energy.
+r"""Background expansion of the universe: matter, radiation, massive neutrinos, curvature and dark energy.
 
-    E^2(a) = Omega_cb a^-3 + Omega_r a^-4 + Omega_nu(a) + Omega_k a^-2 + Omega_de(a),
+The expansion rate $E(a) = H(a)/H_0$ is
 
-* Omega_cb: cold dark matter and baryons (the matter that clusters).
-* Omega_r: photons and the massless neutrino species.
-* Omega_nu(a): n_massive massive species, of equal masses m_nu / n_massive or of the masses given, from the
-  full Fermi-Dirac integral: radiation-like early, matter-like late. Together with the massless
-  species they make N_EFF; each species has temperature (4/11)^(1/3) (N_EFF / 3)^(1/4) T_CMB, so
-  that every species, massive or not, carries N_EFF / 3 of the relativistic density.
-* Omega_k: curvature, positive for an open universe (zero by default).
-* Omega_de(a): dark energy with w(a) = w0 + wa (1 - a) (CPL); the densities add up to 1 today.
+$$
+E^2(a) = \Omega_{cb}\, a^{-3} + \Omega_r\, a^{-4} + \Omega_\nu(a) + \Omega_k\, a^{-2} + \Omega_{de}(a),
+$$
 
-d ln H / d ln a comes from automatic differentiation, so it is right for any combination. With
-m_nu = 0 (n_massive = 0), w0 = -1 and wa = 0 everything reduces to flat LCDM with radiation.
-All functions are JAX, so jit and grad apply.
+where
+
+- $\Omega_{cb}$ is cold dark matter and baryons, the matter that clusters;
+- $\Omega_r$ is photons and the massless neutrino species;
+- $\Omega_\nu(a)$ is the massive neutrinos, of equal masses $\sum m_\nu / n$ or of the masses of a hierarchy, from
+  the full Fermi-Dirac integral: radiation-like early, matter-like late;
+- $\Omega_k$ is curvature, positive for an open universe (zero by default);
+- $\Omega_{de}(a)$ is dark energy with $w(a) = w_0 + w_a (1 - a)$ (CPL), whose density today is what the others
+  leave: the densities add up to one.
+
+Massive and massless neutrinos together make $N_\mathrm{eff}$. Every species has the temperature
+
+$$
+T_\nu = \left(\frac{4}{11}\right)^{1/3} \left(\frac{N_\mathrm{eff}}{3}\right)^{1/4} T_\mathrm{CMB},
+$$
+
+so that each carries $N_\mathrm{eff}/3$ of the relativistic density. With $m_\nu = 0$, $w_0 = -1$ and $w_a = 0$
+everything reduces to flat ΛCDM with radiation. $d\ln H / d\ln a$ comes from automatic differentiation, so it is
+right for any combination. All functions are JAX functions, so `jit` and `grad` apply.
 """
 
 from typing import Optional
@@ -30,64 +41,149 @@ _F0 = 7 * np.pi**4 / 120                                  # Fermi-Dirac integral
 
 
 def photon_density(t_cmb=PHYSICS.t_cmb):
-    """omega_gamma = Omega_gamma h^2 today, for a CMB temperature in K."""
+    r"""The physical photon density today, $\omega_\gamma = \Omega_\gamma h^2$.
+
+    Args:
+        t_cmb: CMB temperature today, K.
+
+    Returns:
+        $\omega_\gamma$, which scales as $T_\mathrm{CMB}^4$.
+    """
     return PHYSICS.omega_gamma_h2 * (t_cmb / PHYSICS.t_cmb) ** 4
 
 
 def neutrino_temperature_ratio(n_eff=PHYSICS.n_eff):
-    """T_nu / T_CMB of every neutrino species: (4/11)^(1/3) (N_eff / 3)^(1/4)."""
+    r"""The temperature of every neutrino species relative to the photons', $T_\nu / T_\mathrm{CMB}$.
+
+    Args:
+        n_eff: Effective number of neutrino species, massive ones included.
+
+    Returns:
+        The ratio of temperatures.
+
+    Notes:
+        $$
+        \frac{T_\nu}{T_\mathrm{CMB}} = \left(\frac{4}{11}\right)^{1/3} \left(\frac{N_\mathrm{eff}}{3}\right)^{1/4},
+        $$
+
+        so that each of the three species carries $N_\mathrm{eff}/3$ of the relativistic density. `bp.to_ccl` passes
+        it to CCL as `T_ncdm`, whose default there, 0.71611, is CLASS's and differs from this by 0.04%.
+    """
     return (4 / 11) ** (1 / 3) * (n_eff / 3) ** 0.25
 
 
 def radiation_density(h, n_massive=0, n_eff=PHYSICS.n_eff, t_cmb=PHYSICS.t_cmb):
-    """Omega_r today: photons and the N_eff (1 - n_massive / 3) massless neutrino species."""
+    r"""The radiation density parameter today, $\Omega_r$: photons and the massless neutrinos.
+
+    Args:
+        h: Dimensionless Hubble constant.
+        n_massive: Number of massive species (each carries $N_\mathrm{eff}/3$; they are not counted here).
+        n_eff: Effective number of neutrino species.
+        t_cmb: CMB temperature today, K.
+
+    Returns:
+        $\Omega_r$.
+
+    Notes:
+        $$
+        \Omega_r = \frac{\omega_\gamma}{h^2} \left[1 + \frac{7}{8} \left(\frac{4}{11}\right)^{4/3}
+        N_\mathrm{eff} \left(1 - \frac{n_\mathrm{massive}}{3}\right)\right].
+        $$
+    """
     return photon_density(t_cmb) * (1 + PHYSICS.neutrino_ratio * n_eff * (1 - n_massive / 3)) / h**2
 
 
 def fermi_dirac_ratio(y):
-    """F(y) / F(0), F(y) = int_0^inf x^2 sqrt(x^2 + y^2) / (e^x + 1) dx, y = m a / (k_B T_nu0).
+    r"""The energy density of one massive species relative to a massless one, $F(y)/F(0)$.
 
-    1 for a massless (relativistic) species, y 3 zeta(3) / 2 / F(0) for a non-relativistic one."""
+    Args:
+        y: $m a / (k_B T_{\nu,0})$, the mass over the temperature of the species.
+
+    Returns:
+        $F(y)/F(0)$: one for a relativistic species, $3 \zeta(3) y / 2 F(0)$ for a non-relativistic one.
+
+    Notes:
+        $$
+        F(y) = \int_0^\infty \frac{x^2 \sqrt{x^2 + y^2}}{e^x + 1}\, dx,
+        $$
+
+        computed by Gauss-Laguerre quadrature.
+    """
     integrand = _X**2 * jnp.sqrt(_X**2 + y**2) / (1 + jnp.exp(-_X))       # Gauss-Laguerre: weight e^-x
     return jnp.sum(_W * integrand) / _F0
 
 
 def fermi_dirac_pressure_ratio(y):
-    """3 p(y) / rho(0) for one species: 3 x [int_0^inf x^4 / sqrt(x^2 + y^2) / (e^x + 1) dx / 3] / F(0).
+    r"""Three times the pressure of one massive species relative to the density of a massless one, $3p(y)/\rho(0)$.
 
-    1 for a relativistic species (p = rho / 3), 0 for a non-relativistic one."""
+    Args:
+        y: $m a / (k_B T_{\nu,0})$.
+
+    Returns:
+        One for a relativistic species ($p = \rho/3$), zero for a non-relativistic one.
+
+    Notes:
+        $$
+        \frac{3p(y)}{\rho(0)} = \frac{1}{F(0)} \int_0^\infty \frac{x^4}{\sqrt{x^2 + y^2}\,(e^x + 1)}\, dx.
+        $$
+    """
     integrand = _X**4 / jnp.sqrt(_X**2 + y**2) / (1 + jnp.exp(-_X))
     return jnp.sum(_W * integrand) / _F0
 
 
 class Expansion(eqx.Module):
-    """The expansion history; build it with Cosmology.expansion, or directly for flat LCDM."""
+    r"""The expansion history of a cosmology.
 
-    omega_cb: float                     # Omega_cdm + Omega_b today
-    omega_r: float                      # photons + massless neutrinos today
-    h: float = 1.0                      # needed only for massive neutrinos
-    m_nu: float = 0.0                   # sum of the neutrino masses, eV
+    Build it with `Cosmology.expansion`, or directly for flat ΛCDM.
+
+    Attributes:
+        omega_cb: Density parameter of cold dark matter and baryons today, $\Omega_{cb}$.
+        omega_r: Density parameter of the photons and massless neutrinos today, $\Omega_r$.
+        h: Dimensionless Hubble constant (needed only for massive neutrinos).
+        m_nu: Sum of the neutrino masses, eV.
+        w0: Dark-energy equation of state today.
+        wa: Its rate of change, $w(a) = w_0 + w_a (1 - a)$.
+        n_massive: Number of massive neutrino species.
+        mu_0: Modified gravity: strength of the extra source of the growth (see `modified_gravity`).
+        omega_k: Curvature density parameter today, $\Omega_k$.
+        n_eff: Effective number of neutrino species, massive ones included.
+        t_cmb: CMB temperature today, K.
+        masses: The masses of the massive species in eV, if they are not equal (a hierarchy).
+    """
+
+    omega_cb: float
+    omega_r: float
+    h: float = 1.0
+    m_nu: float = 0.0
     w0: float = -1.0
     wa: float = 0.0
     n_massive: int = eqx.field(static=True, default=0)
-    mu_0: float = 0.0                   # modified gravity: strength of the growth source (modified_gravity)
-    omega_k: float = 0.0                # curvature today
-    n_eff: float = PHYSICS.n_eff                # effective number of neutrino species, massive ones included
-    t_cmb: float = PHYSICS.t_cmb                # CMB temperature today, K
-    masses: Optional[jax.Array] = None  # the n_massive masses in eV, if they are not equal
+    mu_0: float = 0.0
+    omega_k: float = 0.0
+    n_eff: float = PHYSICS.n_eff
+    t_cmb: float = PHYSICS.t_cmb
+    masses: Optional[jax.Array] = None
 
     def dark_energy_ratio(self, a):
-        """Omega_de(a) / Omega_de(1), density parameters: the time dependence of mu and Sigma."""
+        r"""$\Omega_{de}(a)/\Omega_{de}(1)$, of the density parameters: the time dependence of $\mu$ and $\Sigma$."""
         return self.omega_de(a) / self.hubble_ratio(a) ** 2 / self.omega_de(1.0)
 
     def growth_source(self, a):
-        """1 + mu(a): how much stronger gravity pulls on matter than in general relativity."""
+        r"""$1 + \mu(a)$: how much more strongly gravity pulls on matter than in general relativity."""
         if isinstance(self.mu_0, (int, float)) and self.mu_0 == 0:
             return 1.0
         return 1.0 + self.mu_0 * self.dark_energy_ratio(a)
 
     def omega_nu(self, a):
-        """Massive-neutrino density at a, in units of today's critical density."""
+        r"""Density of the massive neutrinos at $a$, in units of today's critical density.
+
+        Notes:
+            $$
+            \Omega_\nu(a) = \frac{\omega_\gamma}{h^2} \frac{7}{8} \left(\frac{4}{11}\right)^{4/3}
+            \frac{N_\mathrm{eff}}{3}\, a^{-4} \sum_i \frac{F(y_i)}{F(0)}, \qquad
+            y_i = \frac{m_i a}{k_B T_{\nu,0}}.
+            $$
+        """
         return self._over_species(fermi_dirac_ratio, a)
 
     def _over_species(self, ratio, a):
@@ -104,51 +200,83 @@ class Expansion(eqx.Module):
         return per_species * a**-4 * total
 
     def omega_nu_matter(self, a):
-        """The matter-like part of the massive-neutrino density, rho - 3 p, in units of today's critical
-        density (the part CLASS counts in Omega_m; 3 p counts as radiation)."""
+        r"""The matter-like part of the massive-neutrino density, $\rho - 3p$, in units of today's critical density.
+
+        This is the part CLASS counts in $\Omega_m$; $3p$ counts as radiation.
+        """
         return self._over_species(lambda y: fermi_dirac_ratio(y) - fermi_dirac_pressure_ratio(y), a)
 
     def w(self, a):
-        """Dark-energy equation of state w(a) = w0 + wa (1 - a)."""
+        r"""Dark-energy equation of state, $w(a) = w_0 + w_a (1 - a)$."""
         return self.w0 + self.wa * (1 - a)
 
     def omega_de(self, a):
-        """Dark-energy density at a (CPL), in units of today's critical density; today's is what the rest leaves."""
+        r"""Dark-energy density at $a$, in units of today's critical density.
+
+        Notes:
+            For the CPL equation of state,
+
+            $$
+            \Omega_{de}(a) = \Omega_{de}\, a^{-3(1 + w_0 + w_a)}\, e^{-3 w_a (1 - a)},
+            $$
+
+            with today's density what the others leave,
+
+            $$
+            \Omega_{de} = 1 - \Omega_{cb} - \Omega_r - \Omega_\nu(1) - \Omega_k.
+            $$
+        """
         today = 1.0 - self.omega_cb - self.omega_r - self.omega_nu(1.0) - self.omega_k
         return today * a ** (-3 * (1 + self.w0 + self.wa)) * jnp.exp(-3 * self.wa * (1 - a))
 
     def hubble_ratio(self, a):
-        """E(a) = H(a) / H0."""
+        r"""The expansion rate relative to today's, $E(a) = H(a)/H_0$ (module docstring)."""
         return jnp.sqrt(self.omega_cb * a**-3 + self.omega_r * a**-4 + self.omega_nu(a) + self.omega_k * a**-2
                         + self.omega_de(a))
 
     def dlnh_dlna(self, a):
-        """d ln H / d ln a, by automatic differentiation."""
+        r"""$d\ln H / d\ln a$, by automatic differentiation."""
         a = jnp.asarray(a, dtype=float)
         dlog = jax.grad(lambda x: jnp.log(self.hubble_ratio(jnp.exp(x))))
         return jnp.vectorize(dlog)(jnp.log(a))
 
     def omega_cb_of_a(self, a):
-        """Fraction of the critical density in clustering matter (CDM and baryons) at a."""
+        r"""Fraction of the critical density in clustering matter at $a$, $\Omega_{cb}\, a^{-3} / E^2(a)$."""
         return self.omega_cb * a**-3 / self.hubble_ratio(a) ** 2
 
     def omega_matter_of_a(self, a):
-        """Fraction of the critical density in all matter at a: CDM, baryons and the massive neutrinos (their
-        full density, as CCL counts them)."""
+        r"""Fraction of the critical density in all matter at $a$.
+
+        Cold dark matter, baryons and the full density of the massive neutrinos, as CCL counts them:
+
+        $$
+        \Omega_m(a) = \frac{\Omega_{cb}\, a^{-3} + \Omega_\nu(a)}{E^2(a)}.
+        $$
+        """
         return (self.omega_cb * a**-3 + self.omega_nu(a)) / self.hubble_ratio(a) ** 2
 
 
 # flat LCDM with radiation, in the form the growth network and the exact integral use
 def hubble_ratio(a, omega_m, omega_r=0.0):
-    """E(a) = sqrt(Omega_r a^-4 + Omega_m a^-3 + Omega_Lambda)."""
+    r"""$E(a)$ of flat ΛCDM with radiation:
+
+    $$
+    E(a) = \sqrt{\Omega_r a^{-4} + \Omega_m a^{-3} + \Omega_\Lambda}.
+    $$
+    """
     return jnp.sqrt(omega_r * a**-4 + omega_m * a**-3 + 1.0 - omega_m - omega_r)
 
 
 def omega_m_of_a(a, omega_m, omega_r=0.0):
-    """Omega_m(a) = Omega_m a^-3 / E(a)^2."""
+    r"""$\Omega_m(a) = \Omega_m a^{-3} / E^2(a)$, flat ΛCDM with radiation."""
     return omega_m * a**-3 / hubble_ratio(a, omega_m, omega_r) ** 2
 
 
 def dlnh_dlna(a, omega_m, omega_r=0.0):
-    """d ln H / d ln a = -(4 Omega_r a^-4 + 3 Omega_m a^-3) / (2 E^2), for flat LCDM with radiation."""
+    r"""$d\ln H / d\ln a$ of flat ΛCDM with radiation:
+
+    $$
+    \frac{d\ln H}{d\ln a} = -\frac{4\Omega_r a^{-4} + 3\Omega_m a^{-3}}{2E^2(a)}.
+    $$
+    """
     return -(4 * omega_r * a**-4 + 3 * omega_m * a**-3) / (2 * hubble_ratio(a, omega_m, omega_r) ** 2)

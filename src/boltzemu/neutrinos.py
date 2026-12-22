@@ -1,9 +1,15 @@
-"""Neutrino masses from their sum, split as CCL's nu_masses does: "equal" (three equal masses), "normal" or
-"inverted" (the measured splittings, PHYSICS.delta_m*), "single" (one massive species) or "sum".
+r"""Neutrino masses from their sum, split as CCL's `nu_masses` does.
 
-Under a hierarchy the masses are written in terms of the lightest, l, whose value makes them add up to the sum:
-normal, (l, sqrt(l^2 + dm21^2), sqrt(l^2 + dm31^2)); inverted, (sqrt(l^2 - dm31^2), sqrt(l^2 - dm31^2 + dm21^2), l).
-The sum grows with l, so Newton's method finds it; in JAX, so the masses are differentiable in the sum.
+The splits are "equal" (three equal masses), "normal" or "inverted" (the measured splittings, `PHYSICS.delta_m*`),
+"single" (one massive species) or "sum". Under a hierarchy the masses are written in terms of the lightest, $l$:
+
+$$
+\text{normal: } \left(l,\ \sqrt{l^2 + \Delta m_{21}^2},\ \sqrt{l^2 + \Delta m_{31}^2}\right), \qquad
+\text{inverted: } \left(\sqrt{l^2 - \Delta m_{31}^2},\ \sqrt{l^2 - \Delta m_{31}^2 + \Delta m_{21}^2},\ l\right),
+$$
+
+with $l$ such that they add up to $\sum m_\nu$. The sum grows with $l$, so Newton's method finds it, in JAX: the
+masses are differentiable in the sum. The smallest sums are 0.0592 eV (normal) and 0.0994 eV (inverted).
 """
 
 import jax.numpy as jnp
@@ -32,16 +38,16 @@ def minimum_sum(split):
 
 
 def nu_masses(*, Omega_nu_h2=None, mass_split, m_nu=None):  # noqa: N803 (CCL's names)
-    """The neutrino masses for a sum, as CCL's `nu_masses`. Differentiable in the sum.
+    r"""The neutrino masses for a sum, as CCL's `nu_masses`; differentiable in the sum.
 
     Args:
-        Omega_nu_h2: The neutrino density, in place of m_nu.
+        Omega_nu_h2: The neutrino density $\Omega_\nu h^2$, in place of `m_nu`.
         mass_split: "normal", "inverted", "equal", "single" or "sum".
-        m_nu: The sum of the masses, eV (or the masses themselves, returned as they are).
+        m_nu: The sum of the masses $\sum m_\nu$, eV (or the masses themselves, returned as they are).
 
     Returns:
         The masses in eV: three for "normal", "inverted" and "equal", one for "single", the sum for "sum"; none if
-        m_nu = 0.
+        $\sum m_\nu = 0$.
 
     Raises:
         ValueError: If the sum is below the smallest one the hierarchy allows.

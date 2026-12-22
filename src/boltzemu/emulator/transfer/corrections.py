@@ -1,26 +1,35 @@
-"""Corrections to the transfer emulators for physics they were not trained on: a neutrino mass hierarchy, one massive
-species, and N_eff.
+r"""Corrections to the transfer emulators for physics they were not trained on: a neutrino mass hierarchy, one massive
+species, and $N_\mathrm{eff}$.
 
-The transfer emulators give y(k, z) = ln[T / T_EH] - ln[D(z) / D(0)] for equal neutrino masses and N_eff = 3.044. A
-correction is the change of y from the reference cosmology to the extended one,
+The transfer emulators give
 
-    delta(k, z) = y_extended(k, z) - y_reference(k, z),
+$$
+y(k, z) = \ln\frac{T(k, z)}{T_\mathrm{EH}(k)} - \ln\frac{D(z)}{D(0)}
+$$
 
-at the same omega_cdm, omega_b, h and sum of masses, learnt from pairs of CLASS runs, so that what the two runs share
-(their numerical errors included) cancels. It is small and smooth: a few hundred pairs are enough, where a new
-emulator would need thousands of runs. It hardly depends on dark energy (the change of P(k) by N_eff is the same to
-0.001% with w0 = -0.7, wa = -1), so one correction serves every model.
+for equal neutrino masses and $N_\mathrm{eff} = 3.044$. A correction is the change of $y$ from the reference
+cosmology to the extended one,
 
-    normal, inverted   three masses with the measured splittings, relative to three equal ones
-    single             one massive and two massless species, relative to three equal masses
-    n_eff              N_eff, without massive neutrinos
-    n_eff_nu           N_eff, with three equal masses
+$$
+\delta(k, z) = y_\mathrm{extended}(k, z) - y_\mathrm{reference}(k, z),
+$$
 
-The other extensions need no training (backends.transfer.emulator): a change of T_CMB is an exact rescaling, and
-curvature acts through the growth and, near the curvature scale, through a known factor.
+at the same $\omega_\mathrm{cdm}$, $\omega_b$, $h$ and $\sum m_\nu$, learnt from pairs of CLASS runs, so that what
+the two runs share (their numerical errors included) cancels. It is small and smooth: a few hundred pairs are
+enough, where a new emulator would need thousands of runs. It hardly depends on dark energy (the change of $P(k)$
+by $N_\mathrm{eff}$ is the same to 0.001% with $w_0 = -0.7$, $w_a = -1$), so one correction serves every model.
 
-Each correction is a folder of the family <set>/corrections/, a table emulator (core.table) of kind "correction",
-loaded by transfer.network.load_correction.
+| Correction | Extended cosmology | Reference |
+|---|---|---|
+| `normal`, `inverted` | three masses with the measured splittings | three equal masses |
+| `single` | one massive and two massless species | three equal masses |
+| `n_eff` | $N_\mathrm{eff}$, without massive neutrinos | $N_\mathrm{eff} = 3.044$ |
+| `n_eff_nu` | $N_\mathrm{eff}$, with three equal masses | $N_\mathrm{eff} = 3.044$ |
+
+The other extensions need no training (`backends.transfer.emulator`): a change of $T_\mathrm{CMB}$ is an exact
+rescaling, and curvature acts through the growth and, near the curvature scale, through a known factor. Each
+correction is a folder of the family `<set>/corrections/`, a table emulator (`core.table`) of kind "correction",
+loaded by `transfer.network.load_correction`.
 """
 
 import os
@@ -52,19 +61,19 @@ logger = get(__name__)
 
 
 def species(name):
-    """The spectra a correction covers: "cb" and "total" with massive neutrinos, one spectrum without."""
+    r"""The spectra a correction covers: "cb" and "total" with massive neutrinos, one spectrum without."""
     return ("cb", "total") if "m_nu" in CORRECTIONS[name] else ("cb",)
 
 
 def design(name, n, seed):
-    """n scrambled Sobol points of the correction's box: shape (n, n_inputs)."""
+    r"""$n$ scrambled Sobol points of the correction's box: shape (n, n_inputs)."""
     bounds = np.array(list(correction_ranges(name).values()))
     unit = qmc.Sobol(d=len(bounds), scramble=True, seed=seed).random(n)
     return bounds[:, 0] + unit * (bounds[:, 1] - bounds[:, 0])
 
 
 def pair(name, row):
-    """The CLASS options (class_runs.settings) of the extended cosmology and of its reference."""
+    r"""The CLASS options (`class_runs.settings`) of the extended cosmology and of its reference."""
     values = {p: float(v) for p, v in zip(CORRECTIONS[name], row)}
     n_eff = values.pop("N_eff", PHYSICS.n_eff)
     reference = dict(values, n_massive=EMULATORS.n_massive_nu) if "m_nu" in values else dict(values)
@@ -124,8 +133,9 @@ def _one_thread():
 
 
 def generate(name, config=None):
-    """The training, validation and test sets of a correction, from pairs of CLASS runs, in one file:
-    data/corrections/<name>.npz."""
+    r"""The training, validation and test sets of a correction, from pairs of CLASS runs, in one file,
+    `data/corrections/<name>.npz`.
+    """
     config = CorrectionConfig(name=name) if config is None else config
     k = np.logspace(np.log10(config.k_min), np.log10(config.k_max), config.n_k)
     z = np.linspace(0.0, config.z_max, config.n_z)
@@ -144,8 +154,11 @@ def generate(name, config=None):
 
 
 def train(name, config=None):
-    """Fit the network of a correction to its stored sets. Returns (network, PCA arrays with the grids,
-    description); the description holds the largest error over the test set."""
+    r"""Fit the network of a correction to its stored sets.
+
+    Returns:
+        (network, PCA arrays with the grids, description); the description holds the largest error over the test set.
+    """
     config = CorrectionConfig(name=name) if config is None else config
     stored = np.load(DATA / "corrections" / f"{name}.npz")
     y = {label: stored[f"y_{label}"].astype(float).reshape(len(stored[f"y_{label}"]), -1)

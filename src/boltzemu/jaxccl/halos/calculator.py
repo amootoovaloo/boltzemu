@@ -1,4 +1,4 @@
-"""HMCalculator: integrals of halo properties over the mass function. See the halos package docstring."""
+r"""`HMCalculator`: integrals of halo properties over the mass function. See the `halos` package docstring."""
 
 from typing import Callable
 
@@ -30,8 +30,11 @@ def _simpson_weights(n, step):
 
 
 class HMCalculator(eqx.Module):
-    """Integrals of halo properties over the mass function, as CCL's HMCalculator (Simpson's rule in log10 M,
-    plus the low-mass correction of the module docstring)."""
+    r"""Integrals of halo properties over the mass function, as CCL's `HMCalculator`.
+
+    Simpson's rule in $\log_{10} M$, plus the low-mass correction of the package docstring. The integrals are named as
+    CCL's: $I_{i,j}$ has $i$ powers of the bias and $j$ profiles.
+    """
 
     mass_function: Callable = eqx.field(static=True)
     halo_bias: Callable = eqx.field(static=True)
@@ -52,7 +55,7 @@ class HMCalculator(eqx.Module):
         return jnp.asarray(_simpson_weights(self.nM, (self.log10M_max - self.log10M_min) / (self.nM - 1)))
 
     def ingredients(self, cosmo, a):
-        """(n(M), its low-mass correction, b(M), its correction) at one scale factor."""
+        r"""$n(M)$, its low-mass correction, $b(M)$ and its correction, at one scale factor."""
         m, w, rho = jnp.asarray(self.mass), self._weights(), rho_m(cosmo)
         mf = self.mass_function(cosmo, m, a)
         mf0 = (rho - jnp.sum(w * mf * m)) / m[0]
@@ -70,33 +73,65 @@ class HMCalculator(eqx.Module):
         return (u2 * weights) @ u1.T
 
     def integrate_over_massfunc(self, func, cosmo, a):
-        """int dlog10 M n(M) func(M)."""
+        r"""The integral of a function `func` $= f(M)$ over the mass function:
+
+        $$
+        \int n(M)\, f(M)\, d\log_{10} M.
+        $$
+        """
         mf, mf0, _, _ = self.ingredients(cosmo, a)
         return self._over_mf(func(jnp.asarray(self.mass)), mf, mf0)
 
     def I_0_1(self, cosmo, k, a, prof):  # noqa: N802 (CCL's names)
-        """int n(M) u(k|M) dlog10 M."""
+        r"""The mean of a profile over the mass function:
+
+        $$
+        I_{0,1}(k) = \int n(M)\, u(k|M)\, d\log_{10} M.
+        $$
+        """
         mf, mf0, _, _ = self.ingredients(cosmo, a)
         return self._over_mf(prof.fourier(cosmo, k, self.mass, a).T, mf, mf0)
 
     def I_1_1(self, cosmo, k, a, prof):  # noqa: N802
-        """int n(M) b(M) u(k|M) dlog10 M."""
+        r"""The bias-weighted mean of a profile:
+
+        $$
+        I_{1,1}(k) = \int n(M)\, b(M)\, u(k|M)\, d\log_{10} M.
+        $$
+        """
         mf, _, bf, mbf0 = self.ingredients(cosmo, a)
         return self._over_mf(prof.fourier(cosmo, k, self.mass, a).T, mf * bf, mbf0)
 
     def I_0_2(self, cosmo, k, a, prof, prof2=None, prof_2pt=None):  # noqa: N802
-        """int n(M) <u1 u2>(k|M) dlog10 M (prof_2pt: see Profile2pt)."""
+        r"""The one-halo integral of two profiles:
+
+        $$
+        I_{0,2}(k) = \int n(M) \langle u_1 u_2\rangle(k|M)\, d\log_{10} M,
+        $$
+
+        with $\langle u_1 u_2\rangle$ set by `prof_2pt` (see `Profile2pt`).
+        """
         mf, mf0, _, _ = self.ingredients(cosmo, a)
         return self._over_mf(self._product(cosmo, k, a, prof, prof2, prof_2pt), mf, mf0)
 
     def I_1_2(self, cosmo, k, a, prof, prof2=None, prof_2pt=None):  # noqa: N802
-        """int n(M) b(M) <u1 u2>(k|M) dlog10 M."""
+        r"""The bias-weighted integral of two profiles:
+
+        $$
+        I_{1,2}(k) = \int n(M)\, b(M) \langle u_1 u_2\rangle(k|M)\, d\log_{10} M.
+        $$
+        """
         mf, _, bf, mbf0 = self.ingredients(cosmo, a)
         return self._over_mf(self._product(cosmo, k, a, prof, prof2, prof_2pt), mf * bf, mbf0)
 
     def I_0_22(self, cosmo, k, a, prof, prof2=None, prof3=None, prof4=None, prof12_2pt=None,  # noqa: N802
                prof34_2pt=None):
-        """int n(M) <u1 u2>(k1|M) <u3 u4>(k2|M) dlog10 M, shape (n_k2, n_k1) as CCL."""
+        r"""The one-halo integral of four profiles, of shape (n_k2, n_k1) as in CCL:
+
+        $$
+        I_{0,22}(k_1, k_2) = \int n(M) \langle u_1 u_2\rangle(k_1|M) \langle u_3 u_4\rangle(k_2|M)\, d\log_{10} M.
+        $$
+        """
         mf, mf0, _, _ = self.ingredients(cosmo, a)
         prof3 = prof if prof3 is None else prof3
         u12 = self._product(cosmo, k, a, prof, prof2, prof12_2pt)              # (n_k, n_M)
@@ -105,10 +140,29 @@ class HMCalculator(eqx.Module):
         return self._products_over_mf(u12, u34, mf, mf0)
 
     def number_counts(self, cosmo, *, selection, a_min=HALOS.counts_a_min, a_max=1.0, na=128):
-        """The number of halos per steradian that a survey selects, int da dV/da/dOmega int dlog10 M n(M, a)
-        selection(M, a), between two scale factors. selection: a function of the masses (n_M,) and a scale factor,
-        written with jax.numpy. For counts in bins of mass or redshift, call it once per bin: the edges in redshift are
-        best given by a_min and a_max, and those in mass by smooth functions, such as the scatter of an observable."""
+        r"""The number of halos per steradian that a survey selects.
+
+        Args:
+            cosmo: The cosmology.
+            selection: A function $S(M, a)$ of the masses (n_M,) and a scale factor, written with `jax.numpy`: the
+                probability that a halo is selected.
+            a_min: Smallest scale factor.
+            a_max: Largest scale factor.
+            na: Scale factors of the integral.
+
+        Returns:
+            The number of halos per steradian.
+
+        Notes:
+            $$
+            N = \int_{a_\mathrm{min}}^{a_\mathrm{max}} da\, \frac{dV}{da\, d\Omega} \int n(M, a)\, S(M, a)\, d\log_{10}
+            M.
+            $$
+
+            For counts in bins of mass or redshift, call it once per bin: the edges in redshift are best given by
+            `a_min`
+            and `a_max`, and those in mass by smooth functions, such as the scatter of an observable.
+        """
         a = jnp.linspace(a_min, a_max, na)
         m, w = jnp.asarray(self.mass), self._weights()
 

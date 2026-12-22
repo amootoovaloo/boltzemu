@@ -29,7 +29,7 @@ def _interp_extrapolated(x, xp, fp):
 
 
 class PowerEmulator:
-    """An emulator of P(k, z), linear or nonlinear: a function (cosmo, k, z) -> P (see the package docstring)."""
+    r"""An emulator of $P(k, z)$, linear or nonlinear: a function `(cosmo, k, z) -> P` (see the package docstring)."""
 
     redshift_dependent = True                 # as a transfer= backend, it is called with z
 
@@ -42,7 +42,7 @@ class PowerEmulator:
         self.outside_box = outside_box
 
     def with_outside_box(self, outside_box):
-        """The same emulator, with outside_box "error" or "nan" (core.models.guard_box)."""
+        r"""The same emulator, with `outside_box` "error" or "nan" (`core.models.guard_box`)."""
         if outside_box == self.outside_box:
             return self
         return PowerEmulator(self.network, self.arrays, self.description, self.folder, outside_box)
@@ -118,15 +118,15 @@ def _load(folder):
 
 def train(kind, inputs, k, values, z=None, *, validation=0.15, ranges=None, config=EmulatorConfig(), seed=0,
           conventions=None, note=None):
-    """Train an emulator of P(k, z) from arrays.
+    r"""Train an emulator of $P(k, z)$ from arrays.
 
     Args:
         kind: "linear_power" or "nonlinear_power".
         inputs: {name: array (n_samples,)}, the names as in `core.inputs`; they become the emulator's parameters, in
             this order.
-        k: Wavenumbers, (n_k,) in 1/Mpc.
-        values: P in Mpc^3, (n_samples, n_z, n_k), or (n_samples, n_k) at the single redshift z.
-        z: Redshifts (n_z,); 0 if None.
+        k: Wavenumbers, (n_k,), in $\mathrm{Mpc}^{-1}$.
+        values: $P$ in $\mathrm{Mpc}^3$, (n_samples, n_z, n_k), or (n_samples, n_k) at the single redshift `z`.
+        z: Redshifts (n_z,); zero if None.
         validation: The fraction of the samples held out at random (to choose the PCA and stop the training), or
             (inputs, values) of a separate set.
         ranges: The training box per input (default: the extent of the samples).

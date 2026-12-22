@@ -1,6 +1,8 @@
-"""Halo profiles in Fourier space (NFW, Hernquist, Einasto, the HOD of galaxies, the GNFW electron pressure,
-the CIB emissivity, the intrinsic shear of satellites) and the one-halo two-point profiles (Profile2pt,
-Profile2ptHOD, Profile2ptCIB). See the halos package docstring."""
+r"""Halo profiles in Fourier space, and the one-halo two-point profiles. See the `halos` package docstring.
+
+The profiles are NFW, Hernquist, Einasto, the HOD of galaxies, the GNFW electron pressure, the CIB emissivity and
+the intrinsic shear of satellites; the two-point profiles are `Profile2pt`, `Profile2ptHOD` and `Profile2ptCIB`.
+"""
 
 import functools
 from typing import Callable, Union
@@ -31,7 +33,7 @@ class _Spherical(eqx.Module):
         return radius if getattr(self, "truncated", False) else HALOS.projection_reach * radius
 
     def real(self, cosmo, r, m, a):
-        """The profile at radius r (zero beyond its edge)."""
+        r"""The profile at radius $r$ (zero beyond its edge)."""
         m, r = (jnp.atleast_1d(jnp.asarray(v, dtype=float)) for v in (m, r))
         values = self._real_at(cosmo, jnp.broadcast_to(r, (len(m), len(r))), m, a)
         return jnp.where(r[None, :] <= self._edge(cosmo, m, a)[:, None], values, 0.0)
@@ -45,14 +47,21 @@ class _Spherical(eqx.Module):
         return r_t[None, :, None] * jnp.cosh(u), u, jnp.where(inside, reach, 0.0)[..., None] * _GAUSS_V
 
     def projected(self, cosmo, r_t, m, a):
-        """The profile projected along the line of sight at transverse radius R: 2 int_R dr r / sqrt(r^2 - R^2) rho(r)
-        (for matter, M_sun / Mpc^2, comoving)."""
+        r"""The profile projected along the line of sight at transverse radius $R$ (for matter, in
+        $M_\odot\,\mathrm{Mpc}^{-2}$,
+        comoving):
+
+        $$
+        \Sigma(R) = 2 \int_R^\infty \frac{r\, \rho(r)}{\sqrt{r^2 - R^2}}\, dr.
+        $$
+        """
         m, r_t = (jnp.atleast_1d(jnp.asarray(v, dtype=float)) for v in (m, r_t))
         r, _, weights = self._beyond(cosmo, r_t, m, a)
         return 2 * jnp.sum(weights * r * self._real_at(cosmo, r, m, a), axis=-1)
 
     def cumul2d(self, cosmo, r_t, m, a):
-        """The mean of the projected profile within R: what the cylinder of radius R contains, over pi R^2."""
+        r"""The mean of the projected profile within $R$, $\bar\Sigma(<R)$: what the cylinder of radius $R$ contains,
+        over $\pi R^2$."""
         m, r_t = (jnp.atleast_1d(jnp.asarray(v, dtype=float)) for v in (m, r_t))
         sphere = jnp.minimum(r_t[None, :], self._edge(cosmo, m, a)[:, None])[..., None]
         inner = sphere * _GAUSS_T**2                                    # dense at the centre, where profiles are steep
@@ -71,21 +80,26 @@ class _Lens(_Spherical):
         return surface_density / a_lens**2 / distances.sigma_critical(cosmo, a_lens, a_source)
 
     def convergence(self, cosmo, r, m, *, a_lens, a_source):
-        """kappa = Sigma / Sigma_crit."""
+        r"""The convergence, $\kappa = \Sigma / \Sigma_\mathrm{crit}$."""
         return self._over_critical(cosmo, self.projected(cosmo, r, m, a_lens), a_lens, a_source)
 
     def shear(self, cosmo, r, m, *, a_lens, a_source):
-        """The tangential shear, (mean Sigma within r - Sigma) / Sigma_crit."""
+        r"""The tangential shear,
+
+        $$
+        \gamma(r) = \frac{\bar\Sigma(<r) - \Sigma(r)}{\Sigma_\mathrm{crit}}.
+        $$
+        """
         excess = self.cumul2d(cosmo, r, m, a_lens) - self.projected(cosmo, r, m, a_lens)
         return self._over_critical(cosmo, excess, a_lens, a_source)
 
     def reduced_shear(self, cosmo, r, m, *, a_lens, a_source):
-        """g = gamma / (1 - kappa), what galaxy shapes measure."""
+        r"""The reduced shear, $g = \gamma / (1 - \kappa)$, what the shapes of galaxies measure."""
         where = dict(a_lens=a_lens, a_source=a_source)
         return self.shear(cosmo, r, m, **where) / (1 - self.convergence(cosmo, r, m, **where))
 
     def magnification(self, cosmo, r, m, *, a_lens, a_source):
-        """1 / ((1 - kappa)^2 - gamma^2)."""
+        r"""The magnification, $\mu = 1 / [(1 - \kappa)^2 - \gamma^2]$."""
         where = dict(a_lens=a_lens, a_source=a_source)
         return 1 / ((1 - self.convergence(cosmo, r, m, **where)) ** 2 - self.shear(cosmo, r, m, **where) ** 2)
 
@@ -110,7 +124,7 @@ class _MatterProfile(eqx.Module):
     is_number_counts = False
 
     def get_normalization(self, cosmo, a, hmc=None):
-        """The matter density that turns the profile into a density contrast (CCL's normalisation)."""
+        r"""The matter density that turns the profile into a density contrast (CCL's normalisation)."""
         return rho_m(cosmo)
 
     def _scale(self, cosmo, m, a):
@@ -122,8 +136,15 @@ class _MatterProfile(eqx.Module):
 
 
 class HaloProfileNFW(_Lens, _MatterProfile):
-    """The Navarro-Frenk-White matter profile; truncated at the halo radius (the default, as CCL) or not.
-    fourier(cosmo, k, m, a) is its Fourier transform in M_sun (analytic, with Si and Ci), shape (n_m, n_k)."""
+    r"""The Navarro-Frenk-White matter profile, truncated at the halo radius (the default, as CCL) or not.
+
+    $$
+    \rho(r) = \frac{\rho_s}{x (1 + x)^2}, \qquad x = r / r_s.
+    $$
+
+    `fourier(cosmo, k, m, a)` is its Fourier transform in $M_\odot$, analytic with the sine and cosine integrals,
+    shape (n_m, n_k).
+    """
 
     mass_def: MassDef = eqx.field(static=True, converter=_mass_def)
     concentration: Callable = eqx.field(static=True)
@@ -151,8 +172,14 @@ class HaloProfileNFW(_Lens, _MatterProfile):
 
 
 class HaloProfileHernquist(_Lens, _MatterProfile):
-    """The Hernquist (1990) profile, rho = rho_s / (x (1 + x)^3), truncated at the halo radius (the default, as
-    CCL) or not; its Fourier transform is analytic (with Si and Ci)."""
+    r"""The Hernquist (1990) profile, truncated at the halo radius (the default, as CCL) or not:
+
+    $$
+    \rho(r) = \frac{\rho_s}{x (1 + x)^3}, \qquad x = r / r_s.
+    $$
+
+    Its Fourier transform is analytic, with the sine and cosine integrals.
+    """
 
     mass_def: MassDef = eqx.field(static=True, converter=_mass_def)
     concentration: Callable = eqx.field(static=True)
@@ -185,10 +212,16 @@ _GAUSS_X, _GAUSS_W = np.polynomial.legendre.leggauss(HALOS.einasto_gauss_nodes)
 
 
 class HaloProfileEinasto(_Lens, _MatterProfile):
-    """The Einasto (1965) profile, rho = rho_s exp(-2 (x^alpha - 1) / alpha), x = r / r_s, normalised to M within
-    the halo radius; untruncated (the default, as CCL) or truncated there. alpha a number, or "cosmo": the fit
-    of Gao et al. (2008), alpha = 0.155 + 0.0095 nu^2 with nu of the virial mass. The Fourier transform is
-    numerical: FFTLog in x (untruncated) or Gauss-Legendre quadrature over the halo (truncated)."""
+    r"""The Einasto (1965) profile, normalised to $M$ within the halo radius:
+
+    $$
+    \rho(r) = \rho_s \exp\left[-\frac{2}{\alpha}\left(x^\alpha - 1\right)\right], \qquad x = r / r_s.
+    $$
+
+    Untruncated (the default, as CCL) or truncated at the halo radius. $\alpha$ is a number, or "cosmo": the fit of Gao
+    et al. (2008), $\alpha = 0.155 + 0.0095\, \nu^2$ with $\nu$ the peak height of the virial mass. The Fourier
+    transform is numerical: FFTLog in $x$ (untruncated) or Gauss-Legendre quadrature over the halo (truncated).
+    """
 
     mass_def: MassDef = eqx.field(static=True, converter=_mass_def)
     concentration: Callable = eqx.field(static=True)
@@ -238,12 +271,25 @@ class HaloProfileEinasto(_Lens, _MatterProfile):
 
 
 class HaloProfileHOD(_MatterProfile):
-    """Galaxies of a halo occupation distribution (Zheng et al. 2005, as CCL's HaloProfileHOD): centrals
-    N_c = [1 + erf(ln(M / M_min) / sigma_lnM)] / 2 at the centre (a fraction fc of them), satellites
-    N_s = ((M - M0) / M1)^alpha for M > M0 in an NFW profile with scale radius bg r_s, truncated at bmax R.
-    Each parameter p evolves as p_0 + p_p (a - a_pivot); log10 masses in M_sun. ns_independent: satellites need
-    no central. Normalised by the mean galaxy density n_g = int n(M) <N_g>(M), so fourier gives the galaxy
-    count profile; the parameters are differentiable."""
+    r"""Galaxies of a halo occupation distribution (Zheng et al. 2005, as CCL's `HaloProfileHOD`).
+
+    Centrals, a fraction `fc` of them, sit at the centre; satellites follow an NFW profile with scale radius
+    $b_g r_s$, truncated at $b_\mathrm{max} R$:
+
+    $$
+    N_c(M) = \frac{1}{2}\left[1 + \mathrm{erf}\left(\frac{\ln(M / M_\mathrm{min})}{\sigma_{\ln M}}\right)\right],
+    \qquad N_s(M) = \left(\frac{M - M_0}{M_1}\right)^\alpha \text{ for } M > M_0.
+    $$
+
+    Each parameter $p$ evolves as $p_0 + p_p (a - a_\mathrm{pivot})$; masses are given as $\log_{10}(M/M_\odot)$.
+    With `ns_independent`, satellites need no central. The profile is normalised by the mean galaxy density,
+
+    $$
+    \bar n_g = \int n(M) \langle N_g\rangle(M)\, d\log_{10} M,
+    $$
+
+    so `fourier` gives the galaxy count profile. The parameters are differentiable.
+    """
 
     mass_def: MassDef = eqx.field(static=True, converter=_mass_def)
     concentration: Callable = eqx.field(static=True)
@@ -301,7 +347,8 @@ class HaloProfileHOD(_MatterProfile):
         return n_c * fc + n_s * u if self.ns_independent else n_c * (fc + n_s * u)
 
     def fourier_variance(self, cosmo, k, m, a):
-        """<N_g (N_g - 1)> u^2: the galaxy pairs of one halo (CCL's Profile2ptHOD), shape (n_m, n_k)."""
+        r"""$\langle N_g (N_g - 1)\rangle u^2$: the galaxy pairs of one halo (CCL's `Profile2ptHOD`), shape (n_m,
+        n_k)."""
         n_c, n_s, fc = self._occupation(m, a)
         satellites = n_s * self._satellite_fourier(cosmo, k, m, a)
         if self.ns_independent:
@@ -309,7 +356,7 @@ class HaloProfileHOD(_MatterProfile):
         return n_c * (2 * fc * satellites + satellites**2)
 
     def get_normalization(self, cosmo, a, hmc=None):
-        """The mean galaxy density n_g (1/Mpc^3), from the mass function of hmc."""
+        r"""The mean galaxy density $\bar n_g$ ($\mathrm{Mpc}^{-3}$), from the mass function of `hmc`."""
         if hmc is None:
             raise ValueError("the HOD's normalisation, the mean galaxy density, needs a halo-model calculator (hmc)")
 
@@ -342,13 +389,25 @@ def _interp_extrapolated(x, xp, fp):
 
 
 class HaloProfilePressureGNFW(_Spherical, _Profile):
-    """The electron pressure of the generalised NFW profile (Arnaud et al. 2010), as CCL's HaloProfilePressureGNFW
-    (defaults: Planck 2013 XX): P_e(r) = C P0 h70^P0_hexp (c500 x)^-gamma [1 + (c500 x)^alpha]^((gamma - beta) / alpha),
-    x = r / R500c of the biased mass mass_bias M, C = 1.65 h70^2 E(z)^(8/3) (h70 mass_bias M / 3e14)^(2/3 + alpha_P),
-    in physical eV / cm^3. fourier(cosmo, k, m, a) = 4 pi R^3 C F(k R), F tabulated once per shape (c500, alpha, beta,
-    gamma, x_out are static) and interpolated in ln(k R); real and projected give P_e(r) and its line-of-sight
-    integral (the Compton y of a cluster, up to a factor). P0, alpha_P, mass_bias and P0_hexp are
-    differentiable."""
+    r"""The electron pressure of the generalised NFW profile (Arnaud et al. 2010), as CCL's `HaloProfilePressureGNFW`.
+
+    The defaults are those of Planck 2013 XX. In physical $\mathrm{eV\,cm^{-3}}$,
+
+    $$
+    P_e(r) = C P_0\, h_{70}^{p_h} \left(c_{500} x\right)^{-\gamma} \left[1 + (c_{500} x)^\alpha\right]^{(\gamma -
+    \beta)/\alpha},
+    \qquad x = \frac{r}{R_{500c}},
+    $$
+
+    $$
+    C = 1.65\, h_{70}^2\, E(z)^{8/3} \left(\frac{h_{70}\, b_M M}{3 \times 10^{14} M_\odot}\right)^{2/3 + \alpha_P},
+    $$
+
+    with $R_{500c}$ that of the biased mass $b_M M$ (`mass_bias`) and $p_h$ = `P0_hexp`. `fourier(cosmo, k, m, a)` is
+    $4\pi R^3 C F(kR)$, with $F$ tabulated once per shape (`c500`, `alpha`, `beta`, `gamma` and `x_out` are static) and
+    interpolated in $\ln kR$; `real` and `projected` give $P_e(r)$ and its integral along the line of sight (the
+    Compton $y$ of a cluster, up to a factor). `P0`, `alpha_P`, `mass_bias` and `P0_hexp` are differentiable.
+    """
 
     mass_def: MassDef = eqx.field(static=True, converter=_mass_def)
     mass_bias: float = 0.8
@@ -395,12 +454,23 @@ _CIB_X, _CIB_W = np.polynomial.legendre.leggauss(HALOS.cib_gauss_nodes)
 
 
 class HaloProfileCIBShang12(_Profile):
-    """The CIB emissivity of Shang et al. (2012), as CCL's HaloProfileCIBShang12, at the observed frequency nu_GHz:
-    (L_c + L_s u) S(nu / a) / 4 pi, u the normalised NFW profile. A (sub)halo of mass m emits
-    L(m, a) = L0 a^-s_z m G(log10 m; log10Meff, siglog10M), G a normalised Gaussian; centrals above Mmin,
-    satellites through the subhalo mass function of Tinker & Wetzel (2010). S is a modified black body of
-    temperature T0 a^-alpha and index beta, with a power law nu^-gamma above its joining frequency, S = 1 there.
-    Units: Jy / (Mpc sr) with the default L0. Every parameter but Mmin is differentiable."""
+    r"""The CIB emissivity of Shang et al. (2012), as CCL's `HaloProfileCIBShang12`, at the observed frequency `nu_GHz`.
+
+    $$
+    j(k|M) = \frac{1}{4\pi} \left[L_c + L_s\, u(k|M)\right] S(\nu / a),
+    $$
+
+    with $u$ the normalised NFW profile. A (sub)halo of mass $m$ emits
+
+    $$
+    L(m, a) = L_0\, a^{-s_z}\, m\, G(\log_{10} m;\ \log_{10} M_\mathrm{eff}, \sigma_{\log_{10} M}),
+    $$
+
+    $G$ a normalised Gaussian; centrals emit above $M_\mathrm{min}$, satellites through the subhalo mass function of
+    Tinker & Wetzel (2010). $S$ is a modified black body of temperature $T_0 a^{-\alpha}$ and index $\beta$, with a
+    power law $\nu^{-\gamma}$ above its joining frequency, and $S = 1$ there. With the default $L_0$ the units are
+    $\mathrm{Jy\,Mpc^{-1}\,sr^{-1}}$. Every parameter but `Mmin` is differentiable.
+    """
 
     mass_def: MassDef = eqx.field(static=True, converter=_mass_def)
     concentration: Callable = eqx.field(static=True)
@@ -416,7 +486,7 @@ class HaloProfileCIBShang12(_Profile):
     L0: float = 6.4e-8  # noqa: N815
 
     def spectrum(self, nu, a):
-        """S at the emitted frequency nu (GHz)."""
+        r"""$S$ at the emitted frequency $\nu$ (GHz)."""
         x = PHYSICS.h_ghz_over_k_b * nu * a**self.alpha / self.T0
         q = self.beta + 3 + self.gamma
         x0 = q
@@ -437,7 +507,14 @@ class HaloProfileCIBShang12(_Profile):
         return jnp.where(m >= self.Mmin, self.luminosity(jnp.log10(m), a), 0.0)
 
     def satellite_luminosity(self, m, a):
-        """int dln m_s dN/dln m_s L(m_s), from Mmin to 2.5 m (beyond, the subhalo mass function is < 1e-40)."""
+        r"""The luminosity of the satellites of a halo of mass $m$:
+
+        $$
+        L_s(m) = \int_{M_\mathrm{min}}^{2.5\, m} \frac{dN}{d\ln m_s}\, L(m_s)\, d\ln m_s,
+        $$
+
+        beyond which the subhalo mass function is below $10^{-40}$.
+        """
         low, high = np.log10(self.Mmin), jnp.log10(m) + np.log10(2.5)
         half = 0.5 * jnp.maximum(high - low, 0.0)[:, None]
         log10_sub = low + half * (jnp.asarray(_CIB_X)[None, :] + 1)
@@ -458,8 +535,10 @@ class HaloProfileCIBShang12(_Profile):
         return (centrals + satellites) * self.spectrum(self.nu_GHz / a, a) / (4 * np.pi)
 
     def fourier_variance(self, cosmo, k, m, a, nu_other=None):
-        """The pairs of emitters of one halo without the centrals' self-pairs, 2 L_c L_s u + (L_s u)^2, between
-        this frequency and nu_other (CCL's Profile2ptCIB)."""
+        r"""The pairs of emitters of one halo, without the centrals' self-pairs, between this frequency and `nu_other`
+        (CCL's
+        `Profile2ptCIB`): $2 L_c L_s u + (L_s u)^2$.
+        """
         centrals, satellites = self._parts(cosmo, k, m, a)
         nu_other = self.nu_GHz if nu_other is None else nu_other
         spectra = self.spectrum(self.nu_GHz / a, a) * self.spectrum(nu_other / a, a)
@@ -491,12 +570,21 @@ def _shear_kernel(b, lmax):
 
 
 class SatelliteShearHOD(HaloProfileHOD):
-    """The intrinsic shear of satellite galaxies, aligned radially in their halo (Fortuna et al. 2021), as CCL's
-    SatelliteShearHOD: N_c N_s gamma(r) u(r), with gamma = a1h (r / R)^b, r at least 0.06 Mpc and gamma at most
-    0.3 (a1h everywhere if b = 0), u the satellites' NFW profile, summed over multipoles l = 2, 4 ... lmax <= 12.
-    Its Fourier transform is negative: satellites point towards the centre. The HOD parameters are those of
-    HaloProfileHOD (centrals do not contribute, fc = 0); normalised by the density of all galaxies.
-    Use its spectra with WeakLensingTracer(..., has_shear=False, ia_bias=(z, 1), use_A_ia=False)."""
+    r"""The intrinsic shear of satellite galaxies, aligned radially in their halo (Fortuna et al. 2021), as CCL's
+    `SatelliteShearHOD`.
+
+    The profile is $N_c N_s\, \gamma(r)\, u(r)$, with $u$ the satellites' NFW profile and
+
+    $$
+    \gamma(r) = a_{1h} \left(\frac{r}{R}\right)^b,
+    $$
+
+    $r$ at least 0.06 Mpc and $\gamma$ at most 0.3 ($a_{1h}$ everywhere if $b = 0$), summed over the multipoles
+    $\ell = 2, 4, \dots, \ell_\mathrm{max} \le 12$. Its Fourier transform is negative: satellites point towards the
+    centre. The HOD parameters are those of `HaloProfileHOD` (centrals do not contribute, `fc` = 0), normalised by the
+    density of all galaxies. Use its spectra with `WeakLensingTracer(..., has_shear=False, ia_bias=(z, 1),
+    use_A_ia=False)`.
+    """
 
     fc_0: float = 0.0
     a1h: float = 0.001
@@ -534,7 +622,7 @@ class SatelliteShearHOD(HaloProfileHOD):
         return jax.vmap(at, out_axes=1)(k)
 
     def get_normalization(self, cosmo, a, hmc=None):
-        """The mean density of all galaxies, centrals included."""
+        r"""The mean density of all galaxies, centrals included."""
         def mean_number(m):
             n_c, n_s = self.n_centrals(m, a), self.n_satellites(m, a)
             return n_c + n_s if self.ns_independent else n_c * (1 + n_s)
@@ -546,8 +634,10 @@ _SHEAR_X, _SHEAR_W = np.polynomial.legendre.leggauss(HALOS.satellite_shear_gauss
 
 
 class Profile2pt(eqx.Module):
-    """The one-halo two-point profile <u1 u2> = (1 + r_corr) u1 u2 (CCL's Profile2pt): r_corr correlates the
-    two profiles' scatter at fixed mass."""
+    r"""The one-halo two-point profile, $\langle u_1 u_2\rangle = (1 + r_\mathrm{corr})\, u_1 u_2$ (CCL's `Profile2pt`).
+
+    `r_corr` correlates the scatter of the two profiles at fixed mass.
+    """
 
     r_corr: float = 0.0
 
@@ -558,8 +648,10 @@ class Profile2pt(eqx.Module):
 
 
 class Profile2ptHOD(Profile2pt):
-    """<N_g (N_g - 1)> u^2 of a galaxy profile with itself, without central-central self-pairs (CCL's
-    Profile2ptHOD); for two different profiles, the plain product."""
+    r"""$\langle N_g (N_g - 1)\rangle u^2$ of a galaxy profile with itself, without the central-central self-pairs
+    (CCL's
+    `Profile2ptHOD`); for two different profiles, the plain product.
+    """
 
     def fourier_2pt(self, cosmo, k, m, a, prof, prof2=None):
         if prof2 is None or prof2 is prof:
@@ -568,7 +660,7 @@ class Profile2ptHOD(Profile2pt):
 
 
 class Profile2ptCIB(Profile2pt):
-    """The CIB of one halo at two frequencies, without the centrals' self-pairs (CCL's Profile2ptCIB)."""
+    r"""The CIB of one halo at two frequencies, without the centrals' self-pairs (CCL's `Profile2ptCIB`)."""
 
     def fourier_2pt(self, cosmo, k, m, a, prof, prof2=None):
         prof2 = prof if prof2 is None else prof2

@@ -1,12 +1,14 @@
-"""bp.emulator: load emulators by name or path, describe them, train power-spectrum emulators from arrays.
+r"""`bp.emulator`: load emulators by name or path, describe them, and train power-spectrum emulators from arrays.
 
-    bp.emulator.load("default")                 # a set: .transfer, .growth (families of networks)
-    bp.emulator.load("default/transfer")        # a family: Cosmology(..., transfer=...)
-    bp.emulator.load("my_runs/plin")            # one emulator: Cosmology(..., transfer=...) for a linear P(k)
-    bp.emulator.describe("default")             # what each emulator covers: kind, inputs, box, conventions
-    bp.emulator.train("linear_power", inputs={...}, k=k, z=z, values=p)
+```python
+bp.emulator.load("default")             # a set: .transfer, .growth (families of networks)
+bp.emulator.load("default/transfer")    # a family: Cosmology(..., transfer=...)
+bp.emulator.load("my_runs/plin")        # one emulator: Cosmology(..., transfer=...) for a linear P(k)
+bp.emulator.describe("default")         # what each emulator covers: kind, inputs, box, conventions
+bp.emulator.train("linear_power", inputs={...}, k=k, z=z, values=p)
+```
 
-Names are looked up as core.registry describes (the package's sets, then BOLTZEMU_EMULATORS).
+Names are looked up as `core.registry` describes: the package's sets, then the folders of `BOLTZEMU_EMULATORS`.
 """
 
 from pathlib import Path

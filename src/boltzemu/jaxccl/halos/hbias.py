@@ -1,4 +1,5 @@
-"""Linear halo bias b(M). See the halos package docstring."""
+r"""Linear halo bias $b(M)$, as a function of the peak height $\nu = \delta_c / \sigma(M)$. See the `halos` package
+docstring."""
 
 
 import equinox as eqx
@@ -22,7 +23,7 @@ class _HaloBias(eqx.Module):
 
 
 class HaloBiasTinker10(_HaloBias):
-    """Tinker et al. (2010)."""
+    r"""The halo bias of Tinker et al. (2010)."""
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
 
@@ -38,7 +39,7 @@ class HaloBiasTinker10(_HaloBias):
 
 
 class HaloBiasSheth99(_HaloBias):
-    """Sheth & Tormen (1999)."""
+    r"""The halo bias of Sheth & Tormen (1999)."""
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
     use_delta_c_fit: bool = eqx.field(static=True, default=False)
@@ -50,7 +51,7 @@ class HaloBiasSheth99(_HaloBias):
 
 
 class HaloBiasSheth01(_HaloBias):
-    """Sheth, Mo & Tormen (2001), for friends-of-friends masses."""
+    r"""The halo bias of Sheth, Mo & Tormen (2001), for friends-of-friends masses."""
 
     mass_def: MassDef = eqx.field(static=True, default=MassDefFof, converter=_mass_def)
 
@@ -63,7 +64,7 @@ class HaloBiasSheth01(_HaloBias):
 
 
 class HaloBiasBhattacharya11(_HaloBias):
-    """Bhattacharya et al. (2011), for friends-of-friends masses."""
+    r"""The halo bias of Bhattacharya et al. (2011), for friends-of-friends masses."""
 
     mass_def: MassDef = eqx.field(static=True, default=MassDefFof, converter=_mass_def)
 

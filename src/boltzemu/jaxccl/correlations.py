@@ -1,28 +1,37 @@
-"""Correlation functions (CCL's correlations module): angular, from C_ell, and three-dimensional, from P(k).
+r"""Correlation functions (CCL's correlations module): angular, from $C_\ell$, and three-dimensional, from $P(k)$.
 
-Angular (flat sky, as CCL's Bessel method), theta in degrees:
+**Angular** (flat sky, as CCL's Bessel method), $\theta$ in degrees:
 
-    xi(theta) = sum_ell ell / (2 pi) C_ell J_n(ell theta),   n = 0 for "NN" (w(theta)) and "GG+" (xi_+),
-                                                             n = 2 for "NG" (gamma_t), n = 4 for "GG-" (xi_-),
+$$
+\xi(\theta) = \sum_\ell \frac{\ell}{2\pi} C_\ell\, J_n(\ell\theta),
+$$
 
-summed over every integer ell up to the largest ell given, with C_ell interpolated linearly in ln ell
-(zero below the smallest ell given). For "NN" the full-sky Legendre sum is available too. The Bessel
-(or Legendre) weights do not depend on cosmology: they are computed once with scipy, and the sum is a
-matrix product in JAX, so derivatives with respect to C_ell (and through it, every parameter) are
-exact.
+with $n = 0$ for "NN" ($w(\theta)$) and "GG+" ($\xi_+$), $n = 2$ for "NG" ($\gamma_t$) and $n = 4$ for "GG-"
+($\xi_-$). The sum runs over every integer $\ell$ up to the largest given, with $C_\ell$ interpolated linearly in
+$\ln\ell$ (zero below the smallest). For "NN" the full-sky Legendre sum is available too. The weights do not depend
+on cosmology: they are computed once with scipy, and the sum is a matrix product in JAX, so derivatives with respect
+to $C_\ell$, and through it every parameter, are exact.
 
-Three-dimensional, r in Mpc:
+**Three-dimensional**, $r$ in Mpc:
 
-    xi(r) = int dk k^2 / (2 pi^2) P(k) j_0(kr),
-    xi_l(r) = (-1)^(l/2) int dk k^2 / (2 pi^2) P_l(k) j_l(kr),  l = 0, 2, 4, for the Kaiser spectrum
-    (1 + beta mu^2)^2 P(k): P_0 = (1 + 2 beta / 3 + beta^2 / 5) P, P_2 = (4 beta / 3 + 4 beta^2 / 7) P,
-    P_4 = 8 beta^2 / 35 P.
+$$
+\xi(r) = \int \frac{k^2\, dk}{2\pi^2} P(k)\, j_0(kr), \qquad
+\xi_\ell(r) = (-1)^{\ell/2} \int \frac{k^2\, dk}{2\pi^2} P_\ell(k)\, j_\ell(kr),
+$$
 
-The k integrals use FFTLog (Hamilton 2000): k^3 P(k) k^-q on FFTLOG.n log-spaced k from FFTLOG.k_min to
-FFTLOG.k_max, zero-padded on both sides, is expanded in powers k^(i eta_m); each power has the exact
-transform int t^(s-1) j_l(t) dt = 2^(s-2) sqrt(pi) Gamma((l+s)/2) / Gamma((3+l-s)/2), s = q + i eta_m,
-which does not depend on cosmology and is computed once with scipy. The result, on the reciprocal r
-grid, is interpolated linearly in ln r.
+for $\ell = 0, 2, 4$ of the Kaiser spectrum $(1 + \beta\mu^2)^2 P(k)$:
+$P_0 = (1 + 2\beta/3 + \beta^2/5) P$, $P_2 = (4\beta/3 + 4\beta^2/7) P$ and $P_4 = 8\beta^2 P/35$.
+
+The $k$ integrals use FFTLog (Hamilton 2000): $k^3 P(k)\, k^{-q}$ on `FFTLOG.n` log-spaced $k$, zero-padded on both
+sides, is expanded in powers $k^{i\eta_m}$, each of which has the exact transform
+
+$$
+\int_0^\infty t^{s-1} j_\ell(t)\, dt = 2^{s-2} \sqrt{\pi}\, \frac{\Gamma\left(\frac{\ell + s}{2}\right)}
+{\Gamma\left(\frac{3 + \ell - s}{2}\right)}, \qquad s = q + i\eta_m.
+$$
+
+It does not depend on cosmology and is computed once with scipy. The result, on the reciprocal $r$ grid, is
+interpolated linearly in $\ln r$.
 """
 
 from functools import lru_cache
@@ -52,10 +61,18 @@ def _weights(theta_deg, order, ell_max, method):
 
 
 def angular_correlation(ell, cl, theta, kind="NN", method="bessel"):
-    """Angular correlation function at theta (degrees) from C_ell given at ell (increasing).
+    r"""The angular correlation function from an angular power spectrum (module docstring).
 
-    kind: "NN" (clustering), "NG" (galaxy-galaxy lensing, gamma_t), "GG+" or "GG-" (cosmic shear).
-    method: "bessel" (flat sky) or, for "NN", "legendre" (full sky)."""
+    Args:
+        ell: Multipoles, increasing.
+        cl: $C_\ell$ at those multipoles.
+        theta: Angles, degrees.
+        kind: "NN" (clustering), "NG" (galaxy-galaxy lensing, $\gamma_t$), "GG+" or "GG-" (cosmic shear).
+        method: "bessel" (flat sky) or, for "NN", "legendre" (full sky).
+
+    Returns:
+        $\xi(\theta)$, shaped like `theta`.
+    """
     if method == "legendre" and kind != "NN":
         raise ValueError("the Legendre sum is implemented for 'NN' only")
     ell = np.asarray(ell, dtype=float)
@@ -80,7 +97,7 @@ def _fftlog_kernel(order, q, n, step):
 
 
 def hankel(p, r, order):
-    """int dk k^2 / (2 pi^2) p(k) j_order(kr) by FFTLog, for p on _K (shape (n_a, n_k)): shape (n_a, n_r)."""
+    r"""$\int k^2 dk / 2\pi^2\; p(k)\, j_n(kr)$ by FFTLog, for $p$ on the FFTLog grid, (n_a, n_k): (n_a, n_r)."""
     n, pad = FFTLOG.n, FFTLOG.n // 2
     step = float(np.log(_K[1] / _K[0]))
     a = (_K**3 / (2 * jnp.pi**2))[None, :] * p * _K[None, :] ** -FFTLOG.bias
@@ -105,15 +122,42 @@ def _power(cosmo, k, a, nonlinear, power=None):
 
 
 def correlation_3d(cosmo, r, a, nonlinear=True, power=None):
-    """xi(r, a) of the spectrum of cosmo.matter, r in Mpc. Shape (n_a, n_r). power: a function
-    (cosmo, k, z) -> P(k, z) in place of halofit or the linear spectrum (as for cells.angular_cl)."""
+    r"""The three-dimensional correlation function of the spectrum of `cosmo.matter`.
+
+    Args:
+        cosmo: The cosmology.
+        r: Separations, Mpc.
+        a: Scale factors.
+        nonlinear: Halofit (True) or the linear spectrum (False).
+        power: A function `(cosmo, k, z) -> P(k, z)` in place of either, as for `angular_cl`.
+
+    Returns:
+        $\xi(r, a)$, shaped (n_a, n_r).
+
+    Notes:
+        $$
+        \xi(r, a) = \int \frac{k^2\, dk}{2\pi^2}\, P(k, a)\, j_0(kr).
+        $$
+    """
     r = jnp.atleast_1d(jnp.asarray(r, dtype=float))
     return hankel(_power(cosmo, _K, a, nonlinear, power), r, 0)
 
 
 def correlation_multipole(cosmo, r, a, beta, ell, nonlinear=True, power=None):
-    """Multipole ell (0, 2 or 4) of the Kaiser redshift-space correlation function, beta = f / b
-    (of P itself, without b^2, as in CCL). Shape (n_a, n_r). power: as for correlation_3d."""
+    r"""A multipole of the Kaiser redshift-space correlation function (module docstring).
+
+    Args:
+        cosmo: The cosmology.
+        r: Separations, Mpc.
+        a: Scale factors.
+        beta: $\beta = f/b$; the result is of $P$ itself, without $b^2$, as in CCL.
+        ell: 0, 2 or 4.
+        nonlinear: As for `correlation_3d`.
+        power: As for `correlation_3d`.
+
+    Returns:
+        $\xi_\ell(r)$, shaped (n_a, n_r).
+    """
     factors = {0: 1 + 2 * beta / 3 + beta**2 / 5, 2: 4 * beta / 3 + 4 * beta**2 / 7, 4: 8 * beta**2 / 35}
     if ell not in factors:
         raise ValueError("ell must be 0, 2 or 4")
@@ -122,8 +166,15 @@ def correlation_multipole(cosmo, r, a, beta, ell, nonlinear=True, power=None):
 
 
 def correlation_3d_rsd(cosmo, r, a, mu, beta, nonlinear=True, power=None):
-    """xi(r, mu) of the Kaiser model, sum over ell = 0, 2, 4 of xi_ell(r) P_ell(mu); mu a number or an array
-    broadcast with r. Shape (n_a, *r.shape)."""
+    r"""The redshift-space correlation function $\xi(r, \mu)$ of the Kaiser model:
+
+    $$
+    \xi(r, \mu) = \sum_{\ell = 0, 2, 4} \xi_\ell(r)\, \mathcal{P}_\ell(\mu).
+    $$
+
+
+    `mu` is a number or an array broadcast with `r`; the result has shape (n_a, *r.shape).
+    """
     r = jnp.asarray(r, dtype=float)
     mu = jnp.broadcast_to(jnp.asarray(mu, dtype=float), r.shape)
     legendre = {0: jnp.ones_like(mu), 2: (3 * mu**2 - 1) / 2, 4: (35 * mu**4 - 30 * mu**2 + 3) / 8}
@@ -135,13 +186,20 @@ def correlation_3d_rsd(cosmo, r, a, mu, beta, nonlinear=True, power=None):
 
 
 def correlation_3d_rsd_avgmu(cosmo, r, a, beta, nonlinear=True, power=None):
-    """xi(r) of the Kaiser model averaged over mu: the monopole. Shape (n_a, n_r)."""
+    r"""$\xi(r)$ of the Kaiser model averaged over $\mu$, the monopole; shape (n_a, n_r)."""
     return correlation_multipole(cosmo, r, a, beta, 0, nonlinear, power)
 
 
 def correlation_pi_sigma(cosmo, pi, sigma, a, beta, nonlinear=True, power=None):
-    """xi(pi, sigma) = xi(r = sqrt(pi^2 + sigma^2), mu = pi / r) of the Kaiser model; pi and sigma broadcast.
-    Shape (n_a, *broadcast shape)."""
+    r"""$\xi(\pi, \sigma)$ of the Kaiser model, along and across the line of sight:
+
+    $$
+    \xi(\pi, \sigma) = \xi\left(r = \sqrt{\pi^2 + \sigma^2},\ \mu = \pi/r\right).
+    $$
+
+
+    `pi` and `sigma` broadcast; the result has shape (n_a, *broadcast shape).
+    """
     pi, sigma = jnp.broadcast_arrays(jnp.asarray(pi, dtype=float), jnp.asarray(sigma, dtype=float))
     r = jnp.sqrt(pi**2 + sigma**2)
     return correlation_3d_rsd(cosmo, r, a, pi / r, beta, nonlinear, power)

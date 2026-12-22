@@ -1,32 +1,45 @@
-"""One-loop perturbation theory for galaxy clustering and intrinsic alignments (CCL's nl_pt, Eulerian).
+r"""One-loop perturbation theory for galaxy clustering and intrinsic alignments (CCL's `nl_pt`, Eulerian).
 
-    ptc = bp.nl_pt.EulerianPTCalculator(with_NC=True, with_IA=True, cosmo=cosmo)
-    galaxies = bp.nl_pt.PTNumberCountsTracer(b1=1.8, b2=0.5, bs=-0.3)
-    shapes = bp.nl_pt.PTIntrinsicAlignmentTracer(c1=(z, c1), c2=(z, c2), cdelta=(z, cd))
-    pk = ptc.get_biased_pk2d(galaxies, tracer2=shapes)             # for bp.angular_cl(..., p_of_k_a=pk)
+```python
+ptc = bp.nl_pt.EulerianPTCalculator(with_NC=True, with_IA=True, cosmo=cosmo)
+galaxies = bp.nl_pt.PTNumberCountsTracer(b1=1.8, b2=0.5, bs=-0.3)
+shapes = bp.nl_pt.PTIntrinsicAlignmentTracer(c1=(z, c1), c2=(z, c2), cdelta=(z, cd))
+pk = ptc.get_biased_pk2d(galaxies, tracer2=shapes)    # for bp.angular_cl(..., p_of_k_a=pk)
+```
 
-The expansions are CCL's:
+The expansions are CCL's. For galaxies,
 
-    galaxies                       b1 delta + b2/2 delta^2 + bs/2 s^2 + b3nl/2 psi_nl + bk2/2 nabla^2 delta
-    alignments (the TATT model)    c1 s_ij + c2 (s_ik s_kj - s^2 delta_ij / 3) + cdelta delta s_ij
+$$
+\delta_g = b_1 \delta + \frac{b_2}{2} \delta^2 + \frac{b_s}{2} s^2 + \frac{b_{3\mathrm{nl}}}{2} \psi_\mathrm{nl}
++ \frac{b_{k^2}}{2} \nabla^2 \delta,
+$$
 
-(Blazek et al. 2019 for the alignments.)
-In angular_cl the biases are already in the spectrum: use tracers with unit bias, and for alignments
-WeakLensingTracer(..., has_shear=False, ia_bias=(z, 1), use_A_ia=False).
+and for intrinsic alignments, the TATT model (Blazek et al. 2019),
 
-CCL computes the one-loop terms with FAST-PT. Here they are direct integrals, with P the linear spectrum today:
+$$
+s^I_{ij} = c_1 s_{ij} + c_2 \left(s_{ik} s_{kj} - \tfrac{1}{3} s^2 \delta_{ij}\right) + c_\delta\, \delta\, s_{ij}.
+$$
 
-    second order     2 int d^3q / (2 pi)^3 K(q, k - q) P(q) P(|k - q|)
-    third order      P(k) int d^3q / (2 pi)^3 K(q / k) P(q)
+In `angular_cl` the biases are already in the spectrum: use tracers with unit bias, and for alignments
+`WeakLensingTracer(..., has_shear=False, ia_bias=(z, 1), use_A_ia=False)`.
 
-K are products of the second-order density kernel F2, the tidal invariant S2 = mu^2 - 1/3 and the E and B modes of the
-alignment tensors, for k perpendicular to the line of sight. They depend on q / k and one angle only, so they are
-tabulated once. The second-order integral runs over q < |k - q|, twice: the soft region sits at q -> 0, where ln(q)
-resolves it, and it cancels between P22 and P13 on the same nodes. The parts of the third-order alignment terms that
-only rescale c1 (their limit q >> k) are removed, as in FAST-PT. In redshift every term scales as D(z)^4.
+CCL computes the one-loop terms with FAST-PT. Here they are direct integrals, with $P$ the linear spectrum today:
 
-Everything is differentiable in the cosmology and the biases. Calculators are immutable: update_ingredients returns
-a new one (CCL's changes in place).
+$$
+P^{(22)}(k) = 2 \int \frac{d^3q}{(2\pi)^3}\, K(\mathbf{q}, \mathbf{k} - \mathbf{q})\, P(q)\, P(|\mathbf{k} -
+\mathbf{q}|),
+\qquad P^{(13)}(k) = P(k) \int \frac{d^3q}{(2\pi)^3}\, K(\mathbf{q}/k)\, P(q).
+$$
+
+The kernels $K$ are products of the second-order density kernel $F_2$, the tidal invariant $S_2 = \mu^2 - 1/3$ and
+the E and B modes of the alignment tensors, for $\mathbf{k}$ perpendicular to the line of sight. They depend on
+$q/k$ and one angle only, so they are tabulated once. The second-order integral runs over $q < |\mathbf{k} -
+\mathbf{q}|$, twice: the soft region sits at $q \to 0$, where $\ln q$ resolves it, and it cancels between
+$P^{(22)}$ and $P^{(13)}$ on the same nodes. The parts of the third-order alignment terms that only rescale $c_1$
+(their limit $q \gg k$) are removed, as in FAST-PT. In redshift every term scales as $D^4(z)$.
+
+Everything is differentiable in the cosmology and the biases. Calculators are immutable: `update_ingredients`
+returns a new one (CCL's changes in place).
 """
 
 import functools
@@ -155,9 +168,12 @@ def _third_order(per_octave):
 
 
 def one_loop_terms(k, linear, n_mu=PERTURBATION.n_mu, per_octave=PERTURBATION.nodes_per_octave):
-    """The one-loop terms at k (n_k,) for a linear spectrum, a function of k: {name: (n_k,)}, FAST-PT's names.
-    one_loop: P22 + P13; d1d2 ... s2s2 and sig3nl: galaxy bias; a00e, c00e, a0e0e, a0b0b (delta s), ae2e2, ab2b2
-    (s s) and a0e2, b0e2, d0ee2, d0bb2 (mixed): alignments; sig4 = int q^2 P^2 / 2 pi^2."""
+    r"""The one-loop terms at $k$ (n_k,) for a linear spectrum, a function of $k$: {name: (n_k,)}, with FAST-PT's names.
+
+    `one_loop` is $P^{(22)} + P^{(13)}$; `d1d2` to `s2s2` and `sig3nl` serve galaxy bias; `a00e`, `c00e`, `a0e0e` and
+    `a0b0b` ($\delta s$), `ae2e2` and `ab2b2` ($s s$), and `a0e2`, `b0e2`, `d0ee2` and `d0bb2` (mixed) serve the
+    alignments; and $\sigma_4 = \int q^2 P^2(q)\, dq / 2\pi^2$.
+    """
     r, other, kernels = _second_order(n_mu, per_octave)
     third = jnp.asarray(_third_order(per_octave))
     grid = jnp.linspace(np.log(PERTURBATION.k_min), np.log(PERTURBATION.k_max), PERTURBATION.n_k)
@@ -165,7 +181,7 @@ def one_loop_terms(k, linear, n_mu=PERTURBATION.n_mu, per_octave=PERTURBATION.no
     spacing = grid[1] - grid[0]
 
     def spectrum(ln_q):
-        """P, cubic in ln P against ln q on the uniform grid, zero outside it."""
+        r"""$P$, cubic in $\ln P$ against $\ln q$ on the uniform grid, zero outside it."""
         position = (ln_q - grid[0]) / spacing
         first = jnp.clip(position.astype(int) - 1, 0, PERTURBATION.n_k - 4)
         t = position - first
@@ -193,7 +209,7 @@ def one_loop_terms(k, linear, n_mu=PERTURBATION.n_mu, per_octave=PERTURBATION.no
 
 
 class PTTracer(eqx.Module):
-    """A tracer: its biases, each a number or a pair (z, values)."""
+    r"""A tracer: its biases, each a number or a pair (z, values)."""
 
     biases: dict
 
@@ -207,7 +223,7 @@ class PTTracer(eqx.Module):
 
 
 class PTMatterTracer(PTTracer):
-    """The matter density."""
+    r"""The matter density."""
 
     type = "M"
 
@@ -216,7 +232,9 @@ class PTMatterTracer(PTTracer):
 
 
 class PTNumberCountsTracer(PTTracer):
-    """Galaxies, with their linear, quadratic, tidal, third-order non-local and k^2 biases (module docstring)."""
+    r"""Galaxies, with their linear, quadratic, tidal, third-order non-local and $k^2$ biases, $b_1$, $b_2$, $b_s$,
+    $b_{3\mathrm{nl}}$ and $b_{k^2}$ (module docstring).
+    """
 
     type = "NC"
 
@@ -225,8 +243,9 @@ class PTNumberCountsTracer(PTTracer):
 
 
 class PTIntrinsicAlignmentTracer(PTTracer):
-    """Intrinsic alignments: tidal alignment c1, tidal torquing c2 and density weighting cdelta (from
-    translate_IA_norm for the usual amplitudes A1, A2 and A1delta)."""
+    r"""Intrinsic alignments: tidal alignment $c_1$, tidal torquing $c_2$ and density weighting $c_\delta$ (from
+    `translate_IA_norm` for the usual amplitudes $A_1$, $A_2$ and $A_{1\delta}$).
+    """
 
     type = "IA"
 
@@ -235,8 +254,20 @@ class PTIntrinsicAlignmentTracer(PTTracer):
 
 
 def translate_IA_norm(cosmo, *, z, a1=1.0, a1delta=None, a2=None, Om_m2_for_c2=False, Om_m_fid=0.3):  # noqa: N802, N803
-    """(c1, c1delta, c2) at redshifts z from the amplitudes A1, A1delta and A2 (CCL's; None stays None):
-    c1 = -A1 C1 rho_crit Omega_m / D, c2 = 5 A2 C1 rho_crit Omega_m / D^2 (Omega_m^2 / Om_m_fid with Om_m2_for_c2)."""
+    r"""The alignment biases $(c_1, c_{1\delta}, c_2)$ at redshifts $z$ from the amplitudes $A_1$, $A_{1\delta}$ and
+    $A_2$
+    (CCL's; None stays None).
+
+    Notes:
+        $$
+        c_1 = -\frac{A_1 C_1 \rho_\mathrm{crit} \Omega_m}{D(z)}, \qquad
+        c_2 = 5 \frac{A_2 C_1 \rho_\mathrm{crit} \Omega_m}{D^2(z)},
+        $$
+
+        with $c_{1\delta}$ as $c_1$ for $A_{1\delta}$, and $\Omega_m$ replaced by $\Omega_m^2 / \Omega_m^\mathrm{fid}$
+        in
+        $c_2$ with `Om_m2_for_c2`.
+    """
     omega_m = cosmo.omega_m + (cosmo.expansion.omega_nu(1.0) if cosmo.n_massive_nu else 0.0)
     growth = power.growth_factor(cosmo, 1 / (1 + jnp.asarray(z, dtype=float)))
     scale = PHYSICS.ia_c1_rho_crit * omega_m
@@ -250,8 +281,11 @@ def translate_IA_norm(cosmo, *, z, a1=1.0, a1delta=None, a2=None, Om_m2_for_c2=F
 
 
 class PTPk2D(eqx.Module):
-    """A perturbation-theory P(k, a), a function (cosmo, k, z) -> P(k, z) for angular_cl(p_of_k_a=): cubic in a and
-    ln k (P may change sign), a power law beyond the k of the table. The cosmo argument is ignored."""
+    r"""A perturbation-theory $P(k, a)$: a function `(cosmo, k, z) -> P(k, z)` for `angular_cl(p_of_k_a=)`.
+
+    Cubic in $a$ and $\ln k$ ($P$ may change sign), a power law beyond the $k$ of the table. The `cosmo` argument is
+    ignored.
+    """
 
     a: jax.Array
     ln_k: jax.Array
@@ -279,11 +313,14 @@ _KINDS = ("linear", "nonlinear", "pt")
 
 
 class EulerianPTCalculator(eqx.Module):
-    """One-loop spectra of galaxies, alignments and matter for a cosmology (module docstring), as CCL's
-    EulerianPTCalculator. b1_pk_kind and bk2_pk_kind: the spectrum of the leading terms, "nonlinear" (halofit),
-    "linear" or "pt" (linear + one loop). k_cutoff: multiplies every spectrum by exp(-(k / k_cutoff)^n_exp_cutoff).
-    sub_lowk: subtracts the white noise b2 and bs create on large scales. The k grid has 50 points per decade by
-    default (CCL: 20), to resolve the acoustic oscillations."""
+    r"""One-loop spectra of galaxies, alignments and matter for a cosmology (module docstring), as CCL's
+    `EulerianPTCalculator`.
+
+    `b1_pk_kind` and `bk2_pk_kind` choose the spectrum of the leading terms: "nonlinear" (halofit), "linear" or "pt"
+    (linear and one loop). `k_cutoff` multiplies every spectrum by $\exp[-(k/k_\mathrm{cutoff})^{n}]$, $n$ =
+    `n_exp_cutoff`. `sub_lowk` subtracts the white noise $b_2$ and $b_s$ create on large scales. The $k$ grid has 50
+    points per decade by default (CCL: 20), to resolve the acoustic oscillations.
+    """
 
     with_NC: bool = eqx.field(static=True)  # noqa: N815 (CCL's names)
     with_IA: bool = eqx.field(static=True)  # noqa: N815
@@ -326,7 +363,7 @@ class EulerianPTCalculator(eqx.Module):
         return terms, growth4, leading
 
     def update_ingredients(self, cosmo):
-        """The calculator for another cosmology (a new object)."""
+        r"""The calculator for another cosmology (a new object)."""
         return eqx.tree_at(lambda c: (c.terms, c.growth4, c.leading), self, self._ingredients(cosmo),
                            is_leaf=lambda x: x is None)
 
@@ -366,8 +403,10 @@ class EulerianPTCalculator(eqx.Module):
             raise ValueError("an intrinsic-alignment tracer needs a calculator with with_IA=True")
 
     def get_biased_pk2d(self, tracer1, *, tracer2=None, return_ia_bb=False):
-        """P(k, a) of two tracers as a PTPk2D; return_ia_bb: the B modes, for two alignment tracers. As in CCL,
-        galaxies are linearly biased (b1 only) in their spectrum with alignments."""
+        r"""$P(k, a)$ of two tracers as a `PTPk2D`; with `return_ia_bb`, the B modes, for two alignment tracers.
+
+        As in CCL, galaxies are linearly biased ($b_1$ only) in their spectrum with alignments.
+        """
         tracer2 = tracer1 if tracer2 is None else tracer2
         self._check(tracer1, tracer2)
         z, both = jnp.asarray(1 / self.a_s - 1), {tracer1.type, tracer2.type}
@@ -397,8 +436,10 @@ class EulerianPTCalculator(eqx.Module):
         return self._pk2d(total)
 
     def get_pk2d_template(self, kind, *, return_ia_bb=False):
-        """The spectrum multiplying a pair of biases, such as "b1:b2" or "c1:cdelta", as a PTPk2D (CCL's
-        templates); None for a pair that is neglected."""
+        r"""The spectrum multiplying a pair of biases, such as "b1:b2" or "c1:cdelta", as a `PTPk2D` (CCL's templates);
+        None
+        for a pair that is neglected.
+        """
         reverse = ":".join(kind.split(":")[::-1])
         known = {"m", "b1", "b2", "bs", "b3nl", "bk2", "c1", "c2", "cdelta"}
         if set(kind.split(":")) - known or kind.count(":") != 1:

@@ -1,4 +1,11 @@
-"""Mass functions dn/dlog10 M (1/Mpc^3). See the halos package docstring."""
+r"""Mass functions, $dn/d\log_{10} M$ in $\mathrm{Mpc}^{-3}$. See the `halos` package docstring.
+
+Each is written as its multiplicity function $f(\sigma)$:
+
+$$
+\frac{dn}{d\log_{10} M} = f(\sigma) \frac{\bar\rho_m}{M} \left|\frac{d\ln\sigma}{d\log_{10} M}\right|.
+$$
+"""
 
 
 import equinox as eqx
@@ -41,7 +48,14 @@ def _tinker(table, log_delta):
 
 
 class MassFuncTinker08(_MassFunction):
-    """Tinker et al. (2008), for spherical-overdensity masses."""
+    r"""The mass function of Tinker et al. (2008), for spherical-overdensity masses:
+
+    $$
+    f(\sigma) = A \left[\left(\frac{\sigma}{b}\right)^{-a} + 1\right] e^{-c/\sigma^2},
+    $$
+
+    with $A$, $a$, $b$ and $c$ interpolated in $\log_{10}\Delta_m$ and evolving with redshift, as in the paper.
+    """
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
 
@@ -56,7 +70,9 @@ class MassFuncTinker08(_MassFunction):
 
 
 class MassFuncTinker10(_MassFunction):
-    """Tinker et al. (2010), for spherical-overdensity masses; norm_all_z normalises at every redshift."""
+    r"""The mass function of Tinker et al. (2010), for spherical-overdensity masses; `norm_all_z` normalises it at every
+    redshift.
+    """
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
     norm_all_z: bool = eqx.field(static=True, default=False)
@@ -80,7 +96,9 @@ class MassFuncTinker10(_MassFunction):
 
 
 class MassFuncSheth99(_MassFunction):
-    """Sheth & Tormen (1999); use_delta_c_fit takes the threshold of Nakamura & Suto (1997)."""
+    r"""The mass function of Sheth & Tormen (1999); `use_delta_c_fit` takes the threshold $\delta_c$ of Nakamura & Suto
+    (1997).
+    """
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
     use_delta_c_fit: bool = eqx.field(static=True, default=False)
@@ -91,7 +109,12 @@ class MassFuncSheth99(_MassFunction):
 
 
 class MassFuncPress74(_MassFunction):
-    """Press & Schechter (1974)."""
+    r"""The mass function of Press & Schechter (1974):
+
+    $$
+    f(\sigma) = \sqrt{\frac{2}{\pi}}\, \frac{\delta_c}{\sigma}\, e^{-\delta_c^2 / 2\sigma^2}.
+    $$
+    """
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
 
@@ -101,7 +124,7 @@ class MassFuncPress74(_MassFunction):
 
 
 class MassFuncWatson13(_MassFunction):
-    """Watson et al. (2013): friends-of-friends (mass_def "fof") or spherical overdensity."""
+    r"""The mass function of Watson et al. (2013): friends-of-friends (`mass_def=\"fof\"`) or spherical overdensity."""
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
 
@@ -127,7 +150,9 @@ _DESPALI_16 = {True: (0.3953, -0.1768, 0.7057, 0.2125, 0.3268, 0.2206, 0.1937, -
 
 
 class MassFuncDespali16(_MassFunction):
-    """Despali et al. (2016), for any overdensity; ellipsoidal: their fit with ellipsoidal halo finding."""
+    r"""The mass function of Despali et al. (2016), for any overdensity; `ellipsoidal` uses their fit with ellipsoidal
+    halo finding.
+    """
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
     ellipsoidal: bool = eqx.field(static=True, default=False)
@@ -149,7 +174,9 @@ _BOCQUET_16 = {(True, "200m"): (0.228, 2.15, 1.69, 1.3, 0.285, -0.058, -0.366, -
 
 
 class MassFuncBocquet16(_MassFunction):
-    """Bocquet et al. (2016), for 200m, 200c or 500c masses; hydro: their hydrodynamical simulations."""
+    r"""The mass function of Bocquet et al. (2016), for 200m, 200c or 500c masses; `hydro` uses their hydrodynamical
+    simulations.
+    """
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
     hydro: bool = eqx.field(static=True, default=True)
@@ -176,7 +203,7 @@ class MassFuncBocquet16(_MassFunction):
 
 
 class MassFuncAngulo12(_MassFunction):
-    """Angulo et al. (2012), for friends-of-friends masses."""
+    r"""The mass function of Angulo et al. (2012), for friends-of-friends masses."""
 
     mass_def: MassDef = eqx.field(static=True, default=MassDefFof, converter=_mass_def)
 
@@ -185,7 +212,7 @@ class MassFuncAngulo12(_MassFunction):
 
 
 class MassFuncJenkins01(_MassFunction):
-    """Jenkins et al. (2001), for friends-of-friends masses."""
+    r"""The mass function of Jenkins et al. (2001), for friends-of-friends masses."""
 
     mass_def: MassDef = eqx.field(static=True, default=MassDefFof, converter=_mass_def)
 

@@ -1,5 +1,6 @@
-"""Mass definitions, the densities of the halos' matter, sigma(M) and the collapse threshold (see the halos
-package docstring)."""
+r"""Mass definitions, the densities of the halos' matter, $\sigma(M)$ and the collapse threshold (see the `halos`
+package docstring).
+"""
 
 from typing import Union
 
@@ -23,12 +24,12 @@ def _omega_m0(cosmo):
 
 
 def rho_m(cosmo):
-    """Comoving matter density today, M_sun / Mpc^3."""
+    r"""The comoving matter density today, $\bar\rho_m$, in $M_\odot\,\mathrm{Mpc}^{-3}$."""
     return PHYSICS.rho_critical_h2 * cosmo.h**2 * _omega_m0(cosmo)
 
 
 def omega_m_of_a(cosmo, a):
-    """Omega_m(a) of cosmo.matter."""
+    r"""$\Omega_m(a)$ of `cosmo.matter`."""
     if cosmo.matter == "total" and cosmo.n_massive_nu:
         return cosmo.expansion.omega_matter_of_a(a)
     return cosmo.expansion.omega_cb_of_a(a)
@@ -39,9 +40,12 @@ def omega_m_of_a(cosmo, a):
 
 
 class MassDef(eqx.Module):
-    """A spherical-overdensity mass definition: Delta times the critical or matter density ("critical" or
-    "matter"), or Delta = "vir" (Bryan & Norman 1998); or friends-of-friends masses (Delta = "fof"), which
-    have no overdensity and serve only to label mass functions fitted to them."""
+    r"""A mass definition.
+
+    A spherical overdensity, $\Delta$ times the critical or the matter density ("critical" or "matter"), or
+    $\Delta$ = "vir" (Bryan & Norman 1998); or friends-of-friends masses ($\Delta$ = "fof"), which have no overdensity
+    and serve only to label mass functions fitted to them.
+    """
 
     delta: Union[float, str] = eqx.field(static=True)
     rho_type: str = eqx.field(static=True)
@@ -57,14 +61,14 @@ class MassDef(eqx.Module):
         return self.delta if isinstance(self.delta, str) else f"{int(self.delta)}{self.rho_type[0]}"
 
     def get_delta_vir(self, cosmo, a):
-        """Bryan & Norman's (1998) virial overdensity, with respect to this definition's density."""
+        r"""Bryan & Norman's (1998) virial overdensity, with respect to this definition's density."""
         om = omega_m_of_a(cosmo, a)
         x = om - 1
         delta = 18 * np.pi**2 + 82 * x - 39 * x**2
         return delta / om if self.rho_type == "matter" else delta
 
     def get_delta(self, cosmo, a):
-        """Delta with respect to this definition's density."""
+        r"""$\Delta$ with respect to this definition's density."""
         if self.delta == "fof":
             raise ValueError("friends-of-friends masses have no overdensity")
         if self.delta == "vir":
@@ -72,22 +76,22 @@ class MassDef(eqx.Module):
         return self.delta
 
     def delta_m(self, cosmo, a):
-        """Delta with respect to the matter density at a."""
+        r"""$\Delta$ with respect to the matter density at $a$."""
         delta = self.get_delta(cosmo, a)
         return delta if self.rho_type == "matter" else delta / omega_m_of_a(cosmo, a)
 
     def density(self, cosmo, a):
-        """The reference density at a (physical, M_sun / Mpc^3)."""
+        r"""The reference density at $a$, physical, in $M_\odot\,\mathrm{Mpc}^{-3}$."""
         if self.rho_type == "critical":
             return PHYSICS.rho_critical_h2 * cosmo.h**2 * cosmo.expansion.hubble_ratio(a) ** 2
         return rho_m(cosmo) * a**-3
 
     def get_radius(self, cosmo, m, a):
-        """The physical radius (Mpc) enclosing mass m (M_sun) at a."""
+        r"""The physical radius (Mpc) that encloses a mass $m$ ($M_\odot$) at $a$."""
         return (jnp.asarray(m) / (4 / 3 * np.pi * self.get_delta(cosmo, a) * self.density(cosmo, a))) ** (1 / 3)
 
     def get_mass(self, cosmo, r, a):
-        """The mass (M_sun) within physical radius r (Mpc) at a."""
+        r"""The mass ($M_\odot$) within a physical radius $r$ (Mpc) at $a$."""
         return 4 / 3 * np.pi * self.get_delta(cosmo, a) * self.density(cosmo, a) * jnp.asarray(r) ** 3
 
 
@@ -113,12 +117,12 @@ def _mass_def(value):
 
 
 def lagrangian_radius(cosmo, m):
-    """R = (3 m / 4 pi rho_m)^(1/3), comoving Mpc."""
+    r"""The Lagrangian radius, $R = (3m / 4\pi\bar\rho_m)^{1/3}$, comoving Mpc."""
     return (3 * jnp.asarray(m) / (4 * np.pi * rho_m(cosmo))) ** (1 / 3)
 
 
 def sigma_m(cosmo, m, a):
-    """sigma(M, a) of the linear spectrum of cosmo.matter, for an array of masses at one scale factor."""
+    r"""$\sigma(M, a)$ of the linear spectrum of `cosmo.matter`, for an array of masses at one scale factor."""
     return power.sigma_r(cosmo, lagrangian_radius(cosmo, m), a)[0]
 
 

@@ -1,59 +1,67 @@
-"""Tracers and their angular power spectra (CCL's tracers and cells), in the Limber approximation; l_limber
-replaces it at low multipoles, for the linear part of the spectrum, by the exact integral (jaxccl.nonlimber).
+r"""Tracers and their angular power spectra (CCL's tracers and cells), in the Limber approximation.
 
-A tracer holds only arrays: a redshift distribution n(z) and, as needed, galaxy bias b(z), intrinsic-
-alignment amplitude A_IA(z) and magnification bias s(z), each on the tracer's own z array. Kernels
-are built inside angular_cl from the cosmology, so derivatives reach every parameter: cosmological
-ones and the arrays of the tracers (bias, A_IA, s, n(z) itself).
+`l_limber` replaces the approximation at low multipoles, for the linear part of the spectrum, by the exact integral
+(`jaxccl.nonlimber`).
 
-With chi the comoving distance and nu = ell + 1/2, the Limber approximation reads
+A tracer holds only arrays: a redshift distribution $n(z)$ and, as needed, the galaxy bias $b(z)$, the
+intrinsic-alignment amplitude $A_\mathrm{IA}(z)$ and the magnification bias $s(z)$, each on the tracer's own
+redshifts. The kernels are built inside `angular_cl` from the cosmology, so derivatives reach every parameter: the
+cosmological ones and the arrays of the tracers, $n(z)$ itself included.
 
-    C_ell^{ij} = sum over the terms a of tracer i and b of tracer j of
-                 f_ell^a f_ell^b int dchi / chi^2  W_a(chi) W_b(chi)  P_ab(nu / chi, z(chi)),
+**The Limber approximation.** With $\chi$ the comoving distance, $r(\chi)$ the transverse one and $\nu = \ell + 1/2$,
 
-with, following CCL's conventions (n normalised to unit integral in z, H in 1/Mpc, c = 1):
+$$
+C_\ell^{ij} = \sum_{a \in i,\, b \in j} f_\ell^a f_\ell^b \int \frac{d\chi}{r^2(\chi)}\, W_a(\chi)\, W_b(\chi)\,
+P_{ab}\left(\frac{\nu}{r(\chi)}, z(\chi)\right),
+$$
 
-    galaxy density      W = b(z) n(z) H(z)                                    f_ell = 1
-    magnification       W = q[n (5 s - 2)](chi)                               f_ell = ell (ell + 1) / nu^2
-    cosmic shear        W = q[n](chi)                                         f_ell = sqrt((ell+2)!/(ell-2)!) / nu^2
-    intrinsic align.    W = -A_IA(z) C1 rho_crit Omega_m / D(z) n(z) H(z)     f_ell = as for shear  (NLA)
-    q[w](chi) = (3/2) H0^2 Omega_m (chi / a) int_z^inf dz' w(z') (1 - chi / chi(z')),
+summed over the terms $a$ of tracer $i$ and $b$ of tracer $j$. Following CCL's conventions ($n$ normalised to unit
+integral in $z$, $H$ in $\mathrm{Mpc}^{-1}$, $c = 1$):
 
-Omega_m including the massive neutrinos and D normalised today. Redshift-space distortions (galaxy
-density only) add -f(z) n(z) H(z) j_ell''; in the Limber approximation j_ell'' is expanded into
-j_{ell-2}, j_ell and j_{ell+2} (an exact recurrence), each evaluated at its own distance
-chi (nu + 2i) / nu, i = -1, 0, 1 (Padmanabhan et al. 2007), with the growth ratio D(z') / D(z) between
-the shifted and the central redshift.
+| Term | $W(\chi)$ | $f_\ell$ |
+|---|---|---|
+| Galaxy density | $b(z)\, n(z)\, H(z)$ | $1$ |
+| Magnification | $q[n (5s - 2)](\chi)$ | $\ell(\ell + 1)/\nu^2$ |
+| Cosmic shear | $q[n](\chi)$ | $\sqrt{(\ell + 2)!/(\ell - 2)!}\,/\nu^2$ |
+| Intrinsic alignments (NLA) | $-A_\mathrm{IA}(z)\, C_1 \rho_\mathrm{crit} \Omega_m\, n(z) H(z) / D(z)$ | as for shear |
+| CMB lensing | $\frac{3}{2} H_0^2 \Omega_m \frac{r}{a} \frac{r(\chi_s - \chi)}{r(\chi_s)}$ | $\ell(\ell + 1)/\nu^2$ |
+| ISW (K), $z \le z_\mathrm{max}$ | $3 T_\mathrm{CMB} H_0^3 \Omega_{cb} E(z)\, r^2 [1 - f(z)]$ | $1/\nu^2$ |
+| tSZ, CIB (`ZPower`) | $A (1 + z)^{-\alpha}$, $z_\mathrm{min} \le z \le z_\mathrm{max}$ | $1$ |
 
-Spectra: galaxy density and RSD trace cold dark matter and baryons (P_cb); lensing, magnification and
-intrinsic alignments trace all matter (P_m); cross terms use sqrt(P_cb P_m), exact in linear theory.
-Without massive neutrinos the two are the same. P is nonlinear (halofit) unless nonlinear=False, or
-any function power(cosmo, k, z) -> P of shape (n_z, n_k) (CCL's p_of_k_a): it is called with the
-cosmology of each spectrum (cosmo.with_matter("cb") and ("total")), so it can tell them apart; the
-baryon models of boltzemu.jaxccl.baryons are such functions. The
-integral runs over LIMBER.n_z redshifts from LIMBER.z_min to the largest redshift of the tracers' n(z)
-(concrete arrays, so that the grid is known when the function is compiled).
+with the lensing efficiency
 
-In mu-Sigma modified gravity (boltzemu.modified_gravity) the lensing kernels (shear, magnification, CMB lensing) are
-multiplied by 1 + Sigma(a).
+$$
+q[w](\chi) = \frac{3}{2} H_0^2 \Omega_m \frac{r(\chi)}{a} \int_z^\infty dz'\, w(z')
+\frac{r(\chi' - \chi)}{r(\chi')},
+$$
 
-The thermal SZ effect and the CIB (CCL's tSZTracer, CIBTracer) have the kernel W = A (1 + z)^-1 up to z_max
-(ZPower; f_ell = 1); their three-dimensional spectrum (electron pressure, CIB emissivity) is the one passed as
-power= or p_of_k_a=, a halo-model HaloModelPk2D from bp.halos.
+$\Omega_m$ including the massive neutrinos and $D$ normalised today. In a curved universe the lensing and ISW
+kernels carry a further $k^2/(k^2 - 3K)$, from the Poisson equation.
 
-CMB lensing and ISW (CCL's CMBLensingTracer, ISWTracer) reach beyond the galaxies:
+**Redshift-space distortions** (galaxy density only) add $-f(z)\, n(z) H(z)\, j_\ell''$. In the Limber
+approximation $j_\ell''$ is expanded into $j_{\ell-2}$, $j_\ell$ and $j_{\ell+2}$ (an exact recurrence), each
+evaluated at its own distance $\chi (\nu + 2i)/\nu$, $i = -1, 0, 1$ (Padmanabhan et al. 2007), with the growth
+ratio $D(z')/D(z)$ between the shifted and the central redshift.
 
-    CMB lensing         W = (3/2) H0^2 Omega_m (chi / a) (1 - chi / chi_s)                f_ell = ell (ell + 1) / nu^2
-    ISW                 W = 3 T_CMB H0^3 Omega_cb E(z) chi^2 (1 - f(z))  (z <= z_max)    f_ell = 1 / nu^2
+**Spectra.** Galaxy density and RSD trace cold dark matter and baryons ($P_{cb}$); lensing, magnification and
+intrinsic alignments trace all matter ($P_m$); cross terms use $\sqrt{P_{cb} P_m}$, exact in linear theory. Without
+massive neutrinos the two are the same. $P$ is nonlinear (halofit) unless `nonlinear=False`, or any function
+`power(cosmo, k, z)` of shape (n_z, n_k) (CCL's `p_of_k_a`). It is called with the cosmology of each spectrum,
+`cosmo.with_matter("cb")` and `("total")`, so it can tell them apart; the baryon models of `jaxccl.baryons` are such
+functions. The tSZ and CIB spectra (electron pressure, CIB emissivity) are the one passed as `power=`, a halo-model
+`HaloModelPk2D` from `bp.halos`. In $\mu$-$\Sigma$ modified gravity the lensing kernels (shear, magnification, CMB
+lensing) are multiplied by $1 + \Sigma(a)$.
 
-(ISW in kelvin, from the linear Poisson equation and scale-independent growth, as in CCL. f is the growth
-rate of all matter, massive neutrinos included, from the growth equation (growth.ode, clustering="matter"):
-on the very large scales of the ISW the neutrinos cluster with the rest of the matter.) The grid then
-continues past the galaxies with LIMBER.n_z_high redshifts uniform in ln(1 + z). Above LIMBER.z_power = 10,
-where the emulator ends, P(k, z) is P(k, 10) scaled by [D(z) / D(10)]^2: structure there is linear, and
-a power function of one's own is only ever called at z <= 10. D is the growth of the spectrum's matter:
-cold dark matter and baryons for "cb" (the growth backend), all matter for "total" (growth.ode with
-clustering="matter", the neutrinos clustering, as CCL extrapolates).
+**The ISW kernel** is in kelvin, from the linear Poisson equation and scale-independent growth, as in CCL. $f$ is
+the growth rate of all matter, massive neutrinos included: on the very large scales of the ISW the neutrinos
+cluster with the rest of the matter.
+
+**The redshift grid** has `LIMBER.n_z` redshifts from `LIMBER.z_min` to the largest redshift of the tracers' $n(z)$
+(concrete arrays, so that the grid is known when the function is compiled). For CMB lensing and the ISW it continues
+past the galaxies with `LIMBER.n_z_high` redshifts uniform in $\ln(1 + z)$. Above `LIMBER.z_power` $= 10$, where
+the emulator ends, $P(k, z) = P(k, 10)\, [D(z)/D(10)]^2$: structure there is linear, and a power function of one's
+own is only ever called at $z \le 10$. $D$ is the growth of the spectrum's matter: cold dark matter and baryons for
+"cb", all matter for "total" (the neutrinos clustering, as CCL extrapolates).
 """
 
 from typing import Optional
@@ -71,19 +79,33 @@ K_LIMBER = jnp.logspace(np.log10(LIMBER.k_min), np.log10(LIMBER.k_max), LIMBER.n
 
 
 class WeakLensing(eqx.Module):
-    """Cosmic shear of sources with redshift distribution nz(z); optional NLA intrinsic alignments
-    with amplitude ia_amplitude(z), on the same z array."""
+    r"""Cosmic shear of sources, with optional intrinsic alignments (NLA).
+
+    Attributes:
+        z: Redshifts of the arrays.
+        nz: Redshift distribution $n(z)$ (normalised inside).
+        ia_amplitude: Intrinsic-alignment amplitude $A_\mathrm{IA}(z)$, or None.
+        has_shear: False for the intrinsic alignments only.
+        use_A_ia: CCL's name; if False the alignment kernel is $A_\mathrm{IA}(z)\, n(z) H(z)$ itself.
+    """
 
     z: jax.Array
     nz: jax.Array
     ia_amplitude: Optional[jax.Array] = None
-    has_shear: bool = eqx.field(static=True, default=True)      # False: intrinsic alignments only
-    use_A_ia: bool = eqx.field(static=True, default=True)  # noqa: N815 (CCL's name; False: W = A_IA(z) n(z) H(z))
+    has_shear: bool = eqx.field(static=True, default=True)
+    use_A_ia: bool = eqx.field(static=True, default=True)  # noqa: N815 (CCL's name)
 
 
 class NumberCounts(eqx.Module):
-    """Galaxy clustering of a sample with redshift distribution nz(z) and linear bias bias(z); optional
-    magnification bias magnification(z) = s(z) = d log10 N / dm, and redshift-space distortions."""
+    r"""Galaxy clustering, with optional magnification and redshift-space distortions.
+
+    Attributes:
+        z: Redshifts of the arrays.
+        nz: Redshift distribution $n(z)$ (normalised inside).
+        bias: Linear galaxy bias $b(z)$.
+        magnification: Magnification bias $s(z) = d\log_{10} N / dm$, or None.
+        rsd: Whether to include redshift-space distortions.
+    """
 
     z: jax.Array
     nz: jax.Array
@@ -93,22 +115,38 @@ class NumberCounts(eqx.Module):
 
 
 class CMBLensing(eqx.Module):
-    """Lensing convergence of the CMB (or any single source plane at z_source)."""
+    r"""The lensing convergence of the CMB, or of any single source plane.
+
+    Attributes:
+        z_source: Redshift of the source plane, $z_s$.
+    """
 
     z_source: float = eqx.field(static=True, default=LIMBER.z_cmb_source)
 
 
 class ISW(eqx.Module):
-    """The integrated Sachs-Wolfe temperature anisotropy, in kelvin, from structure at z <= z_max."""
+    r"""The integrated Sachs-Wolfe temperature anisotropy, in kelvin.
+
+    Attributes:
+        z_max: Largest redshift of the structure that contributes.
+    """
 
     z_max: float = eqx.field(static=True, default=LIMBER.isw_z_max)
 
 
 class ZPower(eqx.Module):
-    """A tracer with the radial kernel W = amplitude (1 + z)^-alpha for z_min <= z <= z_max (CCL's
-    Tracer.from_z_power): the thermal SZ effect (amplitude sigma_T / m_e c^2, with the electron-pressure spectrum)
-    and the CIB (amplitude 1, with the emissivity spectrum) are of this form (names.tSZTracer, names.CIBTracer).
-    Its spectrum is the one passed to angular_cl (power=, p_of_k_a=), typically a halo-model HaloModelPk2D."""
+    r"""A tracer with the radial kernel $W = A (1 + z)^{-\alpha}$ for $z_\mathrm{min} \le z \le z_\mathrm{max}$.
+
+    CCL's `Tracer.from_z_power`. The thermal SZ effect ($A = \sigma_T / m_e c^2$, with the electron-pressure
+    spectrum) and the CIB ($A = 1$, with the emissivity spectrum) are of this form (`tSZTracer`, `CIBTracer`). Its
+    spectrum is the one passed to `angular_cl` (`power=`, `p_of_k_a=`), typically a halo-model `HaloModelPk2D`.
+
+    Attributes:
+        amplitude: $A$.
+        alpha: $\alpha$.
+        z_min: Smallest redshift.
+        z_max: Largest redshift.
+    """
 
     amplitude: float = 1.0
     alpha: float = eqx.field(static=True, default=1.0)
@@ -126,10 +164,12 @@ def _extent(tracer):
 
 
 def grid_redshifts(tracers, nearby=False):
-    """The redshifts of the Limber integral (numpy, known when compiling): uniform up to the galaxies,
-    then uniform in ln(1 + z) up to the farthest tracer. With a ZPower tracer, whose kernel does not vanish at
-    z = 0 (nearby halos dominate its low multipoles), log-spaced below LIMBER.z_low, and with its z_min and z_max.
-    nearby: log-spaced there for any tracer, as the covariances need."""
+    r"""The redshifts of the Limber integral (numpy, known when compiling).
+
+    Uniform up to the galaxies, then uniform in $\ln(1 + z)$ up to the farthest tracer. With a `ZPower` tracer, whose
+    kernel does not vanish at $z = 0$ (nearby halos dominate its low multipoles), log-spaced below `LIMBER.z_low`,
+    and with its `z_min` and `z_max`. With `nearby`, log-spaced there for any tracer, as the covariances need.
+    """
     galaxies = [_extent(t) for t in tracers if not isinstance(t, (CMBLensing, ISW, ZPower))]
     z_far = max(_extent(t) for t in tracers)
     z_near = max(galaxies) if galaxies else min(z_far, 3.0)
@@ -379,21 +419,30 @@ def _exact(cosmo, terms, tables, ell, grid, power):
 
 
 def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True, power=None, l_limber=-1, power_linear=None):
-    """The angular power spectra of every pair of tracers, at once.
+    r"""The angular power spectra of every pair of tracers, at once.
 
     Args:
         cosmo: The Cosmology.
         tracers: A list of tracers (WeakLensing, NumberCounts, CMBLensing, ISW, ZPower).
         ell: Multipoles.
         nonlinear: Halofit (True) or the linear spectrum (False), unless power is given.
-        power: A function (cosmo, k, z) -> P(k, z) of shape (n_z, n_k), in place of either (CCL's p_of_k_a).
-        l_limber: For ell <= l_limber the linear part of the spectrum is integrated without the Limber approximation
+        power: A function `(cosmo, k, z) -> P(k, z)` of shape (n_z, n_k), in place of either (CCL's p_of_k_a).
+        l_limber: For $\ell \le$ `l_limber` the linear part of the spectrum is integrated without the Limber
+            approximation
             (jaxccl.nonlimber), and ell must be concrete; -1: Limber everywhere. Needs a flat universe.
         power_linear: That linear part: the linear matter spectrum, unless power is given (then it is required: what
             power tends to on large scales).
 
     Returns:
-        C_ell, of shape (n_tracers, n_tracers, n_ell), symmetric.
+        $C_\ell$, of shape (n_tracers, n_tracers, n_ell), symmetric.
+
+    Notes:
+        In the Limber approximation (module docstring),
+
+        $$
+        C_\ell^{ij} = \sum_{a \in i,\, b \in j} f_\ell^a f_\ell^b \int \frac{d\chi}{r^2(\chi)}\, W_a(\chi) W_b(\chi)\,
+        P_{ab}\left(\frac{\ell + 1/2}{r(\chi)}, z(\chi)\right).
+        $$
     """
     z = grid_redshifts(tracers)
     grid = limber_grid(cosmo, z)
@@ -423,10 +472,10 @@ def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True, power=None, l_limber=
 
 
 def angular_cl(cosmo, tracer1, tracer2, ell, nonlinear=True, power=None, l_limber=-1, power_linear=None):
-    """The angular power spectrum of two tracers; the options are those of `angular_cl_matrix`.
+    r"""The angular power spectrum of two tracers; the options are those of `angular_cl_matrix`.
 
     Returns:
-        C_ell, of shape (n_ell,).
+        $C_\ell$, of shape (n_ell,).
     """
     return angular_cl_matrix(cosmo, [tracer1, tracer2], ell, nonlinear, power, l_limber, power_linear)[0, 1]
 
@@ -436,9 +485,17 @@ def angular_cl(cosmo, tracer1, tracer2, ell, nonlinear=True, power=None, l_limbe
 
 
 def lensing_kernel(cosmo, z, nz, mag_bias=None):
-    """(chi, W) of lensing: W = q[n (1 - 5 s / 2)](chi) for the redshift distribution nz(z) (normalised here),
-    with magnification bias s(z) if given (CCL's convention: times -2 for the magnification term). On the
-    redshifts of the Limber integral."""
+    r"""The lensing kernel, $W(\chi) = q[n (1 - 5s/2)](\chi)$, on the distances of the Limber integral.
+
+    Args:
+        cosmo: The cosmology.
+        z: Redshifts.
+        nz: Redshift distribution (normalised here).
+        mag_bias: Magnification bias $s(z)$, if any (CCL's convention: times $-2$ for the magnification term).
+
+    Returns:
+        $(\chi, W)$.
+    """
     tracer = WeakLensing(jnp.asarray(z, dtype=float), jnp.asarray(nz, dtype=float))
     grid = limber_grid(cosmo, grid_redshifts([tracer]))
     weight = _normalised(tracer, grid)
@@ -448,14 +505,14 @@ def lensing_kernel(cosmo, z, nz, mag_bias=None):
 
 
 def density_kernel(cosmo, z, nz):
-    """(chi, W) of galaxy clustering: W = p(z) H(z), p the normalised redshift distribution."""
+    r"""The kernel of galaxy clustering, $W = p(z) H(z)$ with $p$ the normalised redshift distribution: $(\chi, W)$."""
     tracer = NumberCounts(jnp.asarray(z, dtype=float), jnp.asarray(nz, dtype=float), jnp.ones_like(jnp.asarray(z)))
     grid = limber_grid(cosmo, grid_redshifts([tracer]))
     return grid.chi, _normalised(tracer, grid) * grid.hubble
 
 
 def kappa_kernel(cosmo, z_source=LIMBER.z_cmb_source):
-    """(chi, W) of lensing by a source plane at z_source (CMB lensing by default)."""
+    r"""The kernel of lensing by a source plane at `z_source` (CMB lensing by default): $(\chi, W)$."""
     tracer = CMBLensing(z_source=float(z_source))
     grid = limber_grid(cosmo, grid_redshifts([tracer]))
     return grid.chi, _plane_kernel(tracer, grid, cosmo)

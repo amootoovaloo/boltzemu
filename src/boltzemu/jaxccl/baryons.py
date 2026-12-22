@@ -1,17 +1,21 @@
-"""Baryonic feedback as a boost of the matter power spectrum, P_bar(k, z) = f(k, z) P(k, z) (CCL's baryons).
+r"""Baryonic feedback as a boost of the matter power spectrum, $P_\mathrm{bar}(k, z) = f(k, z)\, P(k, z)$ (CCL's
+baryons).
 
-    baryons = bp.baryons.VanDaalen19(fbar=0.7)
-    cl = bp.angular_cl(cosmo, shear, shear, ell, power=baryons)      # halofit times the boost
+```python
+baryons = bp.baryons.VanDaalen19(fbar=0.7)
+cl = bp.angular_cl(cosmo, shear, shear, ell, power=baryons)      # halofit times the boost
+```
 
-Each model is an Equinox module: a function (cosmo, k, z) -> P(k, z) of shape (n_z, n_k) that can be
-passed as power to angular_cl, angular_cl_matrix and the correlation functions, and whose parameters
-(fbar, log10_mc, ...) can be differentiated or vmapped like the cosmology's. base is the spectrum that
-is boosted: halofit by default, or any such function.
+Each model is an Equinox module: a function `(cosmo, k, z) -> P(k, z)` of shape (n_z, n_k) that can be passed as
+`power` to `angular_cl`, `angular_cl_matrix` and the correlation functions, and whose parameters (`fbar`,
+`log10_mc`, ...) can be differentiated or vmapped like the cosmology's. `base` is the spectrum that is boosted:
+halofit by default, or any such function.
 
-    VanDaalen19     van Daalen et al. (2019), fitted at z = 0 for k <= 1 h/Mpc; no redshift dependence
-    Schneider15     the baryonic correction model of Schneider & Teyssier (2015), as in CCL
+- `VanDaalen19`: van Daalen et al. (2019), fitted at $z = 0$ for $k \le 1\ h\,\mathrm{Mpc}^{-1}$; no redshift
+  dependence.
+- `Schneider15`: the baryonic correction model of Schneider & Teyssier (2015), as in CCL.
 
-The formulas, constants and units (k in h/Mpc inside the fits) are CCL's.
+The formulas, constants and units ($k$ in $h\,\mathrm{Mpc}^{-1}$ inside the fits) are CCL's.
 """
 
 import dataclasses
@@ -40,7 +44,7 @@ class _Baryons(eqx.Module):
         raise NotImplementedError
 
     def include_baryonic_effects(self, cosmo, pk=None):
-        """CCL's form: the boosted spectrum of pk (a function (cosmo, k, z) -> P; halofit if None)."""
+        r"""CCL's form: the boosted spectrum of `pk` (a function `(cosmo, k, z) -> P`; halofit if None)."""
         return dataclasses.replace(self, base=pk)
 
     def __call__(self, cosmo, k, z):
@@ -50,8 +54,15 @@ class _Baryons(eqx.Module):
 
 
 class VanDaalen19(_Baryons):
-    """f(k) = 1 - A exp(d fbar + e) / ((k/h)^-a + (k/h)^-b (c fbar)^(b - a)), A = 2^a + 2^b (c fbar)^(b - a):
-    fbar is the halo baryon fraction in units of Omega_b / Omega_m; mass_def "500c" or "200c"."""
+    r"""The boost of van Daalen et al. (2019); `mass_def` "500c" or "200c".
+
+    $$
+    f(k) = 1 - \frac{A\, e^{d f_\mathrm{bar} + e}}{(k/h)^{-a} + (k/h)^{-b} (c f_\mathrm{bar})^{b - a}}, \qquad
+    A = 2^a + 2^b (c f_\mathrm{bar})^{b - a},
+    $$
+
+    with $f_\mathrm{bar}$ the baryon fraction of halos in units of $\Omega_b / \Omega_m$.
+    """
 
     fbar: float = FBAR
     mass_def: str = eqx.field(static=True, default="500c")
@@ -72,9 +83,21 @@ class VanDaalen19(_Baryons):
 
 
 class Schneider15(_Baryons):
-    """Gas suppression G(k, z) = B / (1 + (k/k_g)^3) + 1 - B and stellar enhancement S(k) = 1 + (k/k_s)^2,
-    with B(z) = (0.105 log10_mc - 1.27) / (1 + (z / 2.3)^2.5) and k_g = 0.7 (1 - B)^4 eta_b^-1.6 (k in h/Mpc):
-    log10_mc the mass scale of gas ejection (M_sun), eta_b the ratio of escape to ejection radii, k_s in h/Mpc."""
+    r"""The baryonic correction model of Schneider & Teyssier (2015), $f = G(k, z)\, S(k)$.
+
+    The gas suppression and the stellar enhancement are
+
+    $$
+    G(k, z) = \frac{B(z)}{1 + (k/k_g)^3} + 1 - B(z), \qquad S(k) = 1 + \left(\frac{k}{k_s}\right)^2,
+    $$
+
+    $$
+    B(z) = \frac{0.105 \log_{10} M_c - 1.27}{1 + (z / 2.3)^{2.5}}, \qquad k_g = 0.7\, (1 - B)^4\, \eta_b^{-1.6},
+    $$
+
+    with $k$, $k_g$ and $k_s$ in $h\,\mathrm{Mpc}^{-1}$, $M_c$ (`log10_mc`, in $M_\odot$) the mass scale of gas
+    ejection, and $\eta_b$ the ratio of escape to ejection radii.
+    """
 
     log10_mc: float = LOG10_MC
     eta_b: float = ETA_B

@@ -1,23 +1,33 @@
-"""Covariances of angular power spectra: Gaussian, connected non-Gaussian and super-sample (CCL's covariances),
-and the noise of shear and galaxy samples.
+r"""Covariances of angular power spectra (CCL's covariances), and the noise of shear and galaxy samples.
 
-Gaussian. For tracers a, b, c, d and multipole bins of width Delta ell centred on ell, over a fraction f_sky of
-the sky,
+**Gaussian.** For tracers $a, b, c, d$ and multipole bins of width $\Delta\ell$ centred on $\ell$, over a
+fraction $f_\mathrm{sky}$ of the sky,
 
-    Cov[C^ab_ell, C^cd_ell'] = delta_ell,ell' [ C~^ac C~^bd + C~^ad C~^bc ] / ((2 ell + 1) Delta ell f_sky),
+$$
+\mathrm{Cov}\left[C_\ell^{ab}, C_{\ell'}^{cd}\right] = \delta_{\ell\ell'}
+\frac{\tilde C_\ell^{ac} \tilde C_\ell^{bd} + \tilde C_\ell^{ad} \tilde C_\ell^{bc}}{(2\ell + 1)\, \Delta\ell\,
+f_\mathrm{sky}}, \qquad \tilde C^{ij} = C^{ij} + \delta_{ij} N^i,
+$$
 
-with C~^ij = C^ij + delta_ij N^i: shape noise sigma_e^2 / n for cosmic shear (sigma_e per component),
-shot noise 1 / n for galaxy counts, n the number density per steradian. Pure JAX: with C_ell from
-cells.angular_cl_matrix, a Fisher matrix F = J^T Cov^-1 J follows from J = jax.jacfwd of the data vector.
+with the shape noise $N = \sigma_e^2 / n$ for cosmic shear ($\sigma_e$ per component) and the shot noise $N = 1/n$
+for galaxy counts, $n$ the number density per steradian. Pure JAX: with $C_\ell$ from `angular_cl_matrix`, a
+Fisher matrix $F = J^T \mathrm{Cov}^{-1} J$ follows from $J$ = `jax.jacfwd` of the data vector.
 
-Non-Gaussian, in the Limber approximation, from a trispectrum T(k1, k2, a) tabulated as a Tk3D (the halo
-model's: halos.halomod_Tk3D_1h, halos.halomod_Tk3D_SSC), with K_a(ell, chi) the full kernel of tracer a
-(every term, its ell prefactor included) and k_i = (ell_i + 1/2) / chi:
+**Non-Gaussian**, in the Limber approximation, from a trispectrum $T(k_1, k_2, a)$ tabulated as a `Tk3D` (the halo
+model's: `halos.halomod_Tk3D_1h`, `halos.halomod_Tk3D_SSC`, `halos.halomod_Tk3D_cNG`). With $K_a(\ell, \chi)$ the
+full kernel of tracer $a$ (every term, its $\ell$ prefactor included) and $k_i = (\ell_i + 1/2)/r(\chi)$,
 
-    connected     Cov = 1 / (4 pi f_sky) int dchi / chi^6  K_a K_b (ell) K_c K_d (ell')  T(k1, k2, a)
-    super-sample  Cov = int dchi / chi^4  K_a K_b (ell) K_c K_d (ell')  sigma_B^2(a)  T(k1, k2, a)
+$$
+\mathrm{Cov}^\mathrm{cNG} = \frac{1}{4\pi f_\mathrm{sky}} \int \frac{d\chi}{r^6(\chi)}\, K_a K_b(\ell)\,
+K_c K_d(\ell')\, T(k_1, k_2, a),
+$$
 
-with sigma_B^2 the variance of the background density in a disc of the survey's area (sigma2_B_disc). As in
+$$
+\mathrm{Cov}^\mathrm{SSC} = \int \frac{d\chi}{r^4(\chi)}\, K_a K_b(\ell)\, K_c K_d(\ell')\, \sigma_B^2(a)\,
+T(k_1, k_2, a),
+$$
+
+with $\sigma_B^2$ the variance of the background density in a disc of the survey's area (`sigma2_B_disc`). As in
 CCL, the covariances are returned with shape (n_ell2, n_ell1).
 """
 
@@ -34,30 +44,46 @@ ARCMIN2_PER_STERADIAN = (180 * 60 / np.pi) ** 2
 
 
 def shape_noise(sigma_e, density_arcmin2):
-    """N = sigma_e^2 / n for cosmic shear, sigma_e per shear component, n in galaxies per arcmin^2."""
+    r"""The shape noise of cosmic shear, $N = \sigma_e^2 / n$.
+
+    Args:
+        sigma_e: Intrinsic ellipticity dispersion per shear component, $\sigma_e$.
+        density_arcmin2: Number density $n$, galaxies per $\mathrm{arcmin}^2$.
+
+    Returns:
+        $N$, per steradian.
+    """
     return sigma_e**2 / (density_arcmin2 * ARCMIN2_PER_STERADIAN)
 
 
 def shot_noise(density_arcmin2):
-    """N = 1 / n for galaxy counts, n in galaxies per arcmin^2."""
+    r"""The shot noise of galaxy counts, $N = 1/n$, for $n$ in galaxies per $\mathrm{arcmin}^2$ (per steradian)."""
     return 1 / (density_arcmin2 * ARCMIN2_PER_STERADIAN)
 
 
 def pairs(n_tracers):
-    """The ordered pairs (i, j), i <= j, of the data vector."""
+    r"""The ordered pairs $(i, j)$, $i \le j$, of the data vector."""
     return [(i, j) for i in range(n_tracers) for j in range(i, n_tracers)]
 
 
 def data_vector(cl):
-    """C_ell of every pair (i <= j) from a (n, n, n_ell) array, concatenated: shape (n_pairs n_ell,)."""
+    r"""$C_\ell$ of every pair ($i \le j$) from an (n, n, n_ell) array, concatenated: shape (n_pairs × n_ell,)."""
     return jnp.concatenate([cl[i, j] for i, j in pairs(cl.shape[0])])
 
 
 def gaussian_covariance(cl, noise, ell, delta_ell, f_sky):
-    """Covariance of data_vector(cl): shape (n_pairs n_ell, n_pairs n_ell), block-diagonal in ell.
+    r"""The Gaussian covariance of `data_vector(cl)`, block-diagonal in $\ell$ (module docstring).
 
-    cl: (n, n, n_ell) signal spectra; noise: (n,) noise of each tracer (added to its auto-spectrum);
-    ell, delta_ell: bin centres and widths, (n_ell,); f_sky: observed fraction of the sky."""
+    Args:
+        cl: Signal spectra, (n, n, n_ell).
+        noise: Noise of each tracer, (n,), added to its auto-spectrum.
+        ell: Bin centres, (n_ell,).
+        delta_ell: Bin widths, (n_ell,).
+        f_sky: Observed fraction of the sky.
+
+    Returns:
+        The covariance, (n_pairs × n_ell, n_pairs × n_ell).
+    """
     n = cl.shape[0]
     total = cl + jnp.eye(n)[:, :, None] * jnp.asarray(noise, dtype=float)[:, None, None]
     modes = (2 * jnp.asarray(ell, dtype=float) + 1) * jnp.asarray(delta_ell, dtype=float) * f_sky
@@ -75,13 +101,22 @@ def gaussian_covariance(cl, noise, ell, delta_ell, f_sky):
 
 
 class Tk3D(eqx.Module):
-    """A trispectrum T(k1, k2, a) on a grid of scale factors a (increasing) and ln k: a full table
-    (n_a, n_k, n_k), indexed [a, k1, k2], or, when it factorises as T = pk1(k1, a) pk2(k2, a), the two
-    (n_a, n_k) arrays. Outside the grid the nearest value is used. is_log: the arrays hold ln T (ln pk1, ln pk2),
-    interpolated as such: more accurate for positive, power-law-like trispectra such as the halo model's.
+    r"""A trispectrum $T(k_1, k_2, a)$ on a grid of scale factors and $\ln k$ (CCL's `Tk3D`).
 
-    In k1 and k2 the interpolation is linear on triangles, the grid's cells cut along k1 = k2: the trispectrum of
-    several halos has a narrow ridge there, which bilinear interpolation would mix with its sides."""
+    Either a full table, or, when it factorises as $T = p_1(k_1, a)\, p_2(k_2, a)$, the two factors. Outside the grid
+    the nearest value is used. In $k_1$ and $k_2$ the interpolation is linear on triangles, the grid's cells cut
+    along $k_1 = k_2$: the trispectrum of several halos has a narrow ridge there, which bilinear interpolation would
+    mix with its sides.
+
+    Attributes:
+        a: Scale factors, increasing, (n_a,).
+        ln_k: $\ln k$, k in $\mathrm{Mpc}^{-1}$, (n_k,).
+        table: The full table, (n_a, n_k, n_k), indexed [a, k1, k2]; or None.
+        pk1: The first factor, (n_a, n_k); or None.
+        pk2: The second factor (the first if None).
+        is_log: The arrays hold $\ln T$ (or $\ln p_1$, $\ln p_2$) and are interpolated as such: more accurate for
+            positive, power-law-like trispectra such as the halo model's.
+    """
 
     a: jax.Array
     ln_k: jax.Array
@@ -91,7 +126,7 @@ class Tk3D(eqx.Module):
     is_log: bool = eqx.field(static=True, default=False)
 
     def __call__(self, k1, k2, a):
-        """T at k1 (n_a', n1), k2 (n_a', n2) and a (n_a',): shape (n_a', n1, n2)."""
+        r"""$T$ at k1 (n_a', n1), k2 (n_a', n2) and a (n_a',): shape (n_a', n1, n2)."""
         a = jnp.atleast_1d(jnp.asarray(a, dtype=float))
         if self.table is None:
             first = self._factor(self.pk1, k1, a)
@@ -138,8 +173,24 @@ _DISC_WINDOW2 = (2 * special.j1(_DISC_X) / _DISC_X) ** 2          # independent 
 
 
 def sigma2_B_disc(cosmo, a, fsky=1.0):  # noqa: N802 (CCL's name)
-    """Variance of the linear density in a disc of the survey's area seen at distance chi(a):
-    sigma_B^2 = (1 / 2 pi) int dk k P_lin(k, a) [2 J1(k R) / (k R)]^2, R = chi(a) arccos(1 - 2 fsky)."""
+    r"""The variance of the linear density in a disc of the survey's area, seen at distance $\chi(a)$.
+
+    Args:
+        cosmo: The cosmology.
+        a: Scale factors.
+        fsky: Fraction of the sky the disc covers.
+
+    Returns:
+        $\sigma_B^2(a)$.
+
+    Notes:
+        $$
+        \sigma_B^2 = \frac{1}{2\pi} \int k\, P_\mathrm{lin}(k, a) \left[\frac{2 J_1(kR)}{kR}\right]^2 dk, \qquad
+        R = D_M(a) \arccos(1 - 2 f_\mathrm{sky}),
+        $$
+
+        with $D_M$ the transverse comoving distance.
+    """
     a = jnp.atleast_1d(jnp.asarray(a, dtype=float))
     radius = distances.comoving_angular_distance(cosmo, a) * np.arccos(1 - 2 * fsky)
     k = cells.K_LIMBER
@@ -150,10 +201,24 @@ def sigma2_B_disc(cosmo, a, fsky=1.0):  # noqa: N802 (CCL's name)
 
 
 def sigma2_B_from_mask(cosmo, a, *, mask_wl):  # noqa: N802 (CCL's name)
-    """Variance of the projected linear density over a survey footprint, from the angular power spectrum of its
-    mask (mask_wl at integer ell from 0, normalised as sum_m W_lm W*_lm; Lacasa & Grain 2019, eq. E.10 of
-    arXiv:2007.01844): sigma_B^2(a) = sum_ell P_lin((ell + 1/2) / chi, a) mask_wl / chi^2. At a = 1 (chi = 0)
-    it is independent of the footprint, and the disc's value is used, as in CCL."""
+    r"""The variance of the projected linear density over a survey footprint, from the power spectrum of its mask.
+
+    Args:
+        cosmo: The cosmology.
+        a: Scale factors.
+        mask_wl: The mask's angular power spectrum at every integer $\ell$ from zero, normalised as
+            $\sum_m W_{\ell m} W^*_{\ell m}$ (Lacasa & Grain 2019; eq. E.10 of arXiv:2007.01844).
+
+    Returns:
+        $\sigma_B^2(a)$.
+
+    Notes:
+        $$
+        \sigma_B^2(a) = \sum_\ell \frac{w_\ell}{\chi^2}\, P_\mathrm{lin}\left(\frac{\ell + 1/2}{\chi}, a\right).
+        $$
+
+        At $a = 1$ ($\chi = 0$) it does not depend on the footprint, and the disc's value is used, as in CCL.
+    """
     a = jnp.atleast_1d(jnp.asarray(a, dtype=float))
     mask_wl = jnp.asarray(mask_wl, dtype=float)
     ell = jnp.arange(mask_wl.size, dtype=float)
@@ -195,7 +260,22 @@ def _projected(cosmo, tracers, ell, ell2, chi_power, weight_of_a, t_of_kk_a):
 
 def angular_cl_cov_cNG(cosmo, tracer1, tracer2, *, ell, t_of_kk_a, tracer3=None, tracer4=None, ell2=None,  # noqa: N802
                        fsky=1.0):
-    """Connected non-Gaussian covariance of C_ell^{12} and C_ell2^{34} (module docstring): (n_ell2, n_ell)."""
+    r"""The connected non-Gaussian covariance of $C_\ell^{12}$ and $C_{\ell'}^{34}$ (module docstring).
+
+    Args:
+        cosmo: The cosmology.
+        tracer1: First tracer of the first spectrum.
+        tracer2: Second tracer of the first spectrum.
+        ell: Multipoles of the first spectrum.
+        t_of_kk_a: The trispectrum, a `Tk3D` or a function (k1, k2, a).
+        tracer3: First tracer of the second spectrum (tracer1 if None).
+        tracer4: Second tracer of the second spectrum (tracer2 if None).
+        ell2: Multipoles of the second spectrum (ell if None).
+        fsky: Fraction of the sky observed.
+
+    Returns:
+        The covariance, (n_ell2, n_ell).
+    """
     tracers = (tracer1, tracer2, tracer1 if tracer3 is None else tracer3, tracer2 if tracer4 is None else tracer4)
 
     def survey_area(a):
@@ -206,8 +286,23 @@ def angular_cl_cov_cNG(cosmo, tracer1, tracer2, *, ell, t_of_kk_a, tracer3=None,
 
 def angular_cl_cov_SSC(cosmo, tracer1, tracer2, *, ell, t_of_kk_a, tracer3=None, tracer4=None, ell2=None,  # noqa: N802
                        sigma2_B=None, fsky=1.0):  # noqa: N803
-    """Super-sample covariance of C_ell^{12} and C_ell2^{34} (module docstring): (n_ell2, n_ell). sigma2_B: a pair
-    (a, sigma_B^2(a)) in place of the disc of area fsky."""
+    r"""The super-sample covariance of $C_\ell^{12}$ and $C_{\ell'}^{34}$ (module docstring).
+
+    Args:
+        cosmo: The cosmology.
+        tracer1: First tracer of the first spectrum.
+        tracer2: Second tracer of the first spectrum.
+        ell: Multipoles of the first spectrum.
+        t_of_kk_a: The response, a `Tk3D` (`halos.halomod_Tk3D_SSC`) or a function (k1, k2, a).
+        tracer3: First tracer of the second spectrum (tracer1 if None).
+        tracer4: Second tracer of the second spectrum (tracer2 if None).
+        ell2: Multipoles of the second spectrum (ell if None).
+        sigma2_B: A pair $(a, \sigma_B^2(a))$ in place of the disc of area `fsky`.
+        fsky: Fraction of the sky observed.
+
+    Returns:
+        The covariance, (n_ell2, n_ell).
+    """
     tracers = (tracer1, tracer2, tracer1 if tracer3 is None else tracer3, tracer2 if tracer4 is None else tracer4)
     def variance(a):
         if sigma2_B is None:

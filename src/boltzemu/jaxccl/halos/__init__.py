@@ -1,45 +1,48 @@
-"""The halo model (CCL's halos): mass definitions, mass functions, halo bias, concentration, the NFW profile,
-and the halo-model power spectrum, trispectrum and super-sample response.
+r"""The halo model (CCL's halos): mass definitions, mass functions, halo bias, concentrations, profiles, and the
+halo-model power spectrum, trispectrum and super-sample response.
 
-    hmc = bp.halos.HMCalculator(mass_function=bp.halos.MassFuncTinker08(mass_def="200m"),
-                                halo_bias=bp.halos.HaloBiasTinker10(mass_def="200m"), mass_def="200m")
-    nfw = bp.halos.HaloProfileNFW(mass_def="200m", concentration=bp.halos.ConcentrationDuffy08(mass_def="200m"))
-    pk = bp.halos.halomod_power_spectrum(cosmo, hmc, k, a, nfw)
-    tk = bp.halos.halomod_Tk3D_cNG(cosmo, hmc, nfw)                  # for bp.angular_cl_cov_cNG(..., t_of_kk_a=tk)
-    n = hmc.number_counts(cosmo, selection=lambda m, a: m > 1e14)    # per steradian
-    g = nfw.shear(cosmo, r, m, a_lens=0.7, a_source=0.4)             # lensing by one halo
-    hod = bp.halos.HaloProfileHOD(mass_def="200m", concentration=bp.halos.ConcentrationDuffy08(mass_def="200m"))
-    p_gg = bp.halos.halomod_Pk2D(cosmo, hmc, hod)                     # for bp.angular_cl(..., p_of_k_a=p_gg)
+```python
+hmc = bp.halos.HMCalculator(mass_function=bp.halos.MassFuncTinker08(mass_def="200m"),
+                            halo_bias=bp.halos.HaloBiasTinker10(mass_def="200m"),
+                            mass_def="200m")
+nfw = bp.halos.HaloProfileNFW(mass_def="200m",
+                              concentration=bp.halos.ConcentrationDuffy08(mass_def="200m"))
+pk = bp.halos.halomod_power_spectrum(cosmo, hmc, k, a, nfw)
+tk = bp.halos.halomod_Tk3D_cNG(cosmo, hmc, nfw)       # for bp.angular_cl_cov_cNG
+n = hmc.number_counts(cosmo, selection=lambda m, a: m > 1e14)   # per steradian
+g = nfw.shear(cosmo, r, m, a_lens=0.7, a_source=0.4)  # lensing by one halo
+hod = bp.halos.HaloProfileHOD(mass_def="200m",
+                              concentration=bp.halos.ConcentrationDuffy08(mass_def="200m"))
+p_gg = bp.halos.halomod_Pk2D(cosmo, hmc, hod)         # for bp.angular_cl(..., p_of_k_a=p_gg)
+```
 
-Galaxies (HaloProfileHOD) pair with themselves through their variance <N_g (N_g - 1)> u^2 by default, which CCL
-gives only with prof_2pt=Profile2ptHOD() (its default is the plain product u^2); prof_2pt, prof12_2pt and
-prof34_2pt take Profile2pt or Profile2ptHOD, as in CCL.
+**Units and conventions** are CCL's: masses in $M_\odot$ (not $h^{-1} M_\odot$), $k$ in $\mathrm{Mpc}^{-1}$,
+comoving distances in Mpc. Mass definitions are `MassDef` objects or their names ("200m", "200c", "500c", "vir",
+"fof"). The mass function is $dn/d\log_{10} M$ in $\mathrm{Mpc}^{-3}$,
 
-Mass definitions are MassDef objects or their names ("200m", "200c", "500c", "vir", "fof"), as in CCL.
+$$
+\frac{dn}{d\log_{10} M} = f(\sigma) \frac{\bar\rho_m}{M} \left|\frac{d\ln\sigma}{d\log_{10} M}\right|,
+$$
 
-Units and conventions are CCL's: masses in M_sun (not M_sun/h), k in 1/Mpc, comoving distances in Mpc.
-The mass function is dn/dlog10 M (1/Mpc^3),
+with $\sigma(M)$ of the linear spectrum at the Lagrangian radius $R = (3M / 4\pi\bar\rho_m)^{1/3}$ and $\bar\rho_m$
+the comoving matter density today. Integrals over mass run over $\log_{10} M$ on `HALOS.n_m` points from
+`HALOS.log10_m_min` to `HALOS.log10_m_max` (Simpson's rule, as CCL), plus CCL's low-mass correction: the mass, and
+mass-weighted bias, the grid misses is assigned to halos at the lowest mass, so that
+$\int n M\, d\log_{10} M = \bar\rho_m$ and $\int n b M\, d\log_{10} M = \bar\rho_m$.
 
-    dn/dlog10 M = f(sigma) rho_m / M |d ln sigma / d log10 M|,
+**Galaxies** (`HaloProfileHOD`) pair with themselves through their variance $\langle N_g (N_g - 1)\rangle u^2$ by
+default, which CCL gives only with `prof_2pt=Profile2ptHOD()` (its default is the plain product $u^2$); `prof_2pt`,
+`prof12_2pt` and `prof34_2pt` take `Profile2pt` or `Profile2ptHOD`, as in CCL.
 
-with sigma(M) of the linear spectrum at the Lagrangian radius R = (3 M / 4 pi rho_m)^(1/3) and rho_m the
-comoving matter density today. Integrals over mass run over log10 M on HALOS.n_m points from HALOS.log10_m_min
-to HALOS.log10_m_max (Simpson's rule, scipy's even-point form, as CCL), plus CCL's low-mass correction: the
-mass (and mass-weighted bias) the grid misses is assigned to halos at the lowest mass, so that
-int n M = rho_m and int n b M = rho_m.
+**Matter** is the spectrum of `cosmo.matter`, as everywhere in boltzemu: "cb" (the default; cold dark matter and
+baryons, the matter that falls into halos) or "total" (all matter, CCL's choice). $\bar\rho_m$ and $\Omega_m(a)$
+are those of the same matter. Without massive neutrinos the two agree, and so do boltzemu and CCL.
 
-Matter: the spectrum of cosmo.matter, as everywhere in boltzemu: "cb" (the default; cold dark matter and
-baryons, the matter that falls into halos) or "total" (all matter, CCL's choice). rho_m and Omega_m(a) are
-those of the same matter. Without massive neutrinos the two agree, and so do boltzemu and CCL.
-
-Everything is JAX on fixed grids, so jit and grad apply to the cosmological parameters.
-
-The package follows CCL's layout: massdef (mass definitions, densities, sigma(M)), hmfunc (mass functions), hbias
-(halo bias), concentration (concentration-mass relations, mass conversion), profiles (NFW, Hernquist, Einasto, HOD,
-the electron pressure, the CIB, the shear of satellites; Profile2pt), calculator (HMCalculator) and pk (spectra,
-one-halo trispectrum, super-sample response, Tk3D tables, HaloModelPk2D) and pk_4pt (the trispectrum of two to four
-halos). Every public name is available here, as
-bp.halos.<name>.
+Everything is JAX on fixed grids, so `jit` and `grad` apply to the cosmological parameters. The package follows
+CCL's layout: `massdef`, `hmfunc` (mass functions), `hbias` (halo bias), `concentration`, `profiles`, `calculator`
+(`HMCalculator`), `pk` (spectra, the one-halo trispectrum, the super-sample response, `Tk3D` tables,
+`HaloModelPk2D`) and `pk_4pt` (the trispectrum of two to four halos). Every public name is available here, as
+`bp.halos.<name>`.
 """
 
 from boltzemu.jaxccl.halos.calculator import (  # noqa: F401

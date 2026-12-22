@@ -1,5 +1,6 @@
-"""The halo-model power spectrum, trispectrum and super-sample response, their Tk3D tables and HaloModelPk2D
-(see the halos package docstring)."""
+r"""The halo-model power spectrum, trispectrum and super-sample response, their `Tk3D` tables and `HaloModelPk2D`
+(see the `halos` package docstring).
+"""
 
 from typing import Optional
 
@@ -22,7 +23,7 @@ def _linear(cosmo, k, a):
 
 
 def _spectrum(p_of_k_a):
-    """The 2-halo spectrum as a function of (cosmo, k, a): linear by default, or (cosmo, k, z) -> P."""
+    """The 2-halo spectrum as a function of (cosmo, k, a): linear by default, or `(cosmo, k, z) -> P`."""
     if p_of_k_a is None:
         return _linear
     return lambda cosmo, k, a: p_of_k_a(cosmo, k, jnp.atleast_1d(1 / a - 1))[0]
@@ -37,23 +38,57 @@ def _each_a(function, a):
 
 
 def halomod_mean_profile_1pt(cosmo, hmc, k, a, prof):
-    """int dlog10 M n(M) u(k|M) over the profile's normalisation: the mean of the field at k -> 0 (for example the
-    mean electron pressure). Shape (n_a, n_k), or (n_k,) for a number a."""
+    r"""The mean of the field: $\int n(M)\, u(k|M)\, d\log_{10} M$ over the profile's normalisation.
+
+    At $k \to 0$, for example, the mean electron pressure. Shape (n_a, n_k), or (n_k,) for a number `a`.
+    """
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
     return _each_a(lambda a: hmc.I_0_1(cosmo, k, a, prof) / prof.get_normalization(cosmo, a, hmc), a)
 
 
 def halomod_bias_1pt(cosmo, hmc, k, a, prof):
-    """int dlog10 M n(M) b(M) u(k|M) over the profile's normalisation: at k -> 0 the linear bias of a galaxy sample
-    (HaloProfileHOD), 1 for matter. Shape (n_a, n_k), or (n_k,) for a number a."""
+    r"""$\int n(M)\, b(M)\, u(k|M)\, d\log_{10} M$ over the profile's normalisation.
+
+    At $k \to 0$ the linear bias of a galaxy sample (`HaloProfileHOD`), and one for matter. Shape (n_a, n_k), or
+    (n_k,) for a number `a`.
+    """
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
     return _each_a(lambda a: hmc.I_1_1(cosmo, k, a, prof) / prof.get_normalization(cosmo, a, hmc), a)
 
 
 def halomod_power_spectrum(cosmo, hmc, k, a, prof, *, prof2=None, prof_2pt=None, p_of_k_a=None, get_1h=True,
                            get_2h=True, smooth_transition=None, suppress_1h=None):
-    """P(k, a) of the halo model: [I_1_1(prof) I_1_1(prof2) P_lin + I_0_2] / (rho1 rho2). smooth_transition
-    (alpha(a)) and suppress_1h (k_star(a)) are CCL's options. Shape (n_a, n_k), or (n_k,) for a number a."""
+    r"""The halo-model power spectrum.
+
+    Args:
+        cosmo: The cosmology.
+        hmc: The `HMCalculator`.
+        k: Wavenumbers, $\mathrm{Mpc}^{-1}$.
+        a: Scale factors.
+        prof: The first profile.
+        prof2: The second (prof if None).
+        prof_2pt: The one-halo two-point profile (`Profile2pt`, `Profile2ptHOD`).
+        p_of_k_a: The linear spectrum of the two-halo term, in place of the cosmology's.
+        get_1h: Include the one-halo term.
+        get_2h: Include the two-halo term.
+        smooth_transition: CCL's $\alpha(a)$, a function of the scale factor, or None.
+        suppress_1h: CCL's $k_*(a)$, a function of the scale factor, or None.
+
+    Returns:
+        $P(k, a)$ in $\mathrm{Mpc}^3$, shape (n_a, n_k), or (n_k,) for a number `a`.
+
+    Notes:
+        $$
+        P(k) = \frac{I_{1,1}^{(1)}(k)\, I_{1,1}^{(2)}(k)\, P_\mathrm{lin}(k) + I_{0,2}(k)}{\rho_1 \rho_2},
+        $$
+
+        with $\rho_i$ the normalisations of the profiles. With CCL's options,
+
+        $$
+        P = \left(P_{2h}^\alpha + P_{1h}^\alpha\right)^{1/\alpha}, \qquad
+        P_{1h} \to P_{1h}\, \frac{(k/k_*)^4}{1 + (k/k_*)^4}.
+        $$
+    """
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
     prof2 = prof if prof2 is None else prof2
     spectrum = _spectrum(p_of_k_a)
@@ -81,7 +116,8 @@ def halomod_power_spectrum(cosmo, hmc, k, a, prof, *, prof2=None, prof_2pt=None,
 
 def halomod_trispectrum_1h(cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, prof4=None, prof12_2pt=None,
                            prof34_2pt=None):
-    """The 1-halo trispectrum T(k1, k2) = I_0_22 / (rho1 rho2 rho3 rho4): shape (n_a, n_k, n_k)."""
+    r"""The one-halo trispectrum, $T(k_1, k_2) = I_{0,22}(k_1, k_2) / \rho_1 \rho_2 \rho_3 \rho_4$: shape (n_a, n_k,
+    n_k)."""
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
     prof2 = prof if prof2 is None else prof2
     prof3 = prof if prof3 is None else prof3
@@ -97,9 +133,17 @@ def halomod_trispectrum_1h(cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, pr
 
 
 def halomod_ssc_response(cosmo, hmc, k, a, prof, *, prof2=None, prof_2pt=None, p_of_k_a=None):
-    """dP/d delta_b of the halo model (super-sample response), [(47/21 - (1/3) dlnP/dlnk) I_1_1 I_1_1 P + I_1_2]
-    / (rho1 rho2): shape (n_a, n_k). For number-count profiles (the HOD), CCL's counterterm -(b1 + b2) P, with
-    b the profile's large-scale bias I_1_1 / n, accounts for the response of the mean number density."""
+    r"""The super-sample response of the halo-model spectrum, $dP/d\delta_b$: shape (n_a, n_k).
+
+    Notes:
+        $$
+        \frac{dP}{d\delta_b} = \frac{1}{\rho_1 \rho_2}\left[\left(\frac{47}{21} - \frac{1}{3}
+        \frac{d\ln P}{d\ln k}\right) I_{1,1}^{(1)} I_{1,1}^{(2)} P_\mathrm{lin} + I_{1,2}\right].
+        $$
+
+        For number-count profiles (the HOD), CCL's counterterm $-(b_1 + b_2) P$, with $b$ the profile's large-scale
+        bias $I_{1,1}/n$, accounts for the response of the mean number density.
+    """
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
     prof2 = prof if prof2 is None else prof2
     spectrum = _spectrum(p_of_k_a)
@@ -136,7 +180,7 @@ def _tk3d_grids(lk_arr, a_arr):
 
 def halomod_Tk3D_1h(cosmo, hmc, prof, *, prof2=None, prof3=None, prof4=None, prof12_2pt=None,  # noqa: N802
                     prof34_2pt=None, lk_arr=None, a_arr=None):
-    """The 1-halo trispectrum as a Tk3D (for covariances.angular_cl_cov_cNG), interpolated in ln T."""
+    r"""The one-halo trispectrum as a `Tk3D` (for `angular_cl_cov_cNG`), interpolated in $\ln T$."""
     a, ln_k = _tk3d_grids(lk_arr, a_arr)
     table = halomod_trispectrum_1h(cosmo, hmc, np.exp(ln_k), a, prof, prof2=prof2, prof3=prof3, prof4=prof4,
                                    prof12_2pt=prof12_2pt, prof34_2pt=prof34_2pt)
@@ -146,9 +190,12 @@ def halomod_Tk3D_1h(cosmo, hmc, prof, *, prof2=None, prof3=None, prof4=None, pro
 
 def halomod_Tk3D_SSC(cosmo, hmc, prof, *, prof2=None, prof3=None, prof4=None, prof12_2pt=None,  # noqa: N802
                      prof34_2pt=None, p_of_k_a=None, lk_arr=None, a_arr=None):
-    """The super-sample response product dP12/d delta_b dP34/d delta_b as a factorised Tk3D (for
-    covariances.angular_cl_cov_SSC). Interpolated in ln (dP/d delta_b) for matter profiles, whose response is
-    positive; linearly when a profile counts galaxies (with the counterterm the response changes sign)."""
+    r"""The product of super-sample responses, $\frac{dP_{12}}{d\delta_b} \frac{dP_{34}}{d\delta_b}$, as a factorised
+    `Tk3D`.
+
+    For `angular_cl_cov_SSC`. Interpolated in $\ln(dP/d\delta_b)$ for matter profiles, whose response is positive;
+    linearly when a profile counts galaxies (with the counterterm the response changes sign).
+    """
     a, ln_k = _tk3d_grids(lk_arr, a_arr)
     k = np.exp(ln_k)
     response12 = halomod_ssc_response(cosmo, hmc, k, a, prof, prof2=prof2, prof_2pt=prof12_2pt, p_of_k_a=p_of_k_a)
@@ -167,10 +214,12 @@ def halomod_Tk3D_SSC(cosmo, hmc, prof, *, prof2=None, prof3=None, prof4=None, pr
 
 
 class HaloModelPk2D(eqx.Module):
-    """A halo-model P(k, a) tabulated on (a, ln k): a function (cosmo, k, z) -> P(k, z) for angular_cl(..., power=)
-    or p_of_k_a=. ln P is interpolated in a and ln k, cubic as CCL's splines (linear if P changes sign, where
-    ln |P| is singular); beyond the k of the table it continues linearly in ln k, a power law. The table belongs to
-    the cosmology it was computed for; the cosmo argument is ignored."""
+    r"""A halo-model $P(k, a)$ tabulated on $(a, \ln k)$: a function `(cosmo, k, z) -> P(k, z)` for `angular_cl`.
+
+    Pass it as `power=` or `p_of_k_a=`. $\ln P$ is interpolated in $a$ and $\ln k$, cubic as CCL's splines (linear if
+    $P$ changes sign, where $\ln|P|$ is singular); beyond the $k$ of the table it continues linearly in $\ln k$, a power
+    law. The table belongs to the cosmology it was computed for; the `cosmo` argument is ignored.
+    """
 
     a: jax.Array
     ln_k: jax.Array
@@ -199,8 +248,10 @@ class HaloModelPk2D(eqx.Module):
 
 def halomod_Pk2D(cosmo, hmc, prof, *, prof2=None, prof_2pt=None, p_of_k_a=None, get_1h=True, get_2h=True,  # noqa: N802
                  lk_arr=None, a_arr=None, smooth_transition=None, suppress_1h=None):
-    """The halo-model P(k, a) of halomod_power_spectrum as a HaloModelPk2D (CCL's halomod_Pk2D), on the grids of
-    the Tk3D tables unless given."""
+    r"""The halo-model $P(k, a)$ of `halomod_power_spectrum` as a `HaloModelPk2D` (CCL's `halomod_Pk2D`).
+
+    On the grids of the `Tk3D` tables unless given.
+    """
     a, ln_k = _tk3d_grids(lk_arr, a_arr)
     p = halomod_power_spectrum(cosmo, hmc, np.exp(ln_k), a, prof, prof2=prof2, prof_2pt=prof_2pt, p_of_k_a=p_of_k_a,
                                get_1h=get_1h,
