@@ -48,31 +48,41 @@ They give the same numbers: `cosmo.linear_power(k, 1.0)[0]` equals `bp.linear_ma
 
 ## What comes out
 
-| Quantity | boltzemu | CCL | Units |
-|---|---|---|---|
-| Linear $P(k)$ | `cosmo.linear_power(k, z)`, `bp.linear_matter_power(cosmo, k, a)` | `ccl.linear_matter_power(c, k, a)` | $\mathrm{Mpc}^3$ |
-| Nonlinear $P(k)$ | `cosmo.nonlinear_power(k, z)`, `bp.nonlin_matter_power(cosmo, k, a)` | `ccl.nonlin_matter_power(c, k, a)` | $\mathrm{Mpc}^3$ |
-| Transfer function | `cosmo.transfer_function(k, z)` | none | none, $T \to 1$ as $k \to 0$ |
-| Growth factor | `bp.growth_factor(cosmo, a)` | `ccl.growth_factor(c, a)` | none, $D(a = 1) = 1$ |
-| Growth rate | `bp.growth_rate(cosmo, a)` | `ccl.growth_rate(c, a)` | none |
-| $\sigma(R)$, $\sigma_8$ | `bp.sigmaR(cosmo, R, a)`, `bp.sigma8(cosmo)` | `ccl.sigmaR(c, R, a)`, `ccl.sigma8(c)` | none |
-| Nonlinear scale | `bp.kNL(cosmo, a)` | `ccl.kNL(c, a)` | $\mathrm{Mpc}^{-1}$ |
-| Expansion rate | `bp.h_over_h0(cosmo, a)` | `ccl.h_over_h0(c, a)` | none, $E = H/H_0$ |
-| Hubble constant | `cosmo.H0` | none | $\mathrm{Mpc}^{-1}$ ($c = 1$) |
-| Distances | `bp.comoving_radial_distance(cosmo, a)`, and the others | the same names | Mpc |
-| Distance modulus | `bp.distance_modulus(cosmo, a)` | `ccl.distance_modulus(c, a)` | magnitudes |
-| Times | `bp.lookback_time(cosmo, a)`, `bp.age_of_universe(cosmo, a)` | the same names | Gyr |
-| Volume | `bp.comoving_volume(cosmo, a)` | `ccl.comoving_volume(c, a)` | $\mathrm{Mpc}^3$ |
-| Volume element | `bp.comoving_volume_element(cosmo, a)` | `ccl.comoving_volume_element(c, a)` | $\mathrm{Mpc}^3\,\mathrm{sr}^{-1}$ per unit $a$ |
-| Densities | `bp.rho_x(cosmo, a, species)` | `ccl.rho_x(c, a, species)` | $M_\odot\,\mathrm{Mpc}^{-3}$ |
-| Critical surface density | `bp.sigma_critical(cosmo, a_l, a_s)` | `ccl.sigma_critical(c, a_l, a_s)` | $M_\odot\,\mathrm{Mpc}^{-2}$ |
-| Angular spectra | `bp.angular_cl(cosmo, t1, t2, ell)` | `ccl.angular_cl(c, t1, t2, ell)` | the product of the tracers' units |
-| Angular correlations | `bp.correlation(cosmo, ell=, C_ell=, theta=)` | `ccl.correlation(...)` | those of $C_\ell$ |
-| 3D correlations | `bp.correlation_3d(cosmo, r, a)` | `ccl.correlation_3d(c, r, a)` | none |
-| Mass function | `bp.halos.MassFunc*` | `ccl.halos.MassFunc*` | $dn/d\log_{10}M$ in $\mathrm{Mpc}^{-3}$ |
-| Halo bias | `bp.halos.HaloBias*` | `ccl.halos.HaloBias*` | none |
-| Halo radii | `MassDef.get_radius(cosmo, M, a)` | the same | Mpc, physical |
-| NFW profile | `real`, `fourier` | the same | $M_\odot\,\mathrm{Mpc}^{-3}$, $M_\odot$ |
+Each function has the same name and arguments in boltzemu (`bp.`) and in CCL (`ccl.`, with a `pyccl.Cosmology`).
+
+| Quantity | Function | Units |
+|---|---|---|
+| Linear $P(k)$ | `linear_matter_power(cosmo, k, a)` | $\mathrm{Mpc}^3$ |
+| Nonlinear $P(k)$ | `nonlin_matter_power(cosmo, k, a)` | $\mathrm{Mpc}^3$ |
+| Growth factor | `growth_factor(cosmo, a)` | none, $D(1) = 1$ |
+| Growth rate | `growth_rate(cosmo, a)` | none |
+| $\sigma(R)$, $\sigma_8$ | `sigmaR(cosmo, R, a)`, `sigma8(cosmo)` | none |
+| $k_\mathrm{NL}$ | `kNL(cosmo, a)` | $\mathrm{Mpc}^{-1}$ |
+| $E(a) = H/H_0$ | `h_over_h0(cosmo, a)` | none |
+| Distances | `comoving_radial_distance(cosmo, a)`, and the others | Mpc |
+| Distance modulus | `distance_modulus(cosmo, a)` | magnitudes |
+| Times | `lookback_time(cosmo, a)`, `age_of_universe(cosmo, a)` | Gyr |
+| Volume | `comoving_volume(cosmo, a)` | $\mathrm{Mpc}^3$ |
+| $dV / da\, d\Omega$ | `comoving_volume_element(cosmo, a)` | $\mathrm{Mpc}^3\,\mathrm{sr}^{-1}$ |
+| Densities | `rho_x(cosmo, a, species)` | $M_\odot\,\mathrm{Mpc}^{-3}$ |
+| $\Sigma_\mathrm{crit}$ | `sigma_critical(cosmo, a_l, a_s)` | $M_\odot\,\mathrm{Mpc}^{-2}$ |
+| $C_\ell$ | `angular_cl(cosmo, t1, t2, ell)` | the tracers' units |
+| $w(\theta)$ | `correlation(cosmo, ell=, C_ell=, theta=)` | those of $C_\ell$ |
+| $\xi(r)$ | `correlation_3d(cosmo, r, a)` | none |
+| Mass function | `halos.MassFunc*` | $dn/d\log_{10}M$, $\mathrm{Mpc}^{-3}$ |
+| Halo bias | `halos.HaloBias*` | none |
+| Halo radius | `MassDef.get_radius(cosmo, M, a)` | Mpc, physical |
+| NFW profile | `real`, `fourier` | $M_\odot\,\mathrm{Mpc}^{-3}$, $M_\odot$ |
+
+The methods of `Cosmology`, which CCL does not have:
+
+| Quantity | Method | Units |
+|---|---|---|
+| Linear $P(k)$ | `cosmo.linear_power(k, z)` | $\mathrm{Mpc}^3$ |
+| Nonlinear $P(k)$ | `cosmo.nonlinear_power(k, z)` | $\mathrm{Mpc}^3$ |
+| Transfer function | `cosmo.transfer_function(k, z)` | none, $T \to 1$ as $k \to 0$ |
+| Growth factor | `cosmo.growth_factor(z)` | none, $D = a$ in matter domination |
+| Hubble constant | `cosmo.H0` | $\mathrm{Mpc}^{-1}$, with $c = 1$ |
 
 Galaxy counts, cosmic shear and CMB lensing are dimensionless, so their $C_\ell$ are too. The ISW tracer is a
 temperature, in K (its kernel carries $T_\mathrm{CMB}$, as CCL's does), so its $C_\ell$ with another tracer is in
