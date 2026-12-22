@@ -15,7 +15,7 @@ leading axis. The distance functions (boltzemu.jaxccl.distances) already have CC
 exported unchanged. The tracers take cosmo only for CCL's signature: boltzemu builds the kernels when the
 spectra are computed, so one tracer serves any cosmology.
 
-p_of_k_a, as in CCL, replaces the spectrum: a function `(cosmo, k, z) -> P(k, z)` of shape (n_z, n_k),
+p_of_k_a, as in CCL, replaces the spectrum: a Pk2D, or any function `(k, a, cosmo) -> P(k, a)` with CCL's shapes,
 such as a baryon model (BaryonsvanDaalen19, BaryonsSchneider15). It is called with the cosmology of each
 spectrum (cold dark matter and baryons, or all matter), which boltzemu keeps apart where CCL does not.
 
@@ -31,7 +31,6 @@ import numpy as np
 from boltzemu.constants import LIMBER, PHYSICS
 from boltzemu.cosmology import Cosmology
 from boltzemu.jaxccl import baryons, cells, correlations, distances, halos, power
-from boltzemu.jaxccl.pk2d import Pk2D
 
 
 def _at_a(values, a):
@@ -53,21 +52,18 @@ DEFAULT_POWER_SPECTRUM = "delta_matter:delta_matter"   # CCL's name of the matte
 
 
 def _evaluated(p_of_k_a, cosmo, k, a, default):
-    """A spectrum named as CCL names it, at (k, a): the matter spectrum, a Pk2D, or a function (cosmo, k, z)."""
+    """A spectrum named as CCL names it, at (k, a): the matter spectrum, a Pk2D, or a function (k, a, cosmo)."""
     if p_of_k_a is None or (isinstance(p_of_k_a, str) and p_of_k_a == DEFAULT_POWER_SPECTRUM):
         return default(cosmo, k, a)
-    if isinstance(p_of_k_a, Pk2D):
-        return p_of_k_a.eval(k, a, cosmo)
     if callable(p_of_k_a):
-        z = 1 / jnp.atleast_1d(jnp.asarray(a, dtype=float)) - 1
-        return _at_a(p_of_k_a(cosmo, jnp.asarray(k, dtype=float), z), a)
-    raise ValueError(f"p_of_k_a must be {DEFAULT_POWER_SPECTRUM!r}, a Pk2D or a function `(cosmo, k, z) -> P(k, z)`;"
+        return p_of_k_a(jnp.asarray(k, dtype=float), a, cosmo)
+    raise ValueError(f"p_of_k_a must be {DEFAULT_POWER_SPECTRUM!r}, a Pk2D or a function `(k, a, cosmo) -> P(k, a)`;"
                      " boltzemu's Cosmology stores no other named spectra")
 
 
 def linear_power(cosmo, k, a, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):
     """CCL's linear_power: the linear matter spectrum (Mpc^3, k in 1/Mpc), or the spectrum p_of_k_a (a Pk2D or a
-    function `(cosmo, k, z) -> P(k, z)`)."""
+    function `(k, a, cosmo) -> P(k, a)`)."""
     return _evaluated(p_of_k_a, cosmo, k, a, linear_matter_power)
 
 
@@ -172,12 +168,12 @@ def NumberCountsTracer(cosmo, *, dndz, bias=None, mag_bias=None, has_rsd):
 
 
 def _power_function(p_of_k_a):
-    """CCL's p_of_k_a: None or "delta_matter:delta_matter" (halofit), or a function `(cosmo, k, z) -> P`."""
+    """CCL's p_of_k_a: None or "delta_matter:delta_matter" (halofit), or a Pk2D or function `(k, a, cosmo) -> P`."""
     if p_of_k_a is None or p_of_k_a == "delta_matter:delta_matter":
         return None
     if callable(p_of_k_a):
         return p_of_k_a
-    raise ValueError("p_of_k_a must be 'delta_matter:delta_matter' or a function `(cosmo, k, z) -> P(k, z)`")
+    raise ValueError("p_of_k_a must be 'delta_matter:delta_matter', a Pk2D or a function `(k, a, cosmo) -> P(k, a)`")
 
 
 def angular_cl(cosmo, tracer1, tracer2, ell, *, p_of_k_a=None, l_limber=-1, p_of_k_a_lin=None, nonlinear=True):

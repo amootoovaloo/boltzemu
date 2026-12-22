@@ -26,7 +26,7 @@ class HMIngredients(eqx.Module):
 
 
 def _omega_m0(cosmo):
-    """Omega_m today of cosmo.matter: cold dark matter and baryons, plus the massive neutrinos for "total"."""
+    """Omega_m today of cosmo.matter: cold dark matter and baryons, plus the massive neutrinos for `"total"`."""
     if cosmo.matter == "total" and cosmo.n_massive_nu:
         return cosmo.omega_m + cosmo.expansion.omega_nu(1.0)
     return cosmo.omega_m
@@ -51,9 +51,9 @@ def omega_m_of_a(cosmo, a):
 class MassDef(eqx.Module):
     r"""A mass definition.
 
-    A spherical overdensity, $\Delta$ times the critical or the matter density ("critical" or "matter"), or
-    $\Delta$ = "vir" (Bryan & Norman 1998); or friends-of-friends masses ($\Delta$ = "fof"), which have no overdensity
-    and serve only to label mass functions fitted to them.
+    A spherical overdensity, $\Delta$ times the critical or the matter density (`"critical"` or `"matter"`), or
+    $\Delta$ = `"vir"` (Bryan & Norman 1998); or friends-of-friends masses ($\Delta$ = `"fof"`), which have no
+    overdensity and serve only to label mass functions fitted to them.
     """
 
     delta: Union[float, str] = eqx.field(static=True)
@@ -112,7 +112,7 @@ MassDefFof = MassDef("fof", "matter")
 
 
 def _mass_def(value):
-    """A MassDef from itself or a name ("200m", "200c", "500c", "vir")."""
+    """A MassDef from itself or a name (`"200m"`, `"200c"`, `"500c"`, `"vir"`)."""
     if isinstance(value, MassDef):
         return value
     names = {"200m": MassDef200m, "200c": MassDef200c, "500c": MassDef500c, "vir": MassDefVir, "fof": MassDefFof}
@@ -155,9 +155,9 @@ def get_delta_c(cosmo, a, kind="EdS"):
     Args:
         cosmo: The cosmology.
         a: Scale factor (a number or an array).
-        kind: "EdS", spherical collapse in Einstein-de Sitter, $\delta_c = (3/20)(12\pi)^{2/3}$; "EdS_approx",
-            1.686; "NakamuraSuto97", $\delta_c [1 + 0.012299 \log_{10}\Omega_m(a)]$ (Nakamura & Suto 1997); or
-            "Mead16", $[1.59 + 0.0314 \ln\sigma_8(a)]\, [1 + 0.0123 \log_{10}\Omega_m(a)]$ (Mead et al. 2016).
+        kind: `"EdS"`, spherical collapse in Einstein-de Sitter, $\delta_c = (3/20)(12\pi)^{2/3}$; `"EdS_approx"`,
+            1.686; `"NakamuraSuto97"`, $\delta_c [1 + 0.012299 \log_{10}\Omega_m(a)]$ (Nakamura & Suto 1997); or
+            `"Mead16"`, $[1.59 + 0.0314 \ln\sigma_8(a)]\, [1 + 0.0123 \log_{10}\Omega_m(a)]$ (Mead et al. 2016).
 
     Returns:
         $\delta_c$. $\Omega_m(a)$ and $\sigma_8(a)$ are those of all matter, as in CCL.

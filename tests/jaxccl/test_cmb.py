@@ -89,9 +89,9 @@ def test_growth_rate_of_all_matter_against_ccl():
 def test_power_function_only_below_z_10():
     cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator")
 
-    def power(c, k, z):
-        assert np.max(np.asarray(z)) <= 10.0, "called above z = 10"
-        return 1.01 * c.nonlin_matter_power(k, 1 / (1 + z))
+    def power(k, a, c):
+        assert np.min(np.asarray(a)) >= 1 / 11 * (1 - 1e-12), "called above z = 10"
+        return 1.01 * c.nonlin_matter_power(k, a)
 
     kappa, ell = cells.CMBLensing(), np.geomspace(10, 1000, 5)
     assert np.allclose(cells.angular_cl(cosmo, kappa, kappa, ell, power=power),

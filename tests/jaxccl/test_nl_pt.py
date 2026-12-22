@@ -103,7 +103,7 @@ def test_spectra_against_ccl(setup, pair):
     expected = reference.get_biased_pk2d(theirs[pair[0]], tracer2=theirs[pair[1]], **options)
     k = np.logspace(-3, 0.7, 50)
     for a in (1.0, 0.5):
-        assert np.allclose(p(cosmo, k, 1 / a - 1)[0], expected(k, a, cc), rtol=2e-3, atol=0)
+        assert np.allclose(p(k, a, cosmo), expected(k, a, cc), rtol=2e-3, atol=0)
     if len(pair) == 2 and "others" not in pair and pair != ("matter", "matter"):
         mine, ccls = projections(bp, cosmo), projections(ccl, cc)
         cl = bp.angular_cl(cosmo, mine[pair[0]], mine[pair[1]], ELL, p_of_k_a=p)
@@ -125,7 +125,7 @@ def test_templates_and_options(setup):
     ccl, cosmo, cc, reference, calculator = setup
     k = np.logspace(-3, 0.5, 20)
     for kind in ("b1:b2", "bs:m", "b2:bs", "bk2:b1", "c1:cdelta", "c2:c2", "m:m"):
-        assert np.allclose(calculator.get_pk2d_template(kind)(cosmo, k, 1.0)[0],
+        assert np.allclose(calculator.get_pk2d_template(kind)(k, 0.5, cosmo),
                            reference.get_pk2d_template(kind)(k, 0.5, cc), rtol=3e-3, atol=1e-3), kind
     assert calculator.get_pk2d_template("b2:c1") is None
     with pytest.raises(ValueError, match="not valid"):
@@ -138,8 +138,8 @@ def test_templates_and_options(setup):
     again = calculator.get_biased_pk2d(galaxies)
     assert np.allclose(filled.get_biased_pk2d(galaxies).values, again.values, rtol=1e-12, atol=0)
     # a calculator can be passed through jit
-    inside = jax.jit(lambda calculator: calculator.get_biased_pk2d(galaxies)(cosmo, k, 1.0))(filled)
-    assert np.allclose(inside, again(cosmo, k, 1.0), rtol=1e-10, atol=0)
+    inside = jax.jit(lambda calculator: calculator.get_biased_pk2d(galaxies)(k, 0.5, cosmo))(filled)
+    assert np.allclose(inside, again(k, 0.5, cosmo), rtol=1e-10, atol=0)
     with pytest.raises(ValueError, match="with_IA"):
         filled.get_biased_pk2d(shapes)
     with pytest.raises(ValueError, match="B modes"):
@@ -152,7 +152,7 @@ def test_templates_and_options(setup):
     theirs = ccl.nl_pt.EulerianPTCalculator(with_NC=True, cosmo=cc, nk_per_decade=80, a_arr=np.linspace(0.25, 1, 12),
                                             **options)
     ours, reference_tracers = pt_tracers(nl_pt, cosmo), pt_tracers(ccl.nl_pt, cc)
-    assert np.allclose(mine.get_biased_pk2d(ours["galaxies"])(cosmo, k, 1.0)[0],
+    assert np.allclose(mine.get_biased_pk2d(ours["galaxies"])(k, 0.5, cosmo),
                        theirs.get_biased_pk2d(reference_tracers["galaxies"])(k, 0.5, cc), rtol=3e-3, atol=0)
 
 

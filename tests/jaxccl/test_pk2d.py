@@ -31,10 +31,10 @@ def test_against_ccl(is_logp, orders):
 
 def test_calls_and_shapes():
     pk = bp.Pk2D(a_arr=A, lk_arr=np.log(K), pk_arr=np.log(P))
-    assert pk(COSMO, K[:5], [0.0, 1.0]).shape == (2, 5)
+    assert pk(K[:5], np.array([1.0, 0.5]), COSMO).shape == (2, 5)
     assert np.shape(pk(0.1, 0.5)) == () and pk(K[:5], 0.5).shape == (5,)
     assert pk(K[:5], np.array([0.5, 0.9])).shape == (2, 5)
-    assert np.allclose(pk(COSMO, K[10:20], 0.25)[0], pk(K[10:20], 0.8), rtol=1e-12, atol=0)
+    assert np.allclose(pk(K[10:20], 0.8, COSMO), pk(K[10:20], 0.8), rtol=1e-12, atol=0)
     with pytest.raises(ValueError, match="before the table"):
         pk(0.1, 0.05)
     with pytest.raises(ValueError, match="0, 1 or 2"):
@@ -46,8 +46,8 @@ def test_calls_and_shapes():
 def test_growth_before_the_table():
     pk = bp.Pk2D(a_arr=A, lk_arr=np.log(K), pk_arr=np.log(P))
     k = np.array([0.01, 0.05])
-    early = pk(COSMO, k, 9.0)[0]
-    expected = pk(COSMO, k, 4.0)[0] * (COSMO.growth_factor_unnorm(0.1) / COSMO.growth_factor_unnorm(0.2)) ** 2
+    early = pk(k, 0.1, COSMO)
+    expected = pk(k, 0.2, COSMO) * (COSMO.growth_factor_unnorm(0.1) / COSMO.growth_factor_unnorm(0.2)) ** 2
     assert np.allclose(early, expected, rtol=1e-10, atol=0)
 
 

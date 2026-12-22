@@ -269,8 +269,8 @@ def omega_x(cosmo, a, species):
     Args:
         cosmo: The cosmology.
         a: Scale factor.
-        species: "matter" (cold dark matter, baryons and massive neutrinos), "dark_energy", "radiation" (photons),
-            "neutrinos_rel" (massless neutrinos), "neutrinos_massive", "curvature" or "critical" (one).
+        species: `"matter"` (cold dark matter, baryons and massive neutrinos), `"dark_energy"`, `"radiation"` (photons),
+            `"neutrinos_rel"` (massless neutrinos), `"neutrinos_massive"`, `"curvature"` or `"critical"` (one).
 
     Returns:
         $\Omega_x(a)$, shaped like `a`.

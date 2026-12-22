@@ -300,8 +300,8 @@ class EulerianPTCalculator(eqx.Module):
     r"""One-loop spectra of galaxies, alignments and matter for a cosmology (module docstring), as CCL's
     `EulerianPTCalculator`.
 
-    `b1_pk_kind` and `bk2_pk_kind` choose the spectrum of the leading terms: "nonlinear" (halofit), "linear" or "pt"
-    (linear and one loop). `k_cutoff` multiplies every spectrum by $\exp[-(k/k_\mathrm{cutoff})^{n}]$, $n$ =
+    `b1_pk_kind` and `bk2_pk_kind` choose the spectrum of the leading terms: `"nonlinear"` (halofit), `"linear"` or
+    `"pt"` (linear and one loop). `k_cutoff` multiplies every spectrum by $\exp[-(k/k_\mathrm{cutoff})^{n}]$, $n$ =
     `n_exp_cutoff`. `sub_lowk` subtracts the white noise $b_2$ and $b_s$ create on large scales. The $k$ grid has 50
     points per decade by default (CCL: 20), to resolve the acoustic oscillations.
     """

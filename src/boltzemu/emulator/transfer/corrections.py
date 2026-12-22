@@ -28,7 +28,7 @@ by $N_\mathrm{eff}$ is the same to 0.001% with $w_0 = -0.7$, $w_a = -1$), so one
 
 The other extensions need no training (`backends.transfer.emulator`): a change of $T_\mathrm{CMB}$ is an exact
 rescaling, and curvature acts through the growth and, near the curvature scale, through a known factor. Each
-correction is a folder of the family `<set>/corrections/`, a table emulator (`core.table`) of kind "correction",
+correction is a folder of the family `<set>/corrections/`, a table emulator (`core.table`) of kind `"correction"`,
 loaded by `transfer.network.load_correction`.
 """
 
@@ -61,7 +61,7 @@ logger = get(__name__)
 
 
 def species(name):
-    r"""The spectra a correction covers: "cb" and "total" with massive neutrinos, one spectrum without."""
+    r"""The spectra a correction covers: `"cb"` and `"total"` with massive neutrinos, one spectrum without."""
     return ("cb", "total") if "m_nu" in CORRECTIONS[name] else ("cb",)
 
 
@@ -185,7 +185,7 @@ def train(name, config=None):
 
 
 def save(folder, network, arrays, description, overwrite_default=False):
-    """Store a correction in the family folder: folder / <its name>."""
+    """Store a correction in the family folder, as `folder/<its name>`."""
     path = Path(folder) / description["model"]
     guard(path, overwrite_default)
     path.mkdir(parents=True, exist_ok=True)

@@ -27,7 +27,7 @@ def _number(value):
 
 
 def _mass_split(cosmo):
-    """CCL's mass_split for cosmo's neutrinos (CCL's default is "normal"; boltzemu's is "equal")."""
+    """CCL's mass_split for cosmo's neutrinos (CCL's default is `"normal"`; boltzemu's is `"equal"`)."""
     if cosmo.mass_split != "equal":
         return cosmo.mass_split
     if cosmo.n_massive_nu in (0, 3):
@@ -110,7 +110,7 @@ def ccl_calculator(cosmo, nonlinear="boltzemu", k=None, z=None):
 
     Args:
         cosmo: A boltzemu `Cosmology`, with an emulator or any other backend.
-        nonlinear: "boltzemu" for the nonlinear $P(k, z)$ of `cosmo` (its `matter_power_spectrum`), "halofit" for
+        nonlinear: `"boltzemu"` for the nonlinear $P(k, z)$ of `cosmo` (its `matter_power_spectrum`), `"halofit"` for
             CCL's halofit applied to the linear $P(k, z)$ of `cosmo`, or None for the linear spectrum only.
         k: Wavenumbers of the table, $\mathrm{Mpc}^{-1}$; by default those of boltzemu's own angular spectra.
         z: Redshifts of the table; by default 100 from 0 to 10, uniform in $\ln(1 + z)$.
@@ -119,7 +119,7 @@ def ccl_calculator(cosmo, nonlinear="boltzemu", k=None, z=None):
         A `pyccl.CosmologyCalculator`.
 
     Notes:
-        The spectrum is that of `cosmo.matter` ("cb" by default); for CCL's convention, all matter, pass
+        The spectrum is that of `cosmo.matter` (`"cb"` by default); for CCL's convention, all matter, pass
         `cosmo.with_matter("total")`. CCL's own growth factor approximates the effect of massive neutrinos (about 1%
         off CLASS's at $\sum m_\nu = 0.15$ eV, where boltzemu's agrees with CLASS); it enters only CCL's functions of
         the growth (`growth_factor`, `growth_rate`, intrinsic alignments), not the spectra it is given.

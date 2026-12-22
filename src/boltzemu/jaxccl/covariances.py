@@ -103,7 +103,8 @@ def gaussian_covariance(cl, noise, ell, delta_ell, f_sky):
 
 
 class Tk3D(eqx.Module):
-    r"""A trispectrum $T(k_1, k_2, a)$ on a grid of scale factors and $\ln k$ (CCL's `Tk3D`).
+    r"""A trispectrum $T(k_1, k_2, a)$ on a grid of scale factors and $\ln k$ (CCL's `Tk3D`), called as
+    `tk(k1, k2, a)`: $T$ at k1 (n_a, n1), k2 (n_a, n2) and a (n_a,), of shape (n_a, n1, n2).
 
     Either a full table, or, when it factorises as $T = p_1(k_1, a)\, p_2(k_2, a)$, the two factors. Outside the grid
     the nearest value is used. In $k_1$ and $k_2$ the interpolation is linear on triangles, the grid's cells cut

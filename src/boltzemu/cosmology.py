@@ -77,20 +77,20 @@ class Cosmology(eqx.Module):
         w0: Dark-energy equation of state today, $w(a) = w_0 + w_a (1 - a)$.
         wa: Its evolution, $w_a$.
         n_massive_nu: Number of massive species, of equal masses $\sum m_\nu / n$ (3 under a hierarchy, 1 for
-            "single").
-        transfer_function: Transfer backend, CCL's name: "emulator", "eisenstein_hu", a family of emulators, or a
+            `"single"`).
+        transfer_function: Transfer backend, CCL's name: `"emulator"`, `"eisenstein_hu"`, a family of emulators, or a
             function.
-        growth: Growth backend: "ode", "pinn", a family of growth networks, or a function.
-        matter: The spectrum: "cb" (cold dark matter and baryons, what galaxies trace) or "total" (with the massive
+        growth: Growth backend: `"ode"`, `"pinn"`, a family of growth networks, or a function.
+        matter: The spectrum: `"cb"` (cold dark matter and baryons, what galaxies trace) or `"total"` (with the massive
             neutrinos, what lensing sees). `sigma8` is that of this spectrum.
-        matter_power_spectrum: The nonlinear spectrum: "halofit", or an emulator of it.
+        matter_power_spectrum: The nonlinear spectrum: `"halofit"`, or an emulator of it.
         mg_parametrization: $\mu$-$\Sigma$ modified gravity (`bp.MuSigmaMG`); $\mu_0$ needs `growth="ode"`.
         Omega_k: Curvature today, $\Omega_k = -K/H_0^2$, positive for an open universe.
         N_eff: Effective number of neutrino species, the massive ones included.
         T_CMB: CMB temperature today, K.
-        mass_split: How $\sum m_\nu$ is shared: "equal" (`n_massive_nu` equal masses), "normal" or "inverted" (three
-            masses with the measured splittings) or "single" (one massive species), as CCL's `mass_split`. Note that
-            CCL's default is "normal"; `bp.to_ccl` passes boltzemu's.
+        mass_split: How $\sum m_\nu$ is shared: `"equal"` (`n_massive_nu` equal masses), `"normal"` or `"inverted"`
+            (three masses with the measured splittings) or `"single"` (one massive species), as CCL's `mass_split`. Note
+            that CCL's default is `"normal"`; `bp.to_ccl` passes boltzemu's.
 
     Notes:
         The linear spectrum is
@@ -245,7 +245,7 @@ class Cosmology(eqx.Module):
 
     @property
     def expansion(self):
-        """The background expansion history (boltzemu.background.Expansion)."""
+        """The background expansion history (`boltzemu.background.Expansion`)."""
         masses = nu_masses(m_nu=jnp.asarray(self.m_nu, dtype=float), mass_split=self.mass_split) \
             if self.mass_split in HIERARCHIES else None
         return Expansion(omega_cb=self.omega_m, omega_r=self.omega_r, h=self.h, m_nu=self.m_nu,
@@ -448,7 +448,7 @@ class Cosmology(eqx.Module):
         So $\sigma_8$ keeps referring to the spectrum it was given for.
 
         Args:
-            matter: "cb" or "total".
+            matter: `"cb"` or `"total"`.
 
         Returns:
             A Cosmology. Without massive neutrinos, or with an emulated spectrum (whose inputs are kept), only

@@ -1,7 +1,7 @@
 r"""Neutrino masses from their sum, split as CCL's `nu_masses` does.
 
-The splits are "equal" (three equal masses), "normal" or "inverted" (the measured splittings, `PHYSICS.delta_m*`),
-"single" (one massive species) or "sum". Under a hierarchy the masses are written in terms of the lightest, $l$:
+The splits are `"equal"` (three equal masses), `"normal"` or `"inverted"` (the measured splittings, `PHYSICS.delta_m*`),
+`"single"` (one massive species) or `"sum"`. Under a hierarchy the masses are written in terms of the lightest, $l$:
 
 $$
 \begin{gathered}
@@ -44,12 +44,12 @@ def nu_masses(*, Omega_nu_h2=None, mass_split, m_nu=None):  # noqa: N803 (CCL's 
 
     Args:
         Omega_nu_h2: The neutrino density $\Omega_\nu h^2$, in place of `m_nu`.
-        mass_split: "normal", "inverted", "equal", "single" or "sum".
+        mass_split: `"normal"`, `"inverted"`, `"equal"`, `"single"` or `"sum"`.
         m_nu: The sum of the masses $\sum m_\nu$, eV (or the masses themselves, returned as they are).
 
     Returns:
-        The masses in eV: three for "normal", "inverted" and "equal", one for "single", the sum for "sum"; none if
-        $\sum m_\nu = 0$.
+        The masses in eV: three for `"normal"`, `"inverted"` and `"equal"`, one for `"single"`, the sum for `"sum"`;
+        none if $\sum m_\nu = 0$.
 
     Raises:
         ValueError: If the sum is below the smallest one the hierarchy allows.

@@ -39,8 +39,8 @@ def smooth(k, a):
     return 4e6 * a**2 * k**0.965 * transfer**2
 
 
-def smooth_of_z(cosmo, k, z):
-    return smooth(k, 1 / (1 + z[0]))[None]
+def smooth_of_a(k, a, cosmo):
+    return smooth(k, a)
 
 
 def dot(p, q):
@@ -124,7 +124,7 @@ def test_against_an_independent_calculation(tree_level, names):
     for term in TERMS:
         ours = getattr(halos, "halomod_trispectrum_" + term)(
             COSMO, HMC, K, A, profiles[0], prof2=profiles[1], prof3=profiles[2], prof4=profiles[3],
-            p_of_k_a=smooth_of_z)
+            p_of_k_a=smooth_of_a)
         assert np.allclose(ours, expected[term] / norm, rtol=1e-4, atol=0), term
 
 
@@ -135,8 +135,7 @@ def ccl_setup():
     cc = ccl.CosmologyCalculator(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81,
                                  T_CMB=PHYSICS.t_cmb, Neff=PHYSICS.n_eff,
                                  pk_linear={"a": a, "k": k, "delta_matter:delta_matter":
-                                                        np.asarray(COSMO.linear_matter_power(k,
-                                                                                             a))})
+                                                        np.asarray(COSMO.linear_matter_power(k, a))})
     h = ccl.halos
     hmc = h.HMCalculator(mass_function=h.MassFuncTinker08(mass_def="200c"),
                          halo_bias=h.HaloBiasTinker10(mass_def="200c"), mass_def="200c")
@@ -150,7 +149,7 @@ def ccl_setup():
 @pytest.mark.parametrize("term", TERMS)
 def test_matter_against_ccl(ccl_setup, term):
     ccl, cc, hmc, matter, spectrum = ccl_setup
-    ours = getattr(halos, "halomod_trispectrum_" + term)(COSMO, HMC, K, A, MATTER, p_of_k_a=smooth_of_z)
+    ours = getattr(halos, "halomod_trispectrum_" + term)(COSMO, HMC, K, A, MATTER, p_of_k_a=smooth_of_a)
     theirs = getattr(ccl.halos, "halomod_trispectrum_" + term)(cc, hmc, K, A, matter, p_of_k_a=spectrum)
     assert np.allclose(ours, theirs, rtol=3e-4, atol=0)
 
@@ -159,7 +158,7 @@ def test_ssc_with_linear_bias_against_ccl(ccl_setup):
     ccl, cc, hmc, matter, spectrum = ccl_setup
     grids = dict(lk_arr=np.log(np.geomspace(1e-3, 5, 12)), a_arr=np.linspace(0.4, 1, 7))
     for choice in ({}, dict(bias1=1.5, bias2=2.0, bias3=0.8, is_number_counts1=True, is_number_counts3=True)):
-        ours = halos.halomod_Tk3D_SSC_linear_bias(COSMO, HMC, prof=MATTER, p_of_k_a=smooth_of_z, **grids, **choice)
+        ours = halos.halomod_Tk3D_SSC_linear_bias(COSMO, HMC, prof=MATTER, p_of_k_a=smooth_of_a, **grids, **choice)
         theirs = ccl.halos.halomod_Tk3D_SSC_linear_bias(cc, hmc, prof=matter, p_of_k_a=spectrum, **grids, **choice)
         pk1, pk2 = theirs.get_spline_arrays()[-1]
         assert np.allclose(ours.pk1, pk1, rtol=3e-4, atol=0) and np.allclose(ours.pk2, pk2, rtol=3e-4, atol=0)

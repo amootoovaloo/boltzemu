@@ -161,7 +161,7 @@ class HaloProfile(_Spherical):
         ```
 
     Attributes:
-        mass_def: The mass definition: a `MassDef` or its name ("200m", "200c", "500c", "vir", "fof").
+        mass_def: The mass definition: a `MassDef` or its name (`"200m"`, `"200c"`, `"500c"`, `"vir"`, `"fof"`).
     """
 
     mass_def: MassDef = eqx.field(static=True, converter=_mass_def)

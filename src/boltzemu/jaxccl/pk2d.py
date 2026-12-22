@@ -3,13 +3,13 @@ r"""A power spectrum tabulated on a grid of scale factors and wavenumbers (CCL's
 ```python
 pk = bp.Pk2D(a_arr=a, lk_arr=np.log(k), pk_arr=np.log(p))     # (1)!
 cl = bp.angular_cl(cosmo, shear, shear, ell, p_of_k_a=pk)
-pk(cosmo, k, z)                                                # (2)!
-pk(k, a)                                                       # (3)!
+pk(k, a, cosmo)                                                # (2)!
 ```
 
 1. CCL's signature: `pk_arr` of shape (n_a, n_k) holds $\ln P$ when `is_logp` (the default), $P$ otherwise.
-2. boltzemu's convention: a function `(cosmo, k, z) -> P(k, z)`, shape (n_z, *k.shape).
-3. CCL's: `pk(k, a)` with the shapes of `ccl.Pk2D` (a number for numbers).
+2. CCL's call, with the shapes of `ccl.Pk2D`: shaped like `k` for a number `a`, (n_a, *k.shape) for an array;
+   the cosmology is optional. A spectrum of one's own passed as `p_of_k_a` (or `power=`) may also be any function
+   of the same form, `(k, a, cosmo) -> P(k, a)`.
 
 Within the table the interpolation is cubic in $a$ and in $\ln k$ (through the four nearest points). Beyond its
 wavenumbers, $\ln P$ (or $P$, if not `is_logp`) continues as a polynomial in $\ln k$ of order `extrap_order_lok`
@@ -25,7 +25,6 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.cosmology import Cosmology
 from boltzemu.interpolation import cubic
 
 ORDERS = (0, 1, 2)
@@ -51,6 +50,8 @@ def _natural_end_slopes(xp, rows):
 
 class Pk2D(eqx.Module):
     r"""A power spectrum $P(k, a)$ tabulated on scale factors and wavenumbers (CCL's `Pk2D`); module docstring.
+
+    Called as CCL's, `pk(k, a, cosmo=None)`, the same as `eval`.
 
     Attributes:
         a: Scale factors of the table, increasing.
@@ -137,11 +138,23 @@ class Pk2D(eqx.Module):
         p = self._power(jnp.log(k_in).ravel(), a_flat, cosmo).reshape(a_flat.shape + k_in.shape)
         return p[0] if a_in.ndim == 0 else p
 
-    def __call__(self, *args, **kwargs):
-        r"""$P$ as boltzemu's `(cosmo, k, z) -> P(k, z)`, shape (n_z, *k.shape), or as CCL's `pk(k, a, cosmo=None)`."""
-        if args and isinstance(args[0], Cosmology):
-            cosmo, k, z = args[:3]
-            k = jnp.asarray(k, dtype=float)
-            z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
-            return self._power(jnp.log(k).ravel(), 1 / (1 + z), cosmo).reshape(z.shape + k.shape)
-        return self.eval(*args, **kwargs)
+    def __call__(self, k, a, cosmo=None):
+        r"""$P(k, a)$ as CCL's `pk(k, a, cosmo=None)`: `eval`."""
+        return self.eval(k, a, cosmo)
+
+
+def of_scale_factors(power, cosmo, k, a):
+    r"""A spectrum of one's own, CCL's `(k, a, cosmo) -> P`, with a leading axis of scale factors always.
+
+    Args:
+        power: A `Pk2D`, or any function `(k, a, cosmo)` with CCL's shapes.
+        cosmo: The cosmology it is called with.
+        k: Wavenumbers, $\mathrm{Mpc}^{-1}$.
+        a: Scale factors (a number or an array).
+
+    Returns:
+        $P(k, a)$ of shape (n_a, *k.shape).
+    """
+    a = jnp.atleast_1d(jnp.asarray(a, dtype=float))
+    k = jnp.asarray(k, dtype=float)
+    return jnp.reshape(power(k, a, cosmo), a.shape + k.shape)

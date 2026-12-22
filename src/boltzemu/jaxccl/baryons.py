@@ -6,10 +6,10 @@ baryons = bp.baryons.VanDaalen19(fbar=0.7)
 cl = bp.angular_cl(cosmo, shear, shear, ell, power=baryons)      # halofit times the boost
 ```
 
-Each model is an Equinox module: a function `(cosmo, k, z) -> P(k, z)` of shape (n_z, n_k) that can be passed as
-`power` to `angular_cl`, `angular_cl_matrix` and the correlation functions, and whose parameters (`fbar`,
-`log10_mc`, ...) can be differentiated or vmapped like the cosmology's. `base` is the spectrum that is boosted:
-halofit by default, or any such function.
+Each model is an Equinox module: a spectrum `(k, a, cosmo) -> P(k, a)`, called as CCL's `Pk2D`, that can be
+passed as `p_of_k_a` (or `power`) to `angular_cl`, `angular_cl_matrix` and the correlation functions, and whose
+parameters (`fbar`, `log10_mc`, ...) can be differentiated or vmapped like the cosmology's. `base` is the spectrum
+that is boosted: halofit by default, or any such function. `boost_factor(cosmo, k, a)` is CCL's.
 
 - `VanDaalen19`: van Daalen et al. (2019), fitted at $z = 0$ for $k \le 1\ h\,\mathrm{Mpc}^{-1}$; no redshift
   dependence.
@@ -25,6 +25,8 @@ import equinox as eqx
 import jax.numpy as jnp
 import numpy as np
 
+from boltzemu.jaxccl.pk2d import of_scale_factors
+
 # default parameters, as CCL's: halo baryon fraction (van Daalen et al.); gas-ejection mass (M_sun), ratio of
 # escape to ejection radii and stellar scale (h/Mpc) of Schneider & Teyssier
 FBAR, LOG10_MC, ETA_B, K_S = 0.7, float(np.log10(1.2e14)), 0.5, 55.0
@@ -38,23 +40,33 @@ def _halofit(cosmo, k, z):
 
 
 class _Baryons(eqx.Module):
-    """A boost of a power spectrum; subclasses define boost_factor(cosmo, k, z) of shape (n_z, *k.shape)."""
+    """A boost of a power spectrum; subclasses define _boost(cosmo, k, z) of shape (n_z, *k.shape)."""
 
-    def boost_factor(self, cosmo, k, z):
+    def _boost(self, cosmo, k, z):
         raise NotImplementedError
 
+    def boost_factor(self, cosmo, k, a):
+        r"""The boost $f(k, a)$, CCL's `boost_factor`: shaped like `k` for a number `a`, (n_a, *k.shape) for an
+        array."""
+        values = self._boost(cosmo, jnp.asarray(k, dtype=float), 1 / jnp.atleast_1d(jnp.asarray(a, dtype=float)) - 1)
+        return values[0] if np.ndim(a) == 0 else values
+
     def include_baryonic_effects(self, cosmo, pk=None):
-        r"""CCL's form: the boosted spectrum of `pk` (a function `(cosmo, k, z) -> P`; halofit if None)."""
+        r"""CCL's form: the boosted spectrum of `pk` (a `Pk2D` or a function `(k, a, cosmo) -> P`; halofit if
+        None)."""
         return dataclasses.replace(self, base=pk)
 
-    def __call__(self, cosmo, k, z):
-        z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
-        base = _halofit if self.base is None else self.base
-        return base(cosmo, k, z) * self.boost_factor(cosmo, k, z)
+    def __call__(self, k, a, cosmo):
+        k = jnp.asarray(k, dtype=float)
+        z = 1 / jnp.atleast_1d(jnp.asarray(a, dtype=float)) - 1
+        base = _halofit(cosmo, k, z) if self.base is None else of_scale_factors(self.base, cosmo, k, 1 / (1 + z))
+        values = base * self._boost(cosmo, k, z)
+        return values[0] if np.ndim(a) == 0 else values
 
 
 class VanDaalen19(_Baryons):
-    r"""The boost of van Daalen et al. (2019); `mass_def` "500c" or "200c".
+    r"""The boost of van Daalen et al. (2019); `mass_def` `"500c"` or `"200c"`. Called as `model(k, a, cosmo)`: the
+    boosted spectrum (module docstring).
 
     $$
     \begin{gathered}
@@ -74,7 +86,7 @@ class VanDaalen19(_Baryons):
         if self.mass_def not in _VAN_DAALEN_19:
             raise ValueError(f"mass_def must be one of {tuple(_VAN_DAALEN_19)} for van Daalen et al. (2019)")
 
-    def boost_factor(self, cosmo, k, z):
+    def _boost(self, cosmo, k, z):
         a, b, c, d, e = _VAN_DAALEN_19[self.mass_def]
         kh = jnp.asarray(k, dtype=float) / cosmo.h
         z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
@@ -85,7 +97,8 @@ class VanDaalen19(_Baryons):
 
 
 class Schneider15(_Baryons):
-    r"""The baryonic correction model of Schneider & Teyssier (2015), $f = G(k, z)\, S(k)$.
+    r"""The baryonic correction model of Schneider & Teyssier (2015), $f = G(k, z)\, S(k)$. Called as
+    `model(k, a, cosmo)`: the boosted spectrum (module docstring).
 
     The gas suppression and the stellar enhancement are
 
@@ -112,7 +125,7 @@ class Schneider15(_Baryons):
     k_s: float = K_S
     base: Optional[Callable] = eqx.field(static=True, default=None)
 
-    def boost_factor(self, cosmo, k, z):
+    def _boost(self, cosmo, k, z):
         kh = jnp.asarray(k, dtype=float) / cosmo.h
         z = jnp.atleast_1d(jnp.asarray(z, dtype=float)).reshape((-1,) + (1,) * kh.ndim)
         b = (0.105 * self.log10_mc - 1.27) / (1 + (z / 2.3) ** 2.5)

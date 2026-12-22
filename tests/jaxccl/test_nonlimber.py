@@ -124,7 +124,7 @@ def test_options():
              + bp.angular_cl(cosmo, counts, counts, ell, p_of_k_a=full)
              - bp.angular_cl(cosmo, counts, counts, ell, p_of_k_a=two))
     assert np.allclose(cl, parts, rtol=1e-10, atol=0)
-    matter = bp.angular_cl(cosmo, counts, counts, ell, p_of_k_a=lambda c, k, z: c.nonlin_matter_power(k, 1 / (1 + z)),
+    matter = bp.angular_cl(cosmo, counts, counts, ell, p_of_k_a=lambda k, a, c: c.nonlin_matter_power(k, a),
                            p_of_k_a_lin="delta_matter:delta_matter", l_limber=100)
     assert np.allclose(matter, exact, rtol=1e-10, atol=0)
     with pytest.raises(ValueError, match="p_of_k_a_lin"):

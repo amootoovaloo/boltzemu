@@ -187,7 +187,7 @@ class Emulators:
     r"""What the emulators of CLASS assume, and the memory bounds of making their training data.
 
     Attributes:
-        n_massive_nu: Degenerate massive neutrino species of the "nu", "nu_w" and "nu_w0wa" emulators.
+        n_massive_nu: Degenerate massive neutrino species of the `"nu"`, `"nu_w"` and `"nu_w0wa"` emulators.
         runs_per_chunk: CLASS runs between two growth integrations, to bound the memory.
         baseline_batch: Cosmologies per vectorised growth integration.
     """

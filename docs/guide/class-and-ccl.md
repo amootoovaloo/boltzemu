@@ -7,8 +7,7 @@ boltzemu's.
 
 !!! note "CCL's CLASS needs classy"
     `transfer_function="boltzmann_class"` is an option of pyccl, but pyccl does not install CLASS itself: install
-    `classy` alongside it (`pip install classy`, or boltzemu's `class` extra, `uv sync --extra class`). Without it,
-    see [without classy](#without-classy).
+    `classy` alongside it (`pip install classy`, or boltzemu's `class` extra, `uv sync --extra class`).
 
 ## The CLASS runs
 
@@ -82,65 +81,220 @@ The model is chosen from the cosmology. Outside its box an emulator refuses, als
 Dark energy other than $\Lambda$ comes with massive neutrinos only. `uv run boltzemu-emulator describe default`
 lists the same, from each emulator's `description.json`.
 
-## Before comparing
+## Initialising each code
 
-- **The matter.** boltzemu's default is `matter="cb"`, cold dark matter and baryons; CCL's spectrum is that of all
-  matter. With massive neutrinos, compare `matter="total"`.
-- **The amplitude.** Normalise with `sigma8`. With massive neutrinos the $A_s$ normalisation is approximate (1.6%
-  for $\sum m_\nu = 0.1$ eV), and CCL's `sigma8` is that of all matter, as is boltzemu's with
-  `matter="total"`.
-- **The neutrinos.** CCL's defaults are `mass_split="normal"` and `T_ncdm=0.71611`; the emulators assume three
-  equal masses and $T_\mathrm{ncdm} = 0.71637$. Without `bp.to_ccl`, pass both. CCL's call to CLASS, however, does
-  not pass `T_ncdm` on, so CLASS uses its own default there, 0.71611.
-- **Beyond the box.** Outside the ranges above, and beyond $k = 50\ \mathrm{Mpc}^{-1}$ or $z = 10$, the emulators
-  do not reproduce CLASS; CCL with `boltzmann_class` runs CLASS itself, for any parameters.
-
-## Comparing with CCL
+The same cosmology in CLASS (with the settings of the training runs), in boltzemu (the emulator) and in CCL
+(running CLASS), for each model. First the parameters, shared by all:
 
 ```python
 import numpy as np
-import pyccl as ccl
-import boltzemu as bp
 
-cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
-                     m_nu=0.1, n_massive_nu=3, transfer_function="emulator",
-                     matter="total")  # (1)!
-c = bp.to_ccl(cosmo, matter_power_spectrum="halofit")  # (2)!
+omega_cdm = 0.12      # Omega_c h^2
+omega_b = 0.0224      # Omega_b h^2
+h = 0.67
+n_s = 0.965
+sigma8 = 0.81         # of all matter
+m_nu = 0.1            # eV: three equal masses (nu, nu_w, nu_w0wa)
+w0, wa = -0.9, -0.2   # w(a) = w0 + wa (1 - a)
+N_eff = 3.044
+T_CMB = 2.7255        # K
+T_ncdm = (4 / 11) ** (1 / 3) * (N_eff / 3) ** (1 / 4)  # 0.71637
 
-k = np.geomspace(1e-4, 50, 200)
-p_boltzemu = cosmo.linear_matter_power(k, 1.0)
-p_ccl = ccl.linear_matter_power(c, k, 1.0)
+k = np.geomspace(1e-4, 50, 200)  # 1/Mpc
+z = 1.0
+a = 1 / (1 + z)
 ```
 
-1. CCL's spectrum is that of all matter, massive neutrinos included.
-2. The same as `pyccl.Cosmology(Omega_c=0.12 / 0.67**2, Omega_b=0.0224 / 0.67**2, h=0.67, n_s=0.965,
-   sigma8=0.81, m_nu=0.1, mass_split="equal", Neff=3.044, T_CMB=2.7255, T_ncdm=0.71637, w0=-1, wa=0,
-   Omega_k=0, transfer_function="boltzmann_class", matter_power_spectrum="halofit")`.
+Then, for each model, the linear $P(k, a)$ in $\mathrm{Mpc}^3$ at $z = 1$ from each code. The amplitude is
+$\sigma_8$ of all matter in the three, so that they agree to better than 0.1%; boltzemu's spectrum is then
+that of all matter too (`matter="total"`), as CCL's and CLASS's are.
 
-Normalised by $\sigma_8$, from $k = 10^{-4}$ to $50\ \mathrm{Mpc}^{-1}$ at $z = 0$ and 1, the largest
-differences are:
+### ΛCDM
 
-<div class="bz-nowrap" markdown>
+`lcdm`: $\sum m_\nu = 0$, $w_0 = -1$, $w_a = 0$.
 
-| Model | Emulator against CLASS | CCL against CLASS | Emulator against CCL |
-|---|---|---|---|
-| `lcdm` | 0.01% | 0.03% | 0.03% |
-| `nu` ($\sum m_\nu = 0.1$ eV) | 0.02% | 0.07% | 0.07% |
-| `nu_w0wa` ($w_0 = -0.9$, $w_a = -0.2$) | 0.06% | 0.07% | 0.08% |
+=== "CLASS"
 
-</div>
+    ```python
+    from classy import Class
 
-The 0.03% of CCL against CLASS is CCL's interpolation of its table of $P(k, z)$. With massive neutrinos the rest
-comes from the neutrino temperature that CCL does not pass on to CLASS: against CLASS run with CLASS's default,
-CCL is within 0.03% again.
+    cosmo = Class()
+    cosmo.set({
+        "output": "mPk", "P_k_max_1/Mpc": 60, "z_max_pk": 10,
+        "omega_cdm": omega_cdm, "omega_b": omega_b, "h": h,
+        "n_s": n_s, "sigma8": sigma8, "T_cmb": T_CMB,
+        "N_ur": N_eff,
+    })
+    cosmo.compute()
+    p_class = cosmo.get_pk_all(k, z, pk_output="linear")  # Mpc^3
+    ```
 
-## Without classy
+=== "boltzemu"
 
-Two comparisons need no CLASS at all:
+    ```python
+    import boltzemu as bp
 
-- **CCL on boltzemu's spectrum.** `bp.ccl_calculator(cosmo)` is a `pyccl.CosmologyCalculator` on the emulated
-  linear and nonlinear $P(k, z)$, so that every function of CCL (angular spectra, the halo model, covariances)
-  runs on the emulators and can be compared with boltzemu's own
-  ([the emulators in CCL](../tutorials/jaxccl/08_emulators_in_ccl.ipynb)).
-- **The analytic fit.** For a cosmology with `transfer_function="eisenstein_hu"`, `bp.to_ccl` chooses CCL's
-  `"eisenstein_hu"`: the two compute the same fit, without the emulators.
+    cosmo = bp.Cosmology(
+        omega_cdm=omega_cdm, omega_b=omega_b, h=h, n_s=n_s, sigma8=sigma8,
+        N_eff=N_eff, T_CMB=T_CMB, matter="total", transfer_function="emulator",
+    )
+    p_boltzemu = cosmo.linear_matter_power(k, a)  # Mpc^3
+    ```
+
+=== "CCL"
+
+    ```python
+    import pyccl as ccl
+
+    cosmo = ccl.Cosmology(
+        Omega_c=omega_cdm / h**2, Omega_b=omega_b / h**2, h=h, n_s=n_s, sigma8=sigma8,
+        Neff=N_eff, T_CMB=T_CMB, transfer_function="boltzmann_class",
+    )
+    p_ccl = ccl.linear_matter_power(cosmo, k, a)  # Mpc^3
+    ```
+
+### Massive neutrinos
+
+`nu`: three equal masses, $\sum m_\nu$ from 0.016 to 0.544 eV, $w_0 = -1$, $w_a = 0$.
+
+=== "CLASS"
+
+    ```python
+    from classy import Class
+
+    cosmo = Class()
+    cosmo.set({
+        "output": "mPk", "P_k_max_1/Mpc": 60, "z_max_pk": 10,
+        "omega_cdm": omega_cdm, "omega_b": omega_b, "h": h,
+        "n_s": n_s, "sigma8": sigma8, "T_cmb": T_CMB,
+        "N_ur": 0.0, "N_ncdm": 3,  # N_eff carried by the massive species
+        "m_ncdm": ",".join([str(m_nu / 3)] * 3),
+        "T_ncdm": ",".join([str(T_ncdm)] * 3),
+    })
+    cosmo.compute()
+    p_class = cosmo.get_pk_all(k, z, pk_output="linear")  # Mpc^3
+    ```
+
+=== "boltzemu"
+
+    ```python
+    import boltzemu as bp
+
+    cosmo = bp.Cosmology(
+        omega_cdm=omega_cdm, omega_b=omega_b, h=h, n_s=n_s, sigma8=sigma8,
+        m_nu=m_nu, n_massive_nu=3,
+        N_eff=N_eff, T_CMB=T_CMB, matter="total", transfer_function="emulator",
+    )
+    p_boltzemu = cosmo.linear_matter_power(k, a)  # Mpc^3
+    ```
+
+=== "CCL"
+
+    ```python
+    import pyccl as ccl
+
+    cosmo = ccl.Cosmology(
+        Omega_c=omega_cdm / h**2, Omega_b=omega_b / h**2, h=h, n_s=n_s, sigma8=sigma8,
+        m_nu=m_nu, mass_split="equal", T_ncdm=T_ncdm,
+        Neff=N_eff, T_CMB=T_CMB, transfer_function="boltzmann_class",
+    )
+    p_ccl = ccl.linear_matter_power(cosmo, k, a)  # Mpc^3
+    ```
+
+### Neutrinos and w0
+
+`nu_w`: as `nu`, with $w_0$ from $-1.36$ to $-0.64$ and $w_a = 0$.
+
+=== "CLASS"
+
+    ```python
+    from classy import Class
+
+    cosmo = Class()
+    cosmo.set({
+        "output": "mPk", "P_k_max_1/Mpc": 60, "z_max_pk": 10,
+        "omega_cdm": omega_cdm, "omega_b": omega_b, "h": h,
+        "n_s": n_s, "sigma8": sigma8, "T_cmb": T_CMB,
+        "N_ur": 0.0, "N_ncdm": 3,  # N_eff carried by the massive species
+        "m_ncdm": ",".join([str(m_nu / 3)] * 3),
+        "T_ncdm": ",".join([str(T_ncdm)] * 3),
+        "Omega_Lambda": 0.0, "w0_fld": w0, "wa_fld": 0.0,
+    })
+    cosmo.compute()
+    p_class = cosmo.get_pk_all(k, z, pk_output="linear")  # Mpc^3
+    ```
+
+=== "boltzemu"
+
+    ```python
+    import boltzemu as bp
+
+    cosmo = bp.Cosmology(
+        omega_cdm=omega_cdm, omega_b=omega_b, h=h, n_s=n_s, sigma8=sigma8,
+        m_nu=m_nu, n_massive_nu=3, w0=w0,
+        N_eff=N_eff, T_CMB=T_CMB, matter="total", transfer_function="emulator",
+    )
+    p_boltzemu = cosmo.linear_matter_power(k, a)  # Mpc^3
+    ```
+
+=== "CCL"
+
+    ```python
+    import pyccl as ccl
+
+    cosmo = ccl.Cosmology(
+        Omega_c=omega_cdm / h**2, Omega_b=omega_b / h**2, h=h, n_s=n_s, sigma8=sigma8,
+        m_nu=m_nu, mass_split="equal", T_ncdm=T_ncdm, w0=w0,
+        Neff=N_eff, T_CMB=T_CMB, transfer_function="boltzmann_class",
+    )
+    p_ccl = ccl.linear_matter_power(cosmo, k, a)  # Mpc^3
+    ```
+
+### Neutrinos, w0 and wa
+
+`nu_w0wa`: as `nu_w`, with $w_a$ from $-1.68$ to $0.48$.
+
+=== "CLASS"
+
+    ```python
+    from classy import Class
+
+    cosmo = Class()
+    cosmo.set({
+        "output": "mPk", "P_k_max_1/Mpc": 60, "z_max_pk": 10,
+        "omega_cdm": omega_cdm, "omega_b": omega_b, "h": h,
+        "n_s": n_s, "sigma8": sigma8, "T_cmb": T_CMB,
+        "N_ur": 0.0, "N_ncdm": 3,  # N_eff carried by the massive species
+        "m_ncdm": ",".join([str(m_nu / 3)] * 3),
+        "T_ncdm": ",".join([str(T_ncdm)] * 3),
+        "Omega_Lambda": 0.0, "w0_fld": w0, "wa_fld": wa,
+    })
+    cosmo.compute()
+    p_class = cosmo.get_pk_all(k, z, pk_output="linear")  # Mpc^3
+    ```
+
+=== "boltzemu"
+
+    ```python
+    import boltzemu as bp
+
+    cosmo = bp.Cosmology(
+        omega_cdm=omega_cdm, omega_b=omega_b, h=h, n_s=n_s, sigma8=sigma8,
+        m_nu=m_nu, n_massive_nu=3, w0=w0, wa=wa,
+        N_eff=N_eff, T_CMB=T_CMB, matter="total", transfer_function="emulator",
+    )
+    p_boltzemu = cosmo.linear_matter_power(k, a)  # Mpc^3
+    ```
+
+=== "CCL"
+
+    ```python
+    import pyccl as ccl
+
+    cosmo = ccl.Cosmology(
+        Omega_c=omega_cdm / h**2, Omega_b=omega_b / h**2, h=h, n_s=n_s, sigma8=sigma8,
+        m_nu=m_nu, mass_split="equal", T_ncdm=T_ncdm, w0=w0, wa=wa,
+        Neff=N_eff, T_CMB=T_CMB, transfer_function="boltzmann_class",
+    )
+    p_ccl = ccl.linear_matter_power(cosmo, k, a)  # Mpc^3
+    ```

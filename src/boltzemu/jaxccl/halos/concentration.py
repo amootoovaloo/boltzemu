@@ -50,7 +50,7 @@ _DUFFY_08 = {"vir": (7.85, -0.081, -0.71), "200m": (10.14, -0.081, -1.01), "200c
 
 
 class ConcentrationDuffy08(Concentration):
-    r"""The concentration-mass relation of Duffy et al. (2008), for "vir", "200m" or "200c" masses.
+    r"""The concentration-mass relation of Duffy et al. (2008), for `"vir"`, `"200m"` or `"200c"` masses.
 
     $$
     c(M) = A \left(\frac{M h}{2 \times 10^{12} M_\odot}\right)^B a^{-C},
@@ -172,7 +172,7 @@ _BHATTACHARYA_13 = {"vir": (7.7, 0.9, -0.29), "200m": (9.0, 1.15, -0.29), "200c"
 
 class ConcentrationBhattacharya13(Concentration):
     r"""The concentration of Bhattacharya et al. (2013), $c = A\, D(a)^B \nu^C$ with $\nu = \delta_c / \sigma(M)$, for
-    "vir", "200m" or "200c" masses.
+    `"vir"`, `"200m"` or `"200c"` masses.
     """
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def)
@@ -245,7 +245,7 @@ _ISHIYAMA_21 = {(True, True, 200): (1.79, 2.15, 2.06, 0.88, 9.24, 0.51),
 
 
 class ConcentrationIshiyama21(Concentration):
-    r"""The concentration of Ishiyama et al. (2021), for "vir", "200c" or "500c" masses.
+    r"""The concentration of Ishiyama et al. (2021), for `"vir"`, `"200c"` or `"500c"` masses.
 
     For relaxed halos only, or from the maximum circular velocity (`Vmax`, not with 500c), as in CCL.
     """

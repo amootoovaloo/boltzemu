@@ -43,9 +43,18 @@ def _models(folder):
 
 
 class GrowthNetworks:
-    """A family of growth networks (one folder per model, or one model's folder), as a Cosmology backend:
-    growth=GrowthNetworks(folder), or bp.emulator.load(name). outside_box: "error" (the default) or "nan"
-    (core.models.guard_box). Equal for the same folder and outside_box."""
+    r"""A family of growth networks, one folder per model or one model's folder, as a `Cosmology` backend:
+    `growth=GrowthNetworks(folder)`, or `growth=bp.emulator.load(name)`.
+
+    Called as `networks(cosmo, z)`, it gives the growth factor $D(z)$, normalised to $D = a$ deep in matter
+    domination; the parameters must lie in the training ranges. Two families are equal for the same folder and
+    `outside_box`.
+
+    Args:
+        folder: The family's folder.
+        outside_box: What a cosmology outside the training box gives: `"error"` (the default, also inside `jit`)
+            or `"nan"`, for samplers (`core.models.guard_box`).
+    """
 
     def __init__(self, folder, outside_box="error"):
         self.folder = Path(folder).resolve()
@@ -74,7 +83,8 @@ class GrowthNetworks:
                                           description["parameters"], description["ranges"])
 
     def growth_rate(self, a, values, name):
-        """f = d ln D / d ln a for an array of scale factors, by automatic differentiation of the network."""
+        r"""The growth rate $f = d\ln D / d\ln a$ for an array of scale factors, by automatic differentiation of the
+        network."""
 
         def log_d(x):
             return jnp.log(self.growth_of_a(jnp.exp(x), values, name)[0])
@@ -82,7 +92,7 @@ class GrowthNetworks:
         return jax.vmap(jax.grad(log_d))(jnp.log(jnp.atleast_1d(jnp.asarray(a, dtype=float))))
 
     def inputs(self, cosmo, name):
-        """The network inputs of a Cosmology, in the order of the model's description."""
+        """The network inputs of a `Cosmology`, in the order of the model's description."""
         fields = {"omega_cb": cosmo.omega_m, "h": cosmo.h, "m_nu": cosmo.m_nu, "w0": cosmo.w0, "wa": cosmo.wa}
         return [fields[p] for p in self.model(name)[1]["parameters"]]
 

@@ -36,7 +36,7 @@ def test_boost_factor_against_ccl(name):
                        transfer_function="eisenstein_hu")
     k, a = np.logspace(-3, 1.5, 80), np.array([1.0, 0.7, 0.4])
     expected = theirs.boost_factor(cc, k, a)
-    assert np.allclose(ours.boost_factor(cosmology(), k, 1 / a - 1), expected, rtol=1e-12, atol=0)
+    assert np.allclose(ours.boost_factor(cosmology(), k, a), expected, rtol=1e-12, atol=0)
 
 
 @pytest.mark.slow
@@ -44,14 +44,13 @@ def test_power_function_replaces_halofit():
     cosmo = cosmology()
     shear = bp.WeakLensing(Z, NZ)
     halofit = bp.angular_cl(cosmo, shear, shear, ELL)
-    doubled = bp.angular_cl(cosmo, shear, shear, ELL, p_of_k_a=lambda c, k, z: 2 * c.nonlin_matter_power(k,
-                                                                                                         1 / (1 + z)))
+    doubled = bp.angular_cl(cosmo, shear, shear, ELL, p_of_k_a=lambda k, a, c: 2 * c.nonlin_matter_power(k, a))
     assert np.allclose(doubled, 2 * halofit, rtol=1e-12, atol=0)
     linear = cells.angular_cl(cosmo, shear, shear, ELL, nonlinear=False)
-    own = cells.angular_cl(cosmo, shear, shear, ELL, power=lambda c, k, z: c.linear_matter_power(k, 1 / (1 + z)))
+    own = cells.angular_cl(cosmo, shear, shear, ELL, power=lambda k, a, c: c.linear_matter_power(k, a))
     assert np.allclose(own, linear, rtol=1e-12, atol=0)
     r = np.linspace(20, 150, 8)
-    tripled = bp.correlation_3d(cosmo, r=r, a=1.0, p_of_k_a=lambda c, k, z: 3 * c.nonlin_matter_power(k, 1 / (1 + z)))
+    tripled = bp.correlation_3d(cosmo, r=r, a=1.0, p_of_k_a=lambda k, a, c: 3 * c.nonlin_matter_power(k, a))
     assert np.allclose(tripled, 3 * bp.correlation_3d(cosmo, r=r, a=1.0), rtol=1e-10, atol=0)
 
 
@@ -81,10 +80,10 @@ def test_angular_cl_with_baryons_against_ccl(name):
 def test_ccl_names_and_derivatives():
     cosmo = cosmology()
     assert bp.BaryonsvanDaalen19(fbar=0.6) == baryons.VanDaalen19(fbar=0.6)
-    model = bp.BaryonsSchneider15(log10Mc=13.8).include_baryonic_effects(cosmo, lambda c, k,
-                                                                         z: c.linear_matter_power(k, 1 / (1 + z)))
+    model = bp.BaryonsSchneider15(log10Mc=13.8).include_baryonic_effects(
+        cosmo, lambda k, a, c: c.linear_matter_power(k, a))
     k = jnp.logspace(-2, 0, 5)
-    assert np.allclose(model(cosmo, k, 0.0), cosmo.linear_matter_power(k, 1.0) * model.boost_factor(cosmo, k, 0.0))
+    assert np.allclose(model(k, 1.0, cosmo), cosmo.linear_matter_power(k, 1.0) * model.boost_factor(cosmo, k, 1.0))
     shear = bp.WeakLensing(Z, NZ)
 
     def total(fbar):

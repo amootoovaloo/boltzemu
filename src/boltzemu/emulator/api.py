@@ -26,7 +26,7 @@ _FAMILIES = {"transfer": TransferEmulators, "growth": GrowthNetworks}
 
 
 class EmulatorSet:
-    """A folder of emulators of several kinds: each sub-folder, loaded on access (set.transfer, set["name"])."""
+    """A folder of emulators of several kinds: each sub-folder, loaded on access (`set.transfer`, `set["name"]`)."""
 
     def __init__(self, folder, outside_box="error"):
         self.folder = Path(folder).resolve()
@@ -74,14 +74,14 @@ def load(name, outside_box="error"):
     """An emulator, a family of them, or a set.
 
     Args:
-        name: A name, looked up in the package's sets and in BOLTZEMU_EMULATORS (`core.registry`), or a path.
-        outside_box: What a cosmology outside the training box gives: "error" (also inside jit) or "nan" (for
-            samplers; `core.models.guard_box`).
+        name: A name, looked up in the package's sets and in the folders of `BOLTZEMU_EMULATORS`
+            (`core.registry`), or a path.
+        outside_box: What a cosmology outside the training box gives: `"error"` (also inside `jit`) or `"nan"`, for
+            samplers (`core.models.guard_box`).
 
     Returns:
-        A TransferEmulators or GrowthNetworks family (for `Cosmology(transfer_function=...,
-                                                                     growth=...)`), a PowerEmulator, or
-        an EmulatorSet whose members are loaded on access.
+        A `TransferEmulators` or `GrowthNetworks` family, for `Cosmology(transfer_function=..., growth=...)`; a
+        `PowerEmulator`; or an `EmulatorSet` whose members are loaded on access.
     """
     folder = resolve(name)
     logger.debug("loading %s from %s (outside_box=%r)", name, folder, outside_box)
@@ -95,7 +95,7 @@ def describe(name):
         name: A name or a path, as for `load`.
 
     Returns:
-        {relative path: {kind, model, parameters, ranges, conventions, provenance}} for each emulator found.
+        `{relative path: {kind, model, parameters, ranges, conventions, provenance}}` for each emulator found.
     """
     root = resolve(name)
     folders = [root] if (root / descriptions.FILE).exists() else sorted(p.parent for p in root.rglob(descriptions.FILE))

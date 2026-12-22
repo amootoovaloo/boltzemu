@@ -6,9 +6,9 @@ $$
 \xi(\theta) = \sum_\ell \frac{\ell}{2\pi} C_\ell\, J_n(\ell\theta),
 $$
 
-with $n = 0$ for "NN" ($w(\theta)$) and "GG+" ($\xi_+$), $n = 2$ for "NG" ($\gamma_t$) and $n = 4$ for "GG-"
+with $n = 0$ for `"NN"` ($w(\theta)$) and `"GG+"` ($\xi_+$), $n = 2$ for `"NG"` ($\gamma_t$) and $n = 4$ for `"GG-"`
 ($\xi_-$). The sum runs over every integer $\ell$ up to the largest given, with $C_\ell$ interpolated linearly in
-$\ln\ell$ (zero below the smallest). For "NN" the full-sky Legendre sum is available too. The weights do not depend
+$\ln\ell$ (zero below the smallest). For `"NN"` the full-sky Legendre sum is available too. The weights do not depend
 on cosmology: they are computed once with scipy, and the sum is a matrix product in JAX, so derivatives with respect
 to $C_\ell$, and through it every parameter, are exact.
 
@@ -47,6 +47,7 @@ import numpy as np
 from scipy import special
 
 from boltzemu.constants import FFTLOG
+from boltzemu.jaxccl.pk2d import of_scale_factors
 from boltzemu.jaxccl.power import linear_power, nonlinear_power
 
 ORDERS = {"NN": 0, "GG+": 0, "NG": 2, "GG-": 4}
@@ -72,8 +73,8 @@ def angular_correlation(ell, cl, theta, kind="NN", method="bessel"):
         ell: Multipoles, increasing.
         cl: $C_\ell$ at those multipoles.
         theta: Angles, degrees.
-        kind: "NN" (clustering), "NG" (galaxy-galaxy lensing, $\gamma_t$), "GG+" or "GG-" (cosmic shear).
-        method: "bessel" (flat sky) or, for "NN", "legendre" (full sky).
+        kind: `"NN"` (clustering), `"NG"` (galaxy-galaxy lensing, $\gamma_t$), `"GG+"` or `"GG-"` (cosmic shear).
+        method: `"bessel"` (flat sky) or, for `"NN"`, `"legendre"` (full sky).
 
     Returns:
         $\xi(\theta)$, shaped like `theta`.
@@ -122,7 +123,7 @@ def hankel(p, r, order):
 
 def _power(cosmo, k, a, nonlinear, power=None):
     if power is not None:
-        return power(cosmo, k, 1 / jnp.atleast_1d(jnp.asarray(a, dtype=float)) - 1)
+        return of_scale_factors(power, cosmo, k, a)
     return nonlinear_power(cosmo, k, a) if nonlinear else linear_power(cosmo, k, a)
 
 
@@ -134,7 +135,8 @@ def correlation_3d(cosmo, r, a, nonlinear=True, power=None):
         r: Separations, Mpc.
         a: Scale factors.
         nonlinear: Halofit (True) or the linear spectrum (False).
-        power: A function `(cosmo, k, z) -> P(k, z)` in place of either, as for `angular_cl`.
+        power: A spectrum of one's own in place of either, a `Pk2D` or a function `(k, a, cosmo)`, as for
+            `angular_cl`.
 
     Returns:
         $\xi(r, a)$, shaped (n_a, n_r).

@@ -107,8 +107,8 @@ class HaloProfileEinasto(HaloProfileMatter):
     \end{gathered}
     $$
 
-    Untruncated (the default, as CCL) or truncated at the halo radius. $\alpha$ is a number, or "cosmo": the fit of Gao
-    et al. (2008), $\alpha = 0.155 + 0.0095\, \nu^2$ with $\nu$ the peak height of the virial mass. The Fourier
+    Untruncated (the default, as CCL) or truncated at the halo radius. $\alpha$ is a number, or `"cosmo"`: the fit of
+    Gao et al. (2008), $\alpha = 0.155 + 0.0095\, \nu^2$ with $\nu$ the peak height of the virial mass. The Fourier
     transform is numerical: FFTLog in $x$ (untruncated) or Gauss-Legendre quadrature over the halo (truncated).
     """
 

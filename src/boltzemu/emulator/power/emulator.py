@@ -24,7 +24,10 @@ KINDS = ("linear_power", "nonlinear_power")
 
 
 class PowerEmulator:
-    r"""An emulator of $P(k, z)$, linear or nonlinear: a function `(cosmo, k, z) -> P` (see the package docstring)."""
+    r"""An emulator of $P(k, z)$, linear or nonlinear (see the package docstring).
+
+    Called as a backend, `emulator(cosmo, k, z)` gives $P$ of shape (n_z, *k.shape); passed as a spectrum of one's
+    own (`p_of_k_a=`), it is called as CCL's spectra, `emulator(k, a, cosmo)`, with CCL's shapes."""
 
     redshift_dependent = True                 # as a transfer_function= backend, it is called with z
 
@@ -37,7 +40,7 @@ class PowerEmulator:
         self.outside_box = outside_box
 
     def with_outside_box(self, outside_box):
-        r"""The same emulator, with `outside_box` "error" or "nan" (`core.models.guard_box`)."""
+        r"""The same emulator, with `outside_box` `"error"` or `"nan"` (`core.models.guard_box`)."""
         if outside_box == self.outside_box:
             return self
         return PowerEmulator(self.network, self.arrays, self.description, self.folder, outside_box)
@@ -58,7 +61,17 @@ class PowerEmulator:
         where = f", {str(self.folder)!r}" if self.folder else ""
         return f"PowerEmulator({self.kind!r}, parameters={self.parameters}{where})"
 
-    def __call__(self, cosmo, k, z=0.0):
+    def __call__(self, *args):
+        """As a backend, `(cosmo, k, z) -> P` of shape (n_z, *k.shape); as a spectrum of one's own (`p_of_k_a`),
+        CCL's `(k, a, cosmo) -> P`, with CCL's shapes."""
+        if len(args) == 3 and not hasattr(args[0], "omega_cdm"):            # CCL's order: k first, not a cosmology
+            k, a, cosmo = args
+            values = self._at_redshifts(cosmo, k, 1 / jnp.atleast_1d(jnp.asarray(a, dtype=float)) - 1)
+            return values[0] if np.ndim(a) == 0 else values
+        return self._at_redshifts(*args)
+
+    def _at_redshifts(self, cosmo, k, z=0.0):
+        """P(k, z) of shape (n_z, *k.shape): the backend's call."""
         names, ranges = self.parameters, self.description["ranges"]
         values = cosmology_inputs.values(cosmo, names)
         grid_k, grid_z = self.arrays["k"], self.arrays["z"]
@@ -81,7 +94,7 @@ class PowerEmulator:
         return guard_box(jnp.exp(in_kz).reshape((len(z),) + k.shape), checks, self.outside_box)
 
     def save(self, folder, overwrite=False, overwrite_default=False):
-        """Store the emulator in folder: network.eqx, pca.npz (with the grids) and description.json."""
+        """Store the emulator in `folder`: `network.eqx`, `pca.npz` (with the grids) and `description.json`."""
         folder = Path(folder)
         guard(folder, overwrite_default)
         if (folder / descriptions.FILE).exists() and not overwrite:
@@ -116,8 +129,8 @@ def train(kind, inputs, k, values, z=None, *, validation=0.15, ranges=None, conf
     r"""Train an emulator of $P(k, z)$ from arrays.
 
     Args:
-        kind: "linear_power" or "nonlinear_power".
-        inputs: {name: array (n_samples,)}, the names as in `core.inputs`; they become the emulator's parameters, in
+        kind: `"linear_power"` or `"nonlinear_power"`.
+        inputs: `{name: array (n_samples,)}`, the names as in `core.inputs`; they become the emulator's parameters, in
             this order.
         k: Wavenumbers, (n_k,), in $\mathrm{Mpc}^{-1}$.
         values: $P$ in $\mathrm{Mpc}^3$, (n_samples, n_z, n_k), or (n_samples, n_k) at the single redshift `z`.

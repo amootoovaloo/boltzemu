@@ -17,8 +17,8 @@ p_gg = bp.halos.halomod_Pk2D(cosmo, hmc, hod)         # for bp.angular_cl(..., p
 ```
 
 **Units and conventions** are CCL's: masses in $M_\odot$ (not $h^{-1} M_\odot$), $k$ in $\mathrm{Mpc}^{-1}$,
-comoving distances in Mpc. Mass definitions are `MassDef` objects or their names ("200m", "200c", "500c", "vir",
-"fof"). The mass function is $dn/d\log_{10} M$ in $\mathrm{Mpc}^{-3}$,
+comoving distances in Mpc. Mass definitions are `MassDef` objects or their names (`"200m"`, `"200c"`, `"500c"`, `"vir"`,
+`"fof"`). The mass function is $dn/d\log_{10} M$ in $\mathrm{Mpc}^{-3}$,
 
 $$
 \frac{dn}{d\log_{10} M} = f(\sigma) \frac{\bar\rho_m}{M} \left|\frac{d\ln\sigma}{d\log_{10} M}\right|,
@@ -34,8 +34,8 @@ $\int n M\, d\log_{10} M = \bar\rho_m$ and $\int n b M\, d\log_{10} M = \bar\rho
 default, which CCL gives only with `prof_2pt=Profile2ptHOD()` (its default is the plain product $u^2$); `prof_2pt`,
 `prof12_2pt` and `prof34_2pt` take `Profile2pt` or `Profile2ptHOD`, as in CCL.
 
-**Matter** is the spectrum of `cosmo.matter`, as everywhere in boltzemu: "cb" (the default; cold dark matter and
-baryons, the matter that falls into halos) or "total" (all matter, CCL's choice). $\bar\rho_m$ and $\Omega_m(a)$
+**Matter** is the spectrum of `cosmo.matter`, as everywhere in boltzemu: `"cb"` (the default; cold dark matter and
+baryons, the matter that falls into halos) or `"total"` (all matter, CCL's choice). $\bar\rho_m$ and $\Omega_m(a)$
 are those of the same matter. Without massive neutrinos the two agree, and so do boltzemu and CCL.
 
 Everything is JAX on fixed grids, so `jit` and `grad` apply to the cosmological parameters. The package follows

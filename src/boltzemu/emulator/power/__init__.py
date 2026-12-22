@@ -10,7 +10,8 @@ cosmo = bp.Cosmology(..., matter_power_spectrum=bp.emulator.load("my_runs/pnl"))
 ```
 
 An emulator is a function `(cosmo, k, z) -> P(k, z)`, in $\mathrm{Mpc}^3$ for $k$ in $\mathrm{Mpc}^{-1}$, of shape
-(n_z, *k.shape). Its inputs come from the cosmology (`core.inputs`) and must lie inside its training box. $\ln P$
+(n_z, *k.shape), as a backend; passed as a spectrum of one's own (`p_of_k_a=`), it is called as CCL's spectra,
+`(k, a, cosmo)`. Its inputs come from the cosmology (`core.inputs`) and must lie inside its training box. $\ln P$
 is interpolated linearly in $\ln k$ and $z$. Beyond the $k$ grid it is extrapolated linearly in $\ln k$ from the
 two end points, so that $\sigma_8$ and the Limber integrals, which reach beyond most emulators, stay defined; $z$
 must lie inside the $z$ grid. It is stored as one folder: `network.eqx`, `pca.npz` (with the grids) and

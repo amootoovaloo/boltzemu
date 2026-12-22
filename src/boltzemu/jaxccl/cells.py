@@ -45,10 +45,11 @@ ratio $D(z')/D(z)$ between the shifted and the central redshift.
 
 **Spectra.** Galaxy density and RSD trace cold dark matter and baryons ($P_{cb}$); lensing, magnification and
 intrinsic alignments trace all matter ($P_m$); cross terms use $\sqrt{P_{cb} P_m}$, exact in linear theory. Without
-massive neutrinos the two are the same. $P$ is nonlinear (halofit) unless `nonlinear=False`, or any function
-`power(cosmo, k, z)` of shape (n_z, n_k) (CCL's `p_of_k_a`). It is called with the cosmology of each spectrum,
-`cosmo.with_matter("cb")` and `("total")`, so it can tell them apart; the baryon models of `jaxccl.baryons` are such
-functions. The tSZ and CIB spectra (electron pressure, CIB emissivity) are the one passed as `power=`, a halo-model
+massive neutrinos the two are the same. $P$ is nonlinear (halofit) unless `nonlinear=False`, or a spectrum of
+one's own passed as `power` (CCL's `p_of_k_a`): a `Pk2D`, or any function `(k, a, cosmo) -> P(k, a)` with CCL's
+shapes. It is called with the cosmology of each spectrum, `cosmo.with_matter("cb")` and `("total")`, so it can tell
+them apart; the baryon models of `jaxccl.baryons` are such functions. The tSZ and CIB spectra (electron pressure,
+CIB emissivity) are the one passed as `power=`, a halo-model
 `HaloModelPk2D` from `bp.halos`. In $\mu$-$\Sigma$ modified gravity the lensing kernels (shear, magnification, CMB
 lensing) are multiplied by $1 + \Sigma(a)$.
 
@@ -61,7 +62,7 @@ cluster with the rest of the matter.
 past the galaxies with `LIMBER.n_z_high` redshifts uniform in $\ln(1 + z)$. Above `LIMBER.z_power` $= 10$, where
 the emulator ends, $P(k, z) = P(k, 10)\, [D(z)/D(10)]^2$: structure there is linear, and a power function of one's
 own is only ever called at $z \le 10$. $D$ is the growth of the spectrum's matter: cold dark matter and baryons for
-"cb", all matter for "total" (the neutrinos clustering, as CCL extrapolates).
+`"cb"`, all matter for `"total"` (the neutrinos clustering, as CCL extrapolates).
 """
 
 from typing import Optional
@@ -74,6 +75,7 @@ import numpy as np
 from boltzemu.backends.growth import ode
 from boltzemu.constants import LIMBER, PHYSICS
 from boltzemu.jaxccl import distances, nonlimber
+from boltzemu.jaxccl.pk2d import of_scale_factors
 
 K_LIMBER = jnp.logspace(np.log10(LIMBER.k_min), np.log10(LIMBER.k_max), LIMBER.n_k)
 
@@ -257,7 +259,7 @@ class Tracer:
     distances. A tracer of one's own can be mixed with the shipped ones in `angular_cl` and in the covariances.
 
     Unlike CCL's, the transfer function is not multiplied into $\sqrt{P}$: $P$ is the cosmology's spectrum of the
-    term's `matter` ("total", CCL's, by default) or the one passed as `power=`. In a curved universe a kernel of the
+    term's `matter` (`"total"`, CCL's, by default) or the one passed as `power=`. In a curved universe a kernel of the
     potential needs its own factor $k^2/(k^2 - 3K)$.
 
     Example:
@@ -294,7 +296,7 @@ class Tracer:
             is_logt: Whether the transfer functions are given as their logarithms.
             extrap_order_lok: Order (0, 1, 2) of the polynomial in $\ln k$ below the wavenumbers given.
             extrap_order_hik: The same above them.
-            matter: The spectrum of the term: "total" (all matter, CCL's) or "cb" (cold dark matter and baryons).
+            matter: The spectrum of the term: `"total"` (all matter, CCL's) or `"cb"` (cold dark matter and baryons).
 
         Returns:
             The tracer itself.
@@ -534,7 +536,7 @@ def _first_derivative(at, ell):
 
 
 def _custom_kernel(term, radial, ell, grid):
-    """The kernel of a term of a `Tracer` at (ell, chi_j), shape (n_ell, n_z): W T(nu / r, a), and for
+    r"""The kernel of a term of a `Tracer` at $(\ell, \chi_j)$, shape (n_ell, n_z): $W\, T(\nu / r, a)$, and for
     der_bessel 1 and 2 W D T at the shifted distances, divided by the D of the central redshift."""
     nu = ell[:, None] + 0.5
     ln_k = jnp.log(nu / grid.distance[None, :])
@@ -554,7 +556,7 @@ def _custom_kernel(term, radial, ell, grid):
 
 
 def effective_kernel(kind, kernel, ell, grid):
-    """W_a at (ell, chi_j), shape (n_ell, n_z). For RSD, the Limber form of -f n H j_ell'' (module
+    r"""$W_a$ at $(\ell, \chi_j)$, shape (n_ell, n_z). For RSD, the Limber form of $-f n H\, j_\ell''$ (module
     docstring); its kernel carries f D, divided here by the D of the central redshift."""
     if kind == "custom":
         return _custom_kernel(*kernel, ell, grid)
@@ -569,24 +571,31 @@ def effective_kernel(kind, kernel, ell, grid):
 
 
 def default_power(nonlinear=True):
-    """The spectrum angular_cl uses unless told otherwise: halofit, or the linear spectrum."""
+    """The spectrum `angular_cl` uses unless told otherwise, as CCL's `(k, a, cosmo)`: halofit, or the linear
+    spectrum."""
     if nonlinear:
-        return lambda cosmo, k, z: cosmo._nonlinear_power(k, z)
-    return lambda cosmo, k, z: cosmo._linear_power(k, z)
+        return lambda k, a, cosmo: cosmo.nonlin_matter_power(k, a)
+    return lambda k, a, cosmo: cosmo.linear_matter_power(k, a)
+
+
+def _at_redshifts(power, cosmo, k, z):
+    """A spectrum `(k, a, cosmo)` at redshifts z: shape (n_z, *k.shape)."""
+    return of_scale_factors(power, cosmo, k, 1 / (1 + jnp.atleast_1d(z)))
 
 
 def _power_tables(cosmo, grid, power, z):
-    """(ln |P|, sign of P) on (z grid, K_LIMBER) for each spectrum needed: "cb" and "total". power is called at
+    """(ln |P|, sign of P) on (z grid, K_LIMBER) for each spectrum needed: `"cb"` and `"total"`. power is called at
     z <= LIMBER.z_power only; above, P(k, LIMBER.z_power) is scaled by the growth factor squared (module docstring)."""
     n_low = int(np.sum(z <= LIMBER.z_power))
     tables = {}
     for matter in ("cb", "total"):
         species = cosmo.with_matter(matter)
         if n_low == len(z):
-            values = power(species, K_LIMBER, grid.z)
+            values = _at_redshifts(power, species, K_LIMBER, grid.z)
             tables[matter] = jnp.log(jnp.abs(values)), jnp.sign(values)
             continue
-        values, last = power(species, K_LIMBER, grid.z[:n_low]), power(species, K_LIMBER, jnp.array([LIMBER.z_power]))
+        values = _at_redshifts(power, species, K_LIMBER, grid.z[:n_low])
+        last = _at_redshifts(power, species, K_LIMBER, jnp.array([LIMBER.z_power]))
         low, edge = jnp.log(jnp.abs(values)), jnp.log(jnp.abs(last))[0]
         z_high = jnp.concatenate([jnp.array([LIMBER.z_power]), grid.z[n_low:]])
         if matter == "total" and cosmo.n_massive_nu:
@@ -649,7 +658,7 @@ def _exact(cosmo, terms, tables, ell, grid, power):
     ln_k = jnp.log(K_LIMBER)
     species = ("cb", "total") if cosmo.n_massive_nu else ("cb",)
     growth = {s: nonlimber.growth_on_chi(ln_k, tables[s][0], grid.chi) for s in species}
-    today = {s: power(cosmo.with_matter(s), jnp.asarray(nonlimber.K), grid.z[:1])[0] for s in species}
+    today = {s: _at_redshifts(power, cosmo.with_matter(s), jnp.asarray(nonlimber.K), grid.z[:1])[0] for s in species}
     if "total" not in species:
         growth["total"], today["total"] = growth["cb"], today["cb"]
 
@@ -683,7 +692,8 @@ def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True, power=None, l_limber=
         tracers: A list of tracers (WeakLensing, NumberCounts, CMBLensing, ISW, ZPower, Tracer).
         ell: Multipoles.
         nonlinear: Halofit (True) or the linear spectrum (False), unless power is given.
-        power: A function `(cosmo, k, z) -> P(k, z)` of shape (n_z, n_k), in place of either (CCL's p_of_k_a).
+        power: A spectrum of one's own in place of either (CCL's `p_of_k_a`): a `Pk2D`, or any function
+            `(k, a, cosmo) -> P(k, a)` with CCL's shapes.
         l_limber: For $\ell \le$ `l_limber` the linear part of the spectrum is integrated without the Limber
             approximation
             (jaxccl.nonlimber), and ell must be concrete; -1: Limber everywhere. Needs a flat universe.

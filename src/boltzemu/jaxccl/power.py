@@ -1,8 +1,8 @@
 r"""Power-spectrum summaries (CCL's power module).
 
 The linear and nonlinear $P(k)$, $\sigma(R)$, $\sigma_8(a)$, the growth factor normalised today, the growth rate and
-$f\sigma_8$. As in CCL, these functions take the scale factor $a$; the spectrum is that of `cosmo.matter` ("cb" or
-"total"). Pure JAX, so `jit` and `grad` apply.
+$f\sigma_8$. As in CCL, these functions take the scale factor $a$; the spectrum is that of `cosmo.matter` (`"cb"` or
+`"total"`). Pure JAX, so `jit` and `grad` apply.
 """
 
 import jax

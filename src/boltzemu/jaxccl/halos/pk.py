@@ -20,10 +20,11 @@ def _linear(cosmo, k, a):
 
 
 def _spectrum(p_of_k_a):
-    """The 2-halo spectrum as a function of (cosmo, k, a): linear by default, or `(cosmo, k, z) -> P`."""
+    """The 2-halo spectrum as a function of (cosmo, k, a) for a number a: linear by default, or a spectrum of one's
+    own, `(k, a, cosmo) -> P` (a `Pk2D` or a function)."""
     if p_of_k_a is None:
         return _linear
-    return lambda cosmo, k, a: p_of_k_a(cosmo, k, jnp.atleast_1d(1 / a - 1))[0]
+    return lambda cosmo, k, a: p_of_k_a(k, a, cosmo)
 
 
 def _each_a(function, a):

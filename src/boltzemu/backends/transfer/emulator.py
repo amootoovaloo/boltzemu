@@ -90,9 +90,17 @@ def _models(folder):
 
 
 class TransferEmulators:
-    """A family of transfer emulators (one folder per model, or one model's folder), as a Cosmology backend:
-    transfer_function=TransferEmulators(folder), or bp.emulator.load(name). outside_box: "error" (the default) or "nan"
-    (core.models.guard_box). Equal for the same folder and outside_box."""
+    r"""A family of transfer emulators, one folder per model or one model's folder, as a `Cosmology` backend:
+    `transfer_function=TransferEmulators(folder)`, or `transfer_function=bp.emulator.load(name)`.
+
+    Called as `emulators(cosmo, k, z)`, it gives the transfer function $T(k, z)$, of shape (n_z, *k.shape). Two
+    families are equal for the same folder and `outside_box`.
+
+    Args:
+        folder: The family's folder.
+        outside_box: What a cosmology outside the training box gives: `"error"` (the default, also inside `jit`)
+            or `"nan"`, for samplers (`core.models.guard_box`).
+    """
 
     redshift_dependent = True
 
@@ -117,8 +125,9 @@ class TransferEmulators:
         return _load(str(self.models[name]))
 
     def correction(self, cosmo, k, z):
-        """y(k, z) for a Cosmology and its species (cosmo.matter), at the reference temperature's k and z (module
-        docstring), the corrections included: shape (n_z, *k.shape)."""
+        r"""The emulated $y(k, z) = \ln[T(k, z) / T_\mathrm{EH}(k)] - \ln[D(z)/D(0)]$ of a `Cosmology` and its spectrum
+        (`cosmo.matter`), at the wavenumbers and redshifts of the reference temperature (module docstring), the
+        corrections included: shape (n_z, *k.shape)."""
         name = available_model(cosmo, self.models)
         network, arrays, description = self.model(name)
         t, omega_cdm, omega_b, h = reference(cosmo)
@@ -143,7 +152,7 @@ class TransferEmulators:
 
     @staticmethod
     def corrections(cosmo):
-        """The corrections a Cosmology needs (emulator.transfer.corrections)."""
+        """The corrections a `Cosmology` needs (`boltzemu.emulator.transfer.corrections`)."""
         needed = [cosmo.mass_split] if cosmo.mass_split in ("normal", "inverted", "single") else []
         if not _known(cosmo.N_eff, PHYSICS.n_eff):
             needed.append("n_eff_nu" if cosmo.n_massive_nu else "n_eff")
