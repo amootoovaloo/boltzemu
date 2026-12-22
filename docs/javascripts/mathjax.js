@@ -7,8 +7,9 @@ window.MathJax = {
     processEscapes: true,
     processEnvironments: true
   },
-  // pymdownx.arithmatex marks the math of the pages and docstrings; the notebooks' markdown cells hold raw $...$
-  options: {ignoreHtmlClass: ".*|", processHtmlClass: "arithmatex|jp-RenderedMarkdown|jp-MarkdownOutput"}
+  // pymdownx.arithmatex marks the math of the pages and docstrings; the notebooks' markdown cells hold raw $...$,
+  // and the table of contents the raw \(...\) of headings with math
+  options: {ignoreHtmlClass: ".*|", processHtmlClass: "arithmatex|jp-RenderedMarkdown|jp-MarkdownOutput|md-nav__link|md-ellipsis"}
 };
 
 document$.subscribe(() => {

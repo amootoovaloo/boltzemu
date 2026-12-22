@@ -109,9 +109,14 @@ Then, for each model, the linear $P(k, a)$ in $\mathrm{Mpc}^3$ at $z = 1$ from e
 $\sigma_8$ of all matter in the three, so that they agree to better than 0.1%; boltzemu's spectrum is then
 that of all matter too (`matter="total"`), as CCL's and CLASS's are.
 
-### ΛCDM
+### $\Lambda$CDM
 
-`lcdm`: $\sum m_\nu = 0$, $w_0 = -1$, $w_a = 0$.
+- Emulator: `lcdm`
+- $\omega_\mathrm{cdm} \in [0.096, 0.144]$
+- $\omega_b \in [0.0195, 0.0255]$
+- $h \in [0.58, 0.82]$
+- $\sum m_\nu = 0$, $w_0 = -1$, $w_a = 0$
+- $n_s$ and $\sigma_8$ (or $A_s$): any value
 
 === "CLASS"
 
@@ -153,9 +158,15 @@ that of all matter too (`matter="total"`), as CCL's and CLASS's are.
     p_ccl = ccl.linear_matter_power(cosmo, k, a)  # Mpc^3
     ```
 
-### Massive neutrinos
+### $\nu\Lambda$CDM
 
-`nu`: three equal masses, $\sum m_\nu$ from 0.016 to 0.544 eV, $w_0 = -1$, $w_a = 0$.
+- Emulator: `nu`
+- $\omega_\mathrm{cdm} \in [0.096, 0.144]$
+- $\omega_b \in [0.0195, 0.0255]$
+- $h \in [0.58, 0.82]$
+- $\sum m_\nu \in [0.016, 0.544]$ eV, three equal masses
+- $w_0 = -1$, $w_a = 0$
+- $n_s$ and $\sigma_8$ (or $A_s$): any value
 
 === "CLASS"
 
@@ -201,9 +212,15 @@ that of all matter too (`matter="total"`), as CCL's and CLASS's are.
     p_ccl = ccl.linear_matter_power(cosmo, k, a)  # Mpc^3
     ```
 
-### Neutrinos and w0
+### $\nu w$CDM
 
-`nu_w`: as `nu`, with $w_0$ from $-1.36$ to $-0.64$ and $w_a = 0$.
+- Emulator: `nu_w`
+- $\omega_\mathrm{cdm} \in [0.096, 0.144]$
+- $\omega_b \in [0.0195, 0.0255]$
+- $h \in [0.58, 0.82]$
+- $\sum m_\nu \in [0.016, 0.544]$ eV, three equal masses
+- $w_0 \in [-1.36, -0.64]$, $w_a = 0$
+- $n_s$ and $\sigma_8$ (or $A_s$): any value
 
 === "CLASS"
 
@@ -250,9 +267,16 @@ that of all matter too (`matter="total"`), as CCL's and CLASS's are.
     p_ccl = ccl.linear_matter_power(cosmo, k, a)  # Mpc^3
     ```
 
-### Neutrinos, w0 and wa
+### $\nu w_0 w_a$CDM
 
-`nu_w0wa`: as `nu_w`, with $w_a$ from $-1.68$ to $0.48$.
+- Emulator: `nu_w0wa`
+- $\omega_\mathrm{cdm} \in [0.096, 0.144]$
+- $\omega_b \in [0.0195, 0.0255]$
+- $h \in [0.58, 0.82]$
+- $\sum m_\nu \in [0.016, 0.544]$ eV, three equal masses
+- $w_0 \in [-1.36, -0.64]$
+- $w_a \in [-1.68, 0.48]$
+- $n_s$ and $\sigma_8$ (or $A_s$): any value
 
 === "CLASS"
 

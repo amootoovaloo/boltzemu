@@ -103,7 +103,7 @@ Galaxy counts, cosmic shear and CMB lensing are dimensionless, so their $C_\ell$
 temperature, in K (its kernel carries $T_\mathrm{CMB}$, as CCL's does), so its $C_\ell$ with another tracer is in
 K and with itself in $\mathrm{K}^2$.
 
-## Converting to units with h
+## Converting to units with $h$
 
 To compare with a code that uses $h\,\mathrm{Mpc}^{-1}$:
 
