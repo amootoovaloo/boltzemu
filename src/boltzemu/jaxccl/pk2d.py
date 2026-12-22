@@ -1,0 +1,147 @@
+r"""A power spectrum tabulated on a grid of scale factors and wavenumbers (CCL's `Pk2D`).
+
+```python
+pk = bp.Pk2D(a_arr=a, lk_arr=np.log(k), pk_arr=np.log(p))     # (1)!
+cl = bp.angular_cl(cosmo, shear, shear, ell, p_of_k_a=pk)
+pk(cosmo, k, z)                                                # (2)!
+pk(k, a)                                                       # (3)!
+```
+
+1. CCL's signature: `pk_arr` of shape (n_a, n_k) holds $\ln P$ when `is_logp` (the default), $P$ otherwise.
+2. boltzemu's convention: a function `(cosmo, k, z) -> P(k, z)`, shape (n_z, *k.shape).
+3. CCL's: `pk(k, a)` with the shapes of `ccl.Pk2D` (a number for numbers).
+
+Within the table the interpolation is cubic in $a$ and in $\ln k$ (through the four nearest points). Beyond its
+wavenumbers, $\ln P$ (or $P$, if not `is_logp`) continues as a polynomial in $\ln k$ of order `extrap_order_lok`
+below and `extrap_order_hik` above, 0, 1 or 2, from the derivatives at the end of a natural cubic spline, as CCL's
+(GSL's) spline does: order 1 in $\ln P$ is a power law. A natural spline has no curvature at its ends, so order 2 is
+order 1, in CCL as here. Before the earliest scale factor the spectrum is scaled with the square of
+the growth factor of the cosmology it is called with, as CCL does when given one; without a cosmology such a scale
+factor is refused. Everything is JAX: derivatives reach the values of the table.
+"""
+
+import equinox as eqx
+import jax
+import jax.numpy as jnp
+import numpy as np
+
+from boltzemu.cosmology import Cosmology
+from boltzemu.jaxccl.interpolation import cubic
+
+ORDERS = (0, 1, 2)
+
+
+def _natural_end_slopes(xp, rows):
+    """The slopes at both ends of the natural cubic spline through rows (n, n_xp) at xp: what CCL's spline (GSL)
+    extrapolates with. Shape (2, n): at xp[0], at xp[-1]."""
+    h = jnp.diff(xp)
+    delta = jnp.diff(rows, axis=1) / h                                                     # (n, n_xp - 1)
+    if len(xp) < 3:
+        return jnp.stack([delta[:, 0], delta[:, -1]])
+    # second derivatives M at the interior nodes; M = 0 at both ends (natural)
+    lower = jnp.concatenate([jnp.zeros(1), h[1:-1]])
+    diagonal = 2 * (h[:-1] + h[1:])
+    upper = jnp.concatenate([h[1:-1], jnp.zeros(1)])
+    right = 6 * jnp.diff(delta, axis=1).T                                                  # (n_xp - 2, n)
+    m = jax.lax.linalg.tridiagonal_solve(lower, diagonal, upper, right)                    # (n_xp - 2, n)
+    low = delta[:, 0] - h[0] * m[0] / 6
+    high = delta[:, -1] + h[-1] * m[-1] / 6
+    return jnp.stack([low, high])
+
+
+class Pk2D(eqx.Module):
+    r"""A power spectrum $P(k, a)$ tabulated on scale factors and wavenumbers (CCL's `Pk2D`); module docstring.
+
+    Attributes:
+        a: Scale factors of the table, increasing.
+        ln_k: $\ln k$ of the table, $k$ in $\mathrm{Mpc}^{-1}$, increasing.
+        values: $\ln P$ if `is_logp`, else $P$; shape (n_a, n_k), $P$ in $\mathrm{Mpc}^3$.
+        is_logp: Whether `values` hold $\ln P$ (and the interpolation is in $\ln P$).
+        extrap_order_lok: Order of the polynomial in $\ln k$ below the table: 0, 1 or 2.
+        extrap_order_hik: Order above the table: 0, 1 or 2.
+    """
+
+    a: jax.Array
+    ln_k: jax.Array
+    values: jax.Array
+    is_logp: bool = eqx.field(static=True)
+    extrap_order_lok: int = eqx.field(static=True)
+    extrap_order_hik: int = eqx.field(static=True)
+
+    def __init__(self, *, a_arr, lk_arr, pk_arr, is_logp=True, extrap_order_lok=1, extrap_order_hik=2):
+        r"""Build the table, with CCL's arguments.
+
+        Args:
+            a_arr: Scale factors, increasing, (n_a,).
+            lk_arr: $\ln k$, $k$ in $\mathrm{Mpc}^{-1}$, increasing, (n_k,).
+            pk_arr: $\ln P$ if `is_logp`, else $P$, (n_a, n_k).
+            is_logp: Whether `pk_arr` holds $\ln P$.
+            extrap_order_lok: Order of the extrapolation in $\ln k$ below the table: 0, 1 or 2.
+            extrap_order_hik: Order above it: 0, 1 or 2.
+        """
+        if extrap_order_lok not in ORDERS or extrap_order_hik not in ORDERS:
+            raise ValueError("extrap_order_lok and extrap_order_hik must be 0, 1 or 2")
+        self.a = jnp.asarray(a_arr, dtype=float)
+        self.ln_k = jnp.asarray(lk_arr, dtype=float)
+        self.values = jnp.asarray(pk_arr, dtype=float)
+        self.is_logp, self.extrap_order_lok, self.extrap_order_hik = bool(is_logp), extrap_order_lok, extrap_order_hik
+
+    def __check_init__(self):
+        if self.values.shape != (len(self.a), len(self.ln_k)):
+            raise ValueError(f"pk_arr must have shape (n_a, n_k) = ({len(self.a)}, {len(self.ln_k)}), not "
+                             f"{self.values.shape}")
+        for name, grid in (("a_arr", self.a), ("lk_arr", self.ln_k)):
+            if not isinstance(grid, jax.core.Tracer) and len(grid) > 1 and np.any(np.diff(np.asarray(grid)) <= 0):
+                raise ValueError(f"{name} must be increasing")
+
+    def _at(self, ln_k, a):
+        """The table at a (n_a,) and ln k (n,), shape (n_a, n): interpolated, extrapolated in ln k."""
+        rows = cubic(jnp.clip(a, self.a[0], self.a[-1]), self.a, self.values)              # (n_a, n_k_table)
+        result = cubic(ln_k, self.ln_k, rows.T).T
+        slopes = _natural_end_slopes(self.ln_k, rows)
+        for end, order in ((0, self.extrap_order_lok), (-1, self.extrap_order_hik)):
+            beyond = ln_k < self.ln_k[0] if end == 0 else ln_k > self.ln_k[-1]
+            step = jnp.where(beyond, ln_k - self.ln_k[end], 0.0)[None, :]
+            # orders 1 and 2 alike: the natural spline's curvature at its ends is zero, as in CCL
+            series = rows[:, end, None] + (slopes[0 if end == 0 else 1][:, None] * step if order >= 1 else 0.0)
+            result = jnp.where(beyond[None, :], series, result)
+        return result
+
+    def _power(self, ln_k, a, cosmo):
+        values = self._at(ln_k, a)
+        p = jnp.exp(values) if self.is_logp else values
+        if cosmo is None:
+            return p
+        early = a < self.a[0]
+        growth = cosmo.growth_factor(1 / a - 1) / cosmo.growth_factor(jnp.atleast_1d(1 / self.a[0] - 1))[0]
+        return p * jnp.where(early, growth**2, 1.0)[:, None]
+
+    def eval(self, k, a, cosmo=None):
+        r"""$P(k, a)$ in $\mathrm{Mpc}^3$, CCL's way round; shape (n_a, *k.shape) for arrays.
+
+        Args:
+            k: Wavenumbers, $\mathrm{Mpc}^{-1}$ (a number or an array).
+            a: Scale factors (a number or an array).
+            cosmo: The cosmology whose growth factor scales the spectrum before the earliest scale factor; without
+                it, such a scale factor is refused.
+
+        Returns:
+            $P(k, a)$, shaped as CCL's: (n_a, n_k) for arrays, without the axis of a number.
+        """
+        k_in, a_in = jnp.asarray(k, dtype=float), jnp.asarray(a, dtype=float)
+        a_flat = jnp.atleast_1d(a_in)
+        if cosmo is None and not isinstance(a_flat, jax.core.Tracer) and np.any(np.asarray(a_flat) < np.asarray(
+                self.a[0]) * (1 - 1e-12)):
+            raise ValueError(f"a = {float(np.min(np.asarray(a_flat))):g} is before the table (a >= "
+                             f"{float(self.a[0]):g}): pass a cosmology to scale it with the growth factor")
+        p = self._power(jnp.log(k_in).ravel(), a_flat, cosmo).reshape(a_flat.shape + k_in.shape)
+        return p[0] if a_in.ndim == 0 else p
+
+    def __call__(self, *args, **kwargs):
+        r"""$P$ as boltzemu's `(cosmo, k, z) -> P(k, z)`, shape (n_z, *k.shape), or as CCL's `pk(k, a, cosmo=None)`."""
+        if args and isinstance(args[0], Cosmology):
+            cosmo, k, z = args[:3]
+            k = jnp.asarray(k, dtype=float)
+            z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
+            return self._power(jnp.log(k).ravel(), 1 / (1 + z), cosmo).reshape(z.shape + k.shape)
+        return self.eval(*args, **kwargs)

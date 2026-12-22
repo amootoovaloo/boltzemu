@@ -51,7 +51,7 @@ import numpy as np
 
 from boltzemu.constants import PERTURBATION, PHYSICS
 from boltzemu.jaxccl import power
-from boltzemu.jaxccl.interpolation import cubic
+from boltzemu.jaxccl.pk2d import Pk2D
 from boltzemu.log import get
 
 logger = get(__name__)
@@ -280,29 +280,9 @@ def translate_IA_norm(cosmo, *, z, a1=1.0, a1delta=None, a2=None, Om_m2_for_c2=F
 # the calculator
 
 
-class PTPk2D(eqx.Module):
-    r"""A perturbation-theory $P(k, a)$: a function `(cosmo, k, z) -> P(k, z)` for `angular_cl(p_of_k_a=)`.
-
-    Cubic in $a$ and $\ln k$ ($P$ may change sign), a power law beyond the $k$ of the table. The `cosmo` argument is
-    ignored.
-    """
-
-    a: jax.Array
-    ln_k: jax.Array
-    p: jax.Array
-
-    def __call__(self, cosmo, k, z):
-        a = 1 / (1 + jnp.atleast_1d(jnp.asarray(z, dtype=float)))
-        ln_k = jnp.log(jnp.asarray(k, dtype=float))
-        x, at_a = ln_k.ravel(), cubic(a, self.a, self.p)                                          # (n_z, n_k_table)
-        values = cubic(x, self.ln_k, at_a.T).T
-        for end, inner in ((0, 1), (-1, -2)):
-            ratio = at_a[:, end] / jnp.where(at_a[:, inner] == 0, 1.0, at_a[:, inner])
-            slope = jnp.log(jnp.clip(jnp.abs(ratio), 1e-3, 1e3)) / (self.ln_k[end] - self.ln_k[inner])
-            beyond = x < self.ln_k[0] if end == 0 else x > self.ln_k[-1]
-            distance = jnp.where(beyond, x - self.ln_k[end], 0.0)
-            values = jnp.where(beyond, at_a[:, end, None] * jnp.exp(slope[:, None] * distance), values)
-        return values.reshape(a.shape + ln_k.shape)
+class PTPk2D(Pk2D):
+    r"""A perturbation-theory $P(k, a)$: a `Pk2D` of $P$ itself (it may change sign), with CCL's extrapolation
+    orders, as CCL's `get_biased_pk2d` builds it."""
 
 
 _TEMPLATES = {**{f"{a}:{b}": "m:m" for a in ("m", "b1", "c1") for b in ("m", "b1", "c1")},
@@ -390,8 +370,8 @@ class EulerianPTCalculator(eqx.Module):
     def _pk2d(self, p):
         if self.k_cutoff is not None:
             p = p * jnp.exp(-((self.k_s / self.k_cutoff) ** self.n_exp_cutoff))
-        return PTPk2D(a=jnp.asarray(self.a_s), ln_k=jnp.log(self.k_s), p=jnp.broadcast_to(
-            p, (len(self.a_s), len(self.k_s))))
+        return PTPk2D(a_arr=self.a_s, lk_arr=jnp.log(self.k_s), pk_arr=jnp.broadcast_to(
+            p, (len(self.a_s), len(self.k_s))), is_logp=False)
 
     def _check(self, *tracers):
         if self.growth4 is None:

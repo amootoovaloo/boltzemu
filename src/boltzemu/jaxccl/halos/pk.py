@@ -2,17 +2,14 @@ r"""The halo-model power spectrum, trispectrum and super-sample response, their 
 (see the `halos` package docstring).
 """
 
-from typing import Optional
 
-import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
 
 from boltzemu.constants import COVARIANCES
 from boltzemu.jaxccl import covariances
-from boltzemu.jaxccl.halos import profiles
-from boltzemu.jaxccl.interpolation import cubic
+from boltzemu.jaxccl.pk2d import Pk2D
 
 # ------------------------------------------------------------------------------------------------------------
 # power spectrum, trispectrum and super-sample response
@@ -213,37 +210,32 @@ def halomod_Tk3D_SSC(cosmo, hmc, prof, *, prof2=None, prof3=None, prof4=None, pr
 
 
 
-class HaloModelPk2D(eqx.Module):
-    r"""A halo-model $P(k, a)$ tabulated on $(a, \ln k)$: a function `(cosmo, k, z) -> P(k, z)` for `angular_cl`.
+class HaloModelPk2D(Pk2D):
+    r"""A halo-model $P(k, a)$: a `Pk2D` for `angular_cl(..., p_of_k_a=)` and CCL's `pk(k, a)`.
 
-    Pass it as `power=` or `p_of_k_a=`. $\ln P$ is interpolated in $a$ and $\ln k$, cubic as CCL's splines (linear if
-    $P$ changes sign, where $\ln|P|$ is singular); beyond the $k$ of the table it continues linearly in $\ln k$, a power
-    law. The table belongs to the cosmology it was computed for; the `cosmo` argument is ignored.
+    A positive spectrum is interpolated in $\ln P$, which suits spectra spanning many decades, and continues as a
+    power law beyond the table (orders 1, 1). One that changes sign (the shear of satellites) is interpolated in $P$
+    itself with CCL's orders (1, 2), as CCL's `halomod_Pk2D` does. Which applies is decided when the spectrum is
+    evaluated, so that the table may come from inside `jit` or `grad`.
+
+    Attributes:
+        direct: The same table as a `Pk2D` of $P$ itself, used if $P$ changes sign.
+        positive: Whether $P > 0$ everywhere on the table.
     """
 
-    a: jax.Array
-    ln_k: jax.Array
-    ln_p: jax.Array                    # ln |P|
-    sign: Optional[jax.Array] = None   # of P, where it may be negative (the shear of satellites); None: positive
+    direct: Pk2D
+    positive: jax.Array
 
-    def __call__(self, cosmo, k, z):
-        z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
-        ln_k = jnp.log(jnp.asarray(k, dtype=float))
-        a, x = 1 / (1 + z), ln_k.ravel()
+    def __init__(self, *, a_arr, lk_arr, pk_arr, extrap_order_lok=1, extrap_order_hik=1):
+        r"""Build the table from $P$ (not $\ln P$), (n_a, n_k), with the orders of the logarithmic one."""
+        p = jnp.asarray(pk_arr, dtype=float)
+        super().__init__(a_arr=a_arr, lk_arr=lk_arr, pk_arr=jnp.log(jnp.abs(p)), is_logp=True,
+                         extrap_order_lok=extrap_order_lok, extrap_order_hik=extrap_order_hik)
+        self.direct = Pk2D(a_arr=a_arr, lk_arr=lk_arr, pk_arr=p, is_logp=False)
+        self.positive = jnp.all(p > 0)
 
-        def linear(table):
-            at_a = jax.vmap(lambda column: jnp.interp(a, self.a, column), in_axes=1, out_axes=1)(table)
-            return jax.vmap(lambda row: profiles._interp_extrapolated(x, self.ln_k, row))(at_a)
-
-        smooth = cubic(x, self.ln_k, cubic(a, self.a, self.ln_p).T).T
-        inside = (x >= self.ln_k[0]) & (x <= self.ln_k[-1])
-        values = jnp.where(inside, smooth, linear(self.ln_p))
-        if self.sign is not None:
-            one_sign = jnp.all(self.sign == self.sign[0, 0])
-            values = jnp.where(one_sign, values, linear(self.ln_p))
-            sign = jnp.clip(linear(self.sign), -1.0, 1.0)
-            return (jnp.exp(values) * sign).reshape(z.shape + ln_k.shape)
-        return jnp.exp(values).reshape(z.shape + ln_k.shape)
+    def _power(self, ln_k, a, cosmo):
+        return jnp.where(self.positive, super()._power(ln_k, a, cosmo), self.direct._power(ln_k, a, cosmo))
 
 
 def halomod_Pk2D(cosmo, hmc, prof, *, prof2=None, prof_2pt=None, p_of_k_a=None, get_1h=True, get_2h=True,  # noqa: N802
@@ -256,4 +248,4 @@ def halomod_Pk2D(cosmo, hmc, prof, *, prof2=None, prof_2pt=None, p_of_k_a=None, 
     p = halomod_power_spectrum(cosmo, hmc, np.exp(ln_k), a, prof, prof2=prof2, prof_2pt=prof_2pt, p_of_k_a=p_of_k_a,
                                get_1h=get_1h,
                                get_2h=get_2h, smooth_transition=smooth_transition, suppress_1h=suppress_1h)
-    return HaloModelPk2D(a=jnp.asarray(a), ln_k=jnp.asarray(ln_k), ln_p=jnp.log(jnp.abs(p)), sign=jnp.sign(p))
+    return HaloModelPk2D(a_arr=a, lk_arr=ln_k, pk_arr=p)

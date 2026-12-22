@@ -27,6 +27,7 @@ from boltzemu.jaxccl import (  # noqa: E402
     ISWTracer,
     NumberCounts,
     NumberCountsTracer,
+    Pk2D,
     Tk3D,
     WeakLensing,
     WeakLensingTracer,
@@ -98,7 +99,7 @@ __all__ = [
     "growth_factor_unnorm", "growth_rate", "h_over_h0", "halofit", "halos", "hubble_distance", "ISW", "ISWTracer",
     "kNL", "linear_matter_power", "lookback_time", "luminosity_distance", "nonlin_matter_power", "NumberCounts",
     "neutrinos", "nl_pt", "nu_masses", "NumberCountsTracer", "omega_x", "power", "rho_x", "scale_factor_of_chi",
-    "sigma2_B_disc", "sigma2_B_from_mask", "sigma8", "sigma_critical", "sigmaM", "sigmaR", "sigmaV", "Tk3D",
+    "sigma2_B_disc", "sigma2_B_from_mask", "sigma8", "sigma_critical", "sigmaM", "sigmaR", "sigmaV", "Pk2D", "Tk3D",
     "WeakLensing", "WeakLensingTracer", "emulator", "jaxccl", "device", "on_device", "set_device", "set_logging",
     "CIBTracer", "tSZTracer", "ZPower", "MuSigmaMG", "to_ccl", "ccl_calculator", "ccl_parameters",
 ]
