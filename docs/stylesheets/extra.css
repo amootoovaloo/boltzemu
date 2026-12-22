@@ -100,8 +100,26 @@
   position: relative;
   padding: 4rem 1.2rem;
 }
-.bz-hero h1.bz-wordmark {
+.bz-hero__brand {               /* the logo and the wordmark, side by side */
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
   margin: 0 0 0.8rem;
+}
+.bz-hero__logo {
+  width: 6.4rem;
+  height: 6.4rem;
+  flex: none;
+  filter: drop-shadow(0 0 1.2rem rgba(140, 158, 255, 0.35));
+}
+@media screen and (max-width: 44.9375em) {
+  .bz-hero__logo {
+    width: 4.4rem;
+    height: 4.4rem;
+  }
+}
+.bz-hero h1.bz-wordmark {
+  margin: 0;
   font-family: "Space Grotesk", var(--md-text-font, sans-serif);
   font-size: 4.4rem;
   font-weight: 700;
