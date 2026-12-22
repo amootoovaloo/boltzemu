@@ -4,6 +4,7 @@ built on it (distances, angular power spectra, correlation functions, covariance
     bp.Cosmology            the cosmology; its backends compute P(k, z) (boltzemu.backends)
     bp.<CCL name>           the CCL port (boltzemu.jaxccl): bp.comoving_radial_distance(cosmo, a), bp.angular_cl(...),
                             bp.halos.HMCalculator(...); `from boltzemu import jaxccl as ccl` reads like CCL code
+    bp.to_ccl(cosmo)        the same cosmology in pyccl; bp.ccl_calculator(cosmo): pyccl on boltzemu's P(k, z)
     bp.emulator             trained networks: load, describe, train (boltzemu.emulator)
     bp.set_device           "cpu", "gpu" or "auto" (also BOLTZEMU_DEVICE; boltzemu.device)
     bp.set_logging          how much boltzemu reports: "INFO" (default), "DEBUG", None (also BOLTZEMU_LOG_LEVEL)
@@ -85,6 +86,7 @@ from boltzemu.jaxccl import (  # noqa: E402
 )
 from boltzemu.log import set_logging  # noqa: E402
 from boltzemu.modified_gravity import MuSigmaMG  # noqa: E402
+from boltzemu.pyccl_bridge import ccl_calculator, ccl_parameters, to_ccl  # noqa: E402
 
 __all__ = [
     "age_of_universe", "angular_cl", "angular_cl_cov_cNG", "angular_cl_cov_SSC", "angular_cl_matrix",
@@ -98,7 +100,7 @@ __all__ = [
     "neutrinos", "nl_pt", "nu_masses", "NumberCountsTracer", "omega_x", "power", "rho_x", "scale_factor_of_chi",
     "sigma2_B_disc", "sigma2_B_from_mask", "sigma8", "sigma_critical", "sigmaM", "sigmaR", "sigmaV", "Tk3D",
     "WeakLensing", "WeakLensingTracer", "emulator", "jaxccl", "device", "on_device", "set_device", "set_logging",
-    "CIBTracer", "tSZTracer", "ZPower", "MuSigmaMG",
+    "CIBTracer", "tSZTracer", "ZPower", "MuSigmaMG", "to_ccl", "ccl_calculator", "ccl_parameters",
 ]
 
 _from_environment()   # BOLTZEMU_DEVICE=cpu|gpu|auto

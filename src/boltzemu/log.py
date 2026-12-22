@@ -22,7 +22,8 @@ from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn, T
 
 ROOT = "boltzemu"
 ENVIRONMENT_VARIABLE = "BOLTZEMU_LOG_LEVEL"
-console = Console(stderr=True)
+# plain text on stderr, also in Jupyter (whose HTML rendering would otherwise put the log into a notebook's outputs)
+console = Console(stderr=True, force_jupyter=False)
 if not console.is_terminal and not console.is_jupyter:
     console.width = 120                    # files and pipes: wrap less than rich's default 80 columns
 _handler = None

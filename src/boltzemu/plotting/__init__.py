@@ -70,3 +70,17 @@ def tolerance_band(ax, half_width, label=None):
 def note(ax, text, loc=(0.03, 0.05), **kw):
     """Small grey text in axes coordinates (parameters, captions inside the panel)."""
     ax.text(*loc, text, transform=ax.transAxes, fontsize=10, color=COLORS["annotation"], **kw)
+
+
+def plain(label):
+    r"""A LaTeX label as plain text, for printing: `"$\Omega_k = 0.05$"` gives `"Omega_k = 0.05"`."""
+    import re  # noqa: PLC0415 (only for this helper)
+
+    text = label.replace("$", "")
+    text = re.sub(r"\\(?:mathrm|mathbf|text|rm)\{([^{}]*)\}", r"\1", text)
+    text = re.sub(r"\\[,;:! ]", " ", text)
+    text = re.sub(r"\\([A-Za-z]+)", r" \1 ", text)          # \Omega -> Omega, \ln -> ln
+    text = text.replace("{", "").replace("}", "")
+    text = re.sub(r" ?_ ?", "_", text)
+    text = re.sub(r"\( ", "(", re.sub(r" \)", ")", text))
+    return re.sub(r"\s+", " ", text).strip()

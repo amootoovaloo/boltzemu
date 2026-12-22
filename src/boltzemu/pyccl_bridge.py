@@ -1,0 +1,128 @@
+r"""From a boltzemu `Cosmology` to pyccl: the same cosmology in CCL, or CCL running on boltzemu's $P(k, z)$.
+
+```python
+cc = bp.to_ccl(cosmo)            # (1)!
+cc = bp.ccl_calculator(cosmo)    # (2)!
+```
+
+1. A `pyccl.Cosmology` with every parameter as in `cosmo`; CCL computes $P(k)$ itself.
+2. A `pyccl.CosmologyCalculator` on the linear and nonlinear $P(k, z)$ of `cosmo`: CCL's observables from
+   boltzemu's emulators.
+
+pyccl is optional (the `dev` extra); it is imported only when these functions are called.
+"""
+
+import numpy as np
+
+from boltzemu.background import neutrino_temperature_ratio
+from boltzemu.constants import LIMBER
+
+
+def _number(value):
+    return None if value is None else float(np.asarray(value))
+
+
+def _mass_split(cosmo):
+    """CCL's mass_split for cosmo's neutrinos (CCL's default is "normal"; boltzemu's is "equal")."""
+    if cosmo.mass_split != "equal":
+        return cosmo.mass_split
+    if cosmo.n_massive_nu in (0, 3):
+        return "equal"
+    if cosmo.n_massive_nu == 1:
+        return "single"
+    raise ValueError(f"CCL has no counterpart for {cosmo.n_massive_nu} degenerate massive species (use 1 or 3)")
+
+
+def _mg(cosmo):
+    mg = cosmo.mg_parametrization
+    if mg is None:
+        return None
+    import pyccl  # noqa: PLC0415 (optional dependency)
+
+    return pyccl.modified_gravity.MuSigmaMG(mu_0=_number(mg.mu_0), sigma_0=_number(mg.sigma_0), c1_mg=mg.c1_mg,
+                                             c2_mg=mg.c2_mg, lambda_mg=mg.lambda_mg)
+
+
+def ccl_parameters(cosmo):
+    r"""The keyword arguments of `pyccl.Cosmology` that describe the same universe as `cosmo`.
+
+    Every parameter is set explicitly, so that CCL's defaults, which differ from boltzemu's in places, play no part:
+    the neutrino temperature `T_ncdm` follows from $N_\mathrm{eff}$, as in boltzemu, and the neutrino masses are split
+    as in boltzemu.
+
+    Args:
+        cosmo: A boltzemu `Cosmology` (its values must be concrete, not traced inside `jit`).
+
+    Returns:
+        A dict with `Omega_c`, `Omega_b`, `h`, `n_s`, `sigma8` or `A_s`, `m_nu`, `mass_split`, `w0`, `wa`, `Omega_k`,
+        `Neff`, `T_CMB`, `T_ncdm` and `mg_parametrization`.
+    """
+    h = _number(cosmo.h)
+    n_eff = _number(cosmo.N_eff)
+    return dict(Omega_c=_number(cosmo.omega_cdm) / h**2, Omega_b=_number(cosmo.omega_b) / h**2, h=h,
+                n_s=_number(cosmo.n_s), sigma8=_number(cosmo.sigma8), A_s=_number(cosmo.A_s),
+                m_nu=_number(cosmo.m_nu), mass_split=_mass_split(cosmo), w0=_number(cosmo.w0), wa=_number(cosmo.wa),
+                Omega_k=_number(cosmo.Omega_k), Neff=n_eff, T_CMB=_number(cosmo.T_CMB),
+                T_ncdm=float(neutrino_temperature_ratio(n_eff)), mg_parametrization=_mg(cosmo))
+
+
+def to_ccl(cosmo, **options):
+    r"""The same cosmology as a `pyccl.Cosmology`, which computes $P(k)$ itself.
+
+    Args:
+        cosmo: A boltzemu `Cosmology`.
+        **options: Passed to `pyccl.Cosmology`, such as `transfer_function` and `matter_power_spectrum`. By default the
+            transfer function is CCL's Eisenstein & Hu if `cosmo` uses it, and CLASS otherwise (what the emulators
+            reproduce).
+
+    Returns:
+        A `pyccl.Cosmology`.
+
+    Notes:
+        CCL's $P(k)$ is that of all matter: cold dark matter, baryons and massive neutrinos. With massive neutrinos,
+        compare it with `cosmo.with_matter("total")`.
+    """
+    import pyccl  # noqa: PLC0415 (optional dependency)
+
+    default = "eisenstein_hu" if cosmo.transfer == "eisenstein_hu" else "boltzmann_class"
+    return pyccl.Cosmology(**{"transfer_function": default, **ccl_parameters(cosmo), **options})
+
+
+def ccl_calculator(cosmo, nonlinear="boltzemu", k=None, z=None):
+    r"""A `pyccl.CosmologyCalculator` on the own $P(k, z)$ of `cosmo`: every function of CCL, on boltzemu's spectra.
+
+    CCL computes the background and the growth from the parameters (the same as those of `cosmo`), and interpolates
+    the linear and nonlinear $P(k, z)$ it is given, with CCL's extrapolations outside the table.
+
+    Args:
+        cosmo: A boltzemu `Cosmology`, with an emulator or any other backend.
+        nonlinear: "boltzemu" for the nonlinear $P(k, z)$ of `cosmo` (its `matter_power_spectrum`), "halofit" for
+            CCL's halofit applied to the linear $P(k, z)$ of `cosmo`, or None for the linear spectrum only.
+        k: Wavenumbers of the table, $\mathrm{Mpc}^{-1}$; by default those of boltzemu's own angular spectra.
+        z: Redshifts of the table; by default 100 from 0 to 10, uniform in $\ln(1 + z)$.
+
+    Returns:
+        A `pyccl.CosmologyCalculator`.
+
+    Notes:
+        The spectrum is that of `cosmo.matter` ("cb" by default); for CCL's convention, all matter, pass
+        `cosmo.with_matter("total")`. CCL's own growth factor approximates the effect of massive neutrinos (about 1%
+        off CLASS's at $\sum m_\nu = 0.15$ eV, where boltzemu's agrees with CLASS); it enters only CCL's functions of
+        the growth (`growth_factor`, `growth_rate`, intrinsic alignments), not the spectra it is given.
+    """
+    import pyccl  # noqa: PLC0415 (optional dependency)
+
+    if nonlinear not in ("boltzemu", "halofit", None):
+        raise ValueError('nonlinear must be "boltzemu", "halofit" or None')
+    k = np.geomspace(LIMBER.k_min, LIMBER.k_max, LIMBER.n_k) if k is None else np.asarray(k, dtype=float)
+    if z is None:
+        z = np.minimum(np.expm1(np.linspace(np.log1p(LIMBER.z_power), 0.0, 100)), LIMBER.z_power)
+    else:
+        z = np.sort(np.asarray(z, dtype=float))[::-1]
+    table = {"a": 1 / (1 + z), "k": k}
+    tables = {"pk_linear": {**table, "delta_matter:delta_matter": np.asarray(cosmo.linear_power(k, z))}}
+    if nonlinear == "boltzemu":
+        tables["pk_nonlin"] = {**table, "delta_matter:delta_matter": np.asarray(cosmo.nonlinear_power(k, z))}
+    elif nonlinear == "halofit":
+        tables["nonlinear_model"] = "halofit"
+    return pyccl.CosmologyCalculator(**ccl_parameters(cosmo), **tables)
