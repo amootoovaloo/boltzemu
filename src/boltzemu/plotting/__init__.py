@@ -15,7 +15,7 @@ STYLE = Path(__file__).with_name("boltzemu.mplstyle")
 
 COLORS = {
     "class": "#191919",          # reference solver: near-black
-    "pinn": "#257de0",           # boltzemu networks: blue
+    "boltzemu": "#257de0",       # boltzemu: blue
     "eisenstein_hu": "#f47230",  # fitting formula: orange
     "exact": "#00b894",          # exact (analytic) results: aqua
     "fluid": "#6a4ce2",          # simplified perturbation equations, reference solver: violet
@@ -27,7 +27,7 @@ COLORS = {
 
 LINES = {
     "class": dict(color=COLORS["class"], lw=2.6, ls="-", label="CLASS"),
-    "pinn": dict(color=COLORS["pinn"], lw=2.0, ls="-", label="boltzemu"),
+    "boltzemu": dict(color=COLORS["boltzemu"], lw=2.0, ls="-", label="boltzemu"),
     "eisenstein_hu": dict(color=COLORS["eisenstein_hu"], lw=2.0, ls=(0, (6, 3)), label="Eisenstein–Hu"),
     "exact": dict(color=COLORS["exact"], lw=2.0, ls=(0, (1.5, 2.5)), label="exact integral"),
     "fluid": dict(color=COLORS["fluid"], lw=2.0, ls=(0, (8, 2, 1.5, 2)), label="fluid model"),

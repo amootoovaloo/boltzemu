@@ -140,36 +140,9 @@ def points(model, n, seed):
     return jnp.asarray(s), jnp.asarray(lo + unit[:, 1:] * (hi - lo))
 
 
-def train_growth(config=GrowthConfig(), network=None):
-    """Train the growth network of config.model with L-BFGS (from new weights, or from a given network
-    of the same shape, to continue a training). Returns the network and the loss history.
-
-    Every config.early_stopping.validation_every steps the mean squared residual at random validation
-    points is checked; training stops early once it stops improving, and the network with the lowest
-    validation residual is returned."""
-    model, a_initial = config.model, config.a_initial
-    if network is None:
-        network = mlp(1 + len(GROWTH_MODELS[model]), config.width, config.depth, jax.random.PRNGKey(config.seed))
-    params, static = eqx.partition(network, eqx.is_array)
-
-    def prepare(n, seed):
-        s, values = points(model, n, seed)
-        return (s, scale_inputs(model, values)) + coefficients(model, a_initial, s, values)
-
-    train_points = prepare(config.n_collocation, config.collocation_seed)
-    validation_points = prepare(config.n_validation, config.validation_seed)
+def _minimise(loss, validation, params, config):
+    """L-BFGS on loss from params, with early stopping on validation; returns the best params and the losses."""
     every, log_every = config.early_stopping.validation_every, config.log_every
-
-    def mean_square(params, data):
-        net = eqx.combine(params, static)
-        r = jax.vmap(residual, in_axes=(None, 0, 0, 0, 0, 0, None))(net, *data, a_initial)
-        return jnp.mean(r**2)
-
-    def loss(params):
-        return mean_square(params, train_points)
-
-    validation = jax.jit(lambda params: mean_square(params, validation_points))
-
     optimiser = optax.lbfgs(memory_size=config.lbfgs_memory)
     state = optimiser.init(params)
     value_and_grad = optax.value_and_grad_from_state(loss)
@@ -195,7 +168,40 @@ def train_growth(config=GrowthConfig(), network=None):
         if value < config.tolerance:
             break
     stopper.update(float(validation(params)), params)
-    return eqx.combine(stopper.best_weights, static), history
+    return stopper.best_weights, history
+
+
+def train_growth(config=GrowthConfig(), network=None):
+    """Train the growth network of config.model with L-BFGS (from new weights, or from a given network
+    of the same shape, to continue a training). Returns the network and the loss history.
+
+    Every config.early_stopping.validation_every steps the mean squared residual at random validation
+    points is checked; training stops early once it stops improving, and the network with the lowest
+    validation residual is returned."""
+    model, a_initial = config.model, config.a_initial
+    if network is None:
+        network = mlp(1 + len(GROWTH_MODELS[model]), config.width, config.depth, jax.random.PRNGKey(config.seed))
+    params, static = eqx.partition(network, eqx.is_array)
+
+    def prepare(n, seed):
+        s, values = points(model, n, seed)
+        return (s, scale_inputs(model, values)) + coefficients(model, a_initial, s, values)
+
+    train_points = prepare(config.n_collocation, config.collocation_seed)
+    validation_points = prepare(config.n_validation, config.validation_seed)
+
+    def mean_square(params, data):
+        net = eqx.combine(params, static)
+        r = jax.vmap(residual, in_axes=(None, 0, 0, 0, 0, 0, None))(net, *data, a_initial)
+        return jnp.mean(r**2)
+
+    def loss(params):
+        return mean_square(params, train_points)
+
+    validation = jax.jit(lambda params: mean_square(params, validation_points))
+
+    best, history = _minimise(loss, validation, params, config)
+    return eqx.combine(best, static), history
 
 
 def save_growth(network, config=GrowthConfig(), folder=None, overwrite_default=False, note=None):
