@@ -1,88 +1,115 @@
-"""Two logo drafts as SVG (docs/assets/logo): the power-spectrum mark, boltzemu's own linear P(k) with its baryon
-wiggles exaggerated, and the emu, whose neck is the falling side of the same curve.
+"""Logo drafts as SVG (docs/assets/logo): a web that is also a network, in two variants.
+
+    A, the knot: a corner of the cosmic web, filaments running into one bright knot.
+    B, the layers: a small neural network (2, 3, 2 nodes), nodes off the grid and links curved, read as a web.
 
     uv run python scripts/make_logos.py
 """
+
 import sys
 from pathlib import Path
 
 import numpy as np
-from scipy.ndimage import gaussian_filter1d
 
-import boltzemu as bp
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "docs" / "assets" / "logo"
+KNOT = (54, 50)
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else str(Path(__file__).resolve().parents[1] / "docs" / "assets" / "logo")
 DEFS = """
   <defs>
     <radialGradient id="sky" cx="25%" cy="20%" r="110%">
       <stop offset="0" stop-color="#3949ab"/><stop offset="0.5" stop-color="#1a237e"/>
       <stop offset="1" stop-color="#0b0f2e"/>
     </radialGradient>
-    <linearGradient id="ink" x1="0" y1="0" x2="1" y2="0" gradientUnits="objectBoundingBox">
-      <stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#8c9eff"/>
-      <stop offset="0.78" stop-color="#ff8a80"/><stop offset="1" stop-color="#ffd180"/>
-    </linearGradient>
-    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="2.2"/>
-    </filter>
+    <radialGradient id="knot" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fff3e0"/><stop offset="0.45" stop-color="#ffd180"/>
+      <stop offset="1" stop-color="#ff8a80"/>
+    </radialGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffd180" stop-opacity="0.55"/><stop offset="1" stop-color="#ffd180" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.4"/></filter>
   </defs>"""
 
 
-def spectrum_points(box=(14, 22, 86, 78), amplify=4.0, n=220, k_max=0.35):
-    """boltzemu's linear P(k) at z = 0 on log axes, its baryon wiggles amplified, mapped into box (x0, y0, x1, y1)."""
-    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81, transfer="emulator")
-    lk = np.linspace(np.log10(4e-4), np.log10(k_max), n)
-    lp = np.log10(np.asarray(cosmo.linear_power(10**lk, 0.0))[0])
-    smooth = gaussian_filter1d(lp, 9, mode="nearest")
-    lp = smooth + amplify * (lp - smooth)
-    x0, y0, x1, y1 = box
-    x = x0 + (lk - lk[0]) / (lk[-1] - lk[0]) * (x1 - x0)
-    y = y1 - (lp - lp.min()) / (lp.max() - lp.min()) * (y1 - y0)
-    return x, y
+def filament(start, end, bend, width, opacity, gradient_id):
+    """A slightly curved filament from start to end, lavender at the node and warm at the knot."""
+    (x0, y0), (x1, y1) = start, end
+    mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+    nx, ny = -(y1 - y0), x1 - x0
+    norm = np.hypot(nx, ny)
+    cx, cy = mx + bend * nx / norm, my + bend * ny / norm
+    gradient = (f'<linearGradient id="{gradient_id}" gradientUnits="userSpaceOnUse" x1="{x0}" y1="{y0}" '
+                f'x2="{x1}" y2="{y1}"><stop offset="0" stop-color="#c5cae9"/>'
+                f'<stop offset="1" stop-color="#ffb38a"/></linearGradient>')
+    line = (f'<path d="M{x0},{y0} Q{cx:.1f},{cy:.1f} {x1},{y1}" fill="none" stroke="url(#{gradient_id})" '
+            f'stroke-width="{width}" stroke-linecap="round" opacity="{opacity}"/>')
+    return gradient, line
 
 
-def path(x, y):
-    return "M" + " L".join(f"{a:.2f},{b:.2f}" for a, b in zip(x, y))
+def node(x, y, r, colour="#e8eaf6"):
+    return (f'<circle cx="{x}" cy="{y}" r="{r * 2.2:.1f}" fill="{colour}" opacity="0.18" filter="url(#soft)"/>'
+            f'<circle cx="{x}" cy="{y}" r="{r}" fill="{colour}"/>')
 
 
-def pk_mark():
-    x, y = spectrum_points()
-    d = path(x, y)
+def knot(x, y, r):
+    return (f'<circle cx="{x}" cy="{y}" r="{r * 3.2:.1f}" fill="url(#halo)"/>'
+            f'<circle cx="{x}" cy="{y}" r="{r}" fill="url(#knot)"/>')
+
+
+def background_dots(seed=3, count=26):
+    rng = np.random.default_rng(seed)
+    dots = []
+    for _ in range(count):
+        x, y = rng.uniform(10, 90, 2)
+        dots.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{rng.uniform(0.5, 1.1):.2f}" fill="#c5cae9" '
+                    f'opacity="{rng.uniform(0.15, 0.4):.2f}"/>')
+    return "".join(dots)
+
+
+def svg(body, gradients):
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512" role="img"
      aria-label="boltzemu">
   <title>boltzemu</title>{DEFS}
+  <defs>{"".join(gradients)}</defs>
   <rect width="100" height="100" rx="22" fill="url(#sky)"/>
-  <path d="{d}" fill="none" stroke="#8c9eff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"
-        opacity="0.55" filter="url(#glow)"/>
-  <path d="{d}" fill="none" stroke="url(#ink)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  {background_dots()}
+  {body}
 </svg>
 """
 
 
-def emu_mark():
-    # the neck is the falling side of the spectrum, wiggles as feathers; the head sits at the turnover
-    x, y = spectrum_points(box=(30, 30, 78, 90), amplify=5.0, k_max=0.6)
-    top = int(np.argmin(y))
-    nx, ny = x[top:], y[top:]
-    neck = path(nx, ny)
-    hx, hy = nx[0], ny[0] - 2
-    head = (f'<ellipse cx="{hx - 3:.1f}" cy="{hy:.1f}" rx="11" ry="9" fill="url(#ink)"/>'
-            f'<path d="M{hx - 13:.1f},{hy - 1:.1f} L{hx - 27:.1f},{hy + 3.5:.1f} L{hx - 12:.1f},{hy + 5:.1f} Z" '
-            f'fill="#ffd180"/>'
-            f'<circle cx="{hx - 6:.1f}" cy="{hy - 2:.1f}" r="2" fill="#0b0f2e"/>'
-            f'<circle cx="{hx - 5.4:.1f}" cy="{hy - 2.6:.1f}" r="0.7" fill="#ffffff"/>')
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512" role="img"
-     aria-label="boltzemu">
-  <title>boltzemu</title>{DEFS}
-  <rect width="100" height="100" rx="22" fill="url(#sky)"/>
-  <path d="{neck}" fill="none" stroke="#8c9eff" stroke-width="9" stroke-linecap="round" opacity="0.5"
-        filter="url(#glow)"/>
-  <path d="{neck}" fill="none" stroke="url(#ink)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-  {head}
-</svg>
-"""
+def the_knot():
+    outer = [(21, 27), (77, 19), (86, 63), (60, 87), (19, 71)]
+    gradients, lines = [], []
+    for i, (point, bend) in enumerate(zip(outer, (5, -6, 4, -5, 6))):
+        g, line = filament(point, KNOT, bend, 3.4, 0.95, f"f{i}")
+        gradients.append(g)
+        lines.append(line)
+    for i, (a, b, bend) in enumerate(((outer[0], outer[4], -7), (outer[1], outer[2], 6))):   # the web's cross-links
+        g, line = filament(a, b, bend, 1.8, 0.55, f"c{i}")
+        gradients.append(g)
+        lines.append(line)
+    nodes = "".join(node(x, y, 4.2) for x, y in outer)
+    return svg("".join(lines) + nodes + knot(*KNOT, 7.5), gradients)
 
 
-for name, svg in (("logo-draft-spectrum.svg", pk_mark()), ("logo-draft-emu.svg", emu_mark())):
-    open(f"{OUT}/{name}", "w").write(svg)
-    print(name, f"{len(svg) / 1024:.1f} kB")
+def the_layers():
+    columns = [[(22, 33), (25, 69)], [(51, 19), KNOT, (47, 82)], [(80, 36), (77, 71)]]
+    gradients, lines, n = [], [], 0
+    for left, right in ((columns[0], columns[1]), (columns[1], columns[2])):
+        for a in left:
+            for b in right:
+                width, opacity = (3.0, 0.95) if KNOT in (a, b) else (1.6, 0.55)
+                g, line = filament(a, b, 4 if n % 2 else -4, width, opacity, f"l{n}")
+                gradients.append(g)
+                lines.append(line)
+                n += 1
+    nodes = "".join(node(x, y, 4.0) for column in columns for x, y in column if (x, y) != KNOT)
+    return svg("".join(lines) + nodes + knot(*KNOT, 7.0), gradients)
+
+
+if __name__ == "__main__":
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name, text in (("logo-draft-knot.svg", the_knot()), ("logo-draft-layers.svg", the_layers())):
+        (OUT / name).write_text(text)
+        print(name, f"{len(text) / 1024:.1f} kB")
