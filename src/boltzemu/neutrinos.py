@@ -4,8 +4,10 @@ The splits are "equal" (three equal masses), "normal" or "inverted" (the measure
 "single" (one massive species) or "sum". Under a hierarchy the masses are written in terms of the lightest, $l$:
 
 $$
-\text{normal: } \left(l,\ \sqrt{l^2 + \Delta m_{21}^2},\ \sqrt{l^2 + \Delta m_{31}^2}\right), \qquad
+\begin{gathered}
+\text{normal: } \left(l,\ \sqrt{l^2 + \Delta m_{21}^2},\ \sqrt{l^2 + \Delta m_{31}^2}\right), \\
 \text{inverted: } \left(\sqrt{l^2 - \Delta m_{31}^2},\ \sqrt{l^2 - \Delta m_{31}^2 + \Delta m_{21}^2},\ l\right),
+\end{gathered}
 $$
 
 with $l$ such that they add up to $\sum m_\nu$. The sum grows with $l$, so Newton's method finds it, in JAX: the

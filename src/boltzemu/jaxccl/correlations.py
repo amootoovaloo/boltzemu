@@ -15,8 +15,10 @@ to $C_\ell$, and through it every parameter, are exact.
 **Three-dimensional**, $r$ in Mpc:
 
 $$
-\xi(r) = \int \frac{k^2\, dk}{2\pi^2} P(k)\, j_0(kr), \qquad
+\begin{gathered}
+\xi(r) = \int \frac{k^2\, dk}{2\pi^2} P(k)\, j_0(kr), \\
 \xi_\ell(r) = (-1)^{\ell/2} \int \frac{k^2\, dk}{2\pi^2} P_\ell(k)\, j_\ell(kr),
+\end{gathered}
 $$
 
 for $\ell = 0, 2, 4$ of the Kaiser spectrum $(1 + \beta\mu^2)^2 P(k)$:
@@ -26,8 +28,11 @@ The $k$ integrals use FFTLog (Hamilton 2000): $k^3 P(k)\, k^{-q}$ on `FFTLOG.n` 
 sides, is expanded in powers $k^{i\eta_m}$, each of which has the exact transform
 
 $$
+\begin{gathered}
 \int_0^\infty t^{s-1} j_\ell(t)\, dt = 2^{s-2} \sqrt{\pi}\, \frac{\Gamma\left(\frac{\ell + s}{2}\right)}
-{\Gamma\left(\frac{3 + \ell - s}{2}\right)}, \qquad s = q + i\eta_m.
+{\Gamma\left(\frac{3 + \ell - s}{2}\right)}, \\
+s = q + i\eta_m.
+\end{gathered}
 $$
 
 It does not depend on cosmology and is computed once with scipy. The result, on the reciprocal $r$ grid, is

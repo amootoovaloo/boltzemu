@@ -26,7 +26,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from boltzemu.cosmology import Cosmology
-from boltzemu.jaxccl.interpolation import cubic
+from boltzemu.interpolation import cubic
 
 ORDERS = (0, 1, 2)
 

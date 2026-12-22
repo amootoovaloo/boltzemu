@@ -4,9 +4,11 @@ r"""Covariances of angular power spectra (CCL's covariances), and the noise of s
 fraction $f_\mathrm{sky}$ of the sky,
 
 $$
-\mathrm{Cov}\left[C_\ell^{ab}, C_{\ell'}^{cd}\right] = \delta_{\ell\ell'}
-\frac{\tilde C_\ell^{ac} \tilde C_\ell^{bd} + \tilde C_\ell^{ad} \tilde C_\ell^{bc}}{(2\ell + 1)\, \Delta\ell\,
-f_\mathrm{sky}}, \qquad \tilde C^{ij} = C^{ij} + \delta_{ij} N^i,
+\begin{gathered}
+\mathrm{Cov}\left[C_\ell^{ab}, C_{\ell'}^{cd}\right] = \delta_{\ell\ell'} \frac{\tilde C_\ell^{ac} \tilde C_\ell^{bd} +
+\tilde C_\ell^{ad} \tilde C_\ell^{bc}}{(2\ell + 1)\, \Delta\ell\, f_\mathrm{sky}}, \\
+\tilde C^{ij} = C^{ij} + \delta_{ij} N^i,
+\end{gathered}
 $$
 
 with the shape noise $N = \sigma_e^2 / n$ for cosmic shear ($\sigma_e$ per component) and the shot noise $N = 1/n$
@@ -185,8 +187,10 @@ def sigma2_B_disc(cosmo, a, fsky=1.0):  # noqa: N802 (CCL's name)
 
     Notes:
         $$
-        \sigma_B^2 = \frac{1}{2\pi} \int k\, P_\mathrm{lin}(k, a) \left[\frac{2 J_1(kR)}{kR}\right]^2 dk, \qquad
+        \begin{gathered}
+        \sigma_B^2 = \frac{1}{2\pi} \int k\, P_\mathrm{lin}(k, a) \left[\frac{2 J_1(kR)}{kR}\right]^2 dk, \\
         R = D_M(a) \arccos(1 - 2 f_\mathrm{sky}),
+        \end{gathered}
         $$
 
         with $D_M$ the transverse comoving distance.

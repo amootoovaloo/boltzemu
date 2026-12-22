@@ -5,7 +5,10 @@ times general relativity, and on light as $1 + \Sigma$, both independent of scal
 (Abbott et al. 2018, arXiv:1810.02499, eq. 9):
 
 $$
-\mu(a) = \mu_0 \frac{\Omega_{de}(a)}{\Omega_{de}(1)}, \qquad \Sigma(a) = \Sigma_0 \frac{\Omega_{de}(a)}{\Omega_{de}(1)}.
+\begin{gathered}
+\mu(a) = \mu_0 \frac{\Omega_{de}(a)}{\Omega_{de}(1)}, \\
+\Sigma(a) = \Sigma_0 \frac{\Omega_{de}(a)}{\Omega_{de}(1)}.
+\end{gathered}
 $$
 
 $\mu$ enters the source of the growth equation, and through $D(z)$ the power spectra, $\sigma_8$, halofit, $f(z)$

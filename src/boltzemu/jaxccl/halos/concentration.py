@@ -84,8 +84,11 @@ def convert_concentration(cosmo, *, c_old, Delta_old, Delta_new):  # noqa: N803 
         The solution of
 
         $$
+        \begin{gathered}
         \frac{\Delta_\mathrm{new}\, c_\mathrm{new}^3}{m(c_\mathrm{new})} = \frac{\Delta_\mathrm{old}\,
-        c_\mathrm{old}^3}{m(c_\mathrm{old})}, \qquad m(c) = \ln(1 + c) - \frac{c}{1 + c}.
+        c_\mathrm{old}^3}{m(c_\mathrm{old})}, \\
+        m(c) = \ln(1 + c) - \frac{c}{1 + c}.
+        \end{gathered}
         $$
     """
     c_old = jnp.asarray(c_old, dtype=float)

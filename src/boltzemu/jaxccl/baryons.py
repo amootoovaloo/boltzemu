@@ -57,8 +57,10 @@ class VanDaalen19(_Baryons):
     r"""The boost of van Daalen et al. (2019); `mass_def` "500c" or "200c".
 
     $$
-    f(k) = 1 - \frac{A\, e^{d f_\mathrm{bar} + e}}{(k/h)^{-a} + (k/h)^{-b} (c f_\mathrm{bar})^{b - a}}, \qquad
+    \begin{gathered}
+    f(k) = 1 - \frac{A\, e^{d f_\mathrm{bar} + e}}{(k/h)^{-a} + (k/h)^{-b} (c f_\mathrm{bar})^{b - a}}, \\
     A = 2^a + 2^b (c f_\mathrm{bar})^{b - a},
+    \end{gathered}
     $$
 
     with $f_\mathrm{bar}$ the baryon fraction of halos in units of $\Omega_b / \Omega_m$.
@@ -88,11 +90,17 @@ class Schneider15(_Baryons):
     The gas suppression and the stellar enhancement are
 
     $$
-    G(k, z) = \frac{B(z)}{1 + (k/k_g)^3} + 1 - B(z), \qquad S(k) = 1 + \left(\frac{k}{k_s}\right)^2,
+    \begin{gathered}
+    G(k, z) = \frac{B(z)}{1 + (k/k_g)^3} + 1 - B(z), \\
+    S(k) = 1 + \left(\frac{k}{k_s}\right)^2,
+    \end{gathered}
     $$
 
     $$
-    B(z) = \frac{0.105 \log_{10} M_c - 1.27}{1 + (z / 2.3)^{2.5}}, \qquad k_g = 0.7\, (1 - B)^4\, \eta_b^{-1.6},
+    \begin{gathered}
+    B(z) = \frac{0.105 \log_{10} M_c - 1.27}{1 + (z / 2.3)^{2.5}}, \\
+    k_g = 0.7\, (1 - B)^4\, \eta_b^{-1.6},
+    \end{gathered}
     $$
 
     with $k$, $k_g$ and $k_s$ in $h\,\mathrm{Mpc}^{-1}$, $M_c$ (`log10_mc`, in $M_\odot$) the mass scale of gas

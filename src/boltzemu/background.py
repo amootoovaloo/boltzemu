@@ -179,9 +179,11 @@ class Expansion(eqx.Module):
 
         Notes:
             $$
+            \begin{gathered}
             \Omega_\nu(a) = \frac{\omega_\gamma}{h^2} \frac{7}{8} \left(\frac{4}{11}\right)^{4/3}
-            \frac{N_\mathrm{eff}}{3}\, a^{-4} \sum_i \frac{F(y_i)}{F(0)}, \qquad
+            \frac{N_\mathrm{eff}}{3}\, a^{-4} \sum_i \frac{F(y_i)}{F(0)}, \\
             y_i = \frac{m_i a}{k_B T_{\nu,0}}.
+            \end{gathered}
             $$
         """
         return self._over_species(fermi_dirac_ratio, a)

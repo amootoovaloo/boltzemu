@@ -33,8 +33,6 @@ from boltzemu.emulator.core.models import available_model, check_lambda, guard_b
 from boltzemu.emulator.core.paths import DEFAULT_SET, EMULATOR_WEIGHTS
 from boltzemu.emulator.transfer.network import load, load_correction, predict
 
-REDSHIFT_DEPENDENT = True            # Cosmology passes z, and expects shape (n_z, *k.shape)
-
 
 @cache
 def _load(folder):

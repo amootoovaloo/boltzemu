@@ -57,11 +57,13 @@ def sigma_r(cosmo, radius, a=1.0):
 
     Notes:
         $$
-        \sigma^2(R) = \int \frac{k^3 P_\mathrm{lin}(k)}{2\pi^2}\, W^2(kR)\, d\ln k, \qquad
+        \begin{gathered}
+        \sigma^2(R) = \int \frac{k^3 P_\mathrm{lin}(k)}{2\pi^2}\, W^2(kR)\, d\ln k, \\
         W(x) = \frac{3 (\sin x - x \cos x)}{x^3}.
+        \end{gathered}
         $$
     """
-    k = jnp.logspace(jnp.log10(SIGMA8.k_min), jnp.log10(SIGMA8.k_max), SIGMA8.n_k)
+    k = jnp.asarray(SIGMA8.k_grid)
     radius = jnp.asarray(radius, dtype=float)
     p = linear_power(cosmo, k, a)                                            # (n_a, n_k)
     window = top_hat(k * radius[..., None]) ** 2                             # (*R.shape, n_k)
@@ -82,7 +84,7 @@ def sigma_v(cosmo, radius, a=1.0):
         \sigma_V^2(R) = \frac{1}{6\pi^2} \int P_\mathrm{lin}(k)\, W^2(kR)\, dk.
         $$
     """
-    k = jnp.logspace(jnp.log10(SIGMA8.k_min), jnp.log10(SIGMA8.k_max), SIGMA8.n_k)
+    k = jnp.asarray(SIGMA8.k_grid)
     radius = jnp.asarray(radius, dtype=float)
     p = linear_power(cosmo, k, a)
     window = top_hat(k * radius[..., None]) ** 2
@@ -98,7 +100,7 @@ def k_nl(cosmo, a):
         k_\mathrm{NL} = \left[\frac{1}{6\pi^2} \int P_\mathrm{lin}(k)\, dk\right]^{-1/2}.
         $$
     """
-    k = jnp.logspace(jnp.log10(SIGMA8.k_min), jnp.log10(SIGMA8.k_max), SIGMA8.n_k)
+    k = jnp.asarray(SIGMA8.k_grid)
     p = linear_power(cosmo, k, a)
     return jnp.trapezoid(k * p / (6 * jnp.pi**2), jnp.log(k), axis=-1) ** -0.5
 

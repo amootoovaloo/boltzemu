@@ -18,6 +18,8 @@ The emulators depend on some of these values (`PHYSICS.t_cmb`, `PHYSICS.n_eff`, 
 import math
 from dataclasses import dataclass
 
+import numpy as np
+
 
 @dataclass(frozen=True)
 class Physics:
@@ -110,10 +112,6 @@ class Physics:
         `T_ncdm`)."""
         return (4 / 11) ** (1 / 3) * (self.n_eff / 3) ** 0.25
 
-    @property
-    def neutrino_temperature_ev(self):
-        r"""$k_B T_\nu$ today in eV, at `t_cmb` and `n_eff`."""
-        return self.boltzmann_ev * self.t_cmb * self.neutrino_temperature_ratio
 
 
 @dataclass(frozen=True)
@@ -125,12 +123,16 @@ class Sigma8Integral:
         k_max: Largest wavenumber, $\mathrm{Mpc}^{-1}$.
         n_k: Log-spaced wavenumbers.
         radius: Top-hat radius of $\sigma_8$, $h^{-1}\mathrm{Mpc}$.
-    r"""
-
+    """
     k_min: float = 1e-5
     k_max: float = 50.0
     n_k: int = 4000
     radius: float = 8.0
+
+    @property
+    def k_grid(self):
+        r"""The log-spaced wavenumbers of the integral, $\mathrm{Mpc}^{-1}$."""
+        return np.logspace(np.log10(self.k_min), np.log10(self.k_max), self.n_k)
 
 
 @dataclass(frozen=True)
@@ -141,8 +143,7 @@ class Background:
         neutrino_quadrature_nodes: Gauss-Laguerre nodes of the Fermi-Dirac integrals of massive neutrinos.
         distance_a_min: The distance and age integrals start at this scale factor (radiation domination).
         distance_n_a: Log-spaced scale factors of the distance tables.
-    r"""
-
+    """
     neutrino_quadrature_nodes: int = 80
     distance_a_min: float = 1e-9
     distance_n_a: int = 4096
@@ -157,17 +158,12 @@ class Growth:
         ode_a_initial: Start of the ODE, deep in radiation domination, on the Meszaros growing mode.
         ode_steps: Fixed RK4 steps in $\ln a$ from `ode_a_initial` to $a = 1$.
         network_a_initial: Start of the domain of the ΛCDM growth network (deep in matter domination).
-    r"""
-
+    """
     quadrature_nodes: int = 64
     ode_a_initial: float = 1e-6
     ode_steps: int = 4000
     network_a_initial: float = 1e-3
 
-    @property
-    def network_x_initial(self):
-        r"""`network_a_initial` as $x = \ln a$."""
-        return math.log(self.network_a_initial)
 
 
 @dataclass(frozen=True)
@@ -179,8 +175,7 @@ class ClassRuns:
         z_max: Largest redshift computed.
         a_s: The amplitude of its runs (`Cosmology` normalises $P(k)$ itself).
         k_norm: Wavenumber where the transfer function is normalised to one, $\mathrm{Mpc}^{-1}$.
-    r"""
-
+    """
     k_max: float = 60.0
     z_max: float = 10.0
     a_s: float = 2.1e-9
@@ -195,8 +190,7 @@ class Emulators:
         n_massive_nu: Degenerate massive neutrino species of the "nu", "nu_w" and "nu_w0wa" emulators.
         runs_per_chunk: CLASS runs between two growth integrations, to bound the memory.
         baseline_batch: Cosmologies per vectorised growth integration.
-    r"""
-
+    """
     n_massive_nu: int = 3
     runs_per_chunk: int = 1024
     baseline_batch: int = 256
@@ -214,8 +208,7 @@ class Halofit:
         min_k_nonlinear: Below this wavenumber ($\mathrm{Mpc}^{-1}$), $P_\mathrm{NL} = P_\mathrm{lin}$; it sets the
             largest $R$ of the bisection.
         bisection_steps: Bisection steps in $\ln R$ for $\sigma(R) = 1$, followed by one Newton step.
-    r"""
-
+    """
     k_min: float = 1e-5
     k_max: float = 1e3
     n_k: int = 1600
@@ -243,8 +236,7 @@ class HaloModel:
         einasto_q_min: Smallest $k r_s$ of the table of the untruncated Einasto transform.
         einasto_q_max: Largest $k r_s$ of that table.
         einasto_n_q: Points of that table.
-    r"""
-
+    """
     log10_m_min: float = 8.0
     log10_m_max: float = 16.0
     n_m: int = 128
@@ -272,8 +264,7 @@ class Trispectrum:
         n_large: Gauss-Legendre nodes above it.
         n_k: Points of the table of $\ln P(k)$ the averages interpolate.
         squeezed: Ratio of wavenumbers above which the cancellations of the 4-halo term are taken analytically.
-    r"""
-
+    """
     angle_min: float = 1e-6
     angle_split: float = 0.3
     n_small: int = 96
@@ -295,8 +286,7 @@ class Covariances:
         disc_x_min: Smallest $x = kR$ of the disc window of $\sigma_B^2$.
         disc_x_max: Largest x.
         disc_n_x: Points of that window.
-    r"""
-
+    """
     tk3d_a_min: float = 0.1
     tk3d_n_a: int = 64
     tk3d_k_min: float = 1e-4
@@ -325,8 +315,7 @@ class Limber:
         n_k: Log-spaced wavenumbers.
         z_cmb_source: Default source plane of CMB lensing.
         isw_z_max: Default largest redshift of the ISW kernel.
-    r"""
-
+    """
     n_z: int = 600
     z_min: float = 1e-3
     z_min_low: float = 1e-4
@@ -355,8 +344,7 @@ class NonLimber:
         growth_k_min: Smallest wavenumber of the scale-dependent linear growth, $\mathrm{Mpc}^{-1}$.
         growth_k_max: Largest one, $\mathrm{Mpc}^{-1}$.
         n_growth: Log-spaced wavenumbers of that growth.
-    r"""
-
+    """
     chi_min: float = 0.3
     chi_max: float = 2e4
     n_chi: int = 2048
@@ -377,8 +365,7 @@ class FFTLog:
         k_max: Largest wavenumber, $\mathrm{Mpc}^{-1}$.
         n: Log-spaced wavenumbers.
         bias: $q$, such that $k^3 P(k)\, k^{-q}$ decays at both ends of the grid.
-    r"""
-
+    """
     k_min: float = 1e-5
     k_max: float = 1e4
     n: int = 2048
@@ -397,8 +384,7 @@ class PerturbationTheory:
         n_mu: Gauss-Legendre nodes in the angle.
         a_min: Smallest scale factor of the tabulated spectra.
         n_a: Scale factors of those tables.
-    r"""
-
+    """
     k_min: float = 1e-5
     k_max: float = 1e3
     n_k: int = 2000

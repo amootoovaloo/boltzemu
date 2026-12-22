@@ -15,6 +15,7 @@ from jax.scipy.special import erf, gammainc, gammaln, sici
 from scipy import integrate, special
 
 from boltzemu.constants import HALOS, PHYSICS
+from boltzemu.interpolation import linear_extrapolated
 from boltzemu.jaxccl import correlations, distances
 from boltzemu.jaxccl.halos.concentration import _nfw_mass, mass_translator
 from boltzemu.jaxccl.halos.massdef import MassDef, _mass_def, rho_m, sigma_m
@@ -139,7 +140,10 @@ class HaloProfileNFW(_Lens, _MatterProfile):
     r"""The Navarro-Frenk-White matter profile, truncated at the halo radius (the default, as CCL) or not.
 
     $$
-    \rho(r) = \frac{\rho_s}{x (1 + x)^2}, \qquad x = r / r_s.
+    \begin{gathered}
+    \rho(r) = \frac{\rho_s}{x (1 + x)^2}, \\
+    x = r / r_s.
+    \end{gathered}
     $$
 
     `fourier(cosmo, k, m, a)` is its Fourier transform in $M_\odot$, analytic with the sine and cosine integrals,
@@ -175,7 +179,10 @@ class HaloProfileHernquist(_Lens, _MatterProfile):
     r"""The Hernquist (1990) profile, truncated at the halo radius (the default, as CCL) or not:
 
     $$
-    \rho(r) = \frac{\rho_s}{x (1 + x)^3}, \qquad x = r / r_s.
+    \begin{gathered}
+    \rho(r) = \frac{\rho_s}{x (1 + x)^3}, \\
+    x = r / r_s.
+    \end{gathered}
     $$
 
     Its Fourier transform is analytic, with the sine and cosine integrals.
@@ -215,7 +222,10 @@ class HaloProfileEinasto(_Lens, _MatterProfile):
     r"""The Einasto (1965) profile, normalised to $M$ within the halo radius:
 
     $$
-    \rho(r) = \rho_s \exp\left[-\frac{2}{\alpha}\left(x^\alpha - 1\right)\right], \qquad x = r / r_s.
+    \begin{gathered}
+    \rho(r) = \rho_s \exp\left[-\frac{2}{\alpha}\left(x^\alpha - 1\right)\right], \\
+    x = r / r_s.
+    \end{gathered}
     $$
 
     Untruncated (the default, as CCL) or truncated at the halo radius. $\alpha$ is a number, or "cosmo": the fit of Gao
@@ -277,8 +287,10 @@ class HaloProfileHOD(_MatterProfile):
     $b_g r_s$, truncated at $b_\mathrm{max} R$:
 
     $$
-    N_c(M) = \frac{1}{2}\left[1 + \mathrm{erf}\left(\frac{\ln(M / M_\mathrm{min})}{\sigma_{\ln M}}\right)\right],
-    \qquad N_s(M) = \left(\frac{M - M_0}{M_1}\right)^\alpha \text{ for } M > M_0.
+    \begin{gathered}
+    N_c(M) = \frac{1}{2}\left[1 + \mathrm{erf}\left(\frac{\ln(M / M_\mathrm{min})}{\sigma_{\ln M}}\right)\right], \\
+    N_s(M) = \left(\frac{M - M_0}{M_1}\right)^\alpha \text{ for } M > M_0.
+    \end{gathered}
     $$
 
     Each parameter $p$ evolves as $p_0 + p_p (a - a_\mathrm{pivot})$; masses are given as $\log_{10}(M/M_\odot)$.
@@ -380,12 +392,6 @@ def _gnfw_fourier_table(c500, alpha, beta, gamma, q_min, q_max, n_q, x_out):
     return np.log(q), table
 
 
-def _interp_extrapolated(x, xp, fp):
-    """Linear interpolation of fp(xp), continued linearly beyond both ends."""
-    inside = jnp.interp(x, xp, fp)
-    low = fp[0] + (x - xp[0]) * (fp[1] - fp[0]) / (xp[1] - xp[0])
-    high = fp[-1] + (x - xp[-1]) * (fp[-1] - fp[-2]) / (xp[-1] - xp[-2])
-    return jnp.where(x < xp[0], low, jnp.where(x > xp[-1], high, inside))
 
 
 class HaloProfilePressureGNFW(_Spherical, _Profile):
@@ -394,9 +400,11 @@ class HaloProfilePressureGNFW(_Spherical, _Profile):
     The defaults are those of Planck 2013 XX. In physical $\mathrm{eV\,cm^{-3}}$,
 
     $$
+    \begin{gathered}
     P_e(r) = C P_0\, h_{70}^{p_h} \left(c_{500} x\right)^{-\gamma} \left[1 + (c_{500} x)^\alpha\right]^{(\gamma -
-    \beta)/\alpha},
-    \qquad x = \frac{r}{R_{500c}},
+    \beta)/\alpha}, \\
+    x = \frac{r}{R_{500c}},
+    \end{gathered}
     $$
 
     $$
@@ -446,7 +454,7 @@ class HaloProfilePressureGNFW(_Spherical, _Profile):
         ln_q, table = _gnfw_fourier_table(self.c500, self.alpha, self.beta, self.gamma, *self.qrange, self.nq,
                                           self.x_out)
         radius = self._radius(cosmo, m, a)
-        f = _interp_extrapolated(jnp.log(k[None, :] * radius[:, None]), jnp.asarray(ln_q), jnp.asarray(table))
+        f = linear_extrapolated(jnp.log(k[None, :] * radius[:, None]), jnp.asarray(ln_q), jnp.asarray(table))
         return (4 * np.pi * radius**3 * self._norm(cosmo, m, a))[:, None] * f
 
 

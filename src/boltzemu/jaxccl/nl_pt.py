@@ -26,9 +26,11 @@ In `angular_cl` the biases are already in the spectrum: use tracers with unit bi
 CCL computes the one-loop terms with FAST-PT. Here they are direct integrals, with $P$ the linear spectrum today:
 
 $$
+\begin{gathered}
 P^{(22)}(k) = 2 \int \frac{d^3q}{(2\pi)^3}\, K(\mathbf{q}, \mathbf{k} - \mathbf{q})\, P(q)\, P(|\mathbf{k} -
-\mathbf{q}|),
-\qquad P^{(13)}(k) = P(k) \int \frac{d^3q}{(2\pi)^3}\, K(\mathbf{q}/k)\, P(q).
+\mathbf{q}|), \\
+P^{(13)}(k) = P(k) \int \frac{d^3q}{(2\pi)^3}\, K(\mathbf{q}/k)\, P(q).
+\end{gathered}
 $$
 
 The kernels $K$ are products of the second-order density kernel $F_2$, the tidal invariant $S_2 = \mu^2 - 1/3$ and
@@ -260,8 +262,10 @@ def translate_IA_norm(cosmo, *, z, a1=1.0, a1delta=None, a2=None, Om_m2_for_c2=F
 
     Notes:
         $$
-        c_1 = -\frac{A_1 C_1 \rho_\mathrm{crit} \Omega_m}{D(z)}, \qquad
+        \begin{gathered}
+        c_1 = -\frac{A_1 C_1 \rho_\mathrm{crit} \Omega_m}{D(z)}, \\
         c_2 = 5 \frac{A_2 C_1 \rho_\mathrm{crit} \Omega_m}{D^2(z)},
+        \end{gathered}
         $$
 
         with $c_{1\delta}$ as $c_1$ for $A_{1\delta}$, and $\Omega_m$ replaced by $\Omega_m^2 / \Omega_m^\mathrm{fid}$

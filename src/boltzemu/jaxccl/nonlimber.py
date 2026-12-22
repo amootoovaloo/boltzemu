@@ -28,7 +28,7 @@ import numpy as np
 from scipy.special import loggamma
 
 from boltzemu.constants import NONLIMBER
-from boltzemu.jaxccl.interpolation import cubic
+from boltzemu.interpolation import cubic
 
 CHI = np.geomspace(NONLIMBER.chi_min, NONLIMBER.chi_max, NONLIMBER.n_chi)                 # Mpc
 STEP = float(np.log(CHI[1] / CHI[0]))

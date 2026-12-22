@@ -141,6 +141,13 @@ class Cosmology(eqx.Module):
         self.matter_power_spectrum, self.mg_parametrization = matter_power_spectrum, mg_parametrization
 
     def __check_init__(self):
+        self._check_backends()
+        if (self.sigma8 is None) == (self.A_s is None):
+            raise ValueError("give exactly one of sigma8 or A_s")
+        self._check_neutrinos()
+        self._check_modified_gravity()
+
+    def _check_backends(self):
         if not callable(self.transfer) and self.transfer not in TRANSFER_BACKENDS:
             raise ValueError(f"transfer must be one of {tuple(TRANSFER_BACKENDS)}, or a function (cosmo, k) -> T")
         if not callable(self.growth) and self.growth not in GROWTH_BACKENDS:
@@ -150,25 +157,30 @@ class Cosmology(eqx.Module):
                              "emulator of the nonlinear spectrum")
         if self.matter not in ("cb", "total"):
             raise ValueError('matter must be "cb" (cold dark matter and baryons) or "total"')
-        if (self.sigma8 is None) == (self.A_s is None):
-            raise ValueError("give exactly one of sigma8 or A_s")
+
+    def _check_neutrinos(self):
         if self.mass_split not in MASS_SPLITS:
             raise ValueError(f"mass_split must be one of {MASS_SPLITS}")
-        if self.mass_split in HIERARCHIES and not isinstance(self.m_nu, jax.core.Tracer) and \
-                float(self.m_nu) < minimum_sum(self.mass_split):
+        if isinstance(self.m_nu, jax.core.Tracer):                      # traced: its value is unknown here
+            return
+        if self.mass_split in HIERARCHIES and float(self.m_nu) < minimum_sum(self.mass_split):
             raise ValueError(f"m_nu = {float(self.m_nu)} eV is below the smallest sum the {self.mass_split} hierarchy "
                              f"allows, {minimum_sum(self.mass_split):.4f} eV")
-        if not isinstance(self.m_nu, jax.core.Tracer) and float(self.m_nu) > 0 and self.n_massive_nu == 0:
+        if float(self.m_nu) > 0 and self.n_massive_nu == 0:
             raise ValueError("m_nu > 0 needs n_massive_nu >= 1 (the number of degenerate massive species)")
-        if self.mg_parametrization is not None:
-            if not isinstance(self.mg_parametrization, MuSigmaMG):
-                raise ValueError("mg_parametrization must be None or a MuSigmaMG")
-            if self.mg_parametrization.changes_growth():
-                if self.growth == "pinn" or isinstance(self.growth, growth_pinn.GrowthNetworks):
-                    raise ValueError('the growth networks assume general relativity: with mu_0, use growth="ode"')
-                if self.emulated_linear_power or callable(self.matter_power_spectrum):
-                    raise ValueError("an emulator of P(k, z) itself does not know mu_0: use an emulator of the "
-                                     "transfer function (transfer='emulator') and halofit")
+
+    def _check_modified_gravity(self):
+        if self.mg_parametrization is None:
+            return
+        if not isinstance(self.mg_parametrization, MuSigmaMG):
+            raise ValueError("mg_parametrization must be None or a MuSigmaMG")
+        if not self.mg_parametrization.changes_growth():
+            return
+        if self.growth == "pinn" or isinstance(self.growth, growth_pinn.GrowthNetworks):
+            raise ValueError('the growth networks assume general relativity: with mu_0, use growth="ode"')
+        if self.emulated_linear_power or callable(self.matter_power_spectrum):
+            raise ValueError("an emulator of P(k, z) itself does not know mu_0: use an emulator of the "
+                             "transfer function (transfer='emulator') and halofit")
 
     def is_lcdm(self):
         r"""True for ΛCDM with massless neutrinos and $N_\mathrm{eff} = 3.044$, what every backend supports (with any
@@ -296,11 +308,13 @@ class Cosmology(eqx.Module):
 
         Notes:
             $$
-            \sigma^2(R) = \int \frac{k^3 P(k, 0)}{2\pi^2}\, W^2(kR)\, d\ln k, \qquad
+            \begin{gathered}
+            \sigma^2(R) = \int \frac{k^3 P(k, 0)}{2\pi^2}\, W^2(kR)\, d\ln k, \\
             W(x) = \frac{3(\sin x - x\cos x)}{x^3}.
+            \end{gathered}
             $$
         """
-        k = jnp.logspace(jnp.log10(SIGMA8.k_min), jnp.log10(SIGMA8.k_max), SIGMA8.n_k)    # 1/Mpc
+        k = jnp.asarray(SIGMA8.k_grid)    # 1/Mpc
         integrand = k**3 * self._power(k, 0.0, A_s)[0] * top_hat(k * radius) ** 2 / (2 * jnp.pi**2)
         return jnp.sqrt(jnp.trapezoid(integrand, jnp.log(k)))
 

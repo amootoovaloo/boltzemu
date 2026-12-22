@@ -82,8 +82,10 @@ def halomod_power_spectrum(cosmo, hmc, k, a, prof, *, prof2=None, prof_2pt=None,
         with $\rho_i$ the normalisations of the profiles. With CCL's options,
 
         $$
-        P = \left(P_{2h}^\alpha + P_{1h}^\alpha\right)^{1/\alpha}, \qquad
+        \begin{gathered}
+        P = \left(P_{2h}^\alpha + P_{1h}^\alpha\right)^{1/\alpha}, \\
         P_{1h} \to P_{1h}\, \frac{(k/k_*)^4}{1 + (k/k_*)^4}.
+        \end{gathered}
         $$
     """
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))

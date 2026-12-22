@@ -13,6 +13,7 @@ from boltzemu.emulator.core.config import EmulatorConfig
 from boltzemu.emulator.core.models import guard_box
 from boltzemu.emulator.core.pca import choose_components
 from boltzemu.emulator.core.registry import guard
+from boltzemu.interpolation import linear_extrapolated
 from boltzemu.log import get
 
 logger = get(__name__)
@@ -20,12 +21,6 @@ logger = get(__name__)
 KINDS = ("linear_power", "nonlinear_power")
 
 
-def _interp_extrapolated(x, xp, fp):
-    """Linear interpolation of fp(xp) at x, continued linearly beyond both ends."""
-    inside = jnp.interp(x, xp, fp)
-    low = fp[0] + (x - xp[0]) * (fp[1] - fp[0]) / (xp[1] - xp[0])
-    high = fp[-1] + (x - xp[-1]) * (fp[-1] - fp[-2]) / (xp[-1] - xp[-2])
-    return jnp.where(x < xp[0], low, jnp.where(x > xp[-1], high, inside))
 
 
 class PowerEmulator:
@@ -78,7 +73,7 @@ class PowerEmulator:
         ln_p = ln_p[species.index(cosmo.matter) if cosmo.matter in species else 0]
         k = jnp.asarray(k, dtype=float)
         ln_grid_k = jnp.log(grid_k)
-        in_k = jax.vmap(lambda row: _interp_extrapolated(jnp.log(k.ravel()), ln_grid_k, row))(ln_p)   # (n_grid_z, n_k)
+        in_k = jax.vmap(lambda row: linear_extrapolated(jnp.log(k.ravel()), ln_grid_k, row))(ln_p)   # (n_grid_z, n_k)
         if len(grid_z) == 1:
             in_kz = jnp.broadcast_to(in_k, (len(z), in_k.shape[1]))
         else:

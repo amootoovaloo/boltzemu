@@ -123,7 +123,10 @@ def transverse_distance(cosmo, chi):
 
     Notes:
         $$
-        r(\chi) = \chi\, \frac{\sin\left(\sqrt{K \chi^2}\right)}{\sqrt{K \chi^2}}, \qquad K = -\Omega_k H_0^2,
+        \begin{gathered}
+        r(\chi) = \chi\, \frac{\sin\left(\sqrt{K \chi^2}\right)}{\sqrt{K \chi^2}}, \\
+        K = -\Omega_k H_0^2,
+        \end{gathered}
         $$
 
         continued to $K < 0$ by $\sinh$, and evaluated by its power series for $|K\chi^2| < 10^{-2}$, so that it is
@@ -195,7 +198,10 @@ def comoving_volume(cosmo, a, solid_angle=4 * np.pi):
         In closed form,
 
         $$
-        V = \Omega\, \chi^3\, \frac{1 - S(4K\chi^2)}{2K\chi^2}, \qquad S(x) = \frac{\sin\sqrt{x}}{\sqrt{x}},
+        \begin{gathered}
+        V = \Omega\, \chi^3\, \frac{1 - S(4K\chi^2)}{2K\chi^2}, \\
+        S(x) = \frac{\sin\sqrt{x}}{\sqrt{x}},
+        \end{gathered}
         $$
 
         and $\Omega \chi^3/3$ when flat. CCL's curved volume (v3.3) integrates with $H(a)$ in place of $H_0$ and is
