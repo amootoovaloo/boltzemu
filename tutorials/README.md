@@ -2,7 +2,7 @@
 
 Start with `00_getting_started.ipynb`, which needs nothing but boltzemu (and `classy`, if installed, to compare
 with CLASS) and runs in under a minute. It
-covers cosmologies, P(k), distances, an angular power spectrum, `jit`/`vmap`/`grad` and the emulators'
+covers cosmologies, $P(k)$, distances, an angular power spectrum, `jit`/`vmap`/`grad` and the emulators'
 ranges. The others go deeper, each checked against a reference, and save their figures in `figures/` next to
 them. Run them from a clone of the repository:
 
@@ -11,26 +11,27 @@ uv sync --extra dev --extra class
 uv run jupyter lab tutorials/
 ```
 
-Notebooks are numbered within each folder. Three folders: `emulation/` builds P(k) (the emulators), `jaxccl/` turns it into observables (the CCL port), and
+Notebooks are numbered within each folder. Three folders: `emulation/` builds $P(k)$ (the emulators), `jaxccl/` turns it into observables (the CCL port), and
 `inference/` uses their derivatives with respect to the cosmological parameters. Each notebook needs:
 
 | Notebook | What it shows | Needs |
 |---|---|---|
-| `00_getting_started.ipynb` | a first tour | nothing more; with `classy`, also the comparison with CLASS |
-| `emulation/01_growth.ipynb` | the growth networks: training on the growth equation alone, accuracy against the ODE | nothing more (about 20 s) |
-| `emulation/02_emulator.ipynb` | the ΛCDM emulator of CLASS's linear P(k): data, training, accuracy | the CLASS training sets in `data/` (`boltzemu-emulator transfer generate --model lcdm`) |
-| `emulation/03_emulator_extensions.ipynb` | the same with massive neutrinos and dark energy (`nu`, `nu_w`, `nu_w0wa`) | the CLASS sets in `data/` for those models |
-| `emulation/04_train_your_own.ipynb` | an emulator of your own: priors, design, spectra, training, saving, `Cosmology(transfer=...)` | `classy` (768 CLASS runs in parallel, kept after the first run; training about a minute) |
-| `emulation/05_beyond_the_training_set.ipynb` | curvature, N_eff, T_CMB and neutrino hierarchies: P(k), distances, CMB lensing and derivatives, against CLASS | `classy` (about a minute) |
-| `jaxccl/01_observables.ipynb` | distances, nonlinear P(k), angular spectra, correlation functions | `classy` and `pyccl` (the references) |
-| `jaxccl/02_ccl_comparison.ipynb` | spectra of one's own, baryons, CMB lensing, ISW, the halo model, covariances, against CCL | `pyccl` |
-| `jaxccl/03_gas_dust_alignments.ipynb` | thermal SZ, the cosmic infrared background and satellite alignments in the halo model, against CCL | `pyccl` (about a minute) |
-| `jaxccl/04_modified_gravity.ipynb` | mu-Sigma modified gravity: growth, cosmic shear and CMB lensing, against CCL | `pyccl` (under a minute) |
-| `jaxccl/05_beyond_limber.ipynb` | angular spectra without the Limber approximation: where it matters, against CCL | `pyccl` (under a minute) |
-| `jaxccl/06_perturbation_theory.ipynb` | nonlinear galaxy bias and TATT intrinsic alignments at one loop, against CCL | `pyccl` and `fast-pt` (under a minute) |
-| `jaxccl/07_clusters.ipynb` | cluster counts, lensing by one halo, and the trispectrum of one to four halos in the shear covariance, against CCL | `pyccl` (under a minute) |
-| `inference/01_derivatives.ipynb` | exact derivatives of P(k) and the shear C_ell with respect to all 8 parameters, against finite differences of CLASS and CLASS + CCL | `classy` and `pyccl` (about 1.5 minutes) |
-| `inference/02_fisher_forecast.ipynb` | a 3×2pt Fisher forecast with nonlinear bias, TATT alignments and exact low multipoles, and what a simpler model would get wrong | nothing more (under a minute) |
+| [Getting started](00_getting_started.ipynb) | a first tour | nothing more; with `classy`, also the comparison with CLASS |
+| [Emulation 01 · Growth networks](emulation/01_growth.ipynb) | the growth networks: training on the growth equation alone, accuracy against the ODE | nothing more (about 20 s) |
+| [Emulation 02 · The ΛCDM emulator](emulation/02_emulator.ipynb) | the ΛCDM emulator of CLASS's linear $P(k)$: data, training, accuracy | the CLASS training sets in `data/` (`boltzemu-emulator transfer generate --model lcdm`) |
+| [Emulation 03 · Neutrinos and dark energy](emulation/03_emulator_extensions.ipynb) | the same with massive neutrinos and dark energy (`nu`, `nu_w`, `nu_w0wa`) | the CLASS sets in `data/` for those models |
+| [Emulation 04 · Train your own](emulation/04_train_your_own.ipynb) | an emulator of your own: priors, design, spectra, training, saving, `Cosmology(transfer=...)` | `classy` (768 CLASS runs in parallel, kept after the first run; training about a minute) |
+| [Emulation 05 · Beyond the training set](emulation/05_beyond_the_training_set.ipynb) | curvature, $N_\mathrm{eff}$, $T_\mathrm{CMB}$ and neutrino hierarchies: $P(k)$, distances, CMB lensing and derivatives, against CLASS | `classy` (about a minute) |
+| [Observables 01 · Observables](jaxccl/01_observables.ipynb) | distances, nonlinear $P(k)$, angular spectra, correlation functions | `classy` and `pyccl` (the references) |
+| [Observables 02 · Against CCL](jaxccl/02_ccl_comparison.ipynb) | spectra of one's own, baryons, CMB lensing, ISW, the halo model, covariances, against CCL | `pyccl` |
+| [Observables 03 · Gas, dust and alignments](jaxccl/03_gas_dust_alignments.ipynb) | thermal SZ, the cosmic infrared background and satellite alignments in the halo model, against CCL | `pyccl` (about a minute) |
+| [Observables 04 · Modified gravity](jaxccl/04_modified_gravity.ipynb) | $\mu$-$\Sigma$ modified gravity: growth, cosmic shear and CMB lensing, against CCL | `pyccl` (under a minute) |
+| [Observables 05 · Beyond Limber](jaxccl/05_beyond_limber.ipynb) | angular spectra without the Limber approximation: where it matters, against CCL | `pyccl` (under a minute) |
+| [Observables 06 · Perturbation theory](jaxccl/06_perturbation_theory.ipynb) | nonlinear galaxy bias and TATT intrinsic alignments at one loop, against CCL | `pyccl` and `fast-pt` (under a minute) |
+| [Observables 07 · Clusters](jaxccl/07_clusters.ipynb) | cluster counts, lensing by one halo, and the trispectrum of one to four halos in the shear covariance, against CCL | `pyccl` (under a minute) |
+| [Observables 08 · The emulators in CCL](jaxccl/08_emulators_in_ccl.ipynb) | the same cosmology in pyccl (`bp.to_ccl`), and pyccl running on the emulators (`bp.ccl_calculator`) | `pyccl` and `classy` (under a minute) |
+| [Inference 01 · Derivatives](inference/01_derivatives.ipynb) | exact derivatives of $P(k)$ and the shear $C_\ell$ with respect to all 8 parameters, against finite differences of CLASS and CLASS + CCL | `classy` and `pyccl` (about 1.5 minutes) |
+| [Inference 02 · Fisher forecast](inference/02_fisher_forecast.ipynb) | a 3×2pt Fisher forecast with nonlinear bias, TATT alignments and exact low multipoles, and what a simpler model would get wrong | nothing more (under a minute) |
 
 `emulation/train_your_own.py` does what `emulation/04` does from the command line (`--help` lists the options;
 `--priors` takes a TOML file with your box).

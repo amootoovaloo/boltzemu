@@ -1,0 +1,13 @@
+{#- Attributes and properties: the name alone, without a signature block repeating it. -#}
+{% extends "_base/attribute.html.jinja" %}
+
+{% block heading scoped %}
+  {% if config.show_symbol_type_heading %}<code class="doc-symbol doc-symbol-heading doc-symbol-{{ symbol_type }}"></code>{% endif %}
+  {% if config.heading and root %}
+    {{ config.heading }}
+  {% else %}
+    <span class="doc doc-object-name doc-attribute-name">{{ attribute_name }}</span>
+  {% endif %}
+{% endblock heading %}
+
+{% block signature scoped %}{% endblock signature %}

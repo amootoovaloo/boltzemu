@@ -52,5 +52,5 @@ with $T$ from the transfer backend and $D$ from the growth backend. Give either 
 - **Hierarchies, one massive species, $N_\mathrm{eff}$.** Small corrections to the emulators' $\ln T$, learnt from
   pairs of CLASS runs (`boltzemu.emulator.transfer.corrections`); they hardly depend on dark energy, so one
   correction serves every model.
-- **A_s with massive neutrinos.** The $A_s$ normalisation is exact without massive neutrinos only; with them,
+- **$A_s$ with massive neutrinos.** The $A_s$ normalisation is exact without massive neutrinos only; with them,
   normalise with `sigma8`.

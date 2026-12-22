@@ -7,10 +7,10 @@ CCL given the same spectra, or with a brute-force calculation where CCL is not a
 |---|---|---|
 | Linear $P(k, z)$, emulators, $10^{-4} \le k \le 50$ Mpc⁻¹, $0 \le z \le 10$ | CLASS | about 0.1% (see `plan.md`, Section 5) |
 | Distances, $0.01 \le z \le 1000$, any curvature, $N_\mathrm{eff}$, $T_\mathrm{CMB}$, hierarchy | CLASS | 0.0003% |
-| Curvature, $|\Omega_k| \le 0.05$, $k > 10^{-3}$ Mpc⁻¹ | CLASS | 0.03% |
+| Curvature, $\lvert\Omega_k\rvert \le 0.05$, $k > 10^{-3}$ Mpc⁻¹ | CLASS | 0.03% |
 | $T_\mathrm{CMB}$ (rescaling) | CLASS | 0.03% |
 | Halofit on the emulator, $10^{-3} \le k \le 30$ Mpc⁻¹ | CLASS | 0.05% (curved: 0.1%) |
-| $C_\ell$ of shear, clustering, magnification, $10 \le \ell \le 3000$ | CCL | 0.065% |
+| $C_\ell$ of shear, clustering, magnification, $10 \le \ell \le 3000$ | CCL | 0.07% |
 | Correlation functions | brute force | 0.03% of the largest value |
 | Trispectrum of 2 to 4 halos | brute force | 0.002% |
 | Connected covariance, default table | projection without a table | 0.2% on the diagonal |

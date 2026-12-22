@@ -1,4 +1,4 @@
-# Observables: the CCL port
+# Observables
 
 `boltzemu.jaxccl` follows CCL's layout and names, and its functions are also at the top level: `bp.angular_cl`,
 `bp.comoving_radial_distance`, `bp.halos.HMCalculator`... The differences from CCL:
@@ -17,3 +17,11 @@
 | Covariances | `angular_cl_cov_cNG`, `angular_cl_cov_SSC`, `sigma2_B_disc`, Gaussian covariances | [clusters](../tutorials/jaxccl/07_clusters.ipynb) |
 | Nonlinear bias, alignments | `bp.nl_pt.EulerianPTCalculator` | [perturbation theory](../tutorials/jaxccl/06_perturbation_theory.ipynb) |
 | Baryons, modified gravity | `BaryonsvanDaalen19`, `BaryonsSchneider15`, `MuSigmaMG` | [modified gravity](../tutorials/jaxccl/04_modified_gravity.ipynb) |
+
+## Using pyccl itself
+
+`bp.to_ccl(cosmo)` gives the same universe as a `pyccl.Cosmology`, with every parameter passed explicitly: CCL's
+defaults differ from boltzemu's for the neutrino mass split (`"normal"` against `"equal"`) and the neutrino
+temperature. `bp.ccl_calculator(cosmo)` gives a `pyccl.CosmologyCalculator` on boltzemu's own linear and nonlinear
+$P(k, z)$, so that any function of CCL runs on the emulators
+([the emulators in CCL](../tutorials/jaxccl/08_emulators_in_ccl.ipynb)).

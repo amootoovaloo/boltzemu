@@ -4,11 +4,13 @@ repo_url: https://github.com/Harry45/boltzemu
 docs_dir: docs
 theme:
   name: material
+  custom_dir: overrides
   features:
     - navigation.sections
     - navigation.top
     - navigation.indexes
     - content.code.copy
+    - content.code.annotate
     - search.highlight
   palette:
     - scheme: default
@@ -19,22 +21,31 @@ theme:
       toggle: {icon: material/weather-sunny, name: Light mode}
 markdown_extensions:
   - admonition
+  - pymdownx.details
   - attr_list
+  - md_in_html
   - tables
   - toc: {permalink: true}
   - pymdownx.arithmatex: {generic: true}
   - pymdownx.highlight
   - pymdownx.superfences
+extra:
+  generator: false
+extra_css:
+  - stylesheets/extra.css
 extra_javascript:
   - javascripts/mathjax.js
-  - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
+  - javascripts/hero.js
+  - https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-mml-chtml.js
 plugins:
   - search
   - mkdocs-jupyter:
       execute: false
-      include: ["tutorials/**/*.ipynb"]
+      include: ["tutorials/*.ipynb", "tutorials/**/*.ipynb"]
       include_source: true
+      ignore_h1_titles: true
   - mkdocstrings:
+      custom_templates: overrides/mkdocstrings
       handlers:
         python:
           paths: [src]
@@ -49,44 +60,51 @@ plugins:
             members_order: source
             separate_signature: true
             show_signature_annotations: false
+            line_length: 88
             merge_init_into_class: true
+            show_symbol_type_heading: true
+            show_symbol_type_toc: true
 nav:
   - Home: index.md
+  - Quick glance: glance.md
   - Getting started:
       - Installation: installation.md
       - Quick start: quickstart.md
   - Guide:
       - The cosmology: guide/cosmology.md
       - Emulators: guide/emulators.md
-      - Observables (the CCL port): guide/observables.md
+      - Observables: guide/observables.md
       - Accuracy: guide/accuracy.md
   - Tutorials:
       - tutorials/README.md
       - Getting started: tutorials/00_getting_started.ipynb
       - Emulation:
-          - Growth networks: tutorials/emulation/01_growth.ipynb
-          - The LCDM emulator: tutorials/emulation/02_emulator.ipynb
-          - Neutrinos and dark energy: tutorials/emulation/03_emulator_extensions.ipynb
-          - Train your own: tutorials/emulation/04_train_your_own.ipynb
-          - Curvature, N_eff, T_CMB, hierarchies: tutorials/emulation/05_beyond_the_training_set.ipynb
+          - 01 · Growth networks: tutorials/emulation/01_growth.ipynb
+          - 02 · The ΛCDM emulator: tutorials/emulation/02_emulator.ipynb
+          - 03 · Neutrinos and dark energy: tutorials/emulation/03_emulator_extensions.ipynb
+          - 04 · Train your own: tutorials/emulation/04_train_your_own.ipynb
+          - 05 · Beyond the training set: tutorials/emulation/05_beyond_the_training_set.ipynb
       - Observables:
-          - Observables: tutorials/jaxccl/01_observables.ipynb
-          - Against CCL: tutorials/jaxccl/02_ccl_comparison.ipynb
-          - Gas, dust and alignments: tutorials/jaxccl/03_gas_dust_alignments.ipynb
-          - Modified gravity: tutorials/jaxccl/04_modified_gravity.ipynb
-          - Beyond Limber: tutorials/jaxccl/05_beyond_limber.ipynb
-          - Perturbation theory: tutorials/jaxccl/06_perturbation_theory.ipynb
-          - Clusters: tutorials/jaxccl/07_clusters.ipynb
+          - 01 · Observables: tutorials/jaxccl/01_observables.ipynb
+          - 02 · Against CCL: tutorials/jaxccl/02_ccl_comparison.ipynb
+          - 03 · Gas, dust and alignments: tutorials/jaxccl/03_gas_dust_alignments.ipynb
+          - 04 · Modified gravity: tutorials/jaxccl/04_modified_gravity.ipynb
+          - 05 · Beyond Limber: tutorials/jaxccl/05_beyond_limber.ipynb
+          - 06 · Perturbation theory: tutorials/jaxccl/06_perturbation_theory.ipynb
+          - 07 · Clusters: tutorials/jaxccl/07_clusters.ipynb
+          - 08 · The emulators in CCL: tutorials/jaxccl/08_emulators_in_ccl.ipynb
       - Inference:
-          - Derivatives: tutorials/inference/01_derivatives.ipynb
-          - Fisher forecast: tutorials/inference/02_fisher_forecast.ipynb
+          - 01 · Derivatives: tutorials/inference/01_derivatives.ipynb
+          - 02 · Fisher forecast: tutorials/inference/02_fisher_forecast.ipynb
   - API reference:
       - api/index.md
       - Cosmology: api/cosmology.md
       - Background and neutrinos: api/background.md
       - Constants: api/constants.md
       - Emulators: api/emulator.md
+      - Using pyccl: api/pyccl_bridge.md
       - Distances: api/jaxccl/distances.md
+      - Power spectra: api/jaxccl/power.md
       - Angular spectra: api/jaxccl/cells.md
       - Correlation functions: api/jaxccl/correlations.md
       - Covariances: api/jaxccl/covariances.md

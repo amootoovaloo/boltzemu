@@ -1,0 +1,11 @@
+# The notebooks are read on the documentation site, whose code column fits about 90 characters; the scripts here
+# keep the project's 120.
+extend = "../pyproject.toml"
+line-length = 88
+
+[format]
+exclude = ["*.py"]
+
+[lint.per-file-ignores]
+"*.py" = ["E501"]
+"*.ipynb" = ["E402"]

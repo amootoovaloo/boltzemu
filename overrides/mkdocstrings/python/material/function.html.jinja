@@ -1,0 +1,16 @@
+{#- Functions and methods: the signature in the heading, not repeated below it (classes keep a separate one). -#}
+{% extends "_base/function.html.jinja" %}
+
+{% block heading scoped %}
+  {% if config.show_symbol_type_heading %}<code class="doc-symbol doc-symbol-heading doc-symbol-{{ symbol_type }}"></code>{% endif %}
+  {% if config.heading and root %}
+    {{ config.heading }}
+  {% else %}
+    {%+ filter highlight(language="python", inline=True) -%}
+      {{ function_name }}
+      {%- include "signature.html.jinja" with context -%}
+    {%- endfilter %}
+  {% endif %}
+{% endblock heading %}
+
+{% block signature scoped %}{% endblock signature %}

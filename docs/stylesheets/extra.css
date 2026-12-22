@@ -1,0 +1,186 @@
+@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap");
+
+/* boltzemu: site styles */
+
+/* a wider page, so that code and tables fit */
+.md-grid {
+  max-width: 1440px;
+}
+
+/* justified prose (not code, tables or headings) */
+.md-typeset p,
+.md-typeset li,
+.md-typeset dd,
+.jp-RenderedMarkdown p,
+.jp-RenderedMarkdown li {
+  text-align: justify;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
+
+/* long lines of code wrap instead of scrolling */
+.md-typeset pre > code,
+.jp-InputArea pre,
+.jp-OutputArea pre,
+.highlight-ipynb pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* "Notes:" sections of the docstrings, styled as Material's note */
+.md-typeset details.notes {
+  border-color: var(--md-admonition-fg-color--note, #448aff);
+}
+.md-typeset details.notes > summary {
+  background-color: rgba(68, 138, 255, 0.1);
+}
+.md-typeset details.notes > summary::before {
+  background-color: #448aff;
+  -webkit-mask-image: var(--md-admonition-icon--note);
+  mask-image: var(--md-admonition-icon--note);
+}
+
+/* displayed equations scroll on their own if they are too wide, not the page */
+.md-typeset div.arithmatex {
+  overflow-x: auto;
+}
+
+/* ---- cover page ------------------------------------------------------------------------------------- */
+.bz-hero {
+  position: relative;
+  overflow: hidden;
+  min-height: calc(100vh - 2.4rem);
+  min-height: calc(100dvh - 2.4rem);
+  display: flex;
+  align-items: center;
+  color: #fff;
+  background: radial-gradient(ellipse at 20% 30%, #3949ab 0%, #1a237e 45%, #0b0f2e 100%);
+}
+.bz-hero__animation {           /* reserved for an animation */
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.bz-hero__content {
+  position: relative;
+  padding: 4rem 1.2rem;
+}
+.bz-hero h1.bz-wordmark {
+  margin: 0 0 0.8rem;
+  font-family: "Space Grotesk", var(--md-text-font, sans-serif);
+  font-size: 4.4rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  background: linear-gradient(100deg, #ffffff 0%, #c5cae9 45%, #8c9eff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 0 40px rgba(140, 158, 255, 0.25);
+}
+.bz-hero h1.bz-wordmark span {
+  background: linear-gradient(100deg, #ff8a80 0%, #ffd180 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 500;
+}
+.bz-hero p {
+  max-width: 38rem;
+  margin: 0 0 2rem;
+  font-size: 1.15rem;
+  line-height: 1.6;
+  text-align: justify;
+  hyphens: auto;
+  opacity: 0.9;
+}
+.bz-hero__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+}
+.bz-button {
+  display: inline-block;
+  padding: 0.65rem 1.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 2rem;
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(4px);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+.bz-button:hover,
+.bz-button:focus-visible {
+  color: #fff;
+  transform: translateY(-2px);
+  border-color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 24px rgba(140, 158, 255, 0.35);
+}
+.bz-button--primary {
+  border-color: transparent;
+  color: #1a237e;
+  background: linear-gradient(100deg, #ffffff 0%, #c5cae9 100%);
+}
+.bz-button--primary:hover,
+.bz-button--primary:focus-visible {
+  color: #1a237e;
+  background: linear-gradient(100deg, #ffffff 0%, #ffd180 100%);
+  box-shadow: 0 8px 28px rgba(255, 209, 128, 0.45);
+}
+
+/* the cover is the whole page: no empty main area or footer below it */
+.md-container:has(.bz-hero) > .md-main,
+.md-container:has(.bz-hero) .md-footer {
+  display: none;
+}
+
+/* the notebooks' stderr (boltzemu's progress log, warnings) is not shown on the site; the notebooks keep it */
+.jp-OutputArea-output[data-mime-type="application/vnd.jupyter.stderr"],
+.jp-OutputArea-child:has(> .jp-OutputArea-output[data-mime-type="application/vnd.jupyter.stderr"]) {
+  display: none;
+}
+
+/* ---- API reference: each class or function a card, members separated by a rule ---------------------- */
+.md-typeset .doc-children > .doc-object.doc-class,
+.md-typeset .doc-children > .doc-object.doc-function,
+.md-typeset .doc-children > .doc-object.doc-attribute {
+  margin: 1.6rem 0;
+  padding: 0.2rem 1.2rem 0.6rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-left: 3px solid var(--md-primary-fg-color);
+  border-radius: 0.3rem;
+  background: var(--md-code-bg-color);
+}
+/* members of a class: a thin rule above each, no card of their own */
+.md-typeset .doc-class .doc-children > .doc-object {
+  margin: 1rem 0 0;
+  padding: 0.6rem 0 0;
+  border: none;
+  border-top: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0;
+  background: none;
+}
+.md-typeset .doc-heading {
+  margin-top: 0.8rem;
+}
+.md-typeset .doc-heading code {
+  font-size: 0.85em;
+  background: none;
+}
+/* a class's separate signature: plain, without a copy button */
+.md-typeset .doc-signature .md-clipboard {
+  display: none;
+}
+
+/* code in table cells breaks at spaces, not inside a word */
+.md-typeset table:not([class]) td code {
+  overflow-wrap: normal;
+  word-break: keep-all;
+}

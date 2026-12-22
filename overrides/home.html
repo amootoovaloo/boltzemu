@@ -1,0 +1,21 @@
+{% extends "main.html" %}
+
+{% block tabs %}
+  {{ super() }}
+  <section class="bz-hero">
+    <canvas class="bz-hero__animation" id="bz-hero-animation" aria-hidden="true"></canvas>
+    <div class="md-grid bz-hero__content">
+      <h1 class="bz-wordmark">boltz<span>emu</span></h1>
+      <p>Differentiable cosmology in JAX: neural emulators of the matter power spectrum, trained on CLASS, and the
+        observables of the Core Cosmology Library built on them.</p>
+      <nav class="bz-hero__buttons" aria-label="Start here">
+        <a href="{{ 'glance/' | url }}" class="bz-button bz-button--primary">Quick glance</a>
+        <a href="{{ 'quickstart/' | url }}" class="bz-button">Get started</a>
+        <a href="{{ 'tutorials/' | url }}" class="bz-button">Tutorials</a>
+        <a href="{{ 'api/' | url }}" class="bz-button">API reference</a>
+      </nav>
+    </div>
+  </section>
+{% endblock %}
+
+{% block content %}{% endblock %}

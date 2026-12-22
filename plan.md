@@ -453,7 +453,7 @@ Notebook `tutorials/jaxccl/01_observables.ipynb` (the Fisher forecast: `tutorial
 | Age | CLASS | 0.0001% |
 | Halofit, formula alone (CLASS's linear $P$ as input) | CLASS | 0.001% (ΛCDM, $\nu$), 0.007% ($w_0 w_a$) |
 | Halofit on the emulator, $10^{-3} \le k \le 30$ Mpc⁻¹, $0 \le z \le 4$ | CLASS | 0.05% |
-| $C_\ell$: shear with IA, galaxy–galaxy lensing, clustering with magnification, $10 \le \ell \le 3000$ | CCL | 0.065% |
+| $C_\ell$: shear with IA, galaxy–galaxy lensing, clustering with magnification, $10 \le \ell \le 3000$ | CCL | 0.07% |
 | $C_\ell$ of clustering with RSD (Limber) | exact non-Limber $C_\ell$ (CCL, FKEM) | 1.3% at $\ell = 10$, 0.2% at $\ell = 20$ (CCL's Limber: 11%, 3%) |
 | $w(\theta)$, $\gamma_t(\theta)$, $\xi_\pm(\theta)$, 1′ to 5° | integer-$\ell$ sum with a cubic spline | 0.03% of the largest value |
 | $\xi_{0,2,4}(r)$, $1 \le r \le 200$ Mpc | brute-force integral | 0.007% of the largest value |

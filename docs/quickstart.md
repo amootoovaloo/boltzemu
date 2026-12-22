@@ -8,10 +8,14 @@ import boltzemu as bp
 
 cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
                      transfer="emulator", growth="pinn")
-k = np.geomspace(1e-4, 10, 200)               # 1/Mpc
-p_lin = cosmo.linear_power(k, z=[0.0, 1.0])   # shape (2, 200), Mpc^3
-p_nl = cosmo.nonlinear_power(k, z=0.5)        # halofit
+k = np.geomspace(1e-4, 10, 200)  # (1)!
+p_lin = cosmo.linear_power(k, z=[0.0, 1.0])  # (2)!
+p_nl = cosmo.nonlinear_power(k, z=0.5)  # (3)!
 ```
+
+1. Wavenumbers in $\mathrm{Mpc}^{-1}$.
+2. The linear $P(k, z)$ in $\mathrm{Mpc}^3$, of shape (2, 200): one row per redshift.
+3. The nonlinear $P(k, z)$, from halofit on the linear spectrum.
 
 `transfer="emulator"` and `growth="pinn"` use the shipped networks; `transfer="eisenstein_hu"` and `growth="ode"` are
 analytic and numerical alternatives. Densities are physical, $\omega = \Omega h^2$; CCL's `Omega_c` and `Omega_b`
@@ -21,10 +25,12 @@ are accepted too.
 
 ```python
 cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
-                     m_nu=0.12, mass_split="normal",       # or n_massive_nu=3 for three equal masses
+                     m_nu=0.12, mass_split="normal",  # (1)!
                      w0=-0.9, wa=-0.3, Omega_k=0.01, N_eff=3.2, T_CMB=2.7255,
                      transfer="emulator", growth="ode", matter="total")
 ```
+
+1. A sum of masses split as in the normal hierarchy; or `n_massive_nu=3` for three equal masses.
 
 See [the cosmology](guide/cosmology.md) for what each parameter needs.
 
@@ -49,5 +55,7 @@ def shear_spectrum(omega_cdm):
                      transfer="emulator", growth="pinn")
     return bp.angular_cl(c, bp.WeakLensing(z, n_z), bp.WeakLensing(z, n_z), ell)
 
-jacobian = jax.jacfwd(shear_spectrum)(0.12)     # exact, not finite differences
+jacobian = jax.jacfwd(shear_spectrum)(0.12)  # (1)!
 ```
+
+1. The exact derivative of every $C_\ell$, by automatic differentiation: no finite differences.
