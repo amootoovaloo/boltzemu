@@ -155,6 +155,8 @@ def superhorizon_growth_today(expansion):
     return y[0]
 
 
-def growth(cosmo, z):
-    """D(z) for a Cosmology, with its full expansion history."""
-    return growth_of_a(1.0 / (1.0 + jnp.asarray(z, dtype=float)), None, None, cosmo.expansion)
+def growth(cosmo, z, clustering="cb"):
+    """D(z) for a Cosmology, with its full expansion history; clustering as for trajectory (the same without
+    massive neutrinos)."""
+    clustering = clustering if cosmo.n_massive_nu else "cb"
+    return growth_of_a(1.0 / (1.0 + jnp.asarray(z, dtype=float)), None, None, cosmo.expansion, clustering)

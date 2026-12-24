@@ -96,13 +96,14 @@ class EmulatorRun(Settings):
 
 # pairs of CLASS runs per correction (training, validation, test)
 CORRECTION_SIZES = {"normal": (512, 128, 128), "inverted": (512, 128, 128), "single": (512, 128, 128),
-                    "n_eff": (1024, 256, 256), "n_eff_nu": (2048, 256, 256)}
+                    "n_eff": (1024, 256, 256), "n_eff_nu": (2048, 256, 256),
+                    "masses": (2048, 256, 256), "two_masses": (512, 128, 128)}
 
 
 class CorrectionConfig(Settings):
     """A correction to the transfer emulators (emulator.transfer.corrections): its CLASS pairs and its network."""
 
-    name: Literal["normal", "inverted", "single", "n_eff", "n_eff_nu"]
+    name: Literal["normal", "inverted", "single", "n_eff", "n_eff_nu", "masses", "two_masses"]
     k_min: PositiveFloat = 1e-5             # 1/Mpc
     k_max: PositiveFloat = 50.0
     n_k: PositiveInt = 1000                 # log-spaced

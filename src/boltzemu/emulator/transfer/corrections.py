@@ -1,5 +1,5 @@
 r"""Corrections to the transfer emulators for physics they were not trained on: a neutrino mass hierarchy, one massive
-species, and $N_\mathrm{eff}$.
+species, any list of masses, and $N_\mathrm{eff}$.
 
 The transfer emulators give
 
@@ -23,6 +23,8 @@ by $N_\mathrm{eff}$ is the same to 0.001% with $w_0 = -0.7$, $w_a = -1$), so one
 |---|---|---|
 | `normal`, `inverted` | three masses with the measured splittings | three equal masses |
 | `single` | one massive and two massless species | three equal masses |
+| `masses` | any three masses, by their sum and two shares (`neutrinos.mass_shares`) | three equal masses |
+| `two_masses` | two massive species and one massless, by their sum and the middle share | three equal masses |
 | `n_eff` | $N_\mathrm{eff}$, without massive neutrinos | $N_\mathrm{eff} = 3.044$ |
 | `n_eff_nu` | $N_\mathrm{eff}$, with three equal masses | $N_\mathrm{eff} = 3.044$ |
 
@@ -55,7 +57,7 @@ from boltzemu.emulator.core.pca import choose_components
 from boltzemu.emulator.core.priors import CORRECTIONS, correction_ranges
 from boltzemu.emulator.core.registry import guard
 from boltzemu.log import get, progress
-from boltzemu.neutrinos import nu_masses
+from boltzemu.neutrinos import masses_from_shares, nu_masses
 
 logger = get(__name__)
 
@@ -76,7 +78,11 @@ def pair(name, row):
     r"""The CLASS options (`class_runs.settings`) of the extended cosmology and of its reference."""
     values = {p: float(v) for p, v in zip(CORRECTIONS[name], row)}
     n_eff = values.pop("N_eff", PHYSICS.n_eff)
+    shares = (values.pop("lightest_share", 0.0), values.pop("middle_share", None))
     reference = dict(values, n_massive=EMULATORS.n_massive_nu) if "m_nu" in values else dict(values)
+    if name in ("masses", "two_masses"):                  # zero masses are massless species, as in CCL
+        masses = tuple(float(m) for m in np.asarray(masses_from_shares(values["m_nu"], *shares)) if m > 0)
+        return dict(reference, n_massive=len(masses), masses=masses), reference
     if name in ("n_eff", "n_eff_nu"):
         return dict(reference, N_eff=n_eff), reference
     return dict(reference, mass_split=name, n_massive=1 if name == "single" else EMULATORS.n_massive_nu), reference
@@ -112,10 +118,12 @@ def _growth_difference(name, z, params):
 
     def ln_growth(values, extended):
         p = dict(zip(names, values))
-        split = name if extended and name in ("normal", "inverted", "single") else "equal"
+        split = name if extended and name in ("normal", "inverted", "single", "masses", "two_masses") else "equal"
         n_eff = p.get("N_eff", PHYSICS.n_eff) if extended else PHYSICS.n_eff
         n_massive = 0 if "m_nu" not in p else 1 if split == "single" else EMULATORS.n_massive_nu
         masses = nu_masses(m_nu=p["m_nu"], mass_split=split) if split in ("normal", "inverted") else None
+        if split in ("masses", "two_masses"):          # a zero mass: a massless species, as in CLASS's run
+            masses = masses_from_shares(p["m_nu"], p.get("lightest_share", 0.0), p["middle_share"])
         expansion = Expansion(omega_cb=(p["omega_cdm"] + p["omega_b"]) / p["h"] ** 2,
                               omega_r=radiation_density(p["h"], n_massive, n_eff), h=p["h"], m_nu=p.get("m_nu", 0.0),
                               n_massive=n_massive, n_eff=n_eff, masses=masses)

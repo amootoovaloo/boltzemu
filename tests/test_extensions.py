@@ -12,10 +12,13 @@ from scipy.integrate import quad
 
 import boltzemu as bp
 from boltzemu.backends import class_runs
+from boltzemu.neutrinos import mass_shares, masses_from_shares
 
 warnings.filterwarnings("ignore")
 BASE = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965)
 K = np.geomspace(1e-3, 10, 120)
+LIST_RTOL = 1e-3       # a list of masses on the emulator against CLASS (measured: 0.016-0.05%)
+GENERAL_RTOL = 1e-4    # the general correction against a dedicated one (measured: 0.0014%)
 Z = np.array([0.0, 1.0, 3.0])
 
 
@@ -171,7 +174,8 @@ def test_neutrino_masses():
 
 def test_neutrino_masses_as_ccl_takes_them():
     """CCL's default split, "normal", and its list of masses: a list that is a named split becomes that split (on the
-    emulator too); any other list keeps its masses, for the background and the growth, and the emulator refuses it."""
+    emulator too); any other list keeps its masses, for the background, the growth and the emulator (the general
+    correction, "masses")."""
     ccl = pytest.importorskip("pyccl")
     base = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.8)
     c = bp.Cosmology(**base, m_nu=0.1)
@@ -191,15 +195,39 @@ def test_neutrino_masses_as_ccl_takes_them():
     assert listed.mass_split == "list" and listed.n_massive_nu == 3 and np.isclose(listed.m_nu, 0.1)
     copied = bp.Cosmology(**{**base, "sigma8": None}, A_s=2.1e-9, m_nu=[0.02, 0.03, 0.05]).with_matter("total")
     assert copied.mass_split == "list" and np.allclose(copied.masses, [0.02, 0.03, 0.05], rtol=1e-12, atol=0)
-    with pytest.raises(NotImplementedError, match="list of masses"):
-        listed.linear_matter_power(K, 1.0)
     # the background of the list, against CLASS and against CCL given the same list
     z = np.array([0.1, 1.0, 3.0, 1000.0])
     run = class_runs.for_cosmology(listed, A_s=2.1e-9)
+    # the emulator through the general correction, against CLASS (all matter, normalised by A_s), for three and for
+    # two masses; and the general correction where a dedicated one exists (masses moved by one part in 10^4)
+    k = np.geomspace(1e-4, 5, 60)
+    for masses in ([0.02, 0.03, 0.05], [0.05, 0.1]):
+        emulated = bp.Cosmology(**{**base, "sigma8": None}, A_s=2.1e-9, m_nu=masses, transfer_function="emulator",
+                                matter="total")
+        reference = class_runs.linear_power(class_runs.for_cosmology(emulated, A_s=2.1e-9), k, 0.0)
+        assert np.allclose(emulated.linear_matter_power(k, 1.0), reference, rtol=LIST_RTOL, atol=0)
+    normal = np.asarray(bp.nu_masses(m_nu=0.1, mass_split="normal"))
+    general = bp.Cosmology(**base, m_nu=list(normal * (1 + 1e-4 * np.arange(1, 4))), transfer_function="emulator")
+    dedicated = bp.Cosmology(**base, m_nu=0.1, transfer_function="emulator")
+    assert general.mass_split == "list"
+    assert np.allclose(general.transfer(k), dedicated.transfer(k), rtol=GENERAL_RTOL, atol=0)
     ours = np.asarray(bp.comoving_radial_distance(listed, 1 / (1 + z)))
     assert np.allclose(ours, [run.angular_distance(zi) * (1 + zi) for zi in z], rtol=2e-5, atol=0)
     assert np.allclose(ours, ccl.comoving_radial_distance(bp.to_ccl(listed, transfer_function="eisenstein_hu"),
                                                           1 / (1 + z)), rtol=2e-5, atol=0)
-    assert np.isfinite(float(listed.growth_factor(0.5)))
+    a = np.linspace(0.1, 1, 10)
+    assert np.allclose(listed.growth_factor(a), ccl.growth_factor(bp.to_ccl(listed, transfer_function="eisenstein_hu"),
+                                                                  a), rtol=2e-5, atol=0)
     traced = jax.jit(lambda m: bp.Cosmology(**base, m_nu=m).n_massive_nu * jnp.ones(()))(jnp.array([0.02, 0.03, 0.05]))
     assert float(traced) == 3
+
+
+def test_mass_shares():
+    """The two shares of the general correction: their limits, and the masses back from them."""
+    assert np.allclose(mass_shares(jnp.full(3, 0.05)), (1.0, 0.0), rtol=0, atol=1e-12)        # three equal masses
+    assert np.allclose(mass_shares(jnp.array([0.1])), (0.0, 0.0), rtol=0, atol=1e-12)         # one massive species
+    assert np.allclose(mass_shares(jnp.array([0.05, 0.05])), (0.0, 1.0), rtol=0, atol=1e-12)  # two equal masses
+    for masses in ([0.02, 0.03, 0.05], [0.001, 0.01, 0.3], [0.04, 0.1]):
+        padded = np.sort(np.concatenate([np.zeros(3 - len(masses)), masses]))
+        back = masses_from_shares(sum(masses), *mass_shares(jnp.array(masses)))
+        assert np.allclose(back, padded, rtol=1e-12, atol=1e-15)

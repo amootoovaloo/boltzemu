@@ -88,13 +88,15 @@ def load(name, outside_box="error"):
 
 
 def describe(name):
-    """What the emulators at a name or path cover.
+    r"""What the emulators at a name or path cover.
 
     Args:
         name: A name or a path, as for `load`.
 
     Returns:
-        `{relative path: {kind, model, parameters, ranges, conventions, provenance}}` for each emulator found.
+        `{relative path: {kind, model, parameters, ranges, conventions, provenance}}` for each emulator found, with,
+        for a correction, its largest error over its test set and its largest value (`test_max_error`,
+        `largest_correction`, both in $\ln T$) and its numbers of training, validation and test pairs (`sizes`).
     """
     root = resolve(name)
     folders = [root] if (root / descriptions.FILE).exists() else sorted(p.parent for p in root.rglob(descriptions.FILE))
@@ -104,6 +106,10 @@ def describe(name):
         key = "." if folder == root else str(folder.relative_to(root))
         summary[key] = {field: description.get(field) for field in
                         ("kind", "model", "parameters", "ranges", "conventions", "provenance")}
+        if description["kind"] == "correction":
+            summary[key].update(test_max_error=description.get("test_max_error"),
+                                largest_correction=description.get("largest_correction"),
+                                sizes=description.get("config", {}).get("sizes"))
     return summary
 
 

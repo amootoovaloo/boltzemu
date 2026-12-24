@@ -29,7 +29,7 @@ def test_default_set_and_its_descriptions():
     assert default.names == ["corrections", "transfer"]
     assert sorted(default.transfer.models) == ["lcdm", "nu", "nu_w", "nu_w0wa"]
     summary = bp.emulator.describe("default")
-    assert len(summary) == 9                      # 4 transfer emulators, 5 corrections
+    assert len(summary) == 11                     # 4 transfer emulators, 7 corrections
     for entry in summary.values():
         assert entry["conventions"] == descriptions.conventions(entry["kind"])
         assert set(entry["ranges"]) == set(entry["parameters"])

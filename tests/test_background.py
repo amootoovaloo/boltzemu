@@ -44,7 +44,9 @@ def test_growth_against_class(extra):
     cosmo = bp.Cosmology(**BASE, **extra)
     c = class_runs.for_cosmology(cosmo)
     z = np.array([0.5, 1.0, 2.0, 3.0, 5.0])
-    d = np.asarray(cosmo.growth_factor_unnorm(1 / (1 + z))) / float(cosmo.growth_factor_unnorm(1.0))
+    # CLASS's scale-independent growth is that of cold dark matter and baryons
+    d = np.asarray(cosmo.growth_factor_unnorm(1 / (1 + z), clustering="cb")) / float(
+        cosmo.growth_factor_unnorm(1.0, clustering="cb"))
     assert np.allclose(d, [c.scale_independent_growth_factor(zi) for zi in z], rtol=1e-5, atol=0)
 
 

@@ -49,7 +49,7 @@ def _from_list(masses, mass_split):
         return total, "single", None
     if len(nonzero) == 3 and np.allclose(nonzero, total / 3, rtol=_LIST_RTOL, atol=0):
         return total, "equal", None
-    for split in HIERARCHIES:
+    for split in HIERARCHIES if len(nonzero) == 3 else ():           # two masses: never a hierarchy
         if total >= minimum_sum(split):
             named = np.sort(np.asarray(nu_masses(m_nu=total, mass_split=split)))
             if np.allclose(nonzero, named, rtol=_LIST_RTOL, atol=_LIST_ATOL):
@@ -350,41 +350,53 @@ class Cosmology(eqx.Module):
         """
         return _ccl_shape(self._nonlinear_power(k, _redshift(a)), a)
 
-    def growth_factor(self, a):
-        r"""The growth factor of cold dark matter and baryons, normalised today, $D(a)/D(1)$: CCL's
-        `growth_factor`.
+    def growth_factor(self, a, clustering="matter"):
+        r"""The growth factor normalised today, $D(a)/D(1)$: CCL's `growth_factor`.
+
+        With massive neutrinos two growth factors differ (`clustering`). CCL's, the default, lets the neutrinos
+        cluster with the rest of the matter, as on scales above their free-streaming length:
+        $\tfrac{3}{2}\Omega_\mathrm{m}(a)$ sources the growth equation, neutrinos included. With `"cb"` only cold
+        dark matter and baryons cluster, $\tfrac{3}{2}\Omega_\mathrm{cb}(a)$: the growth on the smaller scales
+        where $P(k)$ is used (that of `linear_matter_power`), up to 1% different at $a = 0.1$ for
+        $\sum m_\nu = 0.1$ eV. Without massive neutrinos the two are the same.
 
         Args:
             a: Scale factors (a number or an array).
+            clustering: `"matter"` (CCL's) or `"cb"`.
 
         Returns:
             $D(a)/D(1)$, shaped like `a`.
         """
-        return _ccl_shape(self._growth(_redshift(a)) / self._growth(jnp.zeros(1))[0], a)
+        growth = self._growth_of(clustering)
+        return _ccl_shape(growth(_redshift(a)) / growth(jnp.zeros(1))[0], a)
 
-    def growth_factor_unnorm(self, a):
+    def growth_factor_unnorm(self, a, clustering="matter"):
         r"""The growth factor normalised to $D = a$ deep in matter domination, CCL's `growth_factor_unnorm`.
 
         Args:
             a: Scale factors (a number or an array).
+            clustering: `"matter"` (CCL's) or `"cb"`, as for `growth_factor`.
 
         Returns:
             $D(a)$, shaped like `a`.
         """
-        return _ccl_shape(self._growth(_redshift(a)), a)
+        return _ccl_shape(self._growth_of(clustering)(_redshift(a)), a)
 
-    def growth_rate(self, a):
+    def growth_rate(self, a, clustering="matter"):
         r"""The growth rate $f(a) = d\ln D / d\ln a$, CCL's `growth_rate`, by automatic differentiation of the growth
         equation.
 
         Args:
             a: Scale factors (a number or an array).
+            clustering: `"matter"` (CCL's) or `"cb"`, as for `growth_factor`.
 
         Returns:
             $f(a)$, shaped like `a`.
         """
+        growth = self._growth_of(clustering)
+
         def log_d(ln_a):
-            return jnp.log(self._growth(jnp.atleast_1d(jnp.exp(-ln_a) - 1))[0])
+            return jnp.log(growth(jnp.atleast_1d(jnp.exp(-ln_a) - 1))[0])
 
         rate = jax.vmap(jax.grad(log_d))(jnp.log(jnp.atleast_1d(jnp.asarray(a, dtype=float))))
         return _ccl_shape(rate, a)
@@ -422,8 +434,17 @@ class Cosmology(eqx.Module):
         return jnp.broadcast_to(TRANSFER_BACKENDS[self.transfer_function](self, k), (len(z),) + k.shape)
 
     def _growth(self, z):
-        """D(z) of cold dark matter and baryons, normalised to D = a deep in matter domination."""
+        """D(z) of cold dark matter and baryons, normalised to D = a deep in matter domination: the growth of P(k)."""
         return growth_ode.growth(self, z)
+
+    def _growth_ccl(self, z):
+        """D(z) as CCL defines it: the massive neutrinos cluster with the rest of the matter."""
+        return growth_ode.growth(self, z, clustering="matter")
+
+    def _growth_of(self, clustering):
+        if clustering not in growth_ode.CLUSTERING:
+            raise ValueError(f"clustering must be one of {growth_ode.CLUSTERING}")
+        return self._growth_ccl if clustering == "matter" else self._growth
 
     def _power(self, k, z, A_s):
         # equation (1); an emulated linear spectrum is used as it is

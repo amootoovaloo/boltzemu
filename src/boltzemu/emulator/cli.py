@@ -33,7 +33,7 @@ from boltzemu.log import get
 logger = get(__name__)
 
 MODELS = ("lcdm", "nu", "nu_w", "nu_w0wa")
-CORRECTIONS = ("normal", "inverted", "single", "n_eff", "n_eff_nu")
+CORRECTIONS = ("normal", "inverted", "single", "n_eff", "n_eff_nu", "masses", "two_masses")
 
 
 def _generate(arguments):

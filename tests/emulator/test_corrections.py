@@ -78,7 +78,7 @@ def test_derivatives():
 
 def test_the_shipped_corrections():
     folders = sorted((DEFAULT_SET / "corrections").iterdir())
-    assert [f.name for f in folders] == ["inverted", "n_eff", "n_eff_nu", "normal", "single"]
+    assert [f.name for f in folders] == ["inverted", "masses", "n_eff", "n_eff_nu", "normal", "single", "two_masses"]
     for folder in folders:
         description = descriptions.read(folder)
         assert description["kind"] == "correction" and description["test_max_error"] < 2e-3

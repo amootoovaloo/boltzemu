@@ -32,6 +32,7 @@ from boltzemu.constants import PHYSICS
 from boltzemu.emulator.core.models import available_model, check_lambda, guard_box
 from boltzemu.emulator.core.paths import DEFAULT_SET, EMULATOR_WEIGHTS
 from boltzemu.emulator.transfer.network import load, load_correction, predict
+from boltzemu.neutrinos import mass_shares
 
 
 @cache
@@ -133,6 +134,8 @@ class TransferEmulators:
         t, omega_cdm, omega_b, h = reference(cosmo)
         fields = {"omega_cdm": omega_cdm, "omega_b": omega_b, "h": h, "m_nu": cosmo.m_nu, "w0": cosmo.w0,
                   "wa": cosmo.wa, "N_eff": cosmo.Neff}
+        if cosmo.mass_split == "list":                                   # the inputs of the general correction
+            fields["lightest_share"], fields["middle_share"] = mass_shares(cosmo.masses)
         k = jnp.asarray(k, dtype=float) / t
         z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
         if not (isinstance(t, float) and t == 1.0):
@@ -155,6 +158,8 @@ class TransferEmulators:
         """The corrections a `Cosmology` needs (`boltzemu.emulator.transfer.corrections`)."""
         split = cosmo.mass_split in ("normal", "inverted", "single") and cosmo.n_massive_nu
         needed = [cosmo.mass_split] if split else []
+        if cosmo.mass_split == "list":                                   # any list: a general correction
+            needed = ["two_masses" if cosmo.n_massive_nu == 2 else "masses"]
         if not _known(cosmo.Neff, PHYSICS.n_eff):
             needed.append("n_eff_nu" if cosmo.n_massive_nu else "n_eff")
         return needed
@@ -177,10 +182,6 @@ class TransferEmulators:
 
     def _at_redshifts(self, cosmo, k, z=0.0):
         """T(k, z) of shape (n_z, *k.shape)."""
-        if cosmo.mass_split == "list":
-            raise NotImplementedError("the emulators cover three equal masses and the normal, inverted and single "
-                                      "splits; this list of masses is none of them (a list that is one of them is "
-                                      "recognised)")
         t, omega_cdm, omega_b, _ = reference(cosmo)
         return transfer_of_k(jnp.asarray(k, dtype=float) / t, omega_cdm, omega_b) * jnp.exp(
             self.correction(cosmo, k, z))

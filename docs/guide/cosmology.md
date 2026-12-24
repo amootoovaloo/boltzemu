@@ -35,7 +35,7 @@ with $T$ from the transfer backend and $D$ from the growth backend. Give either 
 | | `bp.emulator.load(...)` | another trained family, or an emulator of $P(k, z)$ itself |
 | | a function `(k, a, cosmo) -> T` | your own, called as CCL's spectra are |
 | Growth factor | always | the growth equation with the full background: everything above |
-| Nonlinear $P(k)$ | `"halofit"` | Takahashi et al. (2012) on the linear spectrum |
+| Nonlinear $P(k)$ | `"halofit"` | Takahashi et al. (2012) on the linear spectrum, as CCL has it: Bird et al.'s neutrino terms, $w = w_0$ at every redshift |
 | | an emulator, or `(k, a, cosmo) -> P` | your own, a `Pk2D` included, as in CCL |
 
 ## How the extensions are computed
@@ -50,9 +50,16 @@ with $T$ from the transfer backend and $D$ from the growth backend. Give either 
 - **$T_\mathrm{CMB}$.** Early-universe physics depends on the densities at a given temperature, so $T(k, z)$ at
   $T_\mathrm{CMB} = t \times 2.7255$ K equals that at the reference temperature for $\omega/t^3$, $k/t$ and
   $1 + z' = t(1 + z)$. Exact to 0.02% against CLASS, with no training.
-- **Hierarchies, one massive species, $N_\mathrm{eff}$.** Small corrections to the emulators' $\ln T$, learnt from
-  pairs of CLASS runs (`boltzemu.emulator.transfer.corrections`); they hardly depend on dark energy, so one
+- **Hierarchies, one massive species, any list of masses, $N_\mathrm{eff}$.** Small corrections to the emulators'
+  $\ln T$, learnt from pairs of CLASS runs (`boltzemu.emulator.transfer.corrections`; how, in the
+  [neutrino tutorial](../tutorials/emulation/05_neutrino_masses.ipynb)); they hardly depend on dark energy, so one
   correction serves every model.
+- **The growth factor with massive neutrinos.** `growth_factor`, `growth_factor_unnorm` and `growth_rate` are CCL's:
+  the massive neutrinos cluster with the rest of the matter, $\tfrac{3}{2}\Omega_\mathrm{m}(a)$ in the growth
+  equation, as on scales above their free-streaming length; the tracers (intrinsic alignments, redshift-space
+  distortions) use it too, as CCL's do. `clustering="cb"` gives the growth of cold dark matter and baryons alone,
+  $\tfrac{3}{2}\Omega_\mathrm{cb}(a)$, the growth on smaller scales and the one $P(k)$ uses: 1% apart at $a = 0.1$
+  for $\sum m_\nu = 0.1$ eV.
 - **The $A_s$ normalisation.** $A_s$ is defined outside the horizon, where the perturbations of the radiation,
   and of the massive neutrinos at their adiabatic sound speed, source the growth too: the amplitude today is that of
   this mode, and the time dependence that of the growth backend. Against CLASS, 0.01% in ΛCDM and 0.02% with massive

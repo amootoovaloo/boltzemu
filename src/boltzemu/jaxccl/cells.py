@@ -421,7 +421,7 @@ class _Grid(eqx.Module):
 def limber_grid(cosmo, z):
     z = jnp.asarray(z)
     a = 1 / (1 + z)
-    d = cosmo._growth(jnp.concatenate([jnp.zeros(1), z]))
+    d = cosmo._growth_ccl(jnp.concatenate([jnp.zeros(1), z]))      # CCL's (intrinsic alignments, RSD)
     growth = d[1:] / d[0]
     omega_m = cosmo.omega_m + (cosmo.expansion.omega_nu(1.0) if cosmo.n_massive_nu else 0.0)
     chi = distances.comoving_radial_distance(cosmo, a)

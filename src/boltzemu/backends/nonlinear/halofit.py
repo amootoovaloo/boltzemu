@@ -1,5 +1,6 @@
 """Nonlinear matter power spectrum: halofit (Takahashi et al. 2012) with the massive-neutrino
-corrections of Bird et al. (2012), as implemented in CLASS (external/Halofit/halofit.c).
+corrections of Bird et al. (2012), as implemented in CCL (src/ccl_halofit.c) and CAMB; CLASS
+(external/Halofit/halofit.c) differs only in the halo term of the neutrinos (below).
 
 From the linear Delta^2_L(k) = k^3 P_L(k) / (2 pi^2) at each redshift:
 
@@ -8,10 +9,13 @@ From the linear Delta^2_L(k) = k^3 P_L(k) / (2 pi^2) at each redshift:
   the effective index n_eff = -3 + s2/s1 and the curvature C = s2^2/s1^2 + s3/s1 of ln sigma^2, with
   s2 and s3 the integrals with the extra factors 2 x^2 and 4 x^2 (1 - x^2), x = kR;
 * Delta^2_NL = Delta^2_Q + Delta^2_H, the quasi-linear and halo terms of Takahashi's fit, with
-  Omega_m(z), Omega_de(z) and w(z) of the background (Omega_m counts the matter-like part of the
-  massive neutrinos, rho - 3p, as CLASS does);
+  Omega_m(z) and Omega_de(z) of the background (Omega_m counts the matter-like part of the massive
+  neutrinos, rho - 3p) and w = w0 at every redshift, as CCL has it (CLASS takes w(z) = w0 + wa z/(1+z):
+  with wa != 0 the two differ by about 1% near z = 1; the same for constant w);
 * for the total-matter spectrum, f_nu = Omega_nu / Omega_m today enters beta, the quasi-linear term
-  (through k in h/Mpc) and the halo term (1 + 0.977 f_nu); for cold dark matter and baryons f_nu = 0.
+  (through k in h/Mpc) and the halo term, 1 + f_nu [0.977 - 18.015 (Omega_m - 0.3)] with Omega_m today
+  (neutrinos included), as CCL and CAMB have it; CLASS keeps 1 + 0.977 f_nu, 0.26% higher at high k for
+  sum m_nu = 0.1 eV. For cold dark matter and baryons f_nu = 0.
 
 Below k = HALOFIT.min_k_nonlinear, and at redshifts where sigma(R) < 1 even at the smallest R the k
 grid resolves, P_NL = P_L, as in CLASS. Pure JAX, so jit and grad apply.
@@ -57,8 +61,9 @@ def nonlinear_scale(delta2):
     return ln_r0 + jnp.log(s1) * s1 / s2, computable
 
 
-def halofit_delta2(delta2_grid, delta2, k, h, omega_m, omega_de, w, f_nu):
-    """Delta^2_NL at the wavenumbers k (1/Mpc) of one redshift, from Delta^2_L on K_GRID and at k."""
+def halofit_delta2(delta2_grid, delta2, k, h, omega_m, omega_de, w, f_nu, omega_m_today=0.3):
+    """Delta^2_NL at the wavenumbers k (1/Mpc) of one redshift, from Delta^2_L on K_GRID and at k; omega_m_today
+    (neutrinos included) enters only the halo term of the neutrinos."""
     ln_r, computable = nonlinear_scale(delta2_grid)
     s1, s2, s3 = _integrals(delta2_grid, ln_r)
     n = -3 + s2 / s1                                        # rneff
@@ -79,7 +84,7 @@ def halofit_delta2(delta2_grid, delta2, k, h, omega_m, omega_de, w, f_nu):
     f3 = jnp.where(evolving, frac * omega_m**0.0743 + (1 - frac) * omega_m**0.0725, 1.0)
     y = k * jnp.exp(ln_r)                                   # k / k_sigma
     halo = a * y ** (3 * f1) / (1 + b * y**f2 + (f3 * cc * y) ** (3 - gam))
-    halo = halo / (1 + nu / y**2) * (1 + 0.977 * f_nu)
+    halo = halo / (1 + nu / y**2) * (1 + f_nu * (0.977 - 18.015 * (omega_m_today - 0.3)))   # CCL's, CAMB's
     kh2 = (k / h) ** 2
     boosted = delta2 * (1 + f_nu * 47.48 * kh2 / (1 + 1.5 * kh2))
     quasi = delta2 * (1 + boosted) ** beta / (1 + alpha * boosted) * jnp.exp(-y / 4 - y**2 / 8)
@@ -88,14 +93,15 @@ def halofit_delta2(delta2_grid, delta2, k, h, omega_m, omega_de, w, f_nu):
 
 
 def background_at(cosmo, z):
-    """Omega_m(z) (with the matter-like part of the massive neutrinos), Omega_de(z) and w(z). In a curved universe,
-    Omega_de = 1 - Omega_m, as in CLASS: the fit is that of flat cosmologies."""
+    """Omega_m(z) (with the matter-like part of the massive neutrinos), Omega_de(z) and w: w0 at every redshift, as
+    CCL's halofit takes it (Takahashi's fit is for constant w). In a curved universe, Omega_de = 1 - Omega_m, as in
+    CLASS: the fit is that of flat cosmologies."""
     expansion = cosmo.expansion
     a = 1 / (1 + jnp.asarray(z, dtype=float))
     e2 = expansion.hubble_ratio(a) ** 2
     omega_m = (expansion.omega_cb * a**-3 + expansion.omega_nu_matter(a)) / e2
     omega_de = expansion.omega_de(a) / e2 if cosmo.is_flat() else 1 - omega_m
-    return omega_m, omega_de, expansion.w(a)
+    return omega_m, omega_de, jnp.full_like(omega_m, cosmo.w0)                      # CCL's: w0, not w(a)
 
 
 def neutrino_fraction(cosmo):
@@ -104,6 +110,11 @@ def neutrino_fraction(cosmo):
         return 0.0
     omega_nu = cosmo.expansion.omega_nu(1.0)
     return omega_nu / (cosmo.omega_m + omega_nu)
+
+
+def matter_today(cosmo):
+    """Omega_m today, massive neutrinos included (CCL's Omega_m)."""
+    return cosmo.omega_m + (cosmo.expansion.omega_nu(1.0) if cosmo.n_massive_nu else 0.0)
 
 
 def nonlinear_power(cosmo, k, z):
@@ -119,9 +130,10 @@ def nonlinear_power(cosmo, k, z):
     at_k = to_delta2(k, cosmo._power(k, z, amplitude))                    # (n_z, *k.shape)
     omega_m, omega_de, w = background_at(cosmo, z)
     f_nu = neutrino_fraction(cosmo)
+    omega_m_today = matter_today(cosmo)
 
     def one(g, d, om, ode, ww):
-        return halofit_delta2(g, d, k, cosmo.h, om, ode, ww, f_nu)
+        return halofit_delta2(g, d, k, cosmo.h, om, ode, ww, f_nu, omega_m_today)
 
     delta2_nl = jax.vmap(one)(grid, at_k, omega_m, omega_de, w)
     return delta2_nl * 2 * jnp.pi**2 / k**3

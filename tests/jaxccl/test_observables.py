@@ -29,10 +29,10 @@ def cosmology(extended=False, **kw):
                         **(dict(EXTENDED, mass_split="equal") if extended else {}), **kw)
 
 
-def class_run(extended=False, nonlinear=False):
+def class_run(extended=False, nonlinear=False, wa=-0.5):
     classy = pytest.importorskip("classy")
 
-    s = settings(0.12, 0.0224, H, 0.965, **({"m_nu": 0.15, "n_massive": 3, "w0": -0.9, "wa": -0.5} if extended else {}))
+    s = settings(0.12, 0.0224, H, 0.965, **({"m_nu": 0.15, "n_massive": 3, "w0": -0.9, "wa": wa} if extended else {}))
     if nonlinear:
         s["non linear"] = "halofit"
     c = classy.Class()
@@ -55,16 +55,35 @@ def test_distances_against_class(extended):
     assert np.allclose(distances.scale_factor_of_chi(cosmo, chi), a, rtol=1e-10, atol=0)
 
 
-@pytest.mark.parametrize("extended, matter", [(False, "cb"), (True, "cb"), (True, "total")])
+@pytest.mark.parametrize("extended, matter", [(False, "cb"), (True, "cb")])
 def test_halofit_against_class(extended, matter):
-    c = class_run(extended, nonlinear=True)
+    # all matter with massive neutrinos, and w_a != 0, differ from CLASS by design (CLASS's halo term and its w(z);
+    # boltzemu follows CCL's): against CCL below. Constant w here, the same in both codes.
+    c = class_run(extended, nonlinear=True, wa=0.0)
     use_cb = extended and matter == "cb"
     sigma8 = c.sigma8_cb() if use_cb else c.sigma8()
     cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=sigma8, transfer_function="emulator",
-                         matter=matter, **(EXTENDED if extended else {}))
+                         matter=matter, **(dict(EXTENDED, wa=0.0) if extended else {}))
     k, z = np.logspace(-3, np.log10(30), 80), np.array([0.0, 1.0, 3.0])
     reference = np.array([class_runs.nonlinear_power(c, k, zi, cb=use_cb) for zi in z])
     assert np.max(np.abs(np.asarray(cosmo.nonlin_matter_power(k, 1 / (1 + z))) / reference - 1)) < 1e-3
+
+
+@pytest.mark.parametrize("dark_energy", [{}, dict(w0=-0.9, wa=-0.5)])
+def test_halofit_with_neutrinos_against_ccl(dark_energy):
+    # CCL's halofit on boltzemu's linear spectrum of all matter: the same formula, Bird et al.'s terms and w = w0 as
+    # CCL's
+    ccl = pytest.importorskip("pyccl")
+    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, A_s=2.1e-9, m_nu=0.1,
+                         transfer_function="emulator", matter="total", **dark_energy)
+    grid_k, grid_a = np.geomspace(1e-5, 50, 2000), np.linspace(0.15, 1, 60)
+    linear = np.asarray(cosmo.linear_matter_power(grid_k, grid_a))
+    theirs = ccl.CosmologyCalculator(**bp.ccl_parameters(cosmo), nonlinear_model="halofit",
+                                     pk_linear={"a": grid_a, "k": grid_k, "delta_matter:delta_matter": linear})
+    k = np.geomspace(1e-2, 5, 100)
+    for a in (0.25, 0.5, 1.0):
+        mine = np.asarray(cosmo.nonlin_matter_power(k, a))
+        assert np.max(np.abs(mine / ccl.nonlin_matter_power(theirs, k, a) - 1)) < 1e-4
 
 
 def test_halofit_formula_with_class_linear_input():

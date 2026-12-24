@@ -35,8 +35,9 @@ def choose_model(cosmo):
             raise NotImplementedError("dark energy other than a cosmological constant is emulated only with "
                                       f"massive neutrinos (n_massive_nu = {EMULATORS.n_massive_nu})")
         return "lcdm"
-    single = getattr(cosmo, "mass_split", "equal") == "single" and cosmo.n_massive_nu == 1   # the "single" correction
-    if cosmo.n_massive_nu != EMULATORS.n_massive_nu and not single:
+    split = getattr(cosmo, "mass_split", "equal")
+    single = split == "single" and cosmo.n_massive_nu == 1                  # the "single" correction
+    if cosmo.n_massive_nu != EMULATORS.n_massive_nu and not single and split != "list":   # a list: "masses"
         raise NotImplementedError(f"the networks assume {EMULATORS.n_massive_nu} degenerate massive neutrinos")
     if not wa_is_zero:
         return "nu_w0wa"

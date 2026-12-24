@@ -53,6 +53,8 @@ CORRECTIONS = {
     "single": (*_BASE, "m_nu"),
     "n_eff": (*_BASE, "N_eff"),
     "n_eff_nu": (*_BASE, "m_nu", "N_eff"),
+    "masses": (*_BASE, "m_nu", "lightest_share", "middle_share"),     # any three masses (neutrinos.mass_shares)
+    "two_masses": (*_BASE, "m_nu", "middle_share"),                     # two masses (the lightest share is 0)
 }
 _SMALLEST_SUM = {"normal": 0.0593, "inverted": 0.0995}
 
@@ -60,7 +62,8 @@ _SMALLEST_SUM = {"normal": 0.0593, "inverted": 0.0995}
 def correction_ranges(name):
     """The training box of a correction: the emulators' for the inputs they share, N_eff's prior widened by 10%."""
     width = N_EFF_PRIOR[1] - N_EFF_PRIOR[0]
-    ranges = {**EMULATOR_RANGES, "N_eff": (N_EFF_PRIOR[0] - 0.1 * width, N_EFF_PRIOR[1] + 0.1 * width)}
+    ranges = {**EMULATOR_RANGES, "N_eff": (N_EFF_PRIOR[0] - 0.1 * width, N_EFF_PRIOR[1] + 0.1 * width),
+              "lightest_share": (0.0, 1.0), "middle_share": (0.0, 1.0)}
     if name in _SMALLEST_SUM:
         ranges["m_nu"] = (_SMALLEST_SUM[name], EMULATOR_RANGES["m_nu"][1])
     return {p: ranges[p] for p in CORRECTIONS[name]}

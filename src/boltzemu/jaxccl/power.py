@@ -106,21 +106,23 @@ def k_nl(cosmo, a):
 
 
 def growth_factor_unnorm(cosmo, a):
-    r"""The growth factor as the growth backend gives it, normalised to $D = a$ deep in matter domination."""
-    return cosmo._growth(_z(a))
+    r"""The growth factor as CCL defines it (the massive neutrinos cluster, `Cosmology.growth_factor`), normalised to
+    $D = a$ deep in matter domination."""
+    return cosmo._growth_ccl(_z(a))
 
 
 def growth_factor(cosmo, a):
-    r"""The growth factor normalised today, $D(a)/D(1)$."""
+    r"""The growth factor as CCL defines it, normalised today, $D(a)/D(1)$."""
     z = _z(a)
-    return cosmo._growth(z) / cosmo._growth(jnp.zeros(1))[0]
+    return cosmo._growth_ccl(z) / cosmo._growth_ccl(jnp.zeros(1))[0]
 
 
 def growth_rate(cosmo, a):
-    r"""The growth rate $f(a) = d\ln D/d\ln a$, by automatic differentiation of the growth backend."""
+    r"""The growth rate $f(a) = d\ln D/d\ln a$ as CCL defines it, by automatic differentiation of the growth
+    equation."""
 
     def log_d(ln_a):
-        return jnp.log(cosmo._growth(jnp.atleast_1d(jnp.exp(-ln_a) - 1))[0])
+        return jnp.log(cosmo._growth_ccl(jnp.atleast_1d(jnp.exp(-ln_a) - 1))[0])
 
     return jax.vmap(jax.grad(log_d))(jnp.log(jnp.atleast_1d(jnp.asarray(a, dtype=float))))
 

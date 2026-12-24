@@ -37,7 +37,7 @@ def test_held_out_cosmologies(model, index, matter):
     assert list(test["species"]) == ["cb", "total"]
     for params, t_class in zip(test["params"], test["transfer"][:, index]):
         cosmo = cosmology(model, params, matter=matter)
-        d = np.asarray(cosmo.growth_factor_unnorm(1 / (1 + (test["z"]))))
+        d = np.asarray(cosmo.growth_factor_unnorm(1 / (1 + (test["z"])), clustering="cb"))   # the emulators' y
         t = np.asarray(cosmo.transfer(test["k"], 1 / (1 + (test["z"])))) * (d / d[0])[:, None]
         assert np.max(np.abs(t / t_class - 1)) < 5e-3
 

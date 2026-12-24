@@ -10,7 +10,8 @@ CCL given the same spectra, or with a brute-force calculation where CCL is not a
 | Distances, $0.01 \le z \le 1000$, any curvature, $N_\mathrm{eff}$, $T_\mathrm{CMB}$, hierarchy | CLASS | 0.0003% |
 | Curvature, $\lvert\Omega_k\rvert \le 0.05$, $k > 10^{-3}$ Mpc⁻¹ | CLASS | 0.03% |
 | $T_\mathrm{CMB}$ (rescaling) | CLASS | 0.03% |
-| Halofit on the emulator, $10^{-3} \le k \le 30$ Mpc⁻¹ | CLASS | 0.05% (curved: 0.1%) |
+| Halofit on the emulator, $10^{-3} \le k \le 30$ Mpc⁻¹ | CLASS | 0.05% (curved: 0.1%); with massive neutrinos (all matter) or $w_a \neq 0$, where boltzemu follows CCL's halofit: CCL, 0.006% on the same linear spectrum |
+| Growth factor and rate, any split | CCL | 0.001%; of cold dark matter and baryons (`clustering="cb"`): CLASS, 0.003% |
 | $C_\ell$ of shear, clustering, magnification, $10 \le \ell \le 3000$ | CCL | 0.07% |
 | Correlation functions | brute force | 0.03% of the largest value |
 | Trispectrum of 2 to 4 halos | brute force | 0.002% |
