@@ -4,7 +4,6 @@
                  (names, BOLTZEMU_EMULATORS, the write guard of the default set), inputs, the table emulator
                  (PCA + MLP), training, and the recipe of boltzemu's own networks (priors.py, models.py, config.py)
     transfer/    boltzemu's emulators of CLASS's transfer function: data generation, training, storage
-    growth/      boltzemu's physics-informed growth networks
     power/       emulators of P(k, z) itself, linear or nonlinear, trained from arrays from any source
     sets/        the sets shipped with the package; "default" holds the published networks
 
@@ -12,7 +11,7 @@ The public functions (bp.emulator.load, describe, train) are in api.py; they are
 the backends that evaluate the networks import this package's core.
 """
 
-_API = ("EmulatorSet", "GrowthNetworks", "PowerEmulator", "TransferEmulators", "describe", "load", "train")
+_API = ("EmulatorSet", "PowerEmulator", "TransferEmulators", "describe", "load", "train")
 
 
 def __getattr__(name):

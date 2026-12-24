@@ -1,7 +1,7 @@
 r"""`bp.emulator`: load emulators by name or path, describe them, and train power-spectrum emulators from arrays.
 
 ```python
-bp.emulator.load("default")             # a set: .transfer, .growth (families of networks)
+bp.emulator.load("default")             # a set: .transfer, .corrections (families of networks)
 bp.emulator.load("default/transfer")    # a family: Cosmology(..., transfer_function=...)
 bp.emulator.load("my_runs/plin")        # one emulator: Cosmology(..., transfer_function=...) for a linear P(k)
 bp.emulator.describe("default")         # what each emulator covers: kind, inputs, box, conventions
@@ -13,7 +13,6 @@ Names are looked up as `core.registry` describes: the package's sets, then the f
 
 from pathlib import Path
 
-from boltzemu.backends.growth.pinn import GrowthNetworks
 from boltzemu.backends.transfer.emulator import TransferEmulators
 from boltzemu.emulator.core import description as descriptions
 from boltzemu.emulator.core.registry import resolve
@@ -22,7 +21,7 @@ from boltzemu.log import get
 
 logger = get(__name__)
 
-_FAMILIES = {"transfer": TransferEmulators, "growth": GrowthNetworks}
+_FAMILIES = {"transfer": TransferEmulators}
 
 
 class EmulatorSet:
@@ -80,7 +79,7 @@ def load(name, outside_box="error"):
             samplers (`core.models.guard_box`).
 
     Returns:
-        A `TransferEmulators` or `GrowthNetworks` family, for `Cosmology(transfer_function=..., growth=...)`; a
+        A `TransferEmulators` family, for `Cosmology(transfer_function=...)`; a
         `PowerEmulator`; or an `EmulatorSet` whose members are loaded on access.
     """
     folder = resolve(name)
@@ -108,4 +107,4 @@ def describe(name):
     return summary
 
 
-__all__ = ["EmulatorSet", "GrowthNetworks", "PowerEmulator", "TransferEmulators", "describe", "load", "train"]
+__all__ = ["EmulatorSet", "PowerEmulator", "TransferEmulators", "describe", "load", "train"]

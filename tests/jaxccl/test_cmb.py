@@ -114,8 +114,7 @@ def test_cmb_lensing_derivative():
 
     def total(omega_cdm):
         cosmo = bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81,
-                             transfer_function="emulator",
-                             growth="pinn")
+                             transfer_function="emulator")
         return bp.angular_cl(cosmo, kappa, kappa, ell).sum()
 
     step = 1e-4

@@ -2,7 +2,6 @@
 
     boltzemu-emulator transfer generate --model nu                   # CLASS sets (needs the class extra)
     boltzemu-emulator transfer train --model nu --set wide-box       # the transfer emulator of a model
-    boltzemu-emulator growth train --model nu --set wide-box         # the growth network of a model
     boltzemu-emulator correction generate --name normal              # pairs of CLASS runs of a correction
     boltzemu-emulator correction train --name normal --set wide-box  # a correction (hierarchies, N_eff)
     boltzemu-emulator describe default                               # what a set (or an emulator) covers
@@ -22,11 +21,10 @@ from rich.console import Console
 from rich.table import Table
 
 from boltzemu.emulator.api import describe
-from boltzemu.emulator.core.config import EmulatorRun, GrowthConfig, load_config
+from boltzemu.emulator.core.config import EmulatorRun, load_config
 from boltzemu.emulator.core.paths import DATA
 from boltzemu.emulator.core.pca import choose_components
-from boltzemu.emulator.core.registry import destination, resolve
-from boltzemu.emulator.growth.network import load_growth, save_growth, train_growth
+from boltzemu.emulator.core.registry import destination
 from boltzemu.emulator.transfer import data
 from boltzemu.emulator.transfer.data import generate
 from boltzemu.emulator.transfer.network import box, predict, save, train
@@ -79,27 +77,6 @@ def _train_transfer(arguments):
     logger.info("saved to %s", folder / model)
 
 
-def _train_growth(arguments):
-    overrides = {key: value for key, value in (("model", arguments.model), ("max_steps", arguments.steps))
-                 if value is not None}
-    config = load_config(arguments.config, GrowthConfig, **overrides)
-    folder = destination(arguments.set, arguments.overwrite_default) / "growth"
-    start_from = None
-    if arguments.resume:
-        source = folder if (folder / config.model).exists() else resolve("default/growth")
-        start_from = load_growth(config.model, source)[0]
-        logger.info("continuing from %s", source / config.model)
-    logger.info("%s: a_initial %g, %d x %d network, %d collocation points", config.model, config.a_initial,
-                config.depth, config.width, config.n_collocation)
-    start = time.perf_counter()
-    network, history = train_growth(config, start_from)
-    logger.info("training: %.0f s, %d steps, final loss %.2e", time.perf_counter() - start, len(history), history[-1])
-    save_growth(network, config, folder, overwrite_default=arguments.overwrite_default)
-    DATA.mkdir(exist_ok=True)
-    np.save(DATA / f"growth_history_{config.model}.npy", np.array(history))
-    logger.info("saved to %s", folder / config.model)
-
-
 def _generate_correction(arguments):
     from boltzemu.emulator.transfer import corrections  # noqa: PLC0415 (imports the CLASS machinery)
 
@@ -140,14 +117,11 @@ def parser():
     transfer_actions = transfer.add_subparsers(dest="action", required=True)
     generate = transfer_actions.add_parser("generate", help="CLASS training, validation and test sets of a model")
     transfer_train = transfer_actions.add_parser("train", help="train the transfer emulator of a model")
-    growth = kinds.add_parser("growth", help="boltzemu's growth networks")
-    growth_actions = growth.add_subparsers(dest="action", required=True)
-    growth_train = growth_actions.add_parser("train", help="train the growth network of a model (no data needed)")
 
-    for command in (generate, transfer_train, growth_train):
+    for command in (generate, transfer_train):
         command.add_argument("--config", help="TOML file overriding emulator/core/config.py")
         command.add_argument("--model", choices=MODELS)
-    for command in (transfer_train, growth_train):
+    for command in (transfer_train,):
         command.add_argument("--set", required=True, help="the set to write to (a name or a path)")
         command.add_argument("--overwrite-default", action="store_true",
                              help="allow writing into the shipped default set (replaces the published networks)")
@@ -155,12 +129,8 @@ def parser():
                                 help="cosmologies per Adam step (default: all); L-BFGS uses all")
     transfer_train.add_argument("--patience", type=int,
                                 help="validation checks without improvement before a stage stops")
-    growth_train.add_argument("--steps", type=int, help="L-BFGS iterations (default: config)")
-    growth_train.add_argument("--resume", action="store_true",
-                              help="continue from the set's network of the model (or the default set's)")
     generate.set_defaults(run=_generate)
     transfer_train.set_defaults(run=_train_transfer)
-    growth_train.set_defaults(run=_train_growth)
 
     correction = kinds.add_parser("correction", help="corrections of the transfer emulators: hierarchies, N_eff")
     correction_actions = correction.add_subparsers(dest="action", required=True)

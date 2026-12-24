@@ -94,17 +94,13 @@ def test_kernels_and_options():
     assert np.array_equal(np.asarray(neutral.linear_matter_power(K, 1 / 1.5)),
                           np.asarray(gr.linear_matter_power(K, 1 / 1.5)))
     base = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81)
-    with pytest.raises(ValueError, match="general relativity"):
-        bp.Cosmology(**base, growth="pinn", mg_parametrization=bp.MuSigmaMG(mu_0=0.1))
-    with pytest.raises(ValueError, match="general relativity"):
-        bp.Cosmology(**base, growth=bp.emulator.load("default/growth"), mg_parametrization=bp.MuSigmaMG(mu_0=0.1))
     with pytest.raises(ValueError, match="does not know mu_0"):
         bp.Cosmology(**base, matter_power_spectrum=lambda k, a, c: k, mg_parametrization=bp.MuSigmaMG(mu_0=0.1))
     with pytest.raises(ValueError, match="MuSigmaMG"):
         bp.Cosmology(**base, mg_parametrization=0.1)
     with pytest.raises(NotImplementedError, match="scale-dependent"):
         bp.MuSigmaMG(mu_0=0.1, c1_mg=1.3)
-    bp.Cosmology(**base, growth="pinn", mg_parametrization=bp.MuSigmaMG(sigma_0=0.1))      # Sigma alone: no growth
+    bp.Cosmology(**base, mg_parametrization=bp.MuSigmaMG(sigma_0=0.1))      # Sigma alone: no growth
 
 
 @pytest.mark.slow

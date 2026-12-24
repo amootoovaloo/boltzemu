@@ -258,7 +258,7 @@ class Expansion(eqx.Module):
         return (self.omega_cb * a**-3 + self.omega_nu(a)) / self.hubble_ratio(a) ** 2
 
 
-# flat LCDM with radiation, in the form the growth network and the exact integral use
+# flat LCDM with radiation, in the form the exact integral of the growth uses
 def hubble_ratio(a, omega_m, omega_r=0.0):
     r"""$E(a)$ of flat ΛCDM with radiation:
 

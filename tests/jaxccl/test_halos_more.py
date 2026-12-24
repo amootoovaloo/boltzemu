@@ -23,8 +23,7 @@ M = np.logspace(10, 15, 6)
 @pytest.fixture(scope="module")
 def setup():
     ccl = pytest.importorskip("pyccl")
-    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator",
-                         growth="ode")
+    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator")
     a, k = np.linspace(1 / 11, 1, 60), np.logspace(-4.5, 2.5, 800)
     cc = ccl.CosmologyCalculator(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81,
                                  T_CMB=PHYSICS.t_cmb, Neff=PHYSICS.n_eff,
@@ -151,8 +150,7 @@ def test_derivatives_through_root_finding():
     # Ishiyama et al. and the mass translation solve equations: their derivatives come from one Newton step
     def concentration(omega_cdm, model):
         cosmo = bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81,
-                             transfer_function="emulator",
-                             growth="pinn")
+                             transfer_function="emulator")
         return model(cosmo, np.array([1e13]), 1.0)[0]
 
     translate = halos.mass_translator(mass_in="200c", mass_out="vir", concentration=halos.ConcentrationDuffy08())

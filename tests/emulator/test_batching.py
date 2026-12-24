@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 import boltzemu as bp
-from boltzemu.emulator.core.paths import EMULATOR_WEIGHTS, GROWTH_WEIGHTS
+from boltzemu.emulator.core.paths import EMULATOR_WEIGHTS
 from boltzemu.emulator.core.priors import EMULATOR_MODELS
 
 K, Z = jnp.logspace(-3, 0, 60), jnp.array([0.0, 1.0])
@@ -18,12 +18,12 @@ ROWS = {"lcdm": [[0.11, 0.022, 0.65], [0.13, 0.023, 0.70]],
 
 
 def trained(model):
-    return all((folder / model / "description.json").exists() for folder in (EMULATOR_WEIGHTS, GROWTH_WEIGHTS))
+    return (EMULATOR_WEIGHTS / model / "description.json").exists()
 
 
 def cosmology(model, row):
     values = dict(zip(EMULATOR_MODELS[model], row))
-    return bp.Cosmology(n_s=0.965, sigma8=0.81, transfer_function="emulator", growth="pinn", **values)
+    return bp.Cosmology(n_s=0.965, sigma8=0.81, transfer_function="emulator", **values)
 
 
 @pytest.mark.parametrize("model", list(ROWS))
@@ -48,7 +48,7 @@ def test_vmap_over_lcdm_cosmologies():
 def test_lcdm_networks_refuse_dark_energy_inside_jit():
     def power(w0):
         return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81, w0=w0,
-                            transfer_function="emulator", growth="pinn").linear_matter_power(K, 1.0)
+                            transfer_function="emulator").linear_matter_power(K, 1.0)
 
     assert np.all(np.isfinite(jax.jit(power)(-1.0)))
     with pytest.raises(Exception, match="cosmological constant"):

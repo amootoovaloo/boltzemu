@@ -121,54 +121,13 @@ class CorrectionConfig(Settings):
         return self
 
 
-# per model: start of the network's domain (before it, D is the matter-radiation growing mode), network
-# size and collocation points. With massive neutrinos the domain starts earlier, while they are still
-# relativistic, so that the growing mode is exact there.
-GROWTH_DEFAULTS = {
-    "lcdm": dict(a_initial=1e-3, width=32, depth=2, n_collocation=32768, max_steps=20000),
-    "nu": dict(a_initial=1e-5, width=64, depth=3, n_collocation=32768, max_steps=20000),
-    "nu_w": dict(a_initial=1e-5, width=64, depth=3, n_collocation=32768, max_steps=20000),
-    "nu_w0wa": dict(a_initial=1e-5, width=64, depth=3, n_collocation=65536, max_steps=20000),
-}
-
-
-class GrowthConfig(Settings):
-    """A growth network N(s, inputs) and its training (L-BFGS on the equation residual at scrambled Sobol
-    collocation points in s and the inputs). None: the model's value in GROWTH_DEFAULTS."""
-
-    model: Model = "lcdm"
-    a_initial: float | None = Field(None, gt=0, lt=1)
-    width: PositiveInt | None = None
-    depth: PositiveInt | None = None
-    n_collocation: PositiveInt | None = None
-    n_validation: PositiveInt = 4096        # random validation points (equation residual)
-    collocation_seed: int = 1
-    validation_seed: int = 12345
-    max_steps: PositiveInt | None = None    # L-BFGS iterations
-    lbfgs_memory: PositiveInt = 50
-    tolerance: PositiveFloat = 1e-14        # stop once the loss is below it
-    seed: int = 0
-    log_every: int = Field(100, ge=0)
-    early_stopping: EarlyStoppingConfig = EarlyStoppingConfig()
-
-    @model_validator(mode="after")
-    def _defaults(self):
-        for name, value in GROWTH_DEFAULTS[self.model].items():
-            if getattr(self, name) is None:
-                object.__setattr__(self, name, value)
-        return self
-
-
 def load_config(path=None, kind=EmulatorRun, **overrides):
-    """A validated configuration of a kind (EmulatorRun, GrowthConfig...) from a TOML file and keyword
-    overrides; values missing from both keep their defaults. For GrowthConfig, the file's [growth] table
-    is used."""
+    """A validated configuration of a kind (EmulatorRun, CorrectionConfig...) from a TOML file and keyword
+    overrides; values missing from both keep their defaults."""
     values = {}
     if path is not None:
         values = tomllib.loads(Path(path).read_text())
-        if kind is GrowthConfig:
-            values = values.get("growth", {})
-        elif kind is EmulatorRun:
+        if kind is EmulatorRun:
             values = {key: values[key] for key in ("class_data", "emulator") if key in values}
     for key, value in overrides.items():                # "emulator.batch_size" sets a nested value
         *parents, name = key.split(".")

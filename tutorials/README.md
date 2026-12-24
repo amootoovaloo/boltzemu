@@ -17,11 +17,10 @@ Notebooks are numbered within each folder. Three folders: `emulation/` builds $P
 | Notebook | What it shows | Needs |
 |---|---|---|
 | [Getting started](00_getting_started.ipynb) | a first tour | nothing more; with `classy`, also the comparison with CLASS |
-| [Emulation 01 · Growth networks](emulation/01_growth.ipynb) | the growth networks: training on the growth equation alone, accuracy against the ODE | nothing more (about 20 s) |
-| [Emulation 02 · The ΛCDM emulator](emulation/02_emulator.ipynb) | the ΛCDM emulator of CLASS's linear $P(k)$: data, training, accuracy | the CLASS training sets in `data/` (`boltzemu-emulator transfer generate --model lcdm`) |
-| [Emulation 03 · Neutrinos and dark energy](emulation/03_emulator_extensions.ipynb) | the same with massive neutrinos and dark energy (`nu`, `nu_w`, `nu_w0wa`) | the CLASS sets in `data/` for those models |
-| [Emulation 04 · Train your own](emulation/04_train_your_own.ipynb) | an emulator of your own: priors, design, spectra, training, saving, `Cosmology(transfer_function=...)` | `classy` (768 CLASS runs in parallel, kept after the first run; training about a minute) |
-| [Emulation 05 · Beyond the training set](emulation/05_beyond_the_training_set.ipynb) | curvature, $N_\mathrm{eff}$, $T_\mathrm{CMB}$ and neutrino hierarchies: $P(k)$, distances, CMB lensing and derivatives, against CLASS | `classy` (about a minute) |
+| [Emulation 01 · The ΛCDM emulator](emulation/01_emulator.ipynb) | the ΛCDM emulator of CLASS's linear $P(k)$: data, training, accuracy | the CLASS training sets in `data/` (`boltzemu-emulator transfer generate --model lcdm`) |
+| [Emulation 02 · Neutrinos and dark energy](emulation/02_emulator_extensions.ipynb) | the same with massive neutrinos and dark energy (`nu`, `nu_w`, `nu_w0wa`) | the CLASS sets in `data/` for those models |
+| [Emulation 03 · Train your own](emulation/03_train_your_own.ipynb) | an emulator of your own: priors, design, spectra, training, saving, `Cosmology(transfer_function=...)` | `classy` (768 CLASS runs in parallel, kept after the first run; training about a minute) |
+| [Emulation 04 · Beyond the training set](emulation/04_beyond_the_training_set.ipynb) | curvature, $N_\mathrm{eff}$, $T_\mathrm{CMB}$ and neutrino hierarchies: $P(k)$, distances, CMB lensing and derivatives, against CLASS | `classy` (about a minute) |
 | [Observables 01 · Observables](jaxccl/01_observables.ipynb) | distances, nonlinear $P(k)$, angular spectra, correlation functions | `classy` and `pyccl` (the references) |
 | [Observables 02 · Against CCL](jaxccl/02_ccl_comparison.ipynb) | spectra of one's own, baryons, CMB lensing, ISW, the halo model, covariances, against CCL | `pyccl` |
 | [Observables 03 · Gas, dust and alignments](jaxccl/03_gas_dust_alignments.ipynb) | thermal SZ, the cosmic infrared background and satellite alignments in the halo model, against CCL | `pyccl` (about a minute) |
@@ -33,5 +32,5 @@ Notebooks are numbered within each folder. Three folders: `emulation/` builds $P
 | [Inference 01 · Derivatives](inference/01_derivatives.ipynb) | exact derivatives of $P(k)$ and the shear $C_\ell$ with respect to all 8 parameters, against finite differences of CLASS and CLASS + CCL | `classy` and `pyccl` (about 1.5 minutes) |
 | [Inference 02 · Fisher forecast](inference/02_fisher_forecast.ipynb) | a 3×2pt Fisher forecast with nonlinear bias, TATT alignments and exact low multipoles, and what a simpler model would get wrong | nothing more (under a minute) |
 
-`emulation/train_your_own.py` does what `emulation/04` does from the command line (`--help` lists the options;
+`emulation/train_your_own.py` does what `emulation/03` does from the command line (`--help` lists the options;
 `--priors` takes a TOML file with your box).

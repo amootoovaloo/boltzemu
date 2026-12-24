@@ -19,9 +19,8 @@ p_nl = cosmo.nonlin_matter_power(k, 0.5)  # (3)!
 3. The nonlinear $P(k, a)$ at $z = 1$, from halofit on the linear spectrum: shaped like `k`.
 
 `transfer_function="emulator"` uses the shipped emulators of CLASS; the default, `transfer_function="eisenstein_hu"`, is the
-analytic fit. The growth factor comes from the growth equation (`growth="ode"`, the default), for every cosmology;
-`growth="pinn"` swaps in the growth networks, about three times faster per call, for flat ΛCDM, equal neutrino
-masses and $w_0 w_a$ only (for a likelihood called many times). Densities are physical, $\omega = \Omega h^2$;
+analytic fit. The growth factor comes from the growth equation, with the full background, for every cosmology.
+Densities are physical, $\omega = \Omega h^2$;
 CCL's `Omega_c` and `Omega_b` are accepted too. Every unit, input and output, is listed in
 [units and conventions](guide/units.md): there is no $h$ in any of them.
 

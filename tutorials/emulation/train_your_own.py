@@ -1,6 +1,6 @@
 """Train an emulator of the linear matter power spectrum on a box of your own, from the command line.
 
-The same steps as the notebook 04_train_your_own.ipynb:
+The same steps as the notebook 03_train_your_own.ipynb:
 
     1. priors: the box the emulator should cover (PRIORS below, or --priors a TOML file)
     2. a design: Sobol points in the box, for training, validation and test sets

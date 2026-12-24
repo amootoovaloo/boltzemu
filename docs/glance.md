@@ -20,7 +20,7 @@ cl = bp.angular_cl(cosmo, shear, shear, ell)  # (2)!
 ## What is in it
 
 - **Emulators of CLASS** for ΛCDM, massive neutrinos and $w_0 w_a$ dark energy, for cold dark matter and baryons or
-  all matter, at $0 \le z \le 10$; physics-informed networks for the growth factor. Corrections extend them to a
+  all matter, at $0 \le z \le 10$, with the growth factor from the growth equation. Corrections extend them to a
   neutrino mass hierarchy, one massive species and $N_\mathrm{eff}$; curvature and $T_\mathrm{CMB}$ need no
   training ([the cosmology](guide/cosmology.md)).
 - **The CCL port** (`boltzemu.jaxccl`, also at the top level as `bp.<name>`): code written for CCL runs with `bp`

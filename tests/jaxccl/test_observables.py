@@ -195,7 +195,7 @@ def test_derivatives():
 
     def data(omega_cdm, bias, a_ia, wa):
         cosmo = bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, m_nu=0.15, w0=-0.9,
-                             wa=wa, transfer_function="emulator", growth="pinn")
+                             wa=wa, transfer_function="emulator")
         tracers = [bp.NumberCounts(Z, NZ_LENS, bias * jnp.ones_like(Z), rsd=True),
                    bp.WeakLensing(Z, NZ_SOURCE, a_ia * jnp.ones_like(Z))]
         return covariances.data_vector(bp.angular_cl_matrix(cosmo, tracers, ell))

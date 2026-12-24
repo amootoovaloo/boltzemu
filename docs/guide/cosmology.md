@@ -34,9 +34,7 @@ with $T$ from the transfer backend and $D$ from the growth backend. Give either 
 | | `"eisenstein_hu"` | ΛCDM with massless neutrinos (any curvature, any $T_\mathrm{CMB}$) |
 | | `bp.emulator.load(...)` | another trained family, or an emulator of $P(k, z)$ itself |
 | | a function `(k, a, cosmo) -> T` | your own, called as CCL's spectra are |
-| Growth factor | `"ode"` | the growth equation with the full background: everything above |
-| | `"pinn"` | the growth networks: flat, $N_\mathrm{eff} = 3.044$, $T_\mathrm{CMB} = 2.7255$ K, equal masses |
-| | a function `(a, cosmo) -> D` | your own, normalised to $D = a$ deep in matter domination |
+| Growth factor | always | the growth equation with the full background: everything above |
 | Nonlinear $P(k)$ | `"halofit"` | Takahashi et al. (2012) on the linear spectrum |
 | | an emulator, or `(k, a, cosmo) -> P` | your own, a `Pk2D` included, as in CCL |
 

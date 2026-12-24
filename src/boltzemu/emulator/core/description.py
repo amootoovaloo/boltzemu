@@ -3,7 +3,7 @@
 Every emulator is one folder holding its network, its compression where it has one, and description.json:
 
     format_version   of this layout (FORMAT_VERSION); later versions add fields, earlier ones still load
-    kind             what it predicts: "transfer", "correction", "growth", "linear_power", "nonlinear_power"
+    kind             what it predicts: "transfer", "correction", "linear_power", "nonlinear_power"
     model            its name within a family ("lcdm", "nu", ... for boltzemu's own)
     parameters       its inputs, in order, named as Cosmology supplies them (core.inputs)
     ranges           the box it was trained on, per input
@@ -26,7 +26,7 @@ from boltzemu.constants import CLASS, EMULATORS, PHYSICS
 
 FORMAT_VERSION = 1
 FILE = "description.json"
-KINDS = ("transfer", "correction", "growth", "linear_power", "nonlinear_power")
+KINDS = ("transfer", "correction", "linear_power", "nonlinear_power")
 
 
 def conventions(kind):
@@ -36,8 +36,6 @@ def conventions(kind):
                   "neutrino_temperature_ratio": PHYSICS.neutrino_temperature_ratio}
     if kind in ("transfer", "correction"):
         return {**background, "class_k_norm": CLASS.k_norm}
-    if kind == "growth":
-        return background
     return {}
 
 

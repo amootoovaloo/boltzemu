@@ -25,8 +25,7 @@ NZ = np.exp(-0.5 * ((Z - 0.6) / 0.1) ** 2)
 @pytest.fixture(scope="module")
 def setup():
     ccl = pytest.importorskip("pyccl")
-    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator",
-                         growth="ode")
+    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator")
     a, k = np.linspace(1 / 11, 1, 60), np.logspace(-4.5, 2.5, 800)
     spectra = {"pk_linear": cosmo.linear_matter_power, "pk_nonlin": cosmo.nonlin_matter_power}
     cc = ccl.CosmologyCalculator(

@@ -21,7 +21,7 @@ NZ = np.exp(-0.5 * ((Z - 1.0) / 0.2) ** 2)
 def setup():
     ccl = pytest.importorskip("pyccl")
     cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator",
-                         growth="ode", matter="total", **EXTENDED)
+                         matter="total", **EXTENDED)
     # CCL with boltzemu's neutrino temperature (CLASS's), so that the neutrino densities are the same
     common = dict(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=PHYSICS.t_cmb,
                   Neff=PHYSICS.n_eff,
@@ -77,7 +77,7 @@ def test_displacement_and_growth_against_ccl(setup):
         assert np.isclose(bp.kNL(cosmo, a), ccl.kNL(calc, a), rtol=5e-5)
     # CCL's unnormalised growth is its normalised one times a constant of its own: compare shapes; boltzemu's
     # is normalised to D = a deep in matter domination
-    lcdm = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, growth="ode")
+    lcdm = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81)
     lcdm_c = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=PHYSICS.t_cmb,
                            Neff=PHYSICS.n_eff, transfer_function="eisenstein_hu")
     a = np.array([1.0, 0.5, 0.1, 0.01])

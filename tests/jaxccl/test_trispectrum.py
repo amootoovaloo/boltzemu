@@ -20,8 +20,7 @@ from boltzemu.jaxccl import halos
 warnings.filterwarnings("ignore")
 H, A = 0.67, 0.8
 K = np.geomspace(1e-3, 5, 6)
-COSMO = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator",
-                     growth="ode")
+COSMO = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator")
 DUFFY = halos.ConcentrationDuffy08(mass_def="200c")
 MATTER = halos.HaloProfileNFW(mass_def="200c", concentration=DUFFY)
 GALAXIES = halos.HaloProfileHOD(mass_def="200c", concentration=DUFFY)
@@ -181,8 +180,7 @@ def test_the_whole_table_is_the_sum_of_its_terms(profiles):
 def test_four_halos_scale_as_the_sixth_power_of_sigma8():
     def total(sigma8):
         cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=sigma8,
-                             transfer_function="emulator",
-                             growth="ode")
+                             transfer_function="emulator")
         return jnp.sum(halos.halomod_trispectrum_4h(cosmo, HMC, np.array([0.005, 0.02]), 1.0, MATTER))
 
     value, slope = jax.value_and_grad(total)(0.81)

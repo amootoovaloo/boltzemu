@@ -10,12 +10,10 @@ from boltzemu.emulator.core.config import (
     EarlyStoppingConfig,
     EmulatorConfig,
     EmulatorRun,
-    GrowthConfig,
     load_config,
 )
 from boltzemu.emulator.core.pca import PCA
 from boltzemu.emulator.core.training import EarlyStopping
-from boltzemu.emulator.growth.network import train_growth
 from boltzemu.emulator.transfer.network import train
 
 
@@ -45,11 +43,10 @@ def test_frozen():
 def test_toml_and_overrides(tmp_path):
     path = tmp_path / "run.toml"
     path.write_text('[class_data]\nmodel = "nu"\n\n[emulator]\nbatch_size = 512\n\n'
-                    '[emulator.early_stopping]\npatience = 0\n\n[growth]\nmax_steps = 50\n')
+                    '[emulator.early_stopping]\npatience = 0\n')
     run = load_config(path, EmulatorRun, **{"emulator.width": 64})
     assert run.class_data.model == "nu" and run.class_data.sizes == DEFAULT_SIZES["nu"]
     assert (run.emulator.batch_size, run.emulator.width, run.emulator.early_stopping.patience) == (512, 64, 0)
-    assert load_config(path, GrowthConfig).max_steps == 50
 
 
 def test_emulator_training_runs():
@@ -62,14 +59,6 @@ def test_emulator_training_runs():
                             early_stopping={"validation_every": 10})
     network, history = train("lcdm", params, pca.encode(y), pca.arrays(), params[:8], y[:8], config)
     assert len(history) == 4 and np.isfinite(history[-1][3])
-
-
-def test_growth_training_runs():
-
-    config = GrowthConfig(model="nu_w0wa", width=4, depth=1, n_collocation=64, n_validation=16, max_steps=20,
-                          log_every=0, early_stopping={"validation_every": 5})
-    network, history = train_growth(config)
-    assert len(history) == 20 and np.isfinite(history[-1])
 
 
 def test_early_stopping_counts_slow_progress():

@@ -6,7 +6,6 @@ import pytest
 
 import boltzemu as bp
 from boltzemu.backends import class_runs
-from boltzemu.backends.growth import pinn
 from boltzemu.backends.transfer import emulator
 from boltzemu.emulator.core.paths import EMULATOR_WEIGHTS as WEIGHTS
 from boltzemu.emulator.transfer import data
@@ -62,9 +61,8 @@ def test_first_call_under_jit():
     # the weights are loaded and cached on first use; inside jit they must still be concrete arrays
 
     emulator.clear_cache()
-    pinn.clear_cache()
     power = jax.jit(lambda om: bp.Cosmology(omega_cdm=om, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.8,
-                                            transfer_function="emulator", growth="pinn").linear_matter_power(
+                                            transfer_function="emulator").linear_matter_power(
                                                 np.array([0.1]), 0.5))
     first = power(0.12)
     assert np.allclose(power(0.12), first) and np.isfinite(float(jax.grad(lambda om: power(om)[0])(0.12)))

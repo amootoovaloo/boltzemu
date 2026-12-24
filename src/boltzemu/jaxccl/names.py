@@ -77,7 +77,7 @@ _VANILLA = dict(Omega_c=0.25, Omega_b=0.05, h=0.67, n_s=0.96, sigma8=0.81)
 
 def CosmologyVanillaLCDM(**kwargs):  # noqa: N802 (CCL's name)
     """CCL's flat LambdaCDM of typical parameters (Omega_c = 0.25, Omega_b = 0.05, h = 0.67, n_s = 0.96,
-    sigma8 = 0.81, no massive neutrinos); kwargs (transfer_function=, growth=, ...) go to Cosmology."""
+    sigma8 = 0.81, no massive neutrinos); kwargs (transfer_function=, matter=, ...) go to Cosmology."""
     fixed = set(_VANILLA) | {"omega_cdm", "omega_b", "A_s"}
     if fixed & set(kwargs):
         raise ValueError(f"the LambdaCDM parameters are fixed: {sorted(_VANILLA)}")

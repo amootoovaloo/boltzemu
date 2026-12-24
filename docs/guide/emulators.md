@@ -3,7 +3,7 @@
 ## The shipped set
 
 `src/boltzemu/emulator/sets/default` holds, for each model (`lcdm`, `nu`, `nu_w`, `nu_w0wa`), an emulator of
-CLASS's transfer function and a growth network, and the corrections for hierarchies and $N_\mathrm{eff}$. Each is a
+CLASS's transfer function, and the corrections for hierarchies and $N_\mathrm{eff}$. Each is a
 folder with its network and a `description.json`: its inputs, its training box and the conventions it assumes.
 
 ```bash
@@ -30,7 +30,7 @@ emulator.save("my-emulators/plin")
 cosmo = bp.Cosmology(..., transfer_function=bp.emulator.load("my-emulators/plin"))
 ```
 
-See the tutorial [train your own](../tutorials/emulation/04_train_your_own.ipynb), or the script
+See the tutorial [train your own](../tutorials/emulation/03_train_your_own.ipynb), or the script
 `tutorials/emulation/train_your_own.py`.
 
 `bp.emulator.load(name)` looks a name up in the package's own sets, then in the folders listed in the environment
@@ -41,7 +41,6 @@ variable `BOLTZEMU_EMULATORS`; a path works too. `bp.emulator.describe(name)` li
 ```bash
 uv run --extra class boltzemu-emulator transfer generate --model nu
 uv run boltzemu-emulator transfer train --model nu --set wide-box
-uv run boltzemu-emulator growth train --model nu --set wide-box
 uv run --extra class boltzemu-emulator correction generate --name normal
 uv run boltzemu-emulator correction train --name normal --set wide-box
 ```

@@ -151,20 +151,18 @@ class Background:
 
 @dataclass(frozen=True)
 class Growth:
-    r"""The growth factor: the reference ODE and the growth networks.
+    r"""The growth factor: the growth equation.
 
     Attributes:
         quadrature_nodes: Gauss-Legendre nodes of the exact integral without radiation (a test of the ODE).
         ode_a_initial: Start of the ODE, deep in radiation domination, on the Meszaros growing mode.
         ode_steps: Fixed RK4 steps in $\ln a$ from `ode_a_initial` to $a = 1$.
         superhorizon_steps: RK4 steps of the growth outside the horizon, which normalises $P(k)$ by $A_s$.
-        network_a_initial: Start of the domain of the ΛCDM growth network (deep in matter domination).
     """
     quadrature_nodes: int = 64
     ode_a_initial: float = 1e-6
     ode_steps: int = 4000
     superhorizon_steps: int = 1000
-    network_a_initial: float = 1e-3
 
 
 

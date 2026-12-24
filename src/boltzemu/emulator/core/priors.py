@@ -5,8 +5,6 @@ into each new emulator's description, and at run time only the description is re
 Changing PRIORS therefore affects the next emulator trained, never one that exists.
 """
 
-import math
-
 # flat priors on the sampled parameters (a typical MCMC box)
 PRIORS = {
     "omega_cdm": (0.10, 0.14),
@@ -20,28 +18,9 @@ PRIORS = {
 }                                    # dark energy that behaves like matter at early times)
 
 
-def omega_m_bounds(priors=PRIORS):
-    """Smallest and largest Omega_m = (omega_cdm + omega_b) / h^2 inside the prior box."""
-    lo = (priors["omega_cdm"][0] + priors["omega_b"][0]) / priors["h"][1] ** 2
-    hi = (priors["omega_cdm"][1] + priors["omega_b"][1]) / priors["h"][0] ** 2
-    return lo, hi
-
-
-def _outward(lo, hi, step=0.05):
-    """Widen [lo, hi] to multiples of step, so the network has a margin beyond the prior."""
-    return round(math.floor(lo / step) * step, 10), round(math.ceil(hi / step) * step, 10)
-
-
-# training ranges of the growth network: the prior's Omega_m range, widened to multiples of 0.05,
-# and the prior on h (which sets Omega_r), widened by 10% of its width on each side
-GROWTH_OMEGA_M_RANGE = _outward(*omega_m_bounds())
-GROWTH_H_RANGE = (round(PRIORS["h"][0] - 0.1 * (PRIORS["h"][1] - PRIORS["h"][0]), 10),
-                  round(PRIORS["h"][1] + 0.1 * (PRIORS["h"][1] - PRIORS["h"][0]), 10))
-
-
 # the emulators and their inputs: LCDM (3D), massive neutrinos (4D), massive neutrinos and a constant w (5D),
 # massive neutrinos and w(a) = w0 + wa (1 - a) (6D). n_s and sigma8 (or A_s) are never inputs: they act
-# analytically. The growth networks have one model each too (inputs: see boltzemu.emulator.growth.network).
+# analytically.
 EMULATOR_MODELS = {
     "lcdm": ("omega_cdm", "omega_b", "h"),
     "nu": ("omega_cdm", "omega_b", "h", "m_nu"),
@@ -56,17 +35,6 @@ EMULATOR_RANGES = {name: (round(PRIORS[name][0] - 0.1 * (PRIORS[name][1] - PRIOR
                    for name in ("omega_cdm", "omega_b", "h", "m_nu", "w0", "wa")}
 
 
-# the growth networks: one per model, on the scale factor and these inputs (Omega_cb = (omega_cdm + omega_b)
-# / h^2 is all the growth sees of omega_cdm and omega_b); neutrino mass and dark energy over the
-# emulators' training boxes
-GROWTH_MODELS = {
-    "lcdm": ("omega_cb", "h"),
-    "nu": ("omega_cb", "h", "m_nu"),
-    "nu_w": ("omega_cb", "h", "m_nu", "w0"),
-    "nu_w0wa": ("omega_cb", "h", "m_nu", "w0", "wa"),
-}
-GROWTH_RANGES = {"omega_cb": GROWTH_OMEGA_M_RANGE, "h": GROWTH_H_RANGE,
-                 **{name: EMULATOR_RANGES[name] for name in ("m_nu", "w0", "wa")}}
 
 
 def in_prior(**params):

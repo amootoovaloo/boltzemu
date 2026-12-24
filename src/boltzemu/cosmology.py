@@ -14,7 +14,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.backends.growth import ode as growth_ode, pinn as growth_pinn
+from boltzemu.backends.growth import ode as growth_ode
 from boltzemu.backends.nonlinear import halofit
 from boltzemu.backends.transfer import eisenstein_hu, emulator as transfer_emulator
 from boltzemu.background import Expansion, radiation_density
@@ -53,7 +53,6 @@ def _ccl_shape(values, a):
 TRANSFER_BACKENDS = {"eisenstein_hu": eisenstein_hu.transfer, "emulator": transfer_emulator.transfer}
 HIERARCHIES = ("normal", "inverted")
 MASS_SPLITS = ("equal", "single", *HIERARCHIES)
-GROWTH_BACKENDS = {"ode": growth_ode.growth, "pinn": growth_pinn.growth}
 
 
 def top_hat(x):
@@ -75,9 +74,8 @@ class Cosmology(eqx.Module):
       $\Omega_k$ and $T_\mathrm{CMB}$ without training.
     - `transfer_function="eisenstein_hu"`: ΛCDM with massless neutrinos and the standard $N_\mathrm{eff}$, any
       $\Omega_k$ and $T_\mathrm{CMB}$.
-    - `growth="ode"`: the growth equation with the full background, everything above.
-    - `growth="pinn"`: the growth networks; flat, standard $N_\mathrm{eff}$ and $T_\mathrm{CMB}$, equal masses.
-    - `bp.emulator.load(...)`: another trained family, as `transfer_function=` or `growth=`; `transfer_function=`
+    - The growth factor: always the growth equation, with the full background, for everything above.
+    - `bp.emulator.load(...)`: another trained family, as `transfer_function=`; `transfer_function=`
       also takes an emulator of the linear $P(k, z)$ itself, and `matter_power_spectrum=` one of the nonlinear
       $P(k, z)$.
 
@@ -95,13 +93,11 @@ class Cosmology(eqx.Module):
             argument): none if $\sum m_\nu = 0$, one for `"single"`, three otherwise.
         transfer_function: Transfer backend, CCL's name: `"emulator"`, `"eisenstein_hu"`, a family of emulators, an
             emulator of the linear $P$ itself, or a function `(k, a, cosmo) -> T`, as CCL's spectra are called.
-        growth: Growth backend: `"ode"`, `"pinn"`, a family of growth networks, or a function `(a, cosmo) -> D`,
-            normalised to $D = a$ deep in matter domination.
         matter: The spectrum: `"cb"` (cold dark matter and baryons, what galaxies trace) or `"total"` (with the massive
             neutrinos, what lensing sees). `sigma8` is that of this spectrum.
         matter_power_spectrum: The nonlinear spectrum: `"halofit"`, an emulator of it, or any spectrum
             `(k, a, cosmo) -> P` (a `Pk2D`, as in CCL).
-        mg_parametrization: $\mu$-$\Sigma$ modified gravity (`bp.MuSigmaMG`); $\mu_0$ needs `growth="ode"`.
+        mg_parametrization: $\mu$-$\Sigma$ modified gravity (`bp.MuSigmaMG`).
         Omega_k: Curvature today, $\Omega_k = -K/H_0^2$, positive for an open universe.
         Neff: Effective number of neutrino species, the massive ones included (CCL's name).
         T_CMB: CMB temperature today, K.
@@ -120,7 +116,7 @@ class Cosmology(eqx.Module):
         with $\Omega_m$ that of cold dark matter and baryons, and $T$ multiplied by $1 - 3K/k^2$ in a curved universe
         (the Poisson equation, $(k^2 - 3K)\Phi \propto \delta$). With `sigma8`, $A_s$ is the one that gives it
         (`primordial_amplitude`). With `A_s`, the amplitude today is that of the mode outside the horizon, where
-        $A_s$ is defined, and $D(z)/D(0)$ the growth backend's (`backends.growth.ode.superhorizon_growth_today`):
+        $A_s$ is defined, and $D(z)/D(0)$ the growth equation's (`backends.growth.ode.superhorizon_growth_today`):
         within 0.02% of CLASS, massive neutrinos included. With $w \neq -1$ CLASS's perturbations of the dark-energy
         fluid change that amplitude by a few tenths of a percent (0.7% for $w_0 = -0.9$): normalise with `sigma8`.
 
@@ -143,7 +139,6 @@ class Cosmology(eqx.Module):
     wa: float = 0.0
     n_massive_nu: int = eqx.field(static=True, init=False, default=0)
     transfer_function: Union[str, Callable] = eqx.field(static=True, default="eisenstein_hu")
-    growth: Union[str, Callable] = eqx.field(static=True, default="ode")
     matter: str = eqx.field(static=True, default="cb")
     matter_power_spectrum: Union[str, Callable] = eqx.field(static=True, default="halofit")
     mg_parametrization: Optional[MuSigmaMG] = None
@@ -153,7 +148,7 @@ class Cosmology(eqx.Module):
     mass_split: str = eqx.field(static=True, default="equal")
 
     def __init__(self, omega_cdm=None, omega_b=None, h=None, n_s=None, sigma8=None, A_s=None, m_nu=0.0, w0=-1.0,
-                 wa=0.0, transfer_function="eisenstein_hu", growth="ode", matter="cb", *,
+                 wa=0.0, transfer_function="eisenstein_hu", matter="cb", *,
                  matter_power_spectrum="halofit", mg_parametrization=None, Omega_c=None, Omega_b=None,  # noqa: N803 (CCL's names)
                  Omega_k=0.0, Neff=PHYSICS.n_eff, T_CMB=PHYSICS.t_cmb, mass_split="equal"):  # noqa: N803
         """Build a cosmology; the arguments are the attributes (see the class), with CCL's `Omega_c` and `Omega_b`
@@ -170,7 +165,7 @@ class Cosmology(eqx.Module):
         self.m_nu, self.w0, self.wa = m_nu, w0, wa
         self.Omega_k, self.Neff, self.T_CMB, self.mass_split = Omega_k, Neff, T_CMB, mass_split
         self.n_massive_nu = _massive_species(m_nu, mass_split)
-        self.transfer_function, self.growth, self.matter = transfer_function, growth, matter
+        self.transfer_function, self.matter = transfer_function, matter
         self.matter_power_spectrum, self.mg_parametrization = matter_power_spectrum, mg_parametrization
 
     def __check_init__(self):
@@ -184,8 +179,6 @@ class Cosmology(eqx.Module):
         if not callable(self.transfer_function) and self.transfer_function not in TRANSFER_BACKENDS:
             raise ValueError(f"transfer_function must be one of {tuple(TRANSFER_BACKENDS)}, or a function "
                              "(k, a, cosmo) -> T")
-        if not callable(self.growth) and self.growth not in GROWTH_BACKENDS:
-            raise ValueError(f"growth must be one of {tuple(GROWTH_BACKENDS)}, or a function (a, cosmo) -> D")
         if not callable(self.matter_power_spectrum) and self.matter_power_spectrum != "halofit":
             raise ValueError('matter_power_spectrum must be "halofit" or a function `(k, a, cosmo) -> P`, such as an '
                              "emulator of the nonlinear spectrum")
@@ -208,8 +201,6 @@ class Cosmology(eqx.Module):
             raise ValueError("mg_parametrization must be None or a MuSigmaMG")
         if not self.mg_parametrization.changes_growth():
             return
-        if self.growth == "pinn" or isinstance(self.growth, growth_pinn.GrowthNetworks):
-            raise ValueError('the growth networks assume general relativity: with mu_0, use growth="ode"')
         if self.emulated_linear_power or callable(self.matter_power_spectrum):
             raise ValueError("an emulator of P(k, z) itself does not know mu_0: use an emulator of the "
                              "transfer function (transfer_function='emulator') and halofit")
@@ -346,7 +337,7 @@ class Cosmology(eqx.Module):
 
     def growth_rate(self, a):
         r"""The growth rate $f(a) = d\ln D / d\ln a$, CCL's `growth_rate`, by automatic differentiation of the growth
-        backend.
+        equation.
 
         Args:
             a: Scale factors (a number or an array).
@@ -394,10 +385,7 @@ class Cosmology(eqx.Module):
 
     def _growth(self, z):
         """D(z) of cold dark matter and baryons, normalised to D = a deep in matter domination."""
-        if callable(self.growth):                                # one's own, as CCL's functions of time: (a, cosmo)
-            z = jnp.asarray(z, dtype=float)
-            return jnp.reshape(self.growth(1 / (1 + z), self), z.shape)
-        return GROWTH_BACKENDS[self.growth](self, z)
+        return growth_ode.growth(self, z)
 
     def _power(self, k, z, A_s):
         # equation (1); an emulated linear spectrum is used as it is

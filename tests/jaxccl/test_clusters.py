@@ -19,8 +19,7 @@ DUFFY = halos.ConcentrationDuffy08(mass_def="200c")
 
 
 def cosmology(sigma8=0.81):
-    return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=sigma8, transfer_function="emulator",
-                        growth="ode")
+    return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=sigma8, transfer_function="emulator")
 
 
 def calculator(module, mass_def="200c"):

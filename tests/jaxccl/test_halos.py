@@ -164,8 +164,7 @@ def test_tk3d_and_derivatives():
     k = np.logspace(-2, 1, 5)
 
     def total(omega_cdm):
-        c = bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator",
-                         growth="pinn")
+        c = bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator")
         return halos.halomod_power_spectrum(c, hmc, k, 1.0, nfw).sum()
 
     step = 1e-4

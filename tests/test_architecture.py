@@ -11,7 +11,7 @@ import ast
 from pathlib import Path
 
 PACKAGE = Path(__file__).resolve().parents[1] / "src" / "boltzemu"
-KINDS = ("transfer", "growth", "power")
+KINDS = ("transfer", "power")
 
 
 def imports(path):
@@ -62,5 +62,5 @@ def test_backends_use_emulators_through_their_network_modules():
     for path, names in modules("backends").items():
         emulator_imports = {name for name in names if name.startswith("boltzemu.emulator")}
         unexpected = {name for name in emulator_imports if not name.startswith(allowed)
-                      and name not in ("boltzemu.emulator.growth", "boltzemu.emulator.transfer")}
+                      and name not in ("boltzemu.emulator.transfer")}
         assert not unexpected, (str(path.relative_to(PACKAGE)), sorted(unexpected))

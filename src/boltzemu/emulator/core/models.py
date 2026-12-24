@@ -1,4 +1,4 @@
-"""Which trained model (emulator and growth network) covers a cosmology.
+"""Which trained emulator covers a cosmology.
 
     "lcdm"      no massive neutrinos, w0 = -1, wa = 0
     "nu"        EMULATORS.n_massive_nu degenerate massive species, w0 = -1, wa = 0
@@ -17,7 +17,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.constants import EMULATORS, PHYSICS
+from boltzemu.constants import EMULATORS
 
 
 def concrete(value):
@@ -42,24 +42,6 @@ def choose_model(cosmo):
         return "nu_w0wa"
     return "nu" if w_is_lambda else "nu_w"
 
-
-def standard_background(cosmo, what, result):
-    """result, refused (with an error, at run time inside jit) if the cosmology's background is not the one the
-    growth networks were trained on: flat, N_eff = 3.044, T_CMB = 2.7255 K, equal neutrino masses."""
-
-    message = (f"{what} assume a flat universe with N_eff = {PHYSICS.n_eff}, T_CMB = {PHYSICS.t_cmb} K and equal "
-               'neutrino masses: use growth="ode"')
-    if getattr(cosmo, "mass_split", "equal") != "equal":
-        raise ValueError(message)
-    fields = ((cosmo.Omega_k, 0.0), (cosmo.Neff, PHYSICS.n_eff), (cosmo.T_CMB, PHYSICS.t_cmb))
-    if all(concrete(v) for v, _ in fields):
-        if any(float(v) != default for v, default in fields):
-            raise ValueError(message)
-        return result
-    different = jnp.asarray(False)
-    for value, default in fields:
-        different = different | (value != default)
-    return eqx.error_if(result, different, message)
 
 
 def check_lambda(cosmo, model, result):
@@ -112,7 +94,7 @@ def guard_box(result, checks, outside_box="error"):
                 shown = ", ".join(f"{v:.4g}" for v in offending[:3]) + (", ..." if len(offending) > 3 else "")
                 raise ValueError(f"{label} = {shown} is outside the training range [{lower:g}, {upper:g}] of this "
                                  "emulator; train one on a wider box and pass it to Cosmology (tutorials/emulation/"
-                                 "04_train_your_own.ipynb shows how)")
+                                 "03_train_your_own.ipynb shows how)")
         else:
             traced = True
         outside = outside | bad

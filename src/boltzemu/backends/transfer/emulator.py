@@ -6,7 +6,7 @@ chosen from the cosmology (core.models.choose_model: "lcdm", "nu", "nu_w" or "nu
 more general one the family has. The network gives y on its (species, z, k) table; the species is
 Cosmology.matter ("cb": cold dark matter and baryons; "total": all matter, the same as "cb" without massive
 neutrinos), and y is interpolated linearly in ln k and in z, and multiplied by Eisenstein-Hu for the same
-cosmology. With the growth factor D(z) of cold dark matter and baryons ("ode" or "pinn" backend),
+cosmology. With the growth factor D(z) of cold dark matter and baryons (the growth equation),
 P(k, z) ~ k^n_s T^2(k, z) D^2(z) reproduces CLASS's P(k, z) of that species. Pure JAX, so jit and grad apply.
 Parameters must lie inside the emulator's training box (from its description), and z inside its redshift grid.
 

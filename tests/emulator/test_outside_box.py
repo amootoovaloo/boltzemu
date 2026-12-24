@@ -12,10 +12,9 @@ K = np.array([0.01, 0.1])
 INSIDE, OUTSIDE = 0.12, 0.15                       # omega_cdm: the transfer emulators' box is [0.096, 0.144]
 
 
-def power(omega_cdm, transfer_function="emulator", growth="pinn", z=0.0):
+def power(omega_cdm, transfer_function="emulator", z=0.0):
     cosmo = bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
-                         transfer_function=transfer_function,
-                         growth=growth)
+                         transfer_function=transfer_function)
     return cosmo.linear_matter_power(K, 1 / (1 + z))
 
 
@@ -40,21 +39,13 @@ def test_an_error_also_inside_jit_and_vmap():
 
 def test_nan_for_samplers_only_where_outside():
     transfer = bp.emulator.load("default/transfer", outside_box="nan")
-    growth = bp.emulator.load("default/growth", outside_box="nan")
-    batch = np.asarray(jax.jit(jax.vmap(lambda oc: power(oc, transfer, growth)))(jnp.array([INSIDE, OUTSIDE, 0.11])))
+    batch = np.asarray(jax.jit(jax.vmap(lambda oc: power(oc, transfer)))(jnp.array([INSIDE, OUTSIDE, 0.11])))
     assert np.all(np.isnan(batch[1])) and np.all(np.isfinite(batch[[0, 2]]))
     assert np.allclose(batch[0], power(INSIDE), rtol=1e-12, atol=0)
-    assert np.all(np.isnan(power(OUTSIDE, transfer, growth)))                         # also outside jit
+    assert np.all(np.isnan(power(OUTSIDE, transfer)))                                 # also outside jit
     assert transfer != bp.emulator.load("default/transfer")                           # a different backend
 
 
-def test_growth_networks_and_options():
-    growth = bp.emulator.load("default/growth", outside_box="nan")
-    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.85, n_s=0.965, sigma8=0.81, growth=growth)
-    assert np.all(np.isnan(cosmo.growth_factor_unnorm(1 / (1 + (np.array([0.0,
-                                                                          1.0]))))))               # h = 0.85 > 0.82
-    with pytest.raises(ValueError, match="h = 0.85"):
-        bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.85, n_s=0.965, sigma8=0.81,
-                     growth="pinn").growth_factor_unnorm(1.0)
+def test_options():
     with pytest.raises(ValueError, match="outside_box"):
         power(INSIDE, bp.emulator.load("default/transfer", outside_box="clip"))

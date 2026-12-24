@@ -20,7 +20,7 @@ Z = np.array([0.0, 1.0, 3.0])
 
 
 def cosmology(**extension):
-    return bp.Cosmology(**BASE, A_s=2.1e-9, transfer_function="emulator", growth="ode", **extension)
+    return bp.Cosmology(**BASE, A_s=2.1e-9, transfer_function="emulator", **extension)
 
 
 def against_class(cosmo):
@@ -153,24 +153,12 @@ def test_what_is_refused():
         cosmology(m_nu=0.08, mass_split="inverted")
     with pytest.raises(ValueError, match="mass_split"):
         cosmology(m_nu=0.1, mass_split="degenerate")
-    for extension in (dict(Omega_k=0.01), dict(Neff=3.5), dict(T_CMB=2.8), dict(m_nu=0.1, mass_split="normal")):
-        with pytest.raises(ValueError, match="growth"):
-            bp.Cosmology(**BASE, sigma8=0.8, transfer_function="emulator", growth="pinn",
-                         **extension).growth_factor_unnorm(1 / 1.5)
     with pytest.raises(NotImplementedError, match="N_eff"):
         bp.Cosmology(**BASE, sigma8=0.8, Neff=3.5).linear_matter_power(K, 1.0)
     curved = cosmology(Omega_k=0.02)
     tracer = bp.NumberCounts(np.linspace(0, 1, 50), np.ones(50), np.ones(50))
     with pytest.raises(NotImplementedError, match="flat"):
         bp.angular_cl(curved, tracer, tracer, np.array([10.0]), l_limber=50)
-
-    @jax.jit
-    def traced(n_eff):
-        return bp.Cosmology(**BASE, sigma8=0.8, transfer_function="emulator", growth="pinn",
-                            Neff=n_eff).growth_factor_unnorm(1 / 1.5)
-
-    with pytest.raises(Exception, match="growth"):
-        traced(3.5)
 
 
 def test_neutrino_masses():
