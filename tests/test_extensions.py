@@ -68,7 +68,8 @@ def test_curved_volumes_and_derivatives():
 @pytest.mark.slow
 def test_power_spectrum_against_class(extension):
     # the extension alone: boltzemu over CLASS, divided by the same for the cosmology without it; shapes only (each
-    # normalised at the smallest k), as the A_s normalisation is not exact with massive neutrinos
+    # normalised at the smallest k), as the A_s normalisation is off by a few tenths of a percent with w != -1
+    # (CLASS's dark-energy perturbations)
     reference = {name: extension[name] for name in ("m_nu", "n_massive_nu", "w0", "wa") if name in extension}
     ours, theirs = against_class(cosmology(**extension)), against_class(cosmology(**reference))
     tolerance = 5e-4 if not reference else 2.5e-3 if "Omega_k" in extension else 6e-4

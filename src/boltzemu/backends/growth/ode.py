@@ -93,6 +93,68 @@ def rate_of_a(a, expansion, clustering="cb"):
     return jnp.interp(x, _X, ys[:, 1] / ys[:, 0])
 
 
+def _neutrino_w(x, expansion):
+    """The equation of state of the massive neutrinos at ln a = x."""
+    a = jnp.exp(x)
+    rho = expansion.omega_nu(a)
+    return (rho - expansion.omega_nu_matter(a)) / (3 * jnp.where(rho > 0, rho, 1.0))
+
+
+def _superhorizon_rhs(x, y, expansion):
+    """The k -> 0 equation: each species sources the growth with (1 + 3 c_a^2)(1 + w), its adiabatic density
+    contrast over that of matter (synchronous gauge) and the pressure perturbation, with the adiabatic sound speed
+    c_a^2 = w - w' / (3 (1 + w)): 1 for matter, 8/3 for radiation."""
+    a = jnp.exp(x)
+    growth, growth_prime = y
+    e2 = expansion.hubble_ratio(a) ** 2
+    radiation = expansion.omega_r * a**-4 / e2                                # photons and massless neutrinos
+    rho = expansion.omega_nu(a)
+    w, w_prime = jax.jvp(lambda t: _neutrino_w(t, expansion), (x,), (jnp.ones_like(x),))   # massive neutrinos
+    sound_speed = w - w_prime / (3 * (1 + w))
+    neutrinos = rho / e2 * (1 + 3 * sound_speed) * (1 + w)
+    source = 1.5 * (expansion.omega_cb_of_a(a) * expansion.growth_source(a) + 8 / 3 * radiation + neutrinos)
+    return jnp.stack([growth_prime, -(2 + expansion.dlnh_dlna(a)) * growth_prime + source * growth])
+
+
+def superhorizon_growth_today(expansion):
+    r"""The growth today of the mode outside the horizon, $k \to 0$, in the synchronous gauge (CLASS's), normalised
+    as $D = a$ in matter domination: what the $A_s$ normalisation of $P(k)$ needs.
+
+    Outside the horizon the perturbations of the radiation source the growth too, $\delta\rho + 3\delta p$ counting
+    $\tfrac{8}{3} \rho_r \delta$, so that
+
+    $$
+    D'' + \left(2 + \frac{d\ln H}{d\ln a}\right) D' = \frac{3}{2} \sum_x \Omega_x(a)\, (1 + 3 c_{a,x}^2)(1 + w_x)\, D,
+    $$
+
+    with the adiabatic sound speed $c_a^2 = w - (dw/d\ln a) / [3 (1 + w)]$ of each species (it differs from $w$ while
+    the massive neutrinos become non-relativistic),
+
+    which differs from the growth inside the horizon at order $a_\mathrm{eq}$ (0.1% today). Its growing mode in
+    radiation domination, $f = y^2 (1 - 0.7 y + \dots)$ with $y = a / a_\mathrm{eq}$, tends to $\tfrac{8}{5} y$ in
+    matter domination: it starts at $D = \tfrac{5}{8} a_\mathrm{eq} f$. Dark energy is taken to be smooth: with
+    $w \neq -1$ CLASS's perturbations of the fluid (PPF) change the amplitude outside the horizon by a few tenths of
+    a percent (0.7% for $w_0 = -0.9$), which normalising by $\sigma_8$ avoids.
+    """
+    x = jnp.linspace(np.log(GROWTH.ode_a_initial), 0.0, GROWTH.superhorizon_steps + 1)
+    a0 = jnp.exp(x[0])
+    relativistic = expansion.omega_r + expansion.omega_nu(a0) * a0**4
+    a_eq = relativistic / expansion.omega_cb
+    y = a0 / a_eq                                       # the mode to next order: f = y^2 (1 - 0.7 y), D = 5/8 a_eq f
+    y0 = 5 / 8 * a_eq * jnp.stack([y**2 * (1 - 0.7 * y), 2 * y**2 - 2.1 * y**3])
+    step = x[1] - x[0]
+
+    def rk4(y, xi):
+        k1 = _superhorizon_rhs(xi, y, expansion)
+        k2 = _superhorizon_rhs(xi + step / 2, y + step / 2 * k1, expansion)
+        k3 = _superhorizon_rhs(xi + step / 2, y + step / 2 * k2, expansion)
+        k4 = _superhorizon_rhs(xi + step, y + step * k3, expansion)
+        return y + step / 6 * (k1 + 2 * k2 + 2 * k3 + k4), None
+
+    y, _ = jax.lax.scan(rk4, y0, x[:-1])
+    return y[0]
+
+
 def growth(cosmo, z):
     """D(z) for a Cosmology, with its full expansion history."""
     return growth_of_a(1.0 / (1.0 + jnp.asarray(z, dtype=float)), None, None, cosmo.expansion)

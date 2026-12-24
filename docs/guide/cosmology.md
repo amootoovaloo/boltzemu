@@ -55,5 +55,8 @@ with $T$ from the transfer backend and $D$ from the growth backend. Give either 
 - **Hierarchies, one massive species, $N_\mathrm{eff}$.** Small corrections to the emulators' $\ln T$, learnt from
   pairs of CLASS runs (`boltzemu.emulator.transfer.corrections`); they hardly depend on dark energy, so one
   correction serves every model.
-- **$A_s$ with massive neutrinos.** The $A_s$ normalisation is exact without massive neutrinos only; with them,
-  normalise with `sigma8`.
+- **The $A_s$ normalisation.** $A_s$ is defined outside the horizon, where the perturbations of the radiation,
+  and of the massive neutrinos at their adiabatic sound speed, source the growth too: the amplitude today is that of
+  this mode, and the time dependence that of the growth backend. Against CLASS, 0.01% in ΛCDM and 0.02% with massive
+  neutrinos. With $w \neq -1$ CLASS's perturbations of the dark-energy fluid change the amplitude outside the
+  horizon by a few tenths of a percent (0.7% for $w_0 = -0.9$): there, normalise with `sigma8`.

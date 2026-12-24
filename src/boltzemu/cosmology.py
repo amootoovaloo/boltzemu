@@ -118,8 +118,11 @@ class Cosmology(eqx.Module):
         $$
 
         with $\Omega_m$ that of cold dark matter and baryons, and $T$ multiplied by $1 - 3K/k^2$ in a curved universe
-        (the Poisson equation, $(k^2 - 3K)\Phi \propto \delta$). With `sigma8`, $A_s$ is the one that gives it. The
-        $A_s$ normalisation is exact without massive neutrinos only: with them, normalise with `sigma8`.
+        (the Poisson equation, $(k^2 - 3K)\Phi \propto \delta$). With `sigma8`, $A_s$ is the one that gives it
+        (`primordial_amplitude`). With `A_s`, the amplitude today is that of the mode outside the horizon, where
+        $A_s$ is defined, and $D(z)/D(0)$ the growth backend's (`backends.growth.ode.superhorizon_growth_today`):
+        within 0.02% of CLASS, massive neutrinos included. With $w \neq -1$ CLASS's perturbations of the dark-energy
+        fluid change that amplitude by a few tenths of a percent (0.7% for $w_0 = -0.9$): normalise with `sigma8`.
 
     Example:
         ```python
@@ -401,8 +404,12 @@ class Cosmology(eqx.Module):
         if self.emulated_linear_power:
             return of_scale_factors(self.transfer_function, self, k, 1 / (1 + jnp.atleast_1d(z)))
         k = jnp.asarray(k, dtype=float)
+        z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
         transfer = self._transfer(k, z)               # (n_z, *k.shape)
-        growth = jnp.reshape(self._growth(z), (-1,) + (1,) * k.ndim)
+        if self.A_s is None:                  # normalised by sigma8: the amplitude below would cancel
+            growth = jnp.reshape(self._growth(z), (-1,) + (1,) * k.ndim)
+        else:                                 # by A_s, defined outside the horizon: that mode's growth today
+            growth = jnp.reshape(self._growth(z) * self._superhorizon_factor(), (-1,) + (1,) * k.ndim)
         prefactor = 8 * jnp.pi**2 / 25 * A_s / (self.omega_m**2 * self.H0**4)
         if not self.is_flat():                                    # the Poisson equation: (k^2 - 3 K) Phi
             transfer = transfer * (1 + 3 * self.Omega_k * self.H0**2 / k**2)
@@ -429,6 +436,21 @@ class Cosmology(eqx.Module):
         k = jnp.asarray(SIGMA8.k_grid)    # 1/Mpc
         integrand = k**3 * self._power(k, 0.0, A_s)[0] * top_hat(k * radius) ** 2 / (2 * jnp.pi**2)
         return jnp.sqrt(jnp.trapezoid(integrand, jnp.log(k)))
+
+    def primordial_amplitude(self):
+        r"""$A_s$ itself: given, or the one that gives $\sigma_8$, with the growth outside the horizon where $A_s$ is
+        defined (`backends.growth.ode.superhorizon_growth_today`)."""
+        if self.A_s is not None or self.emulated_linear_power:
+            return self.amplitude()
+        return self.amplitude() / self._superhorizon_factor() ** 2
+
+    def _superhorizon_factor(self):
+        """The growth today outside the horizon over that inside, D_k->0(1) / D(1): a correction of the radiation era
+        (order a_eq), computed in the flat counterpart in general relativity, where curvature and mu, which act late,
+        leave it alone (and where CCL's mu-Sigma convention, P_GR (D_MG / D_GR)^2, holds)."""
+        reference = self if self.is_flat() and self.mg_parametrization is None else dataclasses.replace(
+            self, Omega_k=0.0, mg_parametrization=None)
+        return growth_ode.superhorizon_growth_today(reference.expansion) / reference._growth(jnp.zeros(1))[0]
 
     def amplitude(self):
         r"""The primordial amplitude: $A_s$ if given, otherwise the one that gives $\sigma_8$.
@@ -474,4 +496,4 @@ class Cosmology(eqx.Module):
             return self
         if not self.n_massive_nu or self.emulated_linear_power or callable(self.matter_power_spectrum):
             return dataclasses.replace(self, matter=matter)
-        return dataclasses.replace(self, matter=matter, sigma8=None, A_s=self.amplitude())
+        return dataclasses.replace(self, matter=matter, sigma8=None, A_s=self.primordial_amplitude())

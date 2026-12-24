@@ -37,7 +37,8 @@ def over_class(cosmo):
     dict(Neff=3.3, m_nu=0.1, mass_split="normal", Omega_k=0.03, T_CMB=2.75)])
 @pytest.mark.slow
 def test_with_massive_neutrinos_against_class(extension):
-    # the shape of the extension's effect (each z normalised at the smallest k): the A_s normalisation is not exact
+    # the shape of the extension's effect (each z normalised at the smallest k): the A_s normalisation is off by a
+    # few tenths of a percent with w != -1
     # with massive neutrinos
     dark_energy = {p: extension[p] for p in ("w0", "wa") if p in extension}
     reference = dict(m_nu=extension["m_nu"], **dark_energy)
