@@ -91,6 +91,7 @@ nav:
           - 02 · Neutrinos and dark energy: tutorials/emulation/02_emulator_extensions.ipynb
           - 03 · Train your own: tutorials/emulation/03_train_your_own.ipynb
           - 04 · Beyond the training set: tutorials/emulation/04_beyond_the_training_set.ipynb
+          - 05 · Neutrino masses: tutorials/emulation/05_neutrino_masses.ipynb
       - Observables:
           - 01 · Observables: tutorials/jaxccl/01_observables.ipynb
           - 02 · Against CCL: tutorials/jaxccl/02_ccl_comparison.ipynb
