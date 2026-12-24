@@ -33,8 +33,9 @@ cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0
                      transfer_function="emulator", matter="total")
 ```
 
-1. A sum of masses split as in the normal hierarchy; or the default, `mass_split="equal"`, for three equal masses,
-   as in CCL.
+1. A sum of masses split as in the normal hierarchy, the default, as in CCL; `"inverted"`, `"equal"` (three equal
+   masses) and `"single"` (one massive species) are the other splits, and `m_nu=[m1, m2, m3]` gives the masses
+   themselves.
 
 See [the cosmology](guide/cosmology.md) for what each parameter needs.
 

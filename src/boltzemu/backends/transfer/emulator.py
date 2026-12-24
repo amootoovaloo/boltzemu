@@ -153,7 +153,8 @@ class TransferEmulators:
     @staticmethod
     def corrections(cosmo):
         """The corrections a `Cosmology` needs (`boltzemu.emulator.transfer.corrections`)."""
-        needed = [cosmo.mass_split] if cosmo.mass_split in ("normal", "inverted", "single") else []
+        split = cosmo.mass_split in ("normal", "inverted", "single") and cosmo.n_massive_nu
+        needed = [cosmo.mass_split] if split else []
         if not _known(cosmo.Neff, PHYSICS.n_eff):
             needed.append("n_eff_nu" if cosmo.n_massive_nu else "n_eff")
         return needed
@@ -176,6 +177,10 @@ class TransferEmulators:
 
     def _at_redshifts(self, cosmo, k, z=0.0):
         """T(k, z) of shape (n_z, *k.shape)."""
+        if cosmo.mass_split == "list":
+            raise NotImplementedError("the emulators cover three equal masses and the normal, inverted and single "
+                                      "splits; this list of masses is none of them (a list that is one of them is "
+                                      "recognised)")
         t, omega_cdm, omega_b, _ = reference(cosmo)
         return transfer_of_k(jnp.asarray(k, dtype=float) / t, omega_cdm, omega_b) * jnp.exp(
             self.correction(cosmo, k, z))

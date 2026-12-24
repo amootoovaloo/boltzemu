@@ -27,7 +27,7 @@ def _number(value):
 
 
 def _mass_split(cosmo):
-    """CCL's mass_split for cosmo's neutrinos (CCL's default is `"normal"`; boltzemu's is `"equal"`)."""
+    """CCL's mass_split for cosmo's neutrinos (both codes' default is `"normal"`)."""
     return cosmo.mass_split
 
 
@@ -59,7 +59,8 @@ def ccl_parameters(cosmo):
     n_eff = _number(cosmo.Neff)
     return dict(Omega_c=_number(cosmo.omega_cdm) / h**2, Omega_b=_number(cosmo.omega_b) / h**2, h=h,
                 n_s=_number(cosmo.n_s), sigma8=_number(cosmo.sigma8), A_s=_number(cosmo.A_s),
-                m_nu=_number(cosmo.m_nu), mass_split=_mass_split(cosmo), w0=_number(cosmo.w0), wa=_number(cosmo.wa),
+                m_nu=_number(cosmo.m_nu) if cosmo.masses is None else [float(m) for m in np.asarray(cosmo.masses)],
+                mass_split=_mass_split(cosmo), w0=_number(cosmo.w0), wa=_number(cosmo.wa),
                 Omega_k=_number(cosmo.Omega_k), Neff=n_eff, T_CMB=_number(cosmo.T_CMB),
                 T_ncdm=float(neutrino_temperature_ratio(n_eff)), mg_parametrization=_mg(cosmo))
 

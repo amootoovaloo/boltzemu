@@ -167,3 +167,39 @@ def test_neutrino_masses():
     expansion = cosmology(m_nu=0.12, mass_split="normal").expansion
     assert np.allclose(expansion.masses, masses, rtol=1e-12, atol=0)
     assert cosmology(m_nu=0.1, mass_split="single").n_massive_nu == 1
+
+
+def test_neutrino_masses_as_ccl_takes_them():
+    """CCL's default split, "normal", and its list of masses: a list that is a named split becomes that split (on the
+    emulator too); any other list keeps its masses, for the background and the growth, and the emulator refuses it."""
+    ccl = pytest.importorskip("pyccl")
+    base = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.8)
+    c = bp.Cosmology(**base, m_nu=0.1)
+    assert c.mass_split == "normal" and c.n_massive_nu == 3
+    theirs = ccl.Cosmology(Omega_c=0.12 / 0.67**2, Omega_b=0.0224 / 0.67**2, h=0.67, n_s=0.965, sigma8=0.8, m_nu=0.1)
+    assert np.allclose(np.sort(np.asarray(c.expansion.masses)), np.sort(theirs["m_nu"]), rtol=1e-8, atol=0)
+    with pytest.raises(ValueError, match="smallest sum"):
+        bp.Cosmology(**base, m_nu=0.03)                                 # as CCL refuses it
+    assert bp.Cosmology(**base, m_nu=0.03, mass_split="equal").n_massive_nu == 3
+    assert bp.Cosmology(**base).n_massive_nu == 0                        # no mass: no species, whatever the split
+    named = {"single": [0.0, 0.0, 0.06], "equal": [0.04] * 3,
+             "normal": list(np.asarray(bp.nu_masses(m_nu=0.1, mass_split="normal")))}
+    for split, masses in named.items():
+        listed = bp.Cosmology(**base, m_nu=masses)
+        assert listed.mass_split == split and listed.masses is None and np.isclose(listed.m_nu, sum(masses))
+    listed = bp.Cosmology(**base, m_nu=[0.02, 0.03, 0.05], transfer_function="emulator")
+    assert listed.mass_split == "list" and listed.n_massive_nu == 3 and np.isclose(listed.m_nu, 0.1)
+    copied = bp.Cosmology(**{**base, "sigma8": None}, A_s=2.1e-9, m_nu=[0.02, 0.03, 0.05]).with_matter("total")
+    assert copied.mass_split == "list" and np.allclose(copied.masses, [0.02, 0.03, 0.05], rtol=1e-12, atol=0)
+    with pytest.raises(NotImplementedError, match="list of masses"):
+        listed.linear_matter_power(K, 1.0)
+    # the background of the list, against CLASS and against CCL given the same list
+    z = np.array([0.1, 1.0, 3.0, 1000.0])
+    run = class_runs.for_cosmology(listed, A_s=2.1e-9)
+    ours = np.asarray(bp.comoving_radial_distance(listed, 1 / (1 + z)))
+    assert np.allclose(ours, [run.angular_distance(zi) * (1 + zi) for zi in z], rtol=2e-5, atol=0)
+    assert np.allclose(ours, ccl.comoving_radial_distance(bp.to_ccl(listed, transfer_function="eisenstein_hu"),
+                                                          1 / (1 + z)), rtol=2e-5, atol=0)
+    assert np.isfinite(float(listed.growth_factor(0.5)))
+    traced = jax.jit(lambda m: bp.Cosmology(**base, m_nu=m).n_massive_nu * jnp.ones(()))(jnp.array([0.02, 0.03, 0.05]))
+    assert float(traced) == 3

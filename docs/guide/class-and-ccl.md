@@ -39,7 +39,7 @@ boltzemu's.
 | Hubble parameter | `h` | `h` |
 | Amplitude | `sigma8` or `A_s` | `sigma8` or `A_s` |
 | Spectral index | `n_s` | `n_s` |
-| Neutrino masses | `m_nu`, three equal masses by default | `m_nu`, `mass_split="equal"` |
+| Neutrino masses | `m_nu`, `mass_split` (default `"normal"`, as CCL's; the emulators were trained on `"equal"`) | `m_nu`, `mass_split` |
 | Their temperature | from `Neff`: $0.71637$ | `T_ncdm=0.71637` (not passed on to CLASS) |
 | Light species | `Neff=3.044` | `Neff=3.044` |
 | CMB temperature | `T_CMB=2.7255` | `T_CMB=2.7255` |
@@ -94,7 +94,7 @@ omega_b = 0.0224      # Omega_b h^2
 h = 0.67
 n_s = 0.965
 sigma8 = 0.81         # of all matter
-m_nu = 0.1            # eV: three equal masses (nu, nu_w, nu_w0wa)
+m_nu = 0.1            # eV: three equal masses, as trained (nu, nu_w, nu_w0wa)
 w0, wa = -0.9, -0.2   # w(a) = w0 + wa (1 - a)
 Neff = 3.044
 T_CMB = 2.7255        # K
@@ -193,7 +193,7 @@ that of all matter too (`matter="total"`), as CCL's and CLASS's are.
 
     cosmo = bp.Cosmology(
         omega_cdm=omega_cdm, omega_b=omega_b, h=h, n_s=n_s, sigma8=sigma8,
-        m_nu=m_nu,
+        m_nu=m_nu, mass_split="equal",
         Neff=Neff, T_CMB=T_CMB, matter="total", transfer_function="emulator",
     )
     p_boltzemu = cosmo.linear_matter_power(k, a)  # Mpc^3
@@ -248,7 +248,7 @@ that of all matter too (`matter="total"`), as CCL's and CLASS's are.
 
     cosmo = bp.Cosmology(
         omega_cdm=omega_cdm, omega_b=omega_b, h=h, n_s=n_s, sigma8=sigma8,
-        m_nu=m_nu, w0=w0,
+        m_nu=m_nu, mass_split="equal", w0=w0,
         Neff=Neff, T_CMB=T_CMB, matter="total", transfer_function="emulator",
     )
     p_boltzemu = cosmo.linear_matter_power(k, a)  # Mpc^3
@@ -304,7 +304,7 @@ that of all matter too (`matter="total"`), as CCL's and CLASS's are.
 
     cosmo = bp.Cosmology(
         omega_cdm=omega_cdm, omega_b=omega_b, h=h, n_s=n_s, sigma8=sigma8,
-        m_nu=m_nu, w0=w0, wa=wa,
+        m_nu=m_nu, mass_split="equal", w0=w0, wa=wa,
         Neff=Neff, T_CMB=T_CMB, matter="total", transfer_function="emulator",
     )
     p_boltzemu = cosmo.linear_matter_power(k, a)  # Mpc^3

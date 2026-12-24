@@ -22,7 +22,7 @@ def cosmology(model, params, **kw):
     values = dict(zip(EMULATOR_MODELS[model], params))
     return be.Cosmology(omega_cdm=values["omega_cdm"], omega_b=values["omega_b"], h=values["h"], n_s=0.965,
                         sigma8=0.8, m_nu=values["m_nu"], w0=values.get("w0", -1.0),
-                        wa=values.get("wa", 0.0), transfer_function="emulator", **kw)
+                        wa=values.get("wa", 0.0), transfer_function="emulator", mass_split="equal", **kw)
 
 
 @pytest.mark.parametrize("model", MODELS)

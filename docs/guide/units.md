@@ -125,15 +125,14 @@ pk_h = cosmo.linear_matter_power(k_h * cosmo.h, a) * cosmo.h**3   # (Mpc/h)^3
 
 ## Conventions that differ from CCL
 
-The units are the same; a few defaults are not. `bp.to_ccl(cosmo)` passes boltzemu's `mass_split` and `T_ncdm` to
-pyccl, so that the two compute the same thing.
+The units are the same; a few defaults are not. `bp.to_ccl(cosmo)` passes boltzemu's `T_ncdm` (and every other
+parameter) to pyccl, so that the two compute the same thing. The neutrino mass split is CCL's, `"normal"` by default.
 
 <div class="bz-nowrap" markdown>
 
 | | boltzemu | CCL |
 |---|---|---|
 | Densities | physical, $\omega = \Omega h^2$ | $\Omega$ |
-| How $\sum m_\nu$ is shared, `mass_split` | `"equal"` | `"normal"` |
 | Neutrino temperature, `T_ncdm` | $(4/11)^{1/3} (N_\mathrm{eff}/3)^{1/4} = 0.71637$ | 0.71611 |
 | Matter of $P(k)$ and halos, `matter` | `"cb"`, cold dark matter and baryons | all matter |
 

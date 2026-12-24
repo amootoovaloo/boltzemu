@@ -6,7 +6,7 @@ k\, T^2(k, z)\, D^2(z).
 $$
 """
 
-import dataclasses
+import copy
 from typing import Callable, Optional, Union
 
 import equinox as eqx
@@ -32,6 +32,31 @@ def of_scale_factors(power, cosmo, k, a):
     return jnp.reshape(power(k, a, cosmo), a.shape + k.shape)
 
 
+def _from_list(masses, mass_split):
+    """CCL's list of masses: (sum, split, masses). Zero masses are dropped, as in CCL; a list that is one of the
+    named splits for its sum becomes that split (three equal masses, one mass, or a hierarchy), so that every
+    backend, the emulators' corrections included, treats it as such; any other list is kept as "list". A traced
+    list (inside jit or grad) is kept whole."""
+    values = jnp.asarray(masses, dtype=float)
+    if isinstance(values, jax.core.Tracer) or isinstance(masses, jax.core.Tracer):
+        return jnp.sum(values), "list", values
+    values = np.asarray(values)
+    nonzero = np.sort(values[values > 0])
+    total = float(np.sum(nonzero))
+    if len(nonzero) == 0:
+        return 0.0, mass_split if mass_split != "list" else "normal", None
+    if len(nonzero) == 1:
+        return total, "single", None
+    if len(nonzero) == 3 and np.allclose(nonzero, total / 3, rtol=_LIST_RTOL, atol=0):
+        return total, "equal", None
+    for split in HIERARCHIES:
+        if total >= minimum_sum(split):
+            named = np.sort(np.asarray(nu_masses(m_nu=total, mass_split=split)))
+            if np.allclose(nonzero, named, rtol=_LIST_RTOL, atol=_LIST_ATOL):
+                return total, split, None
+    return total, "list", jnp.asarray(nonzero)
+
+
 def _massive_species(m_nu, mass_split):
     """The number of massive neutrino species, as CCL counts them: none without mass, one for "single", three
     otherwise. Under jit or grad, where m_nu has no value, the masses are taken to be nonzero."""
@@ -52,7 +77,8 @@ def _ccl_shape(values, a):
 
 TRANSFER_BACKENDS = {"eisenstein_hu": eisenstein_hu.transfer, "emulator": transfer_emulator.transfer}
 HIERARCHIES = ("normal", "inverted")
-MASS_SPLITS = ("equal", "single", *HIERARCHIES)
+MASS_SPLITS = (*HIERARCHIES, "equal", "single", "list")          # CCL's ("sum" is for nu_masses only)
+_LIST_RTOL, _LIST_ATOL = 1e-6, 1e-9                               # a list matches a named split (eV)
 
 
 def top_hat(x):
@@ -86,11 +112,11 @@ class Cosmology(eqx.Module):
         n_s: Spectral index of the primordial spectrum.
         sigma8: Amplitude of the linear spectrum of `matter` today, in spheres of $8\,h^{-1}\mathrm{Mpc}$.
         A_s: Amplitude of the primordial spectrum at $k = 0.05\ \mathrm{Mpc}^{-1}$.
-        m_nu: Sum of the neutrino masses, eV.
+        m_nu: Sum of the neutrino masses, eV; or, as in CCL, a list of masses (zero masses dropped).
         w0: Dark-energy equation of state today, $w(a) = w_0 + w_a (1 - a)$.
         wa: Its evolution, $w_a$.
         n_massive_nu: The number of massive species, from `m_nu` and `mass_split` as CCL counts them (not an
-            argument): none if $\sum m_\nu = 0$, one for `"single"`, three otherwise.
+            argument): none if $\sum m_\nu = 0$, one for `"single"`, the length of a list, three otherwise.
         transfer_function: Transfer backend, CCL's name: `"emulator"`, `"eisenstein_hu"`, a family of emulators, an
             emulator of the linear $P$ itself, or a function `(k, a, cosmo) -> T`, as CCL's spectra are called.
         matter: The spectrum: `"cb"` (cold dark matter and baryons, what galaxies trace) or `"total"` (with the massive
@@ -101,9 +127,11 @@ class Cosmology(eqx.Module):
         Omega_k: Curvature today, $\Omega_k = -K/H_0^2$, positive for an open universe.
         Neff: Effective number of neutrino species, the massive ones included (CCL's name).
         T_CMB: CMB temperature today, K.
-        mass_split: How $\sum m_\nu$ is shared: `"equal"` (three equal masses), `"normal"` or `"inverted"` (three
-            masses with the measured splittings) or `"single"` (one massive species), as CCL's `mass_split`. Note
-            that CCL's default is `"normal"`; `bp.to_ccl` passes boltzemu's.
+        mass_split: How $\sum m_\nu$ is shared, as CCL's `mass_split`: `"normal"` (the default) or `"inverted"`
+            (three masses with the measured splittings), `"equal"` (three equal masses) or `"single"` (one massive
+            species); `"list"` when `m_nu` is a list of masses (also given as `m_nu=[m1, m2, m3]` alone).
+        masses: The masses of a list (`mass_split="list"`), in eV; `None` otherwise (not an argument: set from
+            `m_nu`). A list that is one of the named splits for its sum becomes that split.
 
     Notes:
         The linear spectrum is
@@ -145,12 +173,13 @@ class Cosmology(eqx.Module):
     Omega_k: float = 0.0  # noqa: N815 (CCL's name)
     Neff: float = PHYSICS.n_eff  # noqa: N815 (CCL's name)
     T_CMB: float = PHYSICS.t_cmb  # noqa: N815
-    mass_split: str = eqx.field(static=True, default="equal")
+    mass_split: str = eqx.field(static=True, default="normal")
+    masses: Optional[jax.Array] = None
 
     def __init__(self, omega_cdm=None, omega_b=None, h=None, n_s=None, sigma8=None, A_s=None, m_nu=0.0, w0=-1.0,
                  wa=0.0, transfer_function="eisenstein_hu", matter="cb", *,
                  matter_power_spectrum="halofit", mg_parametrization=None, Omega_c=None, Omega_b=None,  # noqa: N803 (CCL's names)
-                 Omega_k=0.0, Neff=PHYSICS.n_eff, T_CMB=PHYSICS.t_cmb, mass_split="equal"):  # noqa: N803
+                 Omega_k=0.0, Neff=PHYSICS.n_eff, T_CMB=PHYSICS.t_cmb, mass_split="normal"):  # noqa: N803
         """Build a cosmology; the arguments are the attributes (see the class), with CCL's `Omega_c` and `Omega_b`
         accepted in place of `omega_cdm` and `omega_b`."""
         if h is None or n_s is None:
@@ -162,9 +191,14 @@ class Cosmology(eqx.Module):
         self.omega_cdm = omega_cdm if omega_cdm is not None else Omega_c * h**2
         self.omega_b = omega_b if omega_b is not None else Omega_b * h**2
         self.h, self.n_s, self.sigma8, self.A_s = h, n_s, sigma8, A_s
-        self.m_nu, self.w0, self.wa = m_nu, w0, wa
+        masses = None
+        if np.ndim(m_nu) > 0:                                        # CCL's list of masses
+            m_nu, mass_split, masses = _from_list(m_nu, mass_split)
+        elif mass_split == "list":
+            raise ValueError('mass_split="list" needs m_nu to be a list of masses, as in CCL')
+        self.m_nu, self.w0, self.wa, self.masses = m_nu, w0, wa, masses
         self.Omega_k, self.Neff, self.T_CMB, self.mass_split = Omega_k, Neff, T_CMB, mass_split
-        self.n_massive_nu = _massive_species(m_nu, mass_split)
+        self.n_massive_nu = len(masses) if masses is not None else _massive_species(m_nu, mass_split)
         self.transfer_function, self.matter = transfer_function, matter
         self.matter_power_spectrum, self.mg_parametrization = matter_power_spectrum, mg_parametrization
 
@@ -190,7 +224,7 @@ class Cosmology(eqx.Module):
             raise ValueError(f"mass_split must be one of {MASS_SPLITS}")
         if isinstance(self.m_nu, jax.core.Tracer):                      # traced: its value is unknown here
             return
-        if self.mass_split in HIERARCHIES and float(self.m_nu) < minimum_sum(self.mass_split):
+        if self.mass_split in HIERARCHIES and 0 < float(self.m_nu) < minimum_sum(self.mass_split):
             raise ValueError(f"m_nu = {float(self.m_nu)} eV is below the smallest sum the {self.mass_split} hierarchy "
                              f"allows, {minimum_sum(self.mass_split):.4f} eV")
 
@@ -254,8 +288,12 @@ class Cosmology(eqx.Module):
     @property
     def expansion(self):
         """The background expansion history (`boltzemu.background.Expansion`)."""
-        masses = nu_masses(m_nu=jnp.asarray(self.m_nu, dtype=float), mass_split=self.mass_split) \
-            if self.mass_split in HIERARCHIES else None
+        if self.masses is not None:
+            masses = self.masses
+        elif self.mass_split in HIERARCHIES and self.n_massive_nu:
+            masses = nu_masses(m_nu=jnp.asarray(self.m_nu, dtype=float), mass_split=self.mass_split)
+        else:
+            masses = None
         return Expansion(omega_cb=self.omega_m, omega_r=self.omega_r, h=self.h, m_nu=self.m_nu,
                          w0=self.w0, wa=self.wa, n_massive=self.n_massive_nu,
                          mu_0=0.0 if self.mg_parametrization is None else self.mg_parametrization.mu_0,
@@ -436,8 +474,8 @@ class Cosmology(eqx.Module):
         """The growth today outside the horizon over that inside, D_k->0(1) / D(1): a correction of the radiation era
         (order a_eq), computed in the flat counterpart in general relativity, where curvature and mu, which act late,
         leave it alone (and where CCL's mu-Sigma convention, P_GR (D_MG / D_GR)^2, holds)."""
-        reference = self if self.is_flat() and self.mg_parametrization is None else dataclasses.replace(
-            self, Omega_k=0.0, mg_parametrization=None)
+        reference = self if self.is_flat() and self.mg_parametrization is None else self._with(
+            Omega_k=0.0, mg_parametrization=None)
         return growth_ode.superhorizon_growth_today(reference.expansion) / reference._growth(jnp.zeros(1))[0]
 
     def amplitude(self):
@@ -483,5 +521,13 @@ class Cosmology(eqx.Module):
         if matter == self.matter:
             return self
         if not self.n_massive_nu or self.emulated_linear_power or callable(self.matter_power_spectrum):
-            return dataclasses.replace(self, matter=matter)
-        return dataclasses.replace(self, matter=matter, sigma8=None, A_s=self.primordial_amplitude())
+            return self._with(matter=matter)
+        return self._with(matter=matter, sigma8=None, A_s=self.primordial_amplitude())
+
+    def _with(self, **changes):
+        """The same cosmology with some fields changed, the others (the species counted, a list of masses) as they
+        are: a copy, which does not run the constructor again (under jit its values are traced)."""
+        new = copy.copy(self)
+        for name, value in changes.items():
+            object.__setattr__(new, name, value)
+        return new

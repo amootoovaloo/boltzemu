@@ -26,7 +26,7 @@ NZ_SOURCE = np.exp(-0.5 * ((Z - 1.0) / 0.15) ** 2)
 
 def cosmology(extended=False, **kw):
     return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator",
-                        **(EXTENDED if extended else {}), **kw)
+                        **(dict(EXTENDED, mass_split="equal") if extended else {}), **kw)
 
 
 def class_run(extended=False, nonlinear=False):
