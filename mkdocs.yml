@@ -101,6 +101,7 @@ nav:
           - 06 · Perturbation theory: tutorials/jaxccl/06_perturbation_theory.ipynb
           - 07 · Clusters: tutorials/jaxccl/07_clusters.ipynb
           - 08 · The emulators in CCL: tutorials/jaxccl/08_emulators_in_ccl.ipynb
+          - 09 · HMcode-2020: tutorials/jaxccl/09_hmcode.ipynb
       - Inference:
           - 01 · Derivatives: tutorials/inference/01_derivatives.ipynb
           - 02 · Fisher forecast: tutorials/inference/02_fisher_forecast.ipynb

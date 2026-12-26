@@ -72,7 +72,8 @@ the dependence on scale lives in $T(k, z)$). Give either `sigma8` or `A_s`.
 - **HMcode-2020.** `matter_power_spectrum="camb"` with `extra_parameters={"camb": {"halofit_version":
   "mead2020_feedback", "HMCode_logT_AGN": 7.8}}`, CCL's call, computes Mead et al. (2021) in JAX on boltzemu's linear
   spectra (`backends.nonlinear.hmcode`), following Mead's reference implementation; `HMCode_logT_AGN` can also be
-  given directly, as a number of the cosmology, and differentiated.
+  given directly, as a number of the cosmology, and differentiated. Tutorial
+  [HMcode-2020](../tutorials/jaxccl/09_hmcode.ipynb) compares it with CLASS's and with CCL's (CAMB's).
 - **The $A_s$ normalisation.** $A_s$ is defined outside the horizon, where the perturbations of the radiation,
   and of the massive neutrinos at their adiabatic sound speed, source the growth too: the amplitude today is that of
   this mode, and the time dependence that of the growth backend. Against CLASS, 0.01% in ΛCDM and 0.02% with massive
