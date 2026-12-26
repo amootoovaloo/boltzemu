@@ -41,7 +41,7 @@ the dependence on scale lives in $T(k, z)$). Give either `sigma8` or `A_s`.
 | | a function `(k, a, cosmo) -> T` | your own, called as CCL's spectra are |
 | Growth factor | always | CCL's: the growth equation with the full background, massive neutrinos clustering |
 | Nonlinear $P(k)$ | `"halofit"` | Takahashi et al. (2012) on the linear spectrum, as CCL has it: Bird et al.'s neutrino terms, $w = w_0$ at every redshift |
-| | `"camb"` (CCL's name), `"hmcode2020"` | HMcode-2020 in JAX, with its baryonic feedback (`extra_parameters`) |
+| | `"hmcode2020"` | HMcode-2020 in JAX, with its baryonic feedback (`extra_parameters`, CCL's keys) |
 | | an emulator, or `(k, a, cosmo) -> P` | your own, a `Pk2D` included, as in CCL |
 
 ## How the extensions are computed
@@ -69,10 +69,12 @@ the dependence on scale lives in $T(k, z)$). Give either `sigma8` or `A_s`.
   $(T_\mathrm{ncdm}/T_0)^4$ in $N_\mathrm{eff}$, $T_0 = (4/11)^{1/3}$, and the massless ones make up the rest, which may
   not be negative (CCL's rule). Its default, 0.71637, is that of three species sharing $N_\mathrm{eff} = 3.044$ (CCL's
   is 0.71611). The emulators reach other values through a correction.
-- **HMcode-2020.** `matter_power_spectrum="camb"` with `extra_parameters={"camb": {"halofit_version":
-  "mead2020_feedback", "HMCode_logT_AGN": 7.8}}`, CCL's call, computes Mead et al. (2021) in JAX on boltzemu's linear
-  spectra (`backends.nonlinear.hmcode`), following Mead's reference implementation; `HMCode_logT_AGN` can also be
-  given directly, as a number of the cosmology, and differentiated. Tutorial
+- **HMcode-2020.** `matter_power_spectrum="hmcode2020"` with `extra_parameters={"hmcode2020": {"halofit_version":
+  "mead2020_feedback", "HMCode_logT_AGN": 7.8}}` computes Mead et al. (2021) in JAX on boltzemu's linear spectra
+  (`backends.nonlinear.hmcode`), following Mead's reference implementation. The keys are CCL's; only the top key
+  differs. CCL writes `matter_power_spectrum="camb"` and `{"camb": {...}}` because it runs CAMB, which boltzemu
+  does not, so boltzemu refuses `"camb"` and says what to write instead. `HMCode_logT_AGN` can also be given
+  directly, as a number of the cosmology, and differentiated. Tutorial
   [HMcode-2020](../tutorials/jaxccl/09_hmcode.ipynb) compares it with CLASS's and with CCL's (CAMB's).
 - **The $A_s$ normalisation.** $A_s$ is defined outside the horizon, where the perturbations of the radiation,
   and of the massive neutrinos at their adiabatic sound speed, source the growth too: the amplitude today is that of

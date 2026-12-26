@@ -32,13 +32,20 @@ def of_scale_factors(power, cosmo, k, a):
     return jnp.reshape(power(k, a, cosmo), a.shape + k.shape)
 
 
-EXTRA_PARAMETERS = {"camb": ("halofit_version", "HMCode_logT_AGN")}       # what boltzemu reads of CCL's dictionary
+# what boltzemu reads of extra_parameters: CCL's keys for HMcode-2020, under boltzemu's name for it (CCL's "camb"
+# would say that CAMB runs, which it does not)
+EXTRA_PARAMETERS = {"hmcode2020": ("halofit_version", "HMCode_logT_AGN")}
+_NOT_CAMB = ('boltzemu does not run CAMB: HMcode-2020 is computed in JAX, matter_power_spectrum="hmcode2020", with '
+             'CCL\'s keys under "hmcode2020": extra_parameters={"hmcode2020": {"halofit_version": '
+             '"mead2020_feedback", "HMCode_logT_AGN": 7.8}}')
 
 
 def _frozen_extra(extra):
     """CCL's extra_parameters as a hashable record (a static field), refusing what boltzemu does not read."""
     if not extra:
         return None
+    if "camb" in extra:
+        raise ValueError(f"extra_parameters: {_NOT_CAMB}")
     unknown = [key for key in extra if key not in EXTRA_PARAMETERS]
     unknown += [f"{key}.{inner}" for key, values in extra.items() if key in EXTRA_PARAMETERS
                 for inner in values if inner not in EXTRA_PARAMETERS[key]]
@@ -93,7 +100,7 @@ def _ccl_shape(values, a):
     return values[0] if np.ndim(a) == 0 else values
 
 
-NONLINEAR_BACKENDS = ("halofit", "camb", "hmcode2020")
+NONLINEAR_BACKENDS = ("halofit", "hmcode2020")
 TRANSFER_BACKENDS = {"eisenstein_hu": eisenstein_hu.transfer, "emulator": transfer_emulator.transfer}
 HIERARCHIES = ("normal", "inverted")
 MASS_SPLITS = (*HIERARCHIES, "equal", "single", "list")          # CCL's ("sum" is for nu_masses only)
@@ -143,10 +150,10 @@ class Cosmology(eqx.Module):
             what galaxies trace below the neutrinos' free-streaming length). It is the spectrum of `sigma8`, of
             `linear_matter_power` and `nonlin_matter_power`, of the halo model and of galaxy clustering in
             `angular_cl`; lensing always uses all matter.
-        matter_power_spectrum: The nonlinear spectrum: `"halofit"`; `"camb"`, CCL's name for HMcode-2020 (computed
-            here, in JAX, `backends.nonlinear.hmcode`; `extra_parameters` choose `"mead2020"` or
-            `"mead2020_feedback"`), also called `"hmcode2020"`; an emulator of it; or any spectrum `(k, a, cosmo) -> P`
-            (a `Pk2D`, as in CCL).
+        matter_power_spectrum: The nonlinear spectrum: `"halofit"`; `"hmcode2020"`, HMcode-2020 computed here, in
+            JAX, on the cosmology's linear spectrum (`backends.nonlinear.hmcode`; CCL's `"camb"` runs CAMB, which
+            boltzemu does not, and is refused), its version and feedback in `extra_parameters`; an emulator of it; or
+            any spectrum `(k, a, cosmo) -> P` (a `Pk2D`, as in CCL).
         mg_parametrization: $\mu$-$\Sigma$ modified gravity (`bp.MuSigmaMG`).
         Omega_k: Curvature today, $\Omega_k = -K/H_0^2$, positive for an open universe.
         Neff: Effective number of neutrino species, the massive ones included (CCL's name).
@@ -165,8 +172,9 @@ class Cosmology(eqx.Module):
         Omega_g: The photon density today, as CCL's `Omega_g`, in place of the one from `T_CMB`; the dark energy takes
             up the difference, so the densities still add up to one. It changes the background only: the emulators,
             which know the early universe of `T_CMB`, refuse a value that differs from it.
-        extra_parameters: CCL's dictionary of extra settings: `{"camb": {"halofit_version": ...,
-            "HMCode_logT_AGN": ...}}`, read with `matter_power_spectrum="camb"`; any other key is refused.
+        extra_parameters: CCL's dictionary of extra settings, with CCL's keys under `"hmcode2020"` in place of
+            `"camb"`: `{"hmcode2020": {"halofit_version": "mead2020"` or `"mead2020_feedback", "HMCode_logT_AGN":
+            7.8}}`, read with `matter_power_spectrum="hmcode2020"`; any other key is refused.
         HMCode_logT_AGN: $\log_{10} T_\mathrm{AGN}$ of HMcode-2020's feedback (7.8 by default), from
             `extra_parameters` or given here: a number of the cosmology, so it can be differentiated.
 
@@ -244,7 +252,7 @@ class Cosmology(eqx.Module):
         self.Omega_k, self.Neff, self.T_CMB, self.mass_split = Omega_k, Neff, T_CMB, mass_split
         self.T_ncdm = T_ncdm
         self.baryonic_effects, self.Omega_g = baryonic_effects, Omega_g
-        given = dict((extra_parameters or {}).get("camb", {}))
+        given = dict((extra_parameters or {}).get("hmcode2020", {}))
         self.HMCode_logT_AGN = given.get("HMCode_logT_AGN") if HMCode_logT_AGN is None else HMCode_logT_AGN
         self.extra_parameters = _frozen_extra(extra_parameters)
         self.n_massive_nu = len(masses) if masses is not None else _massive_species(m_nu, mass_split)
@@ -262,11 +270,13 @@ class Cosmology(eqx.Module):
         if not callable(self.transfer_function) and self.transfer_function not in TRANSFER_BACKENDS:
             raise ValueError(f"transfer_function must be one of {tuple(TRANSFER_BACKENDS)}, or a function "
                              "(k, a, cosmo) -> T")
+        if isinstance(self.matter_power_spectrum, str) and self.matter_power_spectrum == "camb":
+            raise ValueError(f"matter_power_spectrum: {_NOT_CAMB}")
         if not callable(self.matter_power_spectrum) and self.matter_power_spectrum not in NONLINEAR_BACKENDS:
             raise ValueError(f"matter_power_spectrum must be one of {NONLINEAR_BACKENDS} or a function "
                              "`(k, a, cosmo) -> P`, such as an emulator of the nonlinear spectrum")
         if self.uses_hmcode and self.hmcode_version not in hmcode.VERSIONS:
-            raise ValueError(f'extra_parameters["camb"]["halofit_version"] must be one of {hmcode.VERSIONS} for '
+            raise ValueError(f'extra_parameters["hmcode2020"]["halofit_version"] must be one of {hmcode.VERSIONS} for '
                              "HMcode-2020")
         if self.matter not in ("cb", "total"):
             raise ValueError('matter must be "cb" (cold dark matter and baryons) or "total"')
@@ -594,13 +604,13 @@ class Cosmology(eqx.Module):
 
     @property
     def uses_hmcode(self):
-        """True if the nonlinear spectrum is HMcode-2020 (`"camb"`, CCL's name, or `"hmcode2020"`)."""
-        return self.matter_power_spectrum in ("camb", "hmcode2020")
+        """True if the nonlinear spectrum is HMcode-2020 (`"hmcode2020"`)."""
+        return isinstance(self.matter_power_spectrum, str) and self.matter_power_spectrum == "hmcode2020"
 
     @property
     def hmcode_version(self):
         """CCL's `halofit_version`: `"mead2020"` (the default) or `"mead2020_feedback"`."""
-        return self.extra.get("camb", {}).get("halofit_version", "mead2020")
+        return self.extra.get("hmcode2020", {}).get("halofit_version", "mead2020")
 
     def _nonlinear_power_without_baryons(self, k, z):
         """The nonlinear P(k, z) of `matter` before any baryonic effects, shape (n_z, *k.shape)."""

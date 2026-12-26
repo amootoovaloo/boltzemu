@@ -34,7 +34,7 @@ boltzemu's.
 | | boltzemu `Cosmology` | CCL `pyccl.Cosmology` |
 |---|---|---|
 | Linear $P(k)$ | `transfer_function="emulator"` | `transfer_function="boltzmann_class"` |
-| Nonlinear $P(k)$ | halofit, the default; HMcode-2020: `matter_power_spectrum="camb"` | the same names (HMcode from CAMB) |
+| Nonlinear $P(k)$ | halofit, the default; HMcode-2020 in JAX: `matter_power_spectrum="hmcode2020"`, `extra_parameters={"hmcode2020": {...}}` | `"camb"`, `{"camb": {...}}` (HMcode from CAMB); the same keys inside |
 | Densities | `omega_cdm`, `omega_b` | `Omega_c` $= \omega_c / h^2$, `Omega_b` $= \omega_b / h^2$ |
 | Hubble parameter | `h` | `h` |
 | Amplitude | `sigma8` or `A_s` | `sigma8` or `A_s` |

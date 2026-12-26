@@ -30,10 +30,10 @@ def class_hmcode(version, log10_t_agn=None, **neutrinos):
 
 
 def ours(version="mead2020", log10_t_agn=None, **neutrinos):
-    extra = {"camb": {"halofit_version": version}}
+    extra = {"hmcode2020": {"halofit_version": version}}
     if log10_t_agn is not None:
-        extra["camb"]["HMCode_logT_AGN"] = log10_t_agn
-    cosmo = bp.Cosmology(**PARAMS, matter_power_spectrum="camb", extra_parameters=extra, **neutrinos)
+        extra["hmcode2020"]["HMCode_logT_AGN"] = log10_t_agn
+    cosmo = bp.Cosmology(**PARAMS, matter_power_spectrum="hmcode2020", extra_parameters=extra, **neutrinos)
     return np.asarray(cosmo.nonlin_matter_power(K, 1 / (1 + Z)))
 
 
@@ -56,7 +56,7 @@ def test_hmcode_is_linear_on_large_scales_and_refuses_cb():
     cosmo = bp.Cosmology(**PARAMS, matter_power_spectrum="hmcode2020")
     assert np.allclose(cosmo.nonlin_matter_power(1e-3, 1.0), cosmo.linear_matter_power(1e-3, 1.0), rtol=1e-3, atol=0)
     with pytest.raises(NotImplementedError, match="all matter"):
-        bp.Cosmology(**PARAMS, matter="cb", matter_power_spectrum="camb").nonlin_matter_power(0.1, 1.0)
+        bp.Cosmology(**PARAMS, matter="cb", matter_power_spectrum="hmcode2020").nonlin_matter_power(0.1, 1.0)
 
 
 def test_hmcode_derivatives():
@@ -64,8 +64,8 @@ def test_hmcode_derivatives():
 
     def ln_power(theta):
         cosmo = bp.Cosmology(omega_cdm=theta[0], omega_b=0.0224, h=0.67, n_s=0.965, sigma8=theta[1],
-                             matter_power_spectrum="camb", extra_parameters={"camb": {"halofit_version":
-                                                                                       "mead2020_feedback"}},
+                             matter_power_spectrum="hmcode2020",
+                             extra_parameters={"hmcode2020": {"halofit_version": "mead2020_feedback"}},
                              HMCode_logT_AGN=theta[2])
         return jnp.log(cosmo.nonlin_matter_power(k, 0.8))
 
@@ -87,12 +87,12 @@ def test_hmcode_against_ccl_with_camb(version, log10_t_agn, neutrinos, rtol):
     ccl = pytest.importorskip("pyccl")
     pytest.importorskip("camb")
     params = dict(Omega_c=0.12 / 0.67**2, Omega_b=0.0224 / 0.67**2, h=0.67, n_s=0.965, A_s=2.1e-9, **neutrinos)
-    extra = {"camb": {"halofit_version": version}}
+    settings = {"halofit_version": version}
     if log10_t_agn is not None:
-        extra["camb"]["HMCode_logT_AGN"] = log10_t_agn
+        settings["HMCode_logT_AGN"] = log10_t_agn
     theirs = ccl.Cosmology(**params, transfer_function="boltzmann_camb", matter_power_spectrum="camb",
-                           extra_parameters=extra)
-    mine = bp.Cosmology(**params, matter_power_spectrum="camb", extra_parameters=extra)
+                           extra_parameters={"camb": settings})
+    mine = bp.Cosmology(**params, matter_power_spectrum="hmcode2020", extra_parameters={"hmcode2020": settings})
     for a in (1.0, 0.5, 1 / 3):
         boost_mine = np.asarray(mine.nonlin_matter_power(K, a) / mine.linear_matter_power(K, a))
         boost_theirs = ccl.nonlin_matter_power(theirs, K, a) / ccl.linear_matter_power(theirs, K, a)
@@ -102,8 +102,8 @@ def test_hmcode_against_ccl_with_camb(version, log10_t_agn, neutrinos, rtol):
 def test_hmcode_under_jit():
     # every grid step is a Python number: under jit, one taken from a JAX array would be traced
     def power(log10_t_agn):
-        cosmo = bp.Cosmology(**PARAMS, matter_power_spectrum="camb",
-                             extra_parameters={"camb": {"halofit_version": "mead2020_feedback"}},
+        cosmo = bp.Cosmology(**PARAMS, matter_power_spectrum="hmcode2020",
+                             extra_parameters={"hmcode2020": {"halofit_version": "mead2020_feedback"}},
                              HMCode_logT_AGN=log10_t_agn)
         return cosmo.nonlin_matter_power(K, 0.8)
 

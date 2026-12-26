@@ -20,7 +20,7 @@
 | Covariances | `angular_cl_cov_cNG`, `angular_cl_cov_SSC`, `sigma2_B_disc`, Gaussian covariances | [clusters](../tutorials/jaxccl/07_clusters.ipynb) |
 | Nonlinear bias, alignments | `bp.nl_pt.EulerianPTCalculator` | [perturbation theory](../tutorials/jaxccl/06_perturbation_theory.ipynb) |
 | Baryons, modified gravity | `BaryonsvanDaalen19`, `BaryonsSchneider15`, `MuSigmaMG` | [modified gravity](../tutorials/jaxccl/04_modified_gravity.ipynb) |
-| Nonlinear $P(k)$ | halofit; HMcode-2020 and its baryonic feedback (`matter_power_spectrum="camb"`, `extra_parameters`) | [HMcode-2020](../tutorials/jaxccl/09_hmcode.ipynb) |
+| Nonlinear $P(k)$ | halofit; HMcode-2020 and its baryonic feedback (`matter_power_spectrum="hmcode2020"`, `extra_parameters`) | [HMcode-2020](../tutorials/jaxccl/09_hmcode.ipynb) |
 
 ## Ingredients of one's own
 

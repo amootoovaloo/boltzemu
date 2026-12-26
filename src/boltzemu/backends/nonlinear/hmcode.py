@@ -3,8 +3,10 @@ the fitted changes of HMcode-2020, and its baryonic feedback (`"mead2020_feedbac
 $\log_{10} T_\mathrm{AGN}$).
 
 CCL takes HMcode-2020 from CAMB (`matter_power_spectrum="camb"`, `extra_parameters={"camb": {"halofit_version":
-"mead2020_feedback", "HMCode_logT_AGN": 7.8}}`); `Cosmology` takes the same call, and computes it here, on boltzemu's
-own linear spectra, so that every parameter, $T_\mathrm{AGN}$ included, can be differentiated.
+"mead2020_feedback", "HMCode_logT_AGN": 7.8}}`). boltzemu runs no CAMB: `Cosmology` takes
+`matter_power_spectrum="hmcode2020"`, with CCL's keys under `"hmcode2020"` (`extra_parameters={"hmcode2020":
+{"halofit_version": "mead2020_feedback", "HMCode_logT_AGN": 7.8}}`), and computes it here, on boltzemu's own linear
+spectra, so that every parameter, $T_\mathrm{AGN}$ included, can be differentiated.
 
 The calculation follows Alexander Mead's reference Python implementation (HMcode-python and pyhalomodel, MIT licence,
 copyright (c) 2023 Alexander Mead and Marika Asgari), step by step, in its units ($k$ in $h\,\mathrm{Mpc}^{-1}$,

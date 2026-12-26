@@ -58,16 +58,21 @@ def test_baryonic_effects_as_ccl():
 
 
 def test_extra_parameters_as_ccl():
-    extra = {"camb": {"halofit_version": "mead2020_feedback", "HMCode_logT_AGN": 7.6}}
-    cosmo = bp.Cosmology(**PARAMS, matter_power_spectrum="camb", extra_parameters=extra)
+    # CCL's keys, under boltzemu's name for HMcode-2020: CCL's "camb" would say that CAMB runs, and is refused
+    extra = {"hmcode2020": {"halofit_version": "mead2020_feedback", "HMCode_logT_AGN": 7.6}}
+    cosmo = bp.Cosmology(**PARAMS, matter_power_spectrum="hmcode2020", extra_parameters=extra)
     assert cosmo.hmcode_version == "mead2020_feedback" and float(cosmo.HMCode_logT_AGN) == 7.6
     with pytest.raises(ValueError, match="does not read"):
-        bp.Cosmology(**PARAMS, extra_parameters={"camb": {"kmax": 10}})
+        bp.Cosmology(**PARAMS, extra_parameters={"hmcode2020": {"kmax": 10}})
     with pytest.raises(ValueError, match="does not read"):
         bp.Cosmology(**PARAMS, extra_parameters={"class": {}})
     with pytest.raises(ValueError, match="halofit_version"):
-        bp.Cosmology(**PARAMS, matter_power_spectrum="camb",
-                     extra_parameters={"camb": {"halofit_version": "takahashi"}})
+        bp.Cosmology(**PARAMS, matter_power_spectrum="hmcode2020",
+                     extra_parameters={"hmcode2020": {"halofit_version": "takahashi"}})
+    with pytest.raises(ValueError, match="does not run CAMB"):
+        bp.Cosmology(**PARAMS, matter_power_spectrum="camb")
+    with pytest.raises(ValueError, match="does not run CAMB"):
+        bp.Cosmology(**PARAMS, matter_power_spectrum="hmcode2020", extra_parameters={"camb": {}})
 
 
 def test_power_emulators_record_their_physics():
