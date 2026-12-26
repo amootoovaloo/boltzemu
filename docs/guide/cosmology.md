@@ -43,6 +43,7 @@ the dependence on scale lives in $T(k, z)$). Give either `sigma8` or `A_s`.
 | Nonlinear $P(k)$ | `"halofit"` | Takahashi et al. (2012) on the linear spectrum, as CCL has it: Bird et al.'s neutrino terms, $w = w_0$ at every redshift |
 | | `"hmcode2020"` | HMcode-2020 in JAX, with its baryonic feedback (`extra_parameters`, CCL's keys) |
 | | `bp.CosmicemuMTIIPk()`, `bp.CosmicemuMTIVPk()` | CCL's CosmicEmu (Mira-Titan II and IV), in JAX; needs pyccl for its data |
+| | `bp.BaccoemuNonlinear()` | CCL's Baccoemu, in JAX (`transfer_function=bp.BaccoemuLinear()` for its linear spectrum, `baryonic_effects=bp.BaccoemuBaryons()` for its baryons) |
 | | `"linear"` | the linear spectrum, as CCL's |
 | | an emulator, or `(k, a, cosmo) -> P` | your own, a `Pk2D` included, as in CCL |
 

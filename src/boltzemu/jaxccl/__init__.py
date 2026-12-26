@@ -32,6 +32,7 @@ from boltzemu.jaxccl import (
     nl_pt,
     power,
 )
+from boltzemu.jaxccl.baccoemu import BaccoemuBaryons, BaccoemuLinear, BaccoemuNonlinear
 from boltzemu.jaxccl.calculator import CosmologyCalculator
 from boltzemu.jaxccl.cells import (
     ISW,
@@ -120,5 +121,7 @@ __all__ = [
     "sigma2_B_disc", "sigma2_B_from_mask", "sigma8", "sigma_critical", "sigmaM", "sigmaR", "sigmaV", "Pk2D", "Tk3D",
     "WeakLensing", "WeakLensingTracer", "CIBTracer", "tSZTracer", "ZPower", "MuSigmaMG", "Tracer",
     "DEFAULT_POWER_SPECTRUM", "CosmologyVanillaLCDM", "CosmologyCalculator", "CosmicemuMTIIPk", "CosmicemuMTIVPk",
+    "BaccoemuLinear",
+    "BaccoemuNonlinear", "BaccoemuBaryons",
     "linear_power", "nonlin_power",
 ]

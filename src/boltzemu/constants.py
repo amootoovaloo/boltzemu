@@ -246,6 +246,10 @@ class HMcode:
         wiggle_n_k: Log-spaced wavenumbers of that grid.
         wiggle_truncate: The smoothing kernel extends to this many widths (scipy's default).
         log10_t_agn: Default $\log_{10} T_\mathrm{AGN}$ of the feedback.
+        direct_redshifts: Up to this many redshifts, the halo model is computed at each.
+        redshift_nodes: For more (an angular spectrum asks for hundreds), the boost $P_\mathrm{NL}/P_\mathrm{L}$ is
+            computed at this many redshifts, uniform in $\ln(1 + z)$ over those asked for, and interpolated (cubic in
+            $\ln(1 + z)$, in $\ln$ of the boost); the linear spectrum is exact at every redshift.
     """
     newton_g: float = 6.6743e-11
     solar_mass: float = 1.9884e30
@@ -269,6 +273,8 @@ class HMcode:
     wiggle_n_k: int = 1001
     wiggle_truncate: float = 4.0
     log10_t_agn: float = 7.8
+    direct_redshifts: int = 64
+    redshift_nodes: int = 64
 
     @property
     def rho_critical(self):
@@ -502,6 +508,43 @@ class PerturbationTheory:
     n_a: int = 48
 
 
+@dataclass(frozen=True)
+class LagrangianPT:
+    r"""Lagrangian perturbation theory (`jaxccl.lpt`): the grids and settings of velocileptors' resummed,
+    k-expanded CLEFT, which CCL's `LagrangianPTCalculator` uses, in its units ($h\,\mathrm{Mpc}^{-1}$,
+    $h^{-1}\mathrm{Mpc}$).
+
+    Attributes:
+        n_grid: Log-spaced points of the internal $k$ and $q$ grids.
+        log10_k_min: Smallest internal $k$, $\log_{10}$ of $h\,\mathrm{Mpc}^{-1}$; the $q$ grid spans the inverse.
+        log10_k_max: Largest internal $k$.
+        cutoff: The linear spectrum is multiplied by $\exp[-(k/k_c)^2]$, $k_c$ in $h\,\mathrm{Mpc}^{-1}$.
+        n_bessel: Spherical Bessel orders of the transforms, $j_0$ to $j_{n-1}$.
+        r_bao: Scale of the BAO damping, $\Sigma^2 = X(r) + Y(r)$, $h^{-1}\mathrm{Mpc}$.
+        nowiggle_k_min: Smallest $k$ of the wiggle/no-wiggle split (Wallisch's discrete sine transform).
+        nowiggle_k_max: Largest $k$ of that split; outside it the no-wiggle spectrum is zero, as in velocileptors.
+        nowiggle_log2_n: $\log_2$ of the points of the split's linear grid.
+        nowiggle_smoothing: Width, in points, of the Gaussian smoothing that locates the BAO in the sine transform.
+        nowiggle_window: Points on each side of the BAO's gap in the transform through which the spline that bridges
+            it is fitted (the reference fits all of them; the spline's memory decays by about 4 per point).
+        nowiggle_gap: Largest gap that can be bridged, in points.
+        k_per_decade: CCL's default sampling of the calculator's $k$, per decade.
+    """
+    n_grid: int = 4000
+    log10_k_min: float = -4.0
+    log10_k_max: float = 3.0
+    cutoff: float = 20.0
+    n_bessel: int = 5
+    r_bao: float = 110.0
+    nowiggle_k_min: float = 1e-3
+    nowiggle_k_max: float = 10.0
+    nowiggle_log2_n: int = 16
+    nowiggle_smoothing: float = 4.0
+    nowiggle_window: int = 40
+    nowiggle_gap: int = 192
+    k_per_decade: int = 20
+
+
 PHYSICS = Physics()
 SIGMA8 = Sigma8Integral()
 BACKGROUND = Background()
@@ -518,6 +561,7 @@ LIMBER = Limber()
 NONLIMBER = NonLimber()
 FFTLOG = FFTLog()
 PERTURBATION = PerturbationTheory()
+LPT = LagrangianPT()
 
 __all__ = ["BACKGROUND", "CLASS", "COVARIANCES", "EMULATORS", "FFTLOG", "GROWTH", "HALOFIT", "HALOS", "HMCODE",
-           "LIMBER", "NONLIMBER", "PERTURBATION", "PHYSICS", "SET_BUILD", "SIGMA8", "TRISPECTRUM"]
+           "LIMBER", "LPT", "NONLIMBER", "PERTURBATION", "PHYSICS", "SET_BUILD", "SIGMA8", "TRISPECTRUM"]

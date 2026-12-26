@@ -17,6 +17,10 @@ CCL given the same spectra, or with a brute-force calculation where CCL is not a
 | `CosmologyCalculator` on the same tables | CCL's calculator | 0.06% (the two codes' splines) |
 | CosmicEmu (Mira-Titan II, IV): the emulator's table; between its redshifts | CCL | $10^{-7}$%; 0.07% (splines) |
 | Mira-Titan mass function (`MassFuncBocquet20`) | CCL | $10^{-7}$% |
+| Baccoemu: linear and nonlinear $P(k)$; baryonic boost | CCL | 0.02% (CCL's spline in $a$); $10^{-7}$% |
+| Dark Emulator mass function (`MassFuncNishimichi19`) | CCL | 0.005% |
+| Lagrangian PT: the twelve spectra; galaxy spectra | velocileptors; CCL | $10^{-8}$; $7 \times 10^{-6}$ of the largest |
+| HMcode-2020 at many redshifts (an angular spectrum's 600) | HMcode at each | 0.01% (the boost interpolated in $z$) |
 | $C_\ell$ of shear, clustering, magnification, $10 \le \ell \le 3000$ | CCL | 0.07% |
 | Correlation functions | brute force | 0.03% of the largest value |
 | Trispectrum of 2 to 4 halos | brute force | 0.002% |

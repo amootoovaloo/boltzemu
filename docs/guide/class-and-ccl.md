@@ -48,7 +48,8 @@ boltzemu's.
 | Matter of $P(k)$ | `matter="total"`, the default (or `"cb"`) | all matter only |
 | Baryons | `baryonic_effects=` | `baryonic_effects=` |
 | Analytic fits | `"eisenstein_hu"`, `"eisenstein_hu_nowiggles"`, `"bbks"`, with $\sigma_8$ or $A_s$ | the same names, with $\sigma_8$ only |
-| Emulators of others | `matter_power_spectrum=bp.CosmicemuMTIVPk()`; `bp.halos.MassFuncBocquet20()` | `ccl.CosmicemuMTIVPk()`; `ccl.halos.MassFuncBocquet20()` |
+| Emulators of others | `bp.CosmicemuMTIVPk()`, `bp.BaccoemuLinear()`, `bp.BaccoemuNonlinear()`, `bp.BaccoemuBaryons()`; `bp.halos.MassFuncBocquet20()`, `bp.halos.MassFuncNishimichi19()` | the same names under `ccl.` |
+| Lagrangian PT | `bp.nl_pt.LagrangianPTCalculator`, velocileptors' calculation in JAX | `ccl.nl_pt.LagrangianPTCalculator` (velocileptors) |
 | Tables | `bp.CosmologyCalculator(pk_linear=..., ...)`, the background from the parameters | `ccl.CosmologyCalculator`, background and growth may be tables |
 | Methods | `cosmo.angular_cl(...)`, `cosmo["Omega_m"]`, `to_dict`, YAML | the same |
 

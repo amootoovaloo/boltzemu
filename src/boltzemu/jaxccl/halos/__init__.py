@@ -96,6 +96,7 @@ from boltzemu.jaxccl.halos.massdef import (  # noqa: F401
     rho_m,
     sigma_m,
 )
+from boltzemu.jaxccl.halos.nishimichi19 import MassFuncNishimichi19  # noqa: F401
 from boltzemu.jaxccl.halos.pk import (  # noqa: F401
     HaloModelPk2D,
     halomod_bias_1pt,
@@ -152,7 +153,7 @@ __all__ = [
     "halomod_trispectrum_1h", "HaloModelPk2D", "HaloProfileEinasto", "HaloProfileHernquist", "HaloProfileHOD",
     "HaloProfileNFW", "HMCalculator", "lagrangian_radius", "mass_translator", "MassDef", "MassDef200c",
     "MassDef200m", "MassDef500c", "MassDefFof", "MassDefVir", "MassFuncAngulo12", "MassFuncBocquet16",
-    "MassFuncBocquet20",
+    "MassFuncBocquet20", "MassFuncNishimichi19",
     "MassFuncDespali16", "MassFuncJenkins01", "MassFuncPress74", "MassFuncSheth99", "MassFuncTinker08",
     "MassFuncTinker10", "MassFuncWatson13", "omega_m_of_a", "Profile2pt", "Profile2ptHOD", "rho_m", "sigma_m",
     "HaloProfilePressureGNFW", "HaloProfileCIBShang12", "Profile2ptCIB", "SatelliteShearHOD",

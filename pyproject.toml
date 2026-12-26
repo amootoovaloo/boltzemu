@@ -52,6 +52,9 @@ dev = [
     "fast-pt>=4.1.1",
     "camb>=2.0",
     "miratitanhmfemulator>=0.1.1",
+    "velocileptors>=4.0",
+    "baccoemu>=2.3",
+    "dark-emulator>=1.2.3",
 ]
 docs = [
     "mkdocs-jupyter>=0.26.3",

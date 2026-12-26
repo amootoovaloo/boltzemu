@@ -45,6 +45,7 @@ import numpy as np
 from jax.scipy.special import gammaln, sici
 
 from boltzemu.constants import HMCODE
+from boltzemu.interpolation import cubic
 
 # the grids and derived numbers of HMCODE, as JAX arrays
 MASSES = jnp.logspace(HMCODE.log10_mass_min, HMCODE.log10_mass_max, HMCODE.n_mass)          # Msun/h
@@ -329,11 +330,25 @@ def _one_redshift(k, z, p_total, p_cold, p_total_wiggle, at_k, back, h, omega_m,
 
 def nonlinear_power(cosmo, k, z, version="mead2020", log10_t_agn=HMCODE.log10_t_agn):
     """HMcode-2020's P(k, z) of all matter in Mpc^3, for k in 1/Mpc: (n_z, *k.shape). version "mead2020" or
-    "mead2020_feedback" (with log10_t_agn)."""
+    "mead2020_feedback" (with log10_t_agn). For many redshifts (more than HMCODE.direct_redshifts), the boost
+    P_NL / P_L is computed at HMCODE.redshift_nodes of them and interpolated, the linear spectrum exact."""
     if version not in VERSIONS:
         raise ValueError(f"halofit_version must be one of {VERSIONS} for HMcode-2020")
     k = jnp.asarray(k, dtype=float)
     z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
+    if len(z) <= HMCODE.direct_redshifts:
+        return _at_each_redshift(cosmo, k, z, version, log10_t_agn)
+    linear = cosmo.with_matter("total")._linear_power
+    x = jnp.log1p(z)
+    nodes = jnp.linspace(jnp.min(x), jnp.max(x), HMCODE.redshift_nodes)
+    z_nodes = jnp.clip(jnp.expm1(nodes), jnp.min(z), jnp.max(z))         # the ends exactly those asked for
+    boost = _at_each_redshift(cosmo, k, z_nodes, version, log10_t_agn) / linear(k, z_nodes)
+    ln_boost = cubic(x, nodes, jnp.log(boost.reshape(len(nodes), -1))).reshape((len(z),) + k.shape)
+    return jnp.exp(ln_boost) * linear(k, z)
+
+
+def _at_each_redshift(cosmo, k, z, version, log10_t_agn):
+    """The halo model at each redshift: (n_z, *k.shape), Mpc^3."""
     h = cosmo.h
     back = _background(cosmo)
     p_total, p_cold, p_wiggle, a = _spectra(cosmo, z)

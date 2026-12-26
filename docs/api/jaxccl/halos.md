@@ -19,3 +19,5 @@
 ::: boltzemu.jaxccl.halos.pk_4pt
 
 ::: boltzemu.jaxccl.halos.bocquet20
+
+::: boltzemu.jaxccl.halos.nishimichi19

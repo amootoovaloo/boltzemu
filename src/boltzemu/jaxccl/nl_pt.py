@@ -436,3 +436,6 @@ class EulerianPTCalculator(eqx.Module):
         if name not in templates:
             raise ValueError(f"template {kind} needs a calculator with with_NC=True or with_IA=True")
         return self._pk2d(templates[name])
+
+
+from boltzemu.jaxccl.lpt import LagrangianPTCalculator  # noqa: E402, F401 (CCL keeps both calculators in nl_pt)
