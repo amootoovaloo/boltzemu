@@ -67,10 +67,12 @@ def CosmologyCalculator(*, Omega_c=None, Omega_b=None, h=None, n_s=None, sigma8=
                         growth=None, pk_linear=None, pk_nonlin=None, nonlinear_model=None):
     r"""A cosmology on tabulated power spectra, with CCL's arguments.
 
+    The cosmological parameters (`Omega_c`, `Omega_b`, `h`, `n_s`, `sigma8`, `A_s`, `Omega_k`, `Omega_g`, `Neff`,
+    `m_nu`, `mass_split`, `w0`, `wa`, `T_CMB`, `T_ncdm`, `mg_parametrization`) are those of `Cosmology`, with CCL's
+    names; the background and the growth follow from them. Neither `sigma8` nor `A_s` is needed: the tables carry the
+    amplitude, and `cosmo["sigma8"]` is NaN unless given.
+
     Args:
-        Omega_c, Omega_b, h, n_s, sigma8, A_s, Omega_k, Omega_g, Neff, m_nu, mass_split, w0, wa, T_CMB, T_ncdm,
-            mg_parametrization: As `Cosmology` (CCL's names). The background and the growth follow from them. Neither
-            `sigma8` nor `A_s` is needed: the tables carry the amplitude, and `cosmo["sigma8"]` is NaN unless given.
         background: CCL's tabulated background: refused (boltzemu computes it from the parameters).
         growth: CCL's tabulated growth: refused, as `background`.
         pk_linear: The linear spectrum of all matter, CCL's dictionary `{"a": a, "k": k,

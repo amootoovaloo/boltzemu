@@ -102,6 +102,8 @@ nav:
           - 07 · Clusters: tutorials/jaxccl/07_clusters.ipynb
           - 08 · The emulators in CCL: tutorials/jaxccl/08_emulators_in_ccl.ipynb
           - 09 · HMcode-2020: tutorials/jaxccl/09_hmcode.ipynb
+          - 10 · CCL's other ways in: tutorials/jaxccl/10_ccl_conveniences.ipynb
+          - 11 · The Mira-Titan emulators: tutorials/jaxccl/11_mira_titan.ipynb
       - Inference:
           - 01 · Derivatives: tutorials/inference/01_derivatives.ipynb
           - 02 · Fisher forecast: tutorials/inference/02_fisher_forecast.ipynb
