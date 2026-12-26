@@ -12,7 +12,7 @@ from functools import lru_cache, partial
 
 import numpy as np
 
-from boltzemu.background import neutrino_temperature_ratio
+from boltzemu.background import massless_species
 from boltzemu.constants import CLASS, PHYSICS
 from boltzemu.log import get, progress
 from boltzemu.neutrinos import nu_masses
@@ -21,17 +21,24 @@ logger = get(__name__)
 
 
 def settings(omega_cdm, omega_b, h, n_s, A_s=CLASS.a_s, m_nu=0.0, n_massive=0, w0=-1.0, wa=0.0,
-             N_eff=PHYSICS.n_eff, T_cmb=PHYSICS.t_cmb, Omega_k=0.0, mass_split="equal", masses=None):  # noqa: N803
-    """The CLASS input dictionary for these parameters."""
+             N_eff=PHYSICS.n_eff, T_cmb=PHYSICS.t_cmb, Omega_k=0.0, mass_split="equal", masses=None,  # noqa: N803
+             T_ncdm=None):  # noqa: N803
+    """The CLASS input dictionary for these parameters. T_ncdm: the massive species' temperature in units of T_cmb
+    (default 0.71637, PHYSICS.neutrino_temperature_ratio); the massless species make up N_eff, as in CCL."""
+    t_ncdm = PHYSICS.neutrino_temperature_ratio if T_ncdm is None else float(T_ncdm)
+    relativistic = float(massless_species(N_eff, n_massive, t_ncdm))
+    if relativistic < -1e-12:
+        raise ValueError(f"N_eff = {N_eff} is below what {n_massive} massive species at T_ncdm = {t_ncdm} carry")
+    n_ur = relativistic if abs(relativistic) > 1e-10 else 0.0             # exactly none when the massive carry N_eff
     s = {"output": "mPk", "omega_cdm": omega_cdm, "omega_b": omega_b, "h": h, "n_s": n_s, "A_s": A_s,
-         "T_cmb": T_cmb, "N_ur": N_eff * (1 - n_massive / 3), "N_ncdm": n_massive, "P_k_max_1/Mpc": CLASS.k_max,
+         "T_cmb": T_cmb, "N_ur": n_ur, "N_ncdm": n_massive, "P_k_max_1/Mpc": CLASS.k_max,
          "z_max_pk": CLASS.z_max}
     if n_massive:
         if masses is None:
             equal = mass_split in ("equal", "single")
             masses = [m_nu / n_massive] * n_massive if equal else nu_masses(m_nu=m_nu, mass_split=mass_split)
         s["m_ncdm"] = ",".join(repr(float(m)) for m in masses)
-        s["T_ncdm"] = ",".join([repr(float(neutrino_temperature_ratio(N_eff)))] * n_massive)
+        s["T_ncdm"] = ",".join([repr(t_ncdm)] * n_massive)
     if Omega_k != 0:
         s["Omega_k"] = Omega_k
     if (w0, wa) != (-1.0, 0.0):
@@ -54,7 +61,8 @@ def for_cosmology(cosmo, A_s=CLASS.a_s):
     return run(float(cosmo.omega_cdm), float(cosmo.omega_b), float(cosmo.h), float(cosmo.n_s), A_s,
                float(cosmo.m_nu), cosmo.n_massive_nu, float(cosmo.w0), float(cosmo.wa), N_eff=float(cosmo.Neff),
                T_cmb=float(cosmo.T_CMB), Omega_k=float(cosmo.Omega_k), mass_split=cosmo.mass_split,
-               masses=None if cosmo.masses is None else tuple(float(m) for m in np.asarray(cosmo.masses)))
+               masses=None if cosmo.masses is None else tuple(float(m) for m in np.asarray(cosmo.masses)),
+               T_ncdm=float(cosmo.T_ncdm))
 
 
 def linear_power(c, k, z, cb=False):

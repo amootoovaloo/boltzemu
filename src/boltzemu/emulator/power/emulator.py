@@ -19,6 +19,44 @@ from boltzemu.log import get
 logger = get(__name__)
 
 KINDS = ("linear_power", "nonlinear_power")
+PHYSICS_FIELDS = ("mass_split", "Neff", "T_ncdm", "T_CMB")
+
+
+def default_physics():
+    """The physics of the runs an emulator of P(k, z) learns unless told otherwise: boltzemu's (and CCL's) defaults,
+    the normal hierarchy, Neff = 3.044, T_ncdm = 0.71637, T_CMB = 2.7255 K."""
+    from boltzemu.constants import PHYSICS  # noqa: PLC0415
+
+    return {"mass_split": "normal", "Neff": PHYSICS.n_eff, "T_ncdm": PHYSICS.neutrino_temperature_ratio,
+            "T_CMB": PHYSICS.t_cmb}
+
+
+def check_physics(description, cosmo):
+    """Refuse a cosmology whose physics differs from that of the runs the emulator learnt (its description's
+    `physics`), for what is not one of its inputs: the neutrino split (with massive neutrinos), Neff, T_ncdm (with
+    massive neutrinos) and T_CMB. A traced value (under jit or grad) is refused too: the emulator cannot follow it."""
+    physics = description.get("physics")
+    if physics is None:
+        raise ValueError(f"the emulator '{description.get('model')}' does not record the physics of the runs it learnt "
+                         "(trained before boltzemu recorded it): train it again with bp.emulator.train(..., physics=)")
+    inputs = set(description["parameters"])
+    different = []
+    for name, value in physics.items():
+        if name in inputs or name not in PHYSICS_FIELDS:
+            continue
+        if name in ("mass_split", "T_ncdm") and not cosmo.n_massive_nu:
+            continue
+        mine = getattr(cosmo, name)
+        if name == "mass_split":
+            if mine != value:
+                different.append(f"mass_split {mine!r}, its runs {value!r}")
+            continue
+        if isinstance(mine, jax.core.Tracer) or not np.isclose(float(mine), float(value), rtol=1e-10, atol=0):
+            shown = "a traced value" if isinstance(mine, jax.core.Tracer) else f"{float(mine):g}"
+            different.append(f"{name} {shown}, its runs {float(value):g}")
+    if different:
+        raise ValueError(f"the emulator '{description.get('model')}' learnt other physics than this cosmology's ("
+                         + "; ".join(different) + "): train one on runs with this physics, or make it an input")
 
 
 
@@ -67,6 +105,7 @@ class PowerEmulator:
 
     def _at_redshifts(self, cosmo, k, z=0.0):
         """P(k, z) of shape (n_z, *k.shape): the backend's call."""
+        check_physics(self.description, cosmo)
         names, ranges = self.parameters, self.description["ranges"]
         values = cosmology_inputs.values(cosmo, names)
         grid_k, grid_z = self.arrays["k"], self.arrays["z"]
@@ -120,7 +159,7 @@ def _load(folder):
 
 
 def train(kind, inputs, k, values, z=None, *, validation=0.15, ranges=None, config=EmulatorConfig(), seed=0,
-          conventions=None, note=None):
+          conventions=None, note=None, physics=None):
     r"""Train an emulator of $P(k, z)$ from arrays.
 
     Args:
@@ -137,6 +176,9 @@ def train(kind, inputs, k, values, z=None, *, validation=0.15, ranges=None, conf
         seed: Of the random split.
         conventions: Recorded in the description.
         note: Recorded in the description.
+        physics: The physics of the runs, for what is not an input: `mass_split`, `Neff`, `T_ncdm`, `T_CMB` (default:
+            boltzemu's defaults, `default_physics()`). Recorded, and every cosmology the emulator is used with must
+            match it.
 
     Returns:
         The PowerEmulator; save it with `.save(folder)`.
@@ -182,6 +224,7 @@ def train(kind, inputs, k, values, z=None, *, validation=0.15, ranges=None, conf
                        n_train=int(len(params_train)), n_validation=int(len(params_val)),
                        compression_error=float(compression), validation_max_error_ln_p=error,
                        conventions=dict(conventions or {}), provenance=descriptions.provenance(note=note),
+                       physics={**default_physics(), **dict(physics or {})},
                        config=config.model_dump(mode="json"))
     return PowerEmulator(network, arrays, description)
 

@@ -218,6 +218,104 @@ class Halofit:
 
 
 @dataclass(frozen=True)
+class HMcode:
+    r"""HMcode-2020 (`backends.nonlinear.hmcode`): the numbers of Mead's reference implementation (HMcode-python and
+    pyhalomodel), in its units ($h^{-1} M_\odot$, $h^{-1}\mathrm{Mpc}$, $h\,\mathrm{Mpc}^{-1}$), and the grids of the
+    JAX calculation. The fitted coefficients of HMcode-2020 are written in its formulas.
+
+    Attributes:
+        newton_g: Newton's constant, m^3 kg^-1 s^-2 (the reference's value).
+        solar_mass: The Sun's mass, kg (the reference's value).
+        mpc: A megaparsec, m (the reference's value).
+        log10_mass_min: Smallest halo mass, $\log_{10}$ of $h^{-1} M_\odot$.
+        log10_mass_max: Largest halo mass.
+        n_mass: Log-spaced halo masses (the trapezoid rule in $\nu$ over them, as the reference).
+        k_min: Smallest wavenumber of the $\sigma(R)$ and $\sigma_v$ integrals, $h\,\mathrm{Mpc}^{-1}$.
+        k_max: Largest wavenumber of those integrals (the linear spectrum extrapolated beyond the emulators').
+        n_k: Log-spaced wavenumbers of those integrals.
+        sheth_tormen_p: $p$ of the Sheth & Tormen (1999) mass function.
+        sheth_tormen_q: $q$ of the Sheth & Tormen (1999) mass function.
+        bullock_gamma: Bullock et al. (2001): the formation mass is this fraction of the halo's.
+        dolag_z: The redshift standing for infinity in the Dolag correction of the concentration.
+        a_initial: Scale factor where HMcode's growth equation starts.
+        growth_steps: RK4 steps in $\ln a$ of that equation, from `a_initial` to 1.
+        bisection_steps: Bisection steps in $\ln R$ for the nonlinear radius, followed by one Newton step.
+        wiggle_sigma: Width of the Gaussian smoothing in $\ln k$ that isolates the wiggle.
+        wiggle_k_min: Smallest wavenumber of the grid the wiggle is isolated on, $h\,\mathrm{Mpc}^{-1}$.
+        wiggle_k_max: Largest wavenumber of that grid.
+        wiggle_n_k: Log-spaced wavenumbers of that grid.
+        wiggle_truncate: The smoothing kernel extends to this many widths (scipy's default).
+        log10_t_agn: Default $\log_{10} T_\mathrm{AGN}$ of the feedback.
+    """
+    newton_g: float = 6.6743e-11
+    solar_mass: float = 1.9884e30
+    mpc: float = 3.0857e22
+    log10_mass_min: float = 0.0
+    log10_mass_max: float = 18.0
+    n_mass: int = 256
+    k_min: float = 1e-5
+    k_max: float = 1e5
+    n_k: int = 4001
+    sheth_tormen_p: float = 0.3
+    sheth_tormen_q: float = 0.707
+    bullock_gamma: float = 0.01
+    dolag_z: float = 10.0
+    a_initial: float = 1e-4
+    growth_steps: int = 2000
+    bisection_steps: int = 60
+    wiggle_sigma: float = 0.25
+    wiggle_k_min: float = 1e-4
+    wiggle_k_max: float = 1e2
+    wiggle_n_k: int = 1001
+    wiggle_truncate: float = 4.0
+    log10_t_agn: float = 7.8
+
+    @property
+    def rho_critical(self):
+        r"""The critical density for $h = 1$, $(h^{-1} M_\odot) / (h^{-1}\mathrm{Mpc})^3$, from the reference's
+        constants."""
+        g = self.newton_g * self.solar_mass / (self.mpc * 1e3**2)
+        return 3 * 100.0**2 / (8 * math.pi * g)
+
+    @property
+    def delta_v_eds(self):
+        r"""The virial overdensity of an Einstein-de Sitter universe, $18\pi^2$."""
+        return 18 * math.pi**2
+
+    @property
+    def delta_c_eds(self):
+        r"""The linear collapse threshold of an Einstein-de Sitter universe, $(3/20)(12\pi)^{2/3}$."""
+        return (3 / 20) * (12 * math.pi) ** (2 / 3)
+
+
+@dataclass(frozen=True)
+class SetBuild:
+    r"""Building an emulator set (`emulator.build`).
+
+    Attributes:
+        correction_chunk: Pairs of CLASS runs saved together while generating a correction's data.
+        manifest_version: Format of a set's manifest, `set.json`.
+        check_per_model: Cosmologies of the final check per model, inside the prior.
+        check_combinations: Cosmologies of the final check combining the splits and lists of masses with
+            $N_\mathrm{eff}$, `T_ncdm` and dark energy.
+        check_seed: Seed of the final check's Sobol design.
+        check_redshifts: Redshifts of the final check.
+        check_k_min: Smallest wavenumber of the final check, $\mathrm{Mpc}^{-1}$.
+        check_k_max: Largest wavenumber of the final check.
+        check_n_k: Log-spaced wavenumbers of the final check.
+    """
+    correction_chunk: int = 512
+    manifest_version: int = 1
+    check_per_model: int = 32
+    check_combinations: int = 64
+    check_seed: int = 99
+    check_redshifts: tuple = (0.0, 1.0, 3.0)
+    check_k_min: float = 1e-4
+    check_k_max: float = 10.0
+    check_n_k: int = 120
+
+
+@dataclass(frozen=True)
 class HaloModel:
     r"""The halo model: mass integrals, profiles and cluster counts.
 
@@ -410,6 +508,8 @@ BACKGROUND = Background()
 GROWTH = Growth()
 CLASS = ClassRuns()
 EMULATORS = Emulators()
+HMCODE = HMcode()
+SET_BUILD = SetBuild()
 HALOFIT = Halofit()
 HALOS = HaloModel()
 TRISPECTRUM = Trispectrum()
@@ -419,5 +519,5 @@ NONLIMBER = NonLimber()
 FFTLOG = FFTLog()
 PERTURBATION = PerturbationTheory()
 
-__all__ = ["BACKGROUND", "CLASS", "COVARIANCES", "EMULATORS", "FFTLOG", "GROWTH", "HALOFIT", "HALOS", "LIMBER",
-           "NONLIMBER", "PERTURBATION", "PHYSICS", "SIGMA8", "TRISPECTRUM"]
+__all__ = ["BACKGROUND", "CLASS", "COVARIANCES", "EMULATORS", "FFTLOG", "GROWTH", "HALOFIT", "HALOS", "HMCODE",
+           "LIMBER", "NONLIMBER", "PERTURBATION", "PHYSICS", "SET_BUILD", "SIGMA8", "TRISPECTRUM"]

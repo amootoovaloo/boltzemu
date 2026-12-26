@@ -20,7 +20,7 @@ boltzemu's.
 | Densities, Hubble | `omega_cdm`, `omega_b`, `h` |
 | Primordial spectrum | `A_s` $= 2.1 \times 10^{-9}$, `n_s` $= 0.965$ |
 | Massive neutrinos | `N_ncdm=3`, `m_ncdm` $= \sum m_\nu / 3$ each, `T_ncdm` $= 0.71637$ |
-| Light species | `N_ur` $= N_\mathrm{eff} (1 - N_\mathrm{ncdm}/3)$, $N_\mathrm{eff} = 3.044$ |
+| Light species | `N_ur` $= N_\mathrm{eff} - N_\mathrm{ncdm} (T_\mathrm{ncdm}/T_0)^4$, $N_\mathrm{eff} = 3.044$ (none left) |
 | CMB temperature | `T_cmb` $= 2.7255$ K |
 | Dark energy | `Omega_Lambda=0`, `w0_fld`, `wa_fld` |
 | Spectra kept | all matter, and cold dark matter with baryons (`cdmbar=True`) |
@@ -34,18 +34,19 @@ boltzemu's.
 | | boltzemu `Cosmology` | CCL `pyccl.Cosmology` |
 |---|---|---|
 | Linear $P(k)$ | `transfer_function="emulator"` | `transfer_function="boltzmann_class"` |
-| Nonlinear $P(k)$ | halofit, the default | `matter_power_spectrum="halofit"` |
+| Nonlinear $P(k)$ | halofit, the default; HMcode-2020: `matter_power_spectrum="camb"` | the same names (HMcode from CAMB) |
 | Densities | `omega_cdm`, `omega_b` | `Omega_c` $= \omega_c / h^2$, `Omega_b` $= \omega_b / h^2$ |
 | Hubble parameter | `h` | `h` |
 | Amplitude | `sigma8` or `A_s` | `sigma8` or `A_s` |
 | Spectral index | `n_s` | `n_s` |
 | Neutrino masses | `m_nu`, `mass_split` (default `"normal"`, as CCL's; the emulators were trained on `"equal"`) | `m_nu`, `mass_split` |
-| Their temperature | from `Neff`: $0.71637$ | `T_ncdm=0.71637` (not passed on to CLASS) |
+| Their temperature | `T_ncdm`, default $0.71637$ | `T_ncdm`, default $0.71611$ (not passed on to CLASS) |
 | Light species | `Neff=3.044` | `Neff=3.044` |
 | CMB temperature | `T_CMB=2.7255` | `T_CMB=2.7255` |
 | Dark energy | `w0`, `wa` | `w0`, `wa` |
 | Curvature | `Omega_k` | `Omega_k` |
-| Matter of $P(k)$ | `matter="total"` (or `"cb"`) | all matter only |
+| Matter of $P(k)$ | `matter="total"`, the default (or `"cb"`) | all matter only |
+| Baryons | `baryonic_effects=` | `baryonic_effects=` |
 
 </div>
 
@@ -72,9 +73,11 @@ The model is chosen from the cosmology. Outside its box an emulator refuses, als
 
 | Correction | Used when | Range |
 |---|---|---|
-| `normal`, `inverted` | `mass_split="normal"` or `"inverted"` | $\sum m_\nu \ge 0.0593$ eV and $\ge 0.0995$ eV |
+| `normal`, `inverted` | `mass_split="normal"` (the default) or `"inverted"` | $\sum m_\nu \ge 0.0593$ eV and $\ge 0.0995$ eV |
 | `single` | `mass_split="single"` (one massive species) | as `nu` |
-| `n_eff`, `n_eff_nu` | $N_\mathrm{eff} \ne 3.044$ | $N_\mathrm{eff} \in [1.75, 4.75]$ |
+| `masses`, `two_masses` | a list of three, or two, masses | as `nu`, any shares of the sum |
+| `neff` | $N_\mathrm{eff} \ne 3.044$, no massive neutrinos | $N_\mathrm{eff} \in [1.75, 4.75]$ |
+| `neff_nu` | $N_\mathrm{eff} \ne 3.044$ or `T_ncdm` $\ne 0.71637$, with them | $N_\mathrm{eff} \in [1.75, 4.75]$, `T_ncdm` $\in [0.685, 0.745]$ |
 
 </div>
 

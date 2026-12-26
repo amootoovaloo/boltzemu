@@ -8,7 +8,7 @@ import pytest
 
 import boltzemu as bp
 from boltzemu.emulator.core.paths import EMULATOR_WEIGHTS
-from boltzemu.emulator.core.priors import EMULATOR_MODELS
+from boltzemu.emulator.core.setconfig import MODEL_INPUTS
 
 K, Z = jnp.logspace(-3, 0, 60), jnp.array([0.0, 1.0])
 ROWS = {"lcdm": [[0.11, 0.022, 0.65], [0.13, 0.023, 0.70]],
@@ -22,7 +22,7 @@ def trained(model):
 
 
 def cosmology(model, row):
-    values = dict(zip(EMULATOR_MODELS[model], row))
+    values = dict(zip(MODEL_INPUTS[model], row))
     return bp.Cosmology(n_s=0.965, sigma8=0.81, transfer_function="emulator", **values)
 
 

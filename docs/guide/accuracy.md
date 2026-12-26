@@ -11,7 +11,8 @@ CCL given the same spectra, or with a brute-force calculation where CCL is not a
 | Curvature, $\lvert\Omega_k\rvert \le 0.05$, $k > 10^{-3}$ Mpc⁻¹ | CLASS | 0.03% |
 | $T_\mathrm{CMB}$ (rescaling) | CLASS | 0.03% |
 | Halofit on the emulator, $10^{-3} \le k \le 30$ Mpc⁻¹ | CLASS | 0.05% (curved: 0.1%); with massive neutrinos (all matter) or $w_a \neq 0$, where boltzemu follows CCL's halofit: CCL, 0.006% on the same linear spectrum |
-| Growth factor and rate, any split | CCL | 0.001%; of cold dark matter and baryons (`clustering="cb"`): CLASS, 0.003% |
+| Growth factor and rate, any split | CCL | 0.001% |
+| HMcode-2020 (`matter_power_spectrum="camb"`), the boost $P_\mathrm{NL}/P_\mathrm{L}$, $10^{-3} \le k \le 10$ Mpc⁻¹, $0 \le z \le 2$ | CCL with CAMB | 0.06-0.13% (ΛCDM, feedback included); 0.14-0.21% with massive neutrinos |
 | $C_\ell$ of shear, clustering, magnification, $10 \le \ell \le 3000$ | CCL | 0.07% |
 | Correlation functions | brute force | 0.03% of the largest value |
 | Trispectrum of 2 to 4 halos | brute force | 0.002% |

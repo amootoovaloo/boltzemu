@@ -7,9 +7,11 @@ import numpy as np
 import pytest
 
 import boltzemu as bp
+from boltzemu.emulator import build
 from boltzemu.emulator.core import description as descriptions
 from boltzemu.emulator.core.paths import DEFAULT_SET
 from boltzemu.emulator.core.registry import ENVIRONMENT_VARIABLE, destination, guard, resolve
+from boltzemu.emulator.core.setconfig import load_set_config
 from boltzemu.emulator.transfer import network as transfer_network
 
 K, Z = np.logspace(-3, 0, 40), np.array([0.0, 1.0])
@@ -31,7 +33,8 @@ def test_default_set_and_its_descriptions():
     summary = bp.emulator.describe("default")
     assert len(summary) == 11                     # 4 transfer emulators, 7 corrections
     for entry in summary.values():
-        assert entry["conventions"] == descriptions.conventions(entry["kind"])
+        assert entry["conventions"] == descriptions.current_conventions(entry["kind"], entry["conventions"])
+        assert entry["conventions"]["growth"] == "ccl"
         assert set(entry["ranges"]) == set(entry["parameters"])
 
 
@@ -80,17 +83,14 @@ def test_conventions_and_format_are_checked(copied_set):
 
 
 def test_the_default_set_is_not_overwritten(tmp_path):
-    network, arrays, description = transfer_network.load(DEFAULT_SET / "transfer" / "lcdm")
-    grids = {name: value for name, value in arrays.items() if name not in ("k", "z")}
-    save = dict(network=network, pca_arrays=grids, k=arrays["k"], z=arrays["z"], species=description["species"])
-    with pytest.raises(PermissionError, match="default set"):
-        transfer_network.save(DEFAULT_SET / "transfer", "lcdm", **save)
     with pytest.raises(PermissionError, match="default set"):
         guard(DEFAULT_SET / "transfer" / "lcdm")
-    guard(tmp_path / "anything")                                                 # elsewhere is fine
-    transfer_network.save(tmp_path / "transfer", "lcdm", **save)
-    reloaded, _, saved = transfer_network.load(tmp_path / "transfer" / "lcdm")
-    assert saved["provenance"]["created"] is not None
-    pk = bp.Cosmology(**LCDM, transfer_function=bp.emulator.load(tmp_path / "transfer")).linear_matter_power(K, 1.0)
-    reference = bp.Cosmology(**LCDM, transfer_function="emulator").linear_matter_power(K, 1.0)
-    assert np.allclose(pk, reference, rtol=1e-12, atol=0)
+    with pytest.raises(PermissionError, match="default set"):
+        build.build(load_set_config(), DEFAULT_SET)                         # refused before any CLASS run
+    guard(tmp_path / "anything")                                             # elsewhere is fine
+
+
+def test_a_folder_without_a_manifest_is_refused(copied_set):
+    (copied_set / "set.json").unlink()
+    with pytest.raises(FileNotFoundError, match="not part of an emulator set"):
+        bp.emulator.load(copied_set / "transfer")

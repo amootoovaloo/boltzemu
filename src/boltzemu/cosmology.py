@@ -15,10 +15,10 @@ import jax.numpy as jnp
 import numpy as np
 
 from boltzemu.backends.growth import ode as growth_ode
-from boltzemu.backends.nonlinear import halofit
+from boltzemu.backends.nonlinear import halofit, hmcode
 from boltzemu.backends.transfer import eisenstein_hu, emulator as transfer_emulator
-from boltzemu.background import Expansion, radiation_density
-from boltzemu.constants import PHYSICS, SIGMA8
+from boltzemu.background import Expansion, massive_weight, massless_species, photon_density, radiation_density
+from boltzemu.constants import HMCODE, PHYSICS, SIGMA8
 from boltzemu.modified_gravity import MuSigmaMG
 from boltzemu.neutrinos import minimum_sum, nu_masses
 
@@ -30,6 +30,24 @@ def of_scale_factors(power, cosmo, k, a):
     a = jnp.atleast_1d(jnp.asarray(a, dtype=float))
     k = jnp.asarray(k, dtype=float)
     return jnp.reshape(power(k, a, cosmo), a.shape + k.shape)
+
+
+EXTRA_PARAMETERS = {"camb": ("halofit_version", "HMCode_logT_AGN")}       # what boltzemu reads of CCL's dictionary
+
+
+def _frozen_extra(extra):
+    """CCL's extra_parameters as a hashable record (a static field), refusing what boltzemu does not read."""
+    if not extra:
+        return None
+    unknown = [key for key in extra if key not in EXTRA_PARAMETERS]
+    unknown += [f"{key}.{inner}" for key, values in extra.items() if key in EXTRA_PARAMETERS
+                for inner in values if inner not in EXTRA_PARAMETERS[key]]
+    if unknown:
+        raise ValueError(f"extra_parameters: boltzemu does not read {unknown}; it reads "
+                         f"{ {key: list(v) for key, v in EXTRA_PARAMETERS.items()} }")
+    kept = {key: {name: value for name, value in values.items() if name != "HMCode_logT_AGN"}   # a number: a field
+            for key, values in extra.items()}
+    return tuple((key, tuple(sorted(values.items()))) for key, values in sorted(kept.items()))
 
 
 def _from_list(masses, mass_split):
@@ -75,6 +93,7 @@ def _ccl_shape(values, a):
     return values[0] if np.ndim(a) == 0 else values
 
 
+NONLINEAR_BACKENDS = ("halofit", "camb", "hmcode2020")
 TRANSFER_BACKENDS = {"eisenstein_hu": eisenstein_hu.transfer, "emulator": transfer_emulator.transfer}
 HIERARCHIES = ("normal", "inverted")
 MASS_SPLITS = (*HIERARCHIES, "equal", "single", "list")          # CCL's ("sum" is for nu_masses only)
@@ -117,21 +136,39 @@ class Cosmology(eqx.Module):
         wa: Its evolution, $w_a$.
         n_massive_nu: The number of massive species, from `m_nu` and `mass_split` as CCL counts them (not an
             argument): none if $\sum m_\nu = 0$, one for `"single"`, the length of a list, three otherwise.
-        transfer_function: Transfer backend, CCL's name: `"emulator"`, `"eisenstein_hu"`, a family of emulators, an
-            emulator of the linear $P$ itself, or a function `(k, a, cosmo) -> T`, as CCL's spectra are called.
-        matter: The spectrum: `"cb"` (cold dark matter and baryons, what galaxies trace) or `"total"` (with the massive
-            neutrinos, what lensing sees). `sigma8` is that of this spectrum.
-        matter_power_spectrum: The nonlinear spectrum: `"halofit"`, an emulator of it, or any spectrum
-            `(k, a, cosmo) -> P` (a `Pk2D`, as in CCL).
+        transfer_function: Transfer backend, CCL's name: `"emulator"` (the default, as CCL defaults to a Boltzmann
+            code), `"eisenstein_hu"`, a set's family of emulators, an emulator of the linear $P$ itself, or a function
+            `(k, a, cosmo) -> T`, as CCL's spectra are called.
+        matter: The spectrum: `"total"` (the default, all matter, as in CCL) or `"cb"` (cold dark matter and baryons,
+            what galaxies trace below the neutrinos' free-streaming length). It is the spectrum of `sigma8`, of
+            `linear_matter_power` and `nonlin_matter_power`, of the halo model and of galaxy clustering in
+            `angular_cl`; lensing always uses all matter.
+        matter_power_spectrum: The nonlinear spectrum: `"halofit"`; `"camb"`, CCL's name for HMcode-2020 (computed
+            here, in JAX, `backends.nonlinear.hmcode`; `extra_parameters` choose `"mead2020"` or
+            `"mead2020_feedback"`), also called `"hmcode2020"`; an emulator of it; or any spectrum `(k, a, cosmo) -> P`
+            (a `Pk2D`, as in CCL).
         mg_parametrization: $\mu$-$\Sigma$ modified gravity (`bp.MuSigmaMG`).
         Omega_k: Curvature today, $\Omega_k = -K/H_0^2$, positive for an open universe.
         Neff: Effective number of neutrino species, the massive ones included (CCL's name).
         T_CMB: CMB temperature today, K.
+        T_ncdm: Temperature of the massive neutrinos, in units of `T_CMB` (CCL's name): 0.71637 by default, the value
+            of three species sharing $N_\mathrm{eff} = 3.044$ (CCL's default is 0.71611). Each massive species counts
+            for $(T_\mathrm{ncdm}/T_0)^4$ in `Neff`, $T_0 = (4/11)^{1/3}$, and the massless ones make up the rest,
+            which may not be negative (CCL's rule).
         mass_split: How $\sum m_\nu$ is shared, as CCL's `mass_split`: `"normal"` (the default) or `"inverted"`
             (three masses with the measured splittings), `"equal"` (three equal masses) or `"single"` (one massive
             species); `"list"` when `m_nu` is a list of masses (also given as `m_nu=[m1, m2, m3]` alone).
         masses: The masses of a list (`mass_split="list"`), in eV; `None` otherwise (not an argument: set from
             `m_nu`). A list that is one of the named splits for its sum becomes that split.
+        baryonic_effects: A baryon model (`bp.baryons.VanDaalen19`, `Schneider15`), as CCL's `baryonic_effects`:
+            `nonlin_matter_power`, and everything built on it, carries its boost. Its parameters stay differentiable.
+        Omega_g: The photon density today, as CCL's `Omega_g`, in place of the one from `T_CMB`; the dark energy takes
+            up the difference, so the densities still add up to one. It changes the background only: the emulators,
+            which know the early universe of `T_CMB`, refuse a value that differs from it.
+        extra_parameters: CCL's dictionary of extra settings: `{"camb": {"halofit_version": ...,
+            "HMCode_logT_AGN": ...}}`, read with `matter_power_spectrum="camb"`; any other key is refused.
+        HMCode_logT_AGN: $\log_{10} T_\mathrm{AGN}$ of HMcode-2020's feedback (7.8 by default), from
+            `extra_parameters` or given here: a number of the cosmology, so it can be differentiated.
 
     Notes:
         The linear spectrum is
@@ -166,20 +203,27 @@ class Cosmology(eqx.Module):
     w0: float = -1.0
     wa: float = 0.0
     n_massive_nu: int = eqx.field(static=True, init=False, default=0)
-    transfer_function: Union[str, Callable] = eqx.field(static=True, default="eisenstein_hu")
-    matter: str = eqx.field(static=True, default="cb")
+    transfer_function: Union[str, Callable] = eqx.field(static=True, default="emulator")
+    matter: str = eqx.field(static=True, default="total")
     matter_power_spectrum: Union[str, Callable] = eqx.field(static=True, default="halofit")
     mg_parametrization: Optional[MuSigmaMG] = None
     Omega_k: float = 0.0  # noqa: N815 (CCL's name)
     Neff: float = PHYSICS.n_eff  # noqa: N815 (CCL's name)
     T_CMB: float = PHYSICS.t_cmb  # noqa: N815
+    T_ncdm: float = PHYSICS.neutrino_temperature_ratio  # noqa: N815 (CCL's name)
     mass_split: str = eqx.field(static=True, default="normal")
     masses: Optional[jax.Array] = None
+    baryonic_effects: Optional[eqx.Module] = None
+    Omega_g: Optional[float] = None  # noqa: N815 (CCL's name)
+    extra_parameters: Optional[tuple] = eqx.field(static=True, default=None)
+    HMCode_logT_AGN: Optional[float] = None  # noqa: N815 (CCL's name)
 
     def __init__(self, omega_cdm=None, omega_b=None, h=None, n_s=None, sigma8=None, A_s=None, m_nu=0.0, w0=-1.0,
-                 wa=0.0, transfer_function="eisenstein_hu", matter="cb", *,
+                 wa=0.0, transfer_function="emulator", matter="total", *,
                  matter_power_spectrum="halofit", mg_parametrization=None, Omega_c=None, Omega_b=None,  # noqa: N803 (CCL's names)
-                 Omega_k=0.0, Neff=PHYSICS.n_eff, T_CMB=PHYSICS.t_cmb, mass_split="normal"):  # noqa: N803
+                 Omega_k=0.0, Neff=PHYSICS.n_eff, T_CMB=PHYSICS.t_cmb, mass_split="normal",  # noqa: N803
+                 T_ncdm=PHYSICS.neutrino_temperature_ratio, baryonic_effects=None, Omega_g=None,  # noqa: N803
+                 extra_parameters=None, HMCode_logT_AGN=None):  # noqa: N803
         """Build a cosmology; the arguments are the attributes (see the class), with CCL's `Omega_c` and `Omega_b`
         accepted in place of `omega_cdm` and `omega_b`."""
         if h is None or n_s is None:
@@ -198,6 +242,11 @@ class Cosmology(eqx.Module):
             raise ValueError('mass_split="list" needs m_nu to be a list of masses, as in CCL')
         self.m_nu, self.w0, self.wa, self.masses = m_nu, w0, wa, masses
         self.Omega_k, self.Neff, self.T_CMB, self.mass_split = Omega_k, Neff, T_CMB, mass_split
+        self.T_ncdm = T_ncdm
+        self.baryonic_effects, self.Omega_g = baryonic_effects, Omega_g
+        given = dict((extra_parameters or {}).get("camb", {}))
+        self.HMCode_logT_AGN = given.get("HMCode_logT_AGN") if HMCode_logT_AGN is None else HMCode_logT_AGN
+        self.extra_parameters = _frozen_extra(extra_parameters)
         self.n_massive_nu = len(masses) if masses is not None else _massive_species(m_nu, mass_split)
         self.transfer_function, self.matter = transfer_function, matter
         self.matter_power_spectrum, self.mg_parametrization = matter_power_spectrum, mg_parametrization
@@ -213,15 +262,25 @@ class Cosmology(eqx.Module):
         if not callable(self.transfer_function) and self.transfer_function not in TRANSFER_BACKENDS:
             raise ValueError(f"transfer_function must be one of {tuple(TRANSFER_BACKENDS)}, or a function "
                              "(k, a, cosmo) -> T")
-        if not callable(self.matter_power_spectrum) and self.matter_power_spectrum != "halofit":
-            raise ValueError('matter_power_spectrum must be "halofit" or a function `(k, a, cosmo) -> P`, such as an '
-                             "emulator of the nonlinear spectrum")
+        if not callable(self.matter_power_spectrum) and self.matter_power_spectrum not in NONLINEAR_BACKENDS:
+            raise ValueError(f"matter_power_spectrum must be one of {NONLINEAR_BACKENDS} or a function "
+                             "`(k, a, cosmo) -> P`, such as an emulator of the nonlinear spectrum")
+        if self.uses_hmcode and self.hmcode_version not in hmcode.VERSIONS:
+            raise ValueError(f'extra_parameters["camb"]["halofit_version"] must be one of {hmcode.VERSIONS} for '
+                             "HMcode-2020")
         if self.matter not in ("cb", "total"):
             raise ValueError('matter must be "cb" (cold dark matter and baryons) or "total"')
 
     def _check_neutrinos(self):
         if self.mass_split not in MASS_SPLITS:
             raise ValueError(f"mass_split must be one of {MASS_SPLITS}")
+        concrete = not any(isinstance(v, jax.core.Tracer) for v in (self.Neff, self.T_ncdm))
+        if concrete and self.n_massive_nu and massless_species(float(self.Neff), self.n_massive_nu,
+                                                               float(self.T_ncdm)) < -1e-10:
+            raise ValueError(f"Neff = {float(self.Neff)} is below what {self.n_massive_nu} massive species at "
+                             f"T_ncdm = {float(self.T_ncdm)} carry ({self.n_massive_nu} x "
+                             f"{float(massive_weight(float(self.T_ncdm))):.4f}): an unphysical Neff and m_nu "
+                             "combination, as CCL says; lower T_ncdm or raise Neff")
         if isinstance(self.m_nu, jax.core.Tracer):                      # traced: its value is unknown here
             return
         if self.mass_split in HIERARCHIES and 0 < float(self.m_nu) < minimum_sum(self.mass_split):
@@ -235,9 +294,9 @@ class Cosmology(eqx.Module):
             raise ValueError("mg_parametrization must be None or a MuSigmaMG")
         if not self.mg_parametrization.changes_growth():
             return
-        if self.emulated_linear_power or callable(self.matter_power_spectrum):
-            raise ValueError("an emulator of P(k, z) itself does not know mu_0: use an emulator of the "
-                             "transfer function (transfer_function='emulator') and halofit")
+        if self.emulated_linear_power or callable(self.matter_power_spectrum) or self.uses_hmcode:
+            raise ValueError("an emulator of P(k, z) itself, or HMcode-2020, does not know mu_0: use an emulator of "
+                             "the transfer function (transfer_function='emulator') and halofit")
 
     def is_lcdm(self):
         r"""True for ΛCDM with massless neutrinos and $N_\mathrm{eff} = 3.044$, what every backend supports (with any
@@ -283,7 +342,15 @@ class Cosmology(eqx.Module):
     @property
     def omega_r(self):
         """Radiation density parameter today: photons and the massless neutrino species."""
-        return radiation_density(self.h, self.n_massive_nu, self.Neff, self.T_CMB)
+        radiation = radiation_density(self.h, self.n_massive_nu, self.Neff, self.T_CMB, self.T_ncdm)
+        if self.Omega_g is None:
+            return radiation
+        return radiation - photon_density(self.T_CMB) / self.h**2 + self.Omega_g      # CCL's Omega_g: the photons'
+
+    @property
+    def extra(self):
+        """`extra_parameters` as CCL's dictionary."""
+        return {} if self.extra_parameters is None else {key: dict(value) for key, value in self.extra_parameters}
 
     @property
     def expansion(self):
@@ -297,7 +364,8 @@ class Cosmology(eqx.Module):
         return Expansion(omega_cb=self.omega_m, omega_r=self.omega_r, h=self.h, m_nu=self.m_nu,
                          w0=self.w0, wa=self.wa, n_massive=self.n_massive_nu,
                          mu_0=0.0 if self.mg_parametrization is None else self.mg_parametrization.mu_0,
-                         omega_k=self.Omega_k, n_eff=self.Neff, t_cmb=self.T_CMB, masses=masses)
+                         omega_k=self.Omega_k, n_eff=self.Neff, t_cmb=self.T_CMB, masses=masses,
+                         t_ncdm=self.T_ncdm)
 
     def lensing_strength(self, a):
         r"""$1 + \Sigma(a)$: how much more strongly gravity bends light than in general relativity."""
@@ -350,53 +418,44 @@ class Cosmology(eqx.Module):
         """
         return _ccl_shape(self._nonlinear_power(k, _redshift(a)), a)
 
-    def growth_factor(self, a, clustering="matter"):
+    def growth_factor(self, a):
         r"""The growth factor normalised today, $D(a)/D(1)$: CCL's `growth_factor`.
 
-        With massive neutrinos two growth factors differ (`clustering`). CCL's, the default, lets the neutrinos
-        cluster with the rest of the matter, as on scales above their free-streaming length:
-        $\tfrac{3}{2}\Omega_\mathrm{m}(a)$ sources the growth equation, neutrinos included. With `"cb"` only cold
-        dark matter and baryons cluster, $\tfrac{3}{2}\Omega_\mathrm{cb}(a)$: the growth on the smaller scales
-        where $P(k)$ is used (that of `linear_matter_power`), up to 1% different at $a = 0.1$ for
-        $\sum m_\nu = 0.1$ eV. Without massive neutrinos the two are the same.
+        boltzemu has one growth factor, CCL's: with massive neutrinos they cluster with the rest of the matter,
+        $\tfrac{3}{2}\Omega_\mathrm{m}(a)$ sourcing the growth equation, neutrinos included. The dependence of the
+        growth on scale lives in the emulated transfer function $T(k, z)$.
 
         Args:
             a: Scale factors (a number or an array).
-            clustering: `"matter"` (CCL's) or `"cb"`.
 
         Returns:
             $D(a)/D(1)$, shaped like `a`.
         """
-        growth = self._growth_of(clustering)
-        return _ccl_shape(growth(_redshift(a)) / growth(jnp.zeros(1))[0], a)
+        return _ccl_shape(self._growth(_redshift(a)) / self._growth(jnp.zeros(1))[0], a)
 
-    def growth_factor_unnorm(self, a, clustering="matter"):
+    def growth_factor_unnorm(self, a):
         r"""The growth factor normalised to $D = a$ deep in matter domination, CCL's `growth_factor_unnorm`.
 
         Args:
             a: Scale factors (a number or an array).
-            clustering: `"matter"` (CCL's) or `"cb"`, as for `growth_factor`.
 
         Returns:
             $D(a)$, shaped like `a`.
         """
-        return _ccl_shape(self._growth_of(clustering)(_redshift(a)), a)
+        return _ccl_shape(self._growth(_redshift(a)), a)
 
-    def growth_rate(self, a, clustering="matter"):
+    def growth_rate(self, a):
         r"""The growth rate $f(a) = d\ln D / d\ln a$, CCL's `growth_rate`, by automatic differentiation of the growth
         equation.
 
         Args:
             a: Scale factors (a number or an array).
-            clustering: `"matter"` (CCL's) or `"cb"`, as for `growth_factor`.
 
         Returns:
             $f(a)$, shaped like `a`.
         """
-        growth = self._growth_of(clustering)
-
         def log_d(ln_a):
-            return jnp.log(growth(jnp.atleast_1d(jnp.exp(-ln_a) - 1))[0])
+            return jnp.log(self._growth(jnp.atleast_1d(jnp.exp(-ln_a) - 1))[0])
 
         rate = jax.vmap(jax.grad(log_d))(jnp.log(jnp.atleast_1d(jnp.asarray(a, dtype=float))))
         return _ccl_shape(rate, a)
@@ -429,22 +488,27 @@ class Cosmology(eqx.Module):
         if callable(self.transfer_function):                     # one's own, as CCL's: (k, a, cosmo)
             values = self.transfer_function(k, 1 / (1 + z), self)
             return jnp.broadcast_to(values, (len(z),) + k.shape)  # one independent of time is k-shaped
+        if self.transfer_function == "emulator" or isinstance(self.transfer_function,
+                                                              transfer_emulator.TransferEmulators):
+            self._check_photons_for_emulators()
         if self.transfer_function == "emulator":
             return TRANSFER_BACKENDS["emulator"](self, k, z)
         return jnp.broadcast_to(TRANSFER_BACKENDS[self.transfer_function](self, k), (len(z),) + k.shape)
 
     def _growth(self, z):
-        """D(z) of cold dark matter and baryons, normalised to D = a deep in matter domination: the growth of P(k)."""
-        return growth_ode.growth(self, z)
-
-    def _growth_ccl(self, z):
-        """D(z) as CCL defines it: the massive neutrinos cluster with the rest of the matter."""
+        """D(z), CCL's growth (the massive neutrinos clustering with the rest of the matter), normalised to D = a deep
+        in matter domination: the only growth factor of boltzemu, the one P(k, z) and the emulators' bookkeeping use."""
         return growth_ode.growth(self, z, clustering="matter")
 
-    def _growth_of(self, clustering):
-        if clustering not in growth_ode.CLUSTERING:
-            raise ValueError(f"clustering must be one of {growth_ode.CLUSTERING}")
-        return self._growth_ccl if clustering == "matter" else self._growth
+    def _check_photons_for_emulators(self):
+        """The emulators know the early universe of T_CMB: an Omega_g that differs from its photons is refused."""
+        if self.Omega_g is None or any(isinstance(v, jax.core.Tracer) for v in (self.Omega_g, self.h, self.T_CMB)):
+            return
+        expected = float(photon_density(self.T_CMB) / self.h**2)
+        if not np.isclose(float(self.Omega_g), expected, rtol=1e-8, atol=0):
+            raise ValueError(f"Omega_g = {float(self.Omega_g):.6g} differs from the photons of T_CMB = "
+                             f"{float(self.T_CMB)} K ({expected:.6g}): the emulators know only the early universe of "
+                             "T_CMB; change T_CMB instead, or use Omega_g with a transfer function of your own")
 
     def _power(self, k, z, A_s):
         # equation (1); an emulated linear spectrum is used as it is
@@ -522,7 +586,29 @@ class Cosmology(eqx.Module):
         return self._power(k, z, self.amplitude())
 
     def _nonlinear_power(self, k, z):
-        """The nonlinear P(k, z) of `matter`, shape (n_z, *k.shape)."""
+        """The nonlinear P(k, z) of `matter`, shape (n_z, *k.shape), with the boost of `baryonic_effects` if any."""
+        power = self._nonlinear_power_without_baryons(k, z)
+        if self.baryonic_effects is None:
+            return power
+        return power * self.baryonic_effects._boost(self, jnp.asarray(k, dtype=float), jnp.atleast_1d(z))
+
+    @property
+    def uses_hmcode(self):
+        """True if the nonlinear spectrum is HMcode-2020 (`"camb"`, CCL's name, or `"hmcode2020"`)."""
+        return self.matter_power_spectrum in ("camb", "hmcode2020")
+
+    @property
+    def hmcode_version(self):
+        """CCL's `halofit_version`: `"mead2020"` (the default) or `"mead2020_feedback"`."""
+        return self.extra.get("camb", {}).get("halofit_version", "mead2020")
+
+    def _nonlinear_power_without_baryons(self, k, z):
+        """The nonlinear P(k, z) of `matter` before any baryonic effects, shape (n_z, *k.shape)."""
+        if self.uses_hmcode:
+            if self.matter != "total":
+                raise NotImplementedError('HMcode-2020 gives the spectrum of all matter: use matter="total"')
+            t_agn = HMCODE.log10_t_agn if self.HMCode_logT_AGN is None else self.HMCode_logT_AGN
+            return hmcode.nonlinear_power(self, k, z, self.hmcode_version, t_agn)
         if callable(self.matter_power_spectrum):                 # an emulator, or any spectrum (k, a, cosmo)
             return of_scale_factors(self.matter_power_spectrum, self, k, 1 / (1 + jnp.atleast_1d(z)))
         return halofit.nonlinear_power(self, k, z)

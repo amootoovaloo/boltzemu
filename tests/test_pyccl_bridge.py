@@ -7,6 +7,7 @@ import pytest
 
 import boltzemu as bp
 import boltzemu.pyccl_bridge as bridge
+from boltzemu.constants import PHYSICS
 
 ccl = pytest.importorskip("pyccl")
 H = 0.67
@@ -18,7 +19,8 @@ def test_parameters_are_set_explicitly():
     cosmo = bp.Cosmology(**BASE, m_nu=0.15, Neff=3.3)
     p = bp.ccl_parameters(cosmo)
     assert p["mass_split"] == "normal"                      # both codes' default
-    assert np.isclose(p["T_ncdm"], (4 / 11) ** (1 / 3) * (3.3 / 3) ** 0.25, rtol=1e-12, atol=0)
+    assert p["T_ncdm"] == PHYSICS.neutrino_temperature_ratio                   # boltzemu's default, not CCL's
+    assert bp.ccl_parameters(bp.Cosmology(**BASE, m_nu=0.15, Neff=3.3, T_ncdm=0.72))["T_ncdm"] == 0.72
     assert np.isclose(p["Omega_c"], 0.12 / H**2, rtol=1e-12, atol=0) and p["Neff"] == 3.3
     assert bp.ccl_parameters(bp.Cosmology(**BASE, m_nu=0.06, mass_split="single"))["mass_split"] == "single"
     listed = bp.ccl_parameters(bp.Cosmology(**BASE, m_nu=[0.02, 0.03, 0.05]))

@@ -34,9 +34,9 @@ $\int n M\, d\log_{10} M = \bar\rho_m$ and $\int n b M\, d\log_{10} M = \bar\rho
 default, which CCL gives only with `prof_2pt=Profile2ptHOD()` (its default is the plain product $u^2$); `prof_2pt`,
 `prof12_2pt` and `prof34_2pt` take `Profile2pt` or `Profile2ptHOD`, as in CCL.
 
-**Matter** is the spectrum of `cosmo.matter`, as everywhere in boltzemu: `"cb"` (the default; cold dark matter and
-baryons, the matter that falls into halos) or `"total"` (all matter, CCL's choice). $\bar\rho_m$ and $\Omega_m(a)$
-are those of the same matter. Without massive neutrinos the two agree, and so do boltzemu and CCL.
+**Matter** is the spectrum of `cosmo.matter`, as everywhere in boltzemu: `"total"` (the default; all matter, as in
+CCL) or `"cb"` (cold dark matter and baryons, the matter that falls into halos). $\bar\rho_m$ and $\Omega_m(a)$
+are those of the same matter. Without massive neutrinos the two agree.
 
 Everything is JAX on fixed grids, so `jit` and `grad` apply to the cosmological parameters. The package follows
 CCL's layout: `massdef`, `hmfunc` (mass functions), `hbias` (halo bias), `concentration`, `profiles`, `calculator`

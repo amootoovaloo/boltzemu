@@ -16,13 +16,14 @@ where
 - $\Omega_{de}(a)$ is dark energy with $w(a) = w_0 + w_a (1 - a)$ (CPL), whose density today is what the others
   leave: the densities add up to one.
 
-Massive and massless neutrinos together make $N_\mathrm{eff}$. Every species has the temperature
+Massive and massless neutrinos together make $N_\mathrm{eff}$, as in CCL. The massive species have the temperature
+$T_\mathrm{ncdm}\, T_\mathrm{CMB}$ (`T_ncdm`, 0.71637 by default: the value of three species sharing
+$N_\mathrm{eff} = 3.044$); each counts for $(T_\mathrm{ncdm} / T_0)^4$ in $N_\mathrm{eff}$, with
+$T_0 = (4/11)^{1/3}$, and the massless species make up the rest,
 
 $$
-T_\nu = \left(\frac{4}{11}\right)^{1/3} \left(\frac{N_\mathrm{eff}}{3}\right)^{1/4} T_\mathrm{CMB},
-$$
-
-so that each carries $N_\mathrm{eff}/3$ of the relativistic density. With $m_\nu = 0$, $w_0 = -1$ and $w_a = 0$
+N_\mathrm{rel} = N_\mathrm{eff} - n_\mathrm{massive} \left(\frac{T_\mathrm{ncdm}}{T_0}\right)^4 \ge 0.
+$$ With $m_\nu = 0$, $w_0 = -1$ and $w_a = 0$
 everything reduces to flat ΛCDM with radiation. $d\ln H / d\ln a$ comes from automatic differentiation, so it is
 right for any combination. All functions are JAX functions, so `jit` and `grad` apply.
 """
@@ -66,20 +67,34 @@ def neutrino_temperature_ratio(n_eff=PHYSICS.n_eff):
         \frac{T_\nu}{T_\mathrm{CMB}} = \left(\frac{4}{11}\right)^{1/3} \left(\frac{N_\mathrm{eff}}{3}\right)^{1/4},
         $$
 
-        so that each of the three species carries $N_\mathrm{eff}/3$ of the relativistic density. `bp.to_ccl` passes
-        it to CCL as `T_ncdm`, whose default there, 0.71611, is CLASS's and differs from this by 0.04%.
+        so that each of the three species carries $N_\mathrm{eff}/3$ of the relativistic density. At
+        $N_\mathrm{eff} = 3.044$ it is 0.71637, the default `T_ncdm` (CCL's default, 0.71611, is CLASS's and differs
+        by 0.04%).
     """
     return (4 / 11) ** (1 / 3) * (n_eff / 3) ** 0.25
 
 
-def radiation_density(h, n_massive=0, n_eff=PHYSICS.n_eff, t_cmb=PHYSICS.t_cmb):
+def massive_weight(t_ncdm=PHYSICS.neutrino_temperature_ratio):
+    r"""What one massive species counts for in $N_\mathrm{eff}$, $(T_\mathrm{ncdm}/T_0)^4$ with $T_0 = (4/11)^{1/3}$
+    (CCL's rule)."""
+    return (t_ncdm / (4 / 11) ** (1 / 3)) ** 4
+
+
+def massless_species(n_eff=PHYSICS.n_eff, n_massive=0, t_ncdm=PHYSICS.neutrino_temperature_ratio):
+    r"""$N_\mathrm{rel} = N_\mathrm{eff} - n_\mathrm{massive}\, (T_\mathrm{ncdm}/T_0)^4$, the massless species."""
+    return n_eff - n_massive * massive_weight(t_ncdm)
+
+
+def radiation_density(h, n_massive=0, n_eff=PHYSICS.n_eff, t_cmb=PHYSICS.t_cmb,
+                      t_ncdm=PHYSICS.neutrino_temperature_ratio):
     r"""The radiation density parameter today, $\Omega_r$: photons and the massless neutrinos.
 
     Args:
         h: Dimensionless Hubble constant.
-        n_massive: Number of massive species (each carries $N_\mathrm{eff}/3$; they are not counted here).
-        n_eff: Effective number of neutrino species.
+        n_massive: Number of massive species (not counted here).
+        n_eff: Effective number of neutrino species, the massive ones included.
         t_cmb: CMB temperature today, K.
+        t_ncdm: Temperature of the massive species, in units of $T_\mathrm{CMB}$.
 
     Returns:
         $\Omega_r$.
@@ -87,10 +102,12 @@ def radiation_density(h, n_massive=0, n_eff=PHYSICS.n_eff, t_cmb=PHYSICS.t_cmb):
     Notes:
         $$
         \Omega_r = \frac{\omega_\gamma}{h^2} \left[1 + \frac{7}{8} \left(\frac{4}{11}\right)^{4/3}
-        N_\mathrm{eff} \left(1 - \frac{n_\mathrm{massive}}{3}\right)\right].
+        N_\mathrm{rel}\right], \qquad
+        N_\mathrm{rel} = N_\mathrm{eff} - n_\mathrm{massive} \left(\frac{T_\mathrm{ncdm}}{T_0}\right)^4.
         $$
     """
-    return photon_density(t_cmb) * (1 + PHYSICS.neutrino_ratio * n_eff * (1 - n_massive / 3)) / h**2
+    relativistic = massless_species(n_eff, n_massive, t_ncdm)
+    return photon_density(t_cmb) * (1 + PHYSICS.neutrino_ratio * relativistic) / h**2
 
 
 def fermi_dirac_ratio(y):
@@ -149,6 +166,7 @@ class Expansion(eqx.Module):
         n_eff: Effective number of neutrino species, massive ones included.
         t_cmb: CMB temperature today, K.
         masses: The masses of the massive species in eV, if they are not equal (a hierarchy).
+        t_ncdm: Temperature of the massive species, in units of $T_\mathrm{CMB}$.
     """
 
     omega_cb: float
@@ -163,6 +181,7 @@ class Expansion(eqx.Module):
     n_eff: float = PHYSICS.n_eff
     t_cmb: float = PHYSICS.t_cmb
     masses: Optional[jax.Array] = None
+    t_ncdm: float = PHYSICS.neutrino_temperature_ratio
 
     def dark_energy_ratio(self, a):
         r"""$\Omega_{de}(a)/\Omega_{de}(1)$, of the density parameters: the time dependence of $\mu$ and $\Sigma$."""
@@ -181,8 +200,8 @@ class Expansion(eqx.Module):
             $$
             \begin{gathered}
             \Omega_\nu(a) = \frac{\omega_\gamma}{h^2} \frac{7}{8} \left(\frac{4}{11}\right)^{4/3}
-            \frac{N_\mathrm{eff}}{3}\, a^{-4} \sum_i \frac{F(y_i)}{F(0)}, \\
-            y_i = \frac{m_i a}{k_B T_{\nu,0}}.
+            \left(\frac{T_\mathrm{ncdm}}{T_0}\right)^4 a^{-4} \sum_i \frac{F(y_i)}{F(0)}, \\
+            y_i = \frac{m_i a}{k_B T_\mathrm{ncdm} T_\mathrm{CMB}}.
             \end{gathered}
             $$
         """
@@ -192,8 +211,8 @@ class Expansion(eqx.Module):
         """The sum of ratio(m a / (k_B T_nu)) over the massive species, times their relativistic density."""
         if self.n_massive == 0:
             return 0.0 * a
-        per_species = photon_density(self.t_cmb) / self.h**2 * PHYSICS.neutrino_ratio * self.n_eff / 3
-        temperature = PHYSICS.boltzmann_ev * self.t_cmb * neutrino_temperature_ratio(self.n_eff)
+        per_species = photon_density(self.t_cmb) / self.h**2 * PHYSICS.neutrino_ratio * massive_weight(self.t_ncdm)
+        temperature = PHYSICS.boltzmann_ev * self.t_cmb * self.t_ncdm
         a = jnp.asarray(a)
         if self.masses is None:
             total = self.n_massive * jnp.vectorize(ratio)(a * (self.m_nu / self.n_massive) / temperature)

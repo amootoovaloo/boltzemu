@@ -8,7 +8,8 @@ P(k, z) = \frac{8 \pi^2}{25} \frac{A_s}{\Omega_m^2 H_0^4} \left(\frac{k}{k_\math
 k\, T^2(k, z)\, D^2(z)
 $$
 
-with $T$ from the transfer backend and $D$ from the growth backend. Give either `sigma8` or `A_s`.
+with $T$ from the transfer backend and $D$ CCL's growth factor (the only one boltzemu has; with massive neutrinos
+the dependence on scale lives in $T(k, z)$). Give either `sigma8` or `A_s`.
 
 ## Parameters
 
@@ -23,19 +24,24 @@ with $T$ from the transfer backend and $D$ from the growth backend. Give either 
 | `Omega_k` | curvature, positive for an open universe | 0 |
 | `Neff` | effective number of neutrino species, the massive ones included | 3.044 |
 | `T_CMB` | CMB temperature today, K | 2.7255 |
-| `matter` | `"cb"` (cold dark matter and baryons) or `"total"` (with the massive neutrinos) | `"cb"` |
+| `T_ncdm` | temperature of the massive neutrinos, in units of $T_\mathrm{CMB}$ (as in CCL; massless species make up `Neff`) | 0.71637 |
+| `Omega_g` | photon density today, in place of $T_\mathrm{CMB}$'s (as in CCL; background only) | from `T_CMB` |
+| `matter` | `"total"` (all matter, as in CCL) or `"cb"` (cold dark matter and baryons) | `"total"` |
+| `baryonic_effects` | a baryon model applied to the nonlinear spectrum, as in CCL | none |
+| `extra_parameters` | CCL's dictionary: HMcode-2020's version and $\log_{10} T_\mathrm{AGN}$ | none |
 | `mg_parametrization` | $\mu$–$\Sigma$ modified gravity, `bp.MuSigmaMG(mu_0, sigma_0)` | none |
 
 ## Backends
 
 | | Name | Covers |
 |---|---|---|
-| Transfer function | `"emulator"` | the shipped emulators of CLASS: everything above |
+| Transfer function | `"emulator"` (default) | the shipped emulator set of CLASS: everything above |
 | | `"eisenstein_hu"` | ΛCDM with massless neutrinos (any curvature, any $T_\mathrm{CMB}$) |
-| | `bp.emulator.load(...)` | another trained family, or an emulator of $P(k, z)$ itself |
+| | `bp.emulator.load(...)` | another emulator set, or an emulator of $P(k, z)$ itself |
 | | a function `(k, a, cosmo) -> T` | your own, called as CCL's spectra are |
-| Growth factor | always | the growth equation with the full background: everything above |
+| Growth factor | always | CCL's: the growth equation with the full background, massive neutrinos clustering |
 | Nonlinear $P(k)$ | `"halofit"` | Takahashi et al. (2012) on the linear spectrum, as CCL has it: Bird et al.'s neutrino terms, $w = w_0$ at every redshift |
+| | `"camb"` (CCL's name), `"hmcode2020"` | HMcode-2020 in JAX, with its baryonic feedback (`extra_parameters`) |
 | | an emulator, or `(k, a, cosmo) -> P` | your own, a `Pk2D` included, as in CCL |
 
 ## How the extensions are computed
@@ -51,15 +57,22 @@ with $T$ from the transfer backend and $D$ from the growth backend. Give either 
   $T_\mathrm{CMB} = t \times 2.7255$ K equals that at the reference temperature for $\omega/t^3$, $k/t$ and
   $1 + z' = t(1 + z)$. Exact to 0.02% against CLASS, with no training.
 - **Hierarchies, one massive species, any list of masses, $N_\mathrm{eff}$.** Small corrections to the emulators'
-  $\ln T$, learnt from pairs of CLASS runs (`boltzemu.emulator.transfer.corrections`; how, in the
+  $\ln T$, learnt from pairs of CLASS runs, built with every set (`boltzemu.emulator.build`; how, in the
   [neutrino tutorial](../tutorials/emulation/05_neutrino_masses.ipynb)); they hardly depend on dark energy, so one
   correction serves every model.
-- **The growth factor with massive neutrinos.** `growth_factor`, `growth_factor_unnorm` and `growth_rate` are CCL's:
-  the massive neutrinos cluster with the rest of the matter, $\tfrac{3}{2}\Omega_\mathrm{m}(a)$ in the growth
-  equation, as on scales above their free-streaming length; the tracers (intrinsic alignments, redshift-space
-  distortions) use it too, as CCL's do. `clustering="cb"` gives the growth of cold dark matter and baryons alone,
-  $\tfrac{3}{2}\Omega_\mathrm{cb}(a)$, the growth on smaller scales and the one $P(k)$ uses: 1% apart at $a = 0.1$
-  for $\sum m_\nu = 0.1$ eV.
+- **One growth factor, CCL's.** With massive neutrinos the growth depends on scale. boltzemu, like CCL, has one
+  growth factor, with the massive neutrinos clustering with the rest of the matter ($\tfrac{3}{2}\Omega_\mathrm{m}(a)$
+  in the growth equation): `growth_factor`, `growth_factor_unnorm`, `growth_rate`, the tracers, and the bookkeeping of
+  the emulators, which learn the rest of $\ln T(k, z)$, the true dependence on scale included. A transfer function
+  that does not depend on time (Eisenstein-Hu, or one of your own) grows with this $D$, as in CCL.
+- **The neutrinos' temperature.** `T_ncdm` is that of the massive species, as in CCL: each counts for
+  $(T_\mathrm{ncdm}/T_0)^4$ in $N_\mathrm{eff}$, $T_0 = (4/11)^{1/3}$, and the massless ones make up the rest, which may
+  not be negative (CCL's rule). Its default, 0.71637, is that of three species sharing $N_\mathrm{eff} = 3.044$ (CCL's
+  is 0.71611). The emulators reach other values through a correction.
+- **HMcode-2020.** `matter_power_spectrum="camb"` with `extra_parameters={"camb": {"halofit_version":
+  "mead2020_feedback", "HMCode_logT_AGN": 7.8}}`, CCL's call, computes Mead et al. (2021) in JAX on boltzemu's linear
+  spectra (`backends.nonlinear.hmcode`), following Mead's reference implementation; `HMCode_logT_AGN` can also be
+  given directly, as a number of the cosmology, and differentiated.
 - **The $A_s$ normalisation.** $A_s$ is defined outside the horizon, where the perturbations of the radiation,
   and of the massive neutrinos at their adiabatic sound speed, source the growth too: the amplitude today is that of
   this mode, and the time dependence that of the growth backend. Against CLASS, 0.01% in ΛCDM and 0.02% with massive

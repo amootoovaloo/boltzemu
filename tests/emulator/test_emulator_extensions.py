@@ -6,10 +6,10 @@ import pytest
 
 import boltzemu as be
 from boltzemu.backends import class_runs
+from boltzemu.emulator import build
 from boltzemu.emulator.core.models import choose_model
 from boltzemu.emulator.core.paths import EMULATOR_WEIGHTS as WEIGHTS
-from boltzemu.emulator.core.priors import EMULATOR_MODELS
-from boltzemu.emulator.transfer import data
+from boltzemu.emulator.core.setconfig import MODEL_INPUTS, load_set_config
 
 MODELS = ["nu", "nu_w", "nu_w0wa"]
 
@@ -19,7 +19,7 @@ def trained(model):
 
 
 def cosmology(model, params, **kw):
-    values = dict(zip(EMULATOR_MODELS[model], params))
+    values = dict(zip(MODEL_INPUTS[model], params))
     return be.Cosmology(omega_cdm=values["omega_cdm"], omega_b=values["omega_b"], h=values["h"], n_s=0.965,
                         sigma8=0.8, m_nu=values["m_nu"], w0=values.get("w0", -1.0),
                         wa=values.get("wa", 0.0), transfer_function="emulator", mass_split="equal", **kw)
@@ -31,13 +31,14 @@ def cosmology(model, params, **kw):
 def test_held_out_cosmologies(model, index, matter):
     if not trained(model):
         pytest.skip(f"'{model}' emulator not trained")
-    if not (data.DATA / model / "class_transfer_test.npz").exists():
-        pytest.skip("CLASS test set not generated (boltzemu-emulator transfer generate)")
-    test = data.load(model, "test", transfer=True, rows=slice(20))
+    if not build.model_data_path(load_set_config(), model, "test").exists():
+        pytest.skip("the default set's CLASS runs are not here (boltzemu-emulator set build)")
+    test = build.load_model_data(model, "test")
+    test["params"], test["transfer"] = test["params"][:20], test["transfer"][:20]
     assert list(test["species"]) == ["cb", "total"]
     for params, t_class in zip(test["params"], test["transfer"][:, index]):
         cosmo = cosmology(model, params, matter=matter)
-        d = np.asarray(cosmo.growth_factor_unnorm(1 / (1 + (test["z"])), clustering="cb"))   # the emulators' y
+        d = np.asarray(cosmo.growth_factor_unnorm(1 / (1 + (test["z"]))))            # CCL's growth, as the emulators' y
         t = np.asarray(cosmo.transfer(test["k"], 1 / (1 + (test["z"])))) * (d / d[0])[:, None]
         assert np.max(np.abs(t / t_class - 1)) < 5e-3
 
@@ -65,7 +66,7 @@ def test_total_matter_is_lower():
     base = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, A_s=2.1e-9, m_nu=0.3,
                 transfer_function="emulator")
     k = np.array([1e-4, 1.0])
-    cb = np.asarray(be.Cosmology(**base).linear_matter_power(k, 1.0))
+    cb = np.asarray(be.Cosmology(**base, matter="cb").linear_matter_power(k, 1.0))
     total = np.asarray(be.Cosmology(**base, matter="total").linear_matter_power(k, 1.0))
     assert abs(total[0] / cb[0] - 1) < 1e-3 and total[1] / cb[1] < 0.98
 

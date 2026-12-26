@@ -11,7 +11,7 @@ Every emulator is one folder holding its network, its compression where it has o
     provenance       when and from what it was made: git commit, package versions, a note
     ...              what the kind needs besides (grids, network shape, the training configuration)
 
-At run time only the description is read, never priors.py: priors.py is the recipe for training the next
+At run time only the description is read, never the set's configuration: the configuration is the recipe for the next
 emulator, so changing it cannot affect one that exists.
 """
 
@@ -84,14 +84,37 @@ def write(folder, description):
     (folder / FILE).write_text(json.dumps({"format_version": FORMAT_VERSION, **description}, indent=2))
 
 
+def _same(recorded, expected):
+    """Numbers to 1e-12, strings exactly, dictionaries entry by entry."""
+    if isinstance(expected, dict):
+        return isinstance(recorded, dict) and recorded.keys() == expected.keys() and all(
+            _same(recorded[key], value) for key, value in expected.items())
+    if isinstance(expected, str) or isinstance(recorded, str):
+        return recorded == expected
+    return math.isclose(float(recorded), float(expected), rel_tol=1e-12)
+
+
+def current_conventions(kind, recorded):
+    """The conventions now, for the entries an emulator recorded: those of `conventions(kind)`, and the growth its
+    bookkeeping removed (`emulator.build.growth_convention`) if it recorded one."""
+    expected = conventions(kind)
+    if "growth" in recorded:
+        from boltzemu.emulator.build import growth_convention  # noqa: PLC0415
+
+        expected = {**expected, **growth_convention()}
+    return expected
+
+
 def check_conventions(description, folder=None):
-    """Refuse an emulator whose recorded conventions differ from boltzemu's now."""
-    expected = conventions(description["kind"])
+    """Refuse an emulator whose recorded conventions (the physical constants, the growth and the settings of the
+    growth equation) differ from boltzemu's now."""
     recorded = description.get("conventions", {})
+    expected = current_conventions(description["kind"], recorded)
     different = {name: (recorded[name], value) for name, value in expected.items()
-                 if name in recorded and not math.isclose(float(recorded[name]), float(value), rel_tol=1e-12)}
+                 if name in recorded and not _same(recorded[name], value)}
     if different:
         listing = ", ".join(f"{name}: trained with {old}, now {new}" for name, (old, new) in different.items())
         where = f" in {folder}" if folder is not None else ""
         raise ValueError(f"the {description['kind']} emulator '{description.get('model')}'{where} was trained with "
-                         f"other conventions ({listing}); retrain it, or restore those values in constants.py")
+                         f"other conventions ({listing}); rebuild its set (boltzemu-emulator set build), or restore "
+                         "those values in constants.py")

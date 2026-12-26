@@ -50,6 +50,8 @@ def decompose(y_train, n_max, max_samples=None):
     values, vectors = np.linalg.eigh(gram)
     order = np.argsort(values)[::-1][:n_max]
     singular = np.sqrt(np.maximum(values[order], 0.0))
+    kept = singular > 1e-10 * singular.max()                         # fewer rows than components: no empty ones
+    order, singular = order[kept], singular[kept]
     u = vectors[:, order]
     vt = (u.T @ centred) / singular[:, None]
     return mean, np.concatenate([singular, np.sqrt(np.maximum(np.sort(values)[::-1][n_max:], 0.0))]), vt, u

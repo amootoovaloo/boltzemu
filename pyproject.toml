@@ -50,6 +50,7 @@ dev = [
     "ipykernel",
     "pyccl>=3.3.6",
     "fast-pt>=4.1.1",
+    "camb>=2.0",
 ]
 docs = [
     "mkdocs-jupyter>=0.26.3",

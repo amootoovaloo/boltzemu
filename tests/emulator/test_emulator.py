@@ -7,8 +7,9 @@ import pytest
 import boltzemu as bp
 from boltzemu.backends import class_runs
 from boltzemu.backends.transfer import emulator
+from boltzemu.emulator import build
 from boltzemu.emulator.core.paths import EMULATOR_WEIGHTS as WEIGHTS
-from boltzemu.emulator.transfer import data
+from boltzemu.emulator.core.setconfig import load_set_config
 
 pytestmark = pytest.mark.skipif(not (WEIGHTS / "lcdm" / "description.json").exists(), reason="emulator not trained")
 
@@ -21,10 +22,10 @@ def cosmology(params, **kw):
 def test_held_out_cosmologies():
     # T(k, z) D(z) / D(0) against CLASS's effective transfer function (which includes the growth from z
     # to 0), on the whole (z, k) grid, for cosmologies the emulator never saw
-    if not (data.DATA / "lcdm" / "class_transfer_test.npz").exists():
-        pytest.skip("CLASS test set not generated (boltzemu-emulator transfer generate)")
-    test = data.load("lcdm", "test", transfer=True, rows=slice(20))
-    for params, t_class in zip(test["params"], test["transfer"][:, 0]):     # one species without neutrinos
+    if not build.model_data_path(load_set_config(), "lcdm", "test").exists():
+        pytest.skip("the default set's CLASS runs are not here (boltzemu-emulator set build)")
+    test = build.load_model_data("lcdm", "test")
+    for params, t_class in zip(test["params"][:20], test["transfer"][:20, 0]):   # one species without neutrinos
         cosmo = cosmology(params)
         d = np.asarray(cosmo.growth_factor_unnorm(1 / (1 + (test["z"]))))
         t = np.asarray(cosmo.transfer(test["k"], 1 / (1 + (test["z"])))) * (d / d[0])[:, None]

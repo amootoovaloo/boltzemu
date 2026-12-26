@@ -12,7 +12,8 @@ Parameters must lie inside the emulator's training box (from its description), a
 
 Beyond what the emulators were trained on (equal neutrino masses, N_eff = 3.044, T_CMB = 2.7255 K):
 
-* a hierarchy, or one massive species, and N_eff add the corrections of emulator.transfer.corrections to y;
+* a hierarchy, one massive species, a list of masses, N_eff and T_ncdm add the corrections of the same set to y
+  (built with it, emulator.build);
 * T_CMB = t x 2.7255 K is a rescaling: the physics of the early universe depends on the densities at a given
   temperature, so T(k, z) equals that of the reference temperature at omega / t^3 (omega_cdm, omega_b), k / t and
   1 + z' = t (1 + z), with h such that the dark energy is unchanged (exact to 0.02% against CLASS);
@@ -30,7 +31,7 @@ import numpy as np
 from boltzemu.backends.transfer.eisenstein_hu import transfer_of_k
 from boltzemu.constants import PHYSICS
 from boltzemu.emulator.core.models import available_model, check_lambda, guard_box
-from boltzemu.emulator.core.paths import DEFAULT_SET, EMULATOR_WEIGHTS
+from boltzemu.emulator.core.paths import EMULATOR_WEIGHTS
 from boltzemu.emulator.transfer.network import load, load_correction, predict
 from boltzemu.neutrinos import mass_shares
 
@@ -45,17 +46,18 @@ def _load(folder):
 def emulator(model="lcdm"):
     """The default set's emulator of a model: (network, PCA arrays with the grids, description)."""
     if not (EMULATOR_WEIGHTS / model / "description.json").exists():
-        raise FileNotFoundError(f"the default set has no '{model}' transfer emulator: generate its data and train "
-                                f"it (boltzemu-emulator transfer generate / train --model {model})")
+        raise FileNotFoundError(f"the default set has no '{model}' transfer emulator: build the set "
+                                "(boltzemu-emulator set build)")
     return _load(str(EMULATOR_WEIGHTS / model))
 
 
 @cache
-def _correction(name):
-    folder = DEFAULT_SET / "corrections" / name
+def _correction(set_folder, name):
+    """A correction of a set, from that set's own folder: a set is used as a whole, never mixed with another."""
+    folder = Path(set_folder) / "corrections" / name
     if not (folder / "description.json").exists():
-        raise FileNotFoundError(f"the default set has no '{name}' correction: generate its data and train it "
-                                f"(boltzemu-emulator correction generate / train --name {name})")
+        raise FileNotFoundError(f"the set in {set_folder} has no '{name}' correction, which this cosmology needs: "
+                                "build the set with boltzemu-emulator set build, which makes every correction")
     with jax.ensure_compile_time_eval():
         return load_correction(folder)
 
@@ -109,6 +111,10 @@ class TransferEmulators:
         self.folder = Path(folder).resolve()
         self.outside_box = outside_box
         self.models = _models(self.folder) if self.folder.exists() else {}
+        self.set_folder = self.folder.parent                # the set the family belongs to: its corrections too
+        if self.folder.exists() and not (self.set_folder / "set.json").exists():
+            raise FileNotFoundError(f"{self.folder} is not part of an emulator set ({self.set_folder / 'set.json'} is "
+                                    "missing): sets are built as a whole, boltzemu-emulator set build --config <file>")
 
     def __eq__(self, other):
         return (isinstance(other, TransferEmulators) and other.folder == self.folder
@@ -133,7 +139,7 @@ class TransferEmulators:
         network, arrays, description = self.model(name)
         t, omega_cdm, omega_b, h = reference(cosmo)
         fields = {"omega_cdm": omega_cdm, "omega_b": omega_b, "h": h, "m_nu": cosmo.m_nu, "w0": cosmo.w0,
-                  "wa": cosmo.wa, "N_eff": cosmo.Neff}
+                  "wa": cosmo.wa, "Neff": cosmo.Neff, "T_ncdm": cosmo.T_ncdm}
         if cosmo.mass_split == "list":                                   # the inputs of the general correction
             fields["lightest_share"], fields["middle_share"] = mass_shares(cosmo.masses)
         k = jnp.asarray(k, dtype=float) / t
@@ -145,23 +151,28 @@ class TransferEmulators:
         y = self._table(description, network, arrays, fields, cosmo.matter, checks)
         result = _on_grid(y, grid_k, grid_z, k, z)
         for correction in self.corrections(cosmo):
-            net, grids, info = _correction(correction)
+            net, grids, info = _correction(str(self.set_folder), correction)
             delta = self._table(info, net, grids, fields, cosmo.matter, checks)
-            if correction.startswith("n_eff"):                           # exactly zero at the standard N_eff
-                delta = delta - self._table(info, net, grids, dict(fields, N_eff=PHYSICS.n_eff), cosmo.matter, [])
+            if correction in ("neff", "neff_nu"):                       # exactly zero at the reference values
+                standard = dict(fields, Neff=PHYSICS.n_eff, T_ncdm=PHYSICS.neutrino_temperature_ratio)
+                delta = delta - self._table(info, net, grids, standard, cosmo.matter, [])
             result = result + _on_grid(delta, grids["k"], grids["z"], k, z)
         result = check_lambda(cosmo, name, result.reshape((len(z),) + k.shape))
         return guard_box(result, checks, self.outside_box)
 
-    @staticmethod
-    def corrections(cosmo):
-        """The corrections a `Cosmology` needs (`boltzemu.emulator.transfer.corrections`)."""
+    def corrections(self, cosmo):
+        """The corrections a `Cosmology` needs: its neutrino split or list of masses, and N_eff (with the massive
+        neutrinos' temperature, in a set built by `emulator.build`)."""
         split = cosmo.mass_split in ("normal", "inverted", "single") and cosmo.n_massive_nu
         needed = [cosmo.mass_split] if split else []
         if cosmo.mass_split == "list":                                   # any list: a general correction
             needed = ["two_masses" if cosmo.n_massive_nu == 2 else "masses"]
-        if not _known(cosmo.Neff, PHYSICS.n_eff):
-            needed.append("n_eff_nu" if cosmo.n_massive_nu else "n_eff")
+        standard_neff = _known(cosmo.Neff, PHYSICS.n_eff)
+        if cosmo.n_massive_nu:
+            if not (standard_neff and _known(cosmo.T_ncdm, PHYSICS.neutrino_temperature_ratio)):
+                needed.append("neff_nu")
+        elif not standard_neff:
+            needed.append("neff")
         return needed
 
     @staticmethod

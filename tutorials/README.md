@@ -17,9 +17,9 @@ Notebooks are numbered within each folder. Three folders: `emulation/` builds $P
 | Notebook | What it shows | Needs |
 |---|---|---|
 | [Getting started](00_getting_started.ipynb) | a first tour | nothing more; with `classy`, also the comparison with CLASS |
-| [Emulation 01 · The ΛCDM emulator](emulation/01_emulator.ipynb) | the ΛCDM emulator of CLASS's linear $P(k)$: data, training, accuracy | the CLASS training sets in `data/` (`boltzemu-emulator transfer generate --model lcdm`) |
-| [Emulation 02 · Neutrinos and dark energy](emulation/02_emulator_extensions.ipynb) | the same with massive neutrinos and dark energy (`nu`, `nu_w`, `nu_w0wa`) | the CLASS sets in `data/` for those models |
-| [Emulation 03 · Train your own](emulation/03_train_your_own.ipynb) | an emulator of your own: priors, design, spectra, training, saving, `Cosmology(transfer_function=...)` | `classy` (768 CLASS runs in parallel, kept after the first run; training about a minute) |
+| [Emulation 01 · The ΛCDM emulator](emulation/01_emulator.ipynb) | the ΛCDM emulator of CLASS's linear $P(k)$: data, training, accuracy | the default set's CLASS runs in `data/sets/default/` (`boltzemu-emulator set build`) |
+| [Emulation 02 · Neutrinos and dark energy](emulation/02_emulator_extensions.ipynb) | the same with massive neutrinos and dark energy (`nu`, `nu_w`, `nu_w0wa`) | the default set's CLASS runs for those models |
+| [Emulation 03 · Build your own set](emulation/03_train_your_own.ipynb) | a set of your own, built as a whole (base emulators and every correction, checked against CLASS); and an emulator of $P(k)$ itself, recording its physics | `classy` (about 1,700 CLASS runs in parallel, kept after the first run; a few minutes) |
 | [Emulation 04 · Beyond the training set](emulation/04_beyond_the_training_set.ipynb) | curvature, $N_\mathrm{eff}$, $T_\mathrm{CMB}$ and neutrino hierarchies: $P(k)$, distances, CMB lensing and derivatives, against CLASS | `classy` (about a minute) |
 | [Emulation 05 · Neutrino masses](emulation/05_neutrino_masses.ipynb) | the masses as CCL takes them (splits, lists), side by side with CCL against CLASS: background, growth, linear and nonlinear $P(k)$; how the corrections are made; the derivative in $\sum m_\nu$ | `classy` and `pyccl` (a few minutes) |
 | [Observables 01 · Observables](jaxccl/01_observables.ipynb) | distances, nonlinear $P(k)$, angular spectra, correlation functions | `classy` and `pyccl` (the references) |

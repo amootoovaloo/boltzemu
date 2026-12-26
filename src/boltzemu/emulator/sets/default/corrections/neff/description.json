@@ -1,12 +1,15 @@
 {
   "format_version": 1,
   "kind": "correction",
-  "model": "n_eff",
+  "model": "neff",
   "parameters": [
     "omega_cdm",
     "omega_b",
     "h",
-    "N_eff"
+    "Neff"
+  ],
+  "species": [
+    "cb"
   ],
   "ranges": {
     "omega_cdm": [
@@ -21,52 +24,38 @@
       0.58,
       0.82
     ],
-    "N_eff": [
+    "Neff": [
       1.75,
       4.75
     ]
   },
-  "species": [
-    "cb"
-  ],
   "width": 128,
   "depth": 3,
-  "n_components": 23,
-  "test_max_error": 0.0013608714304708114,
-  "largest_correction": 0.15429148077964783,
   "conventions": {
     "n_massive_nu": 3,
     "N_eff": 3.044,
     "T_CMB": 2.7255,
     "neutrino_temperature_ratio": 0.7163687246184776,
-    "class_k_norm": 1e-05
+    "class_k_norm": 1e-05,
+    "growth": "ccl",
+    "growth_settings": {
+      "quadrature_nodes": 64,
+      "ode_a_initial": 1e-06,
+      "ode_steps": 4000,
+      "superhorizon_steps": 1000
+    }
   },
   "provenance": {
-    "created": "2026-12-21",
-    "commit": "533ed5d48638dca70980871d5acc58cd374332eb",
+    "created": "2026-12-26",
+    "commit": "a677565d19639e20bb3f5de905fd485f046893e2",
     "boltzemu": "0.0.1",
     "jax": "0.12.1",
     "classy": "3.4.5.0"
   },
+  "data_hash": "e6194565ff4f",
+  "set": "default",
+  "largest_correction": 0.15544676967521376,
   "config": {
-    "name": "n_eff",
-    "k_min": 1e-05,
-    "k_max": 50.0,
-    "n_k": 1000,
-    "z_max": 10.0,
-    "n_z": 21,
-    "n_s": 0.965,
-    "sizes": [
-      1024,
-      256,
-      256
-    ],
-    "seeds": [
-      11,
-      12,
-      13
-    ],
-    "workers": 24,
     "emulator": {
       "pca_tolerance": 5e-05,
       "max_components": 80,
@@ -86,6 +75,20 @@
         "patience": 20,
         "min_improvement": 0.01
       }
-    }
-  }
+    },
+    "sizes": [
+      1024,
+      256,
+      256
+    ],
+    "seeds": [
+      11,
+      12,
+      13
+    ]
+  },
+  "n_components": 23,
+  "compression_error": 4.966355613088974e-05,
+  "test_max_error": 0.0014090239394766724,
+  "test_median_error": 0.00019051002146855227
 }

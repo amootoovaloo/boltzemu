@@ -19,6 +19,7 @@ BASE = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965)
 K = np.geomspace(1e-3, 10, 120)
 LIST_RTOL = 1e-3       # a list of masses on the emulator against CLASS (measured: 0.016-0.05%)
 GENERAL_RTOL = 1e-4    # the general correction against a dedicated one (measured: 0.0014%)
+LIST_DERIVATIVE_ATOL = 1.5e-2  # d ln P / d m_i of a list against CLASS, of the largest (measured: 0.6-0.8%)
 Z = np.array([0.0, 1.0, 3.0])
 
 
@@ -157,7 +158,7 @@ def test_what_is_refused():
     with pytest.raises(ValueError, match="mass_split"):
         cosmology(m_nu=0.1, mass_split="degenerate")
     with pytest.raises(NotImplementedError, match="Neff"):
-        bp.Cosmology(**BASE, sigma8=0.8, Neff=3.5).linear_matter_power(K, 1.0)
+        bp.Cosmology(**BASE, sigma8=0.8, Neff=3.5, transfer_function="eisenstein_hu").linear_matter_power(K, 1.0)
     curved = cosmology(Omega_k=0.02)
     tracer = bp.NumberCounts(np.linspace(0, 1, 50), np.ones(50), np.ones(50))
     with pytest.raises(NotImplementedError, match="flat"):
@@ -231,3 +232,24 @@ def test_mass_shares():
         padded = np.sort(np.concatenate([np.zeros(3 - len(masses)), masses]))
         back = masses_from_shares(sum(masses), *mass_shares(jnp.array(masses)))
         assert np.allclose(back, padded, rtol=1e-12, atol=1e-15)
+
+
+@pytest.mark.slow
+def test_derivatives_in_the_masses_of_a_list():
+    """jax.grad of P(k) with respect to each mass of a list (traced: always the general correction), against central
+    finite differences of CLASS."""
+    base = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, A_s=2.1e-9, matter="total")
+    k = np.geomspace(1e-3, 1.0, 40)
+    masses = np.array([0.02, 0.03, 0.05])
+
+    def ln_power(m):
+        return jnp.log(bp.Cosmology(**base, m_nu=m).linear_matter_power(k, 1.0))
+
+    exact = np.asarray(jax.jacfwd(ln_power)(jnp.asarray(masses)))                      # (n_k, 3)
+    step = 0.002
+    for i in range(3):
+        shifted = [masses + s * step * np.eye(3)[i] for s in (1, -1)]
+        up, down = (class_runs.linear_power(class_runs.for_cosmology(bp.Cosmology(**base, m_nu=list(m)),
+                                                                     A_s=2.1e-9), k, 0.0) for m in shifted)
+        finite = np.log(up / down) / (2 * step)
+        assert np.allclose(exact[:, i], finite, rtol=0, atol=LIST_DERIVATIVE_ATOL * np.abs(finite).max())

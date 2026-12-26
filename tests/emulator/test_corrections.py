@@ -33,15 +33,16 @@ def over_class(cosmo):
 @pytest.mark.parametrize("extension", [
     dict(m_nu=0.07, mass_split="normal"), dict(m_nu=0.3, mass_split="normal", w0=-0.85, wa=-0.4),
     dict(m_nu=0.11, mass_split="inverted"), dict(m_nu=0.15, mass_split="single"),
-    dict(Neff=2.6, m_nu=0.2), dict(Neff=4.2, m_nu=0.4, w0=-0.8, wa=-0.6),
-    dict(Neff=3.3, m_nu=0.1, mass_split="normal", Omega_k=0.03, T_CMB=2.75)])
+    dict(Neff=2.8, T_ncdm=0.70, m_nu=0.2), dict(Neff=4.2, m_nu=0.4, w0=-0.8, wa=-0.6),
+    dict(m_nu=0.1, T_ncdm=0.71611), dict(Neff=3.3, m_nu=0.1, mass_split="normal", Omega_k=0.03, T_CMB=2.75),
+    dict(m_nu=[0.02, 0.03, 0.05], Neff=3.3), dict(m_nu=[0.05, 0.1])])
 @pytest.mark.slow
 def test_with_massive_neutrinos_against_class(extension):
     # the shape of the extension's effect (each z normalised at the smallest k): the A_s normalisation is off by a
     # few tenths of a percent with w != -1
     # with massive neutrinos
     dark_energy = {p: extension[p] for p in ("w0", "wa") if p in extension}
-    reference = dict(m_nu=extension["m_nu"], **dark_energy)
+    reference = dict(m_nu=float(np.sum(extension["m_nu"])), mass_split="equal", **dark_energy)
     ours, theirs = over_class(cosmology(**extension)), over_class(cosmology(**reference))
     for matter in ours:
         ratio = ours[matter] / theirs[matter]
@@ -78,7 +79,7 @@ def test_derivatives():
 
 def test_the_shipped_corrections():
     folders = sorted((DEFAULT_SET / "corrections").iterdir())
-    assert [f.name for f in folders] == ["inverted", "masses", "n_eff", "n_eff_nu", "normal", "single", "two_masses"]
+    assert [f.name for f in folders] == ["inverted", "masses", "neff", "neff_nu", "normal", "single", "two_masses"]
     for folder in folders:
         description = descriptions.read(folder)
         assert description["kind"] == "correction" and description["test_max_error"] < 2e-3

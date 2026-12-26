@@ -106,7 +106,8 @@ def main(argv=None):
 
     emulator = bp.emulator.train("linear_power", sets["train"][0], K, sets["train"][1], Z,
                                  validation=sets["validation"], ranges=priors, config=EmulatorConfig(log_every=1000),
-                                 note=f"tutorials/emulation/train_your_own.py, {arguments.n_train} CLASS spectra")
+                                 note=f"tutorials/emulation/train_your_own.py, {arguments.n_train} CLASS spectra",
+                                 physics={"Neff": 3.044, "T_CMB": 2.7255})     # the CLASS runs: no massive neutrinos
     emulator.save(arguments.out, overwrite=arguments.overwrite)
     logger.info("saved to %s", Path(arguments.out).resolve())
 

@@ -7,6 +7,7 @@ import pytest
 
 import boltzemu as bp
 from boltzemu.backends import class_runs
+from boltzemu.backends.growth import ode as growth_ode
 from boltzemu.background import Expansion, fermi_dirac_ratio, hubble_ratio, radiation_density
 
 BASE = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.8)
@@ -44,9 +45,8 @@ def test_growth_against_class(extra):
     cosmo = bp.Cosmology(**BASE, **extra)
     c = class_runs.for_cosmology(cosmo)
     z = np.array([0.5, 1.0, 2.0, 3.0, 5.0])
-    # CLASS's scale-independent growth is that of cold dark matter and baryons
-    d = np.asarray(cosmo.growth_factor_unnorm(1 / (1 + z), clustering="cb")) / float(
-        cosmo.growth_factor_unnorm(1.0, clustering="cb"))
+    # CLASS's scale-independent growth is that of cold dark matter and baryons: the growth equation's cb mode
+    d = np.asarray(growth_ode.growth(cosmo, z, clustering="cb")) / float(growth_ode.growth(cosmo, 0.0, "cb")[0])
     assert np.allclose(d, [c.scale_independent_growth_factor(zi) for zi in z], rtol=1e-5, atol=0)
 
 

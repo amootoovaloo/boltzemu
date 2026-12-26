@@ -1,97 +1,26 @@
-"""The boltzemu-emulator command: generate training data, train boltzemu's emulators, describe emulators.
+"""The boltzemu-emulator command: build emulator sets, and describe them.
 
-    boltzemu-emulator transfer generate --model nu                   # CLASS sets (needs the class extra)
-    boltzemu-emulator transfer train --model nu --set wide-box       # the transfer emulator of a model
-    boltzemu-emulator correction generate --name normal              # pairs of CLASS runs of a correction
-    boltzemu-emulator correction train --name normal --set wide-box  # a correction (hierarchies, N_eff)
-    boltzemu-emulator describe default                               # what a set (or an emulator) covers
+    boltzemu-emulator set build --config my-set.toml       # a whole set: CLASS runs, training, final check
+    boltzemu-emulator set status --config my-set.toml      # what is built and what is left
+    boltzemu-emulator describe default                     # what a set (or an emulator) covers
 
---set names the set the new networks go to (a name, under BOLTZEMU_EMULATORS or the package's sets, or a
-path); the shipped default set is refused unless --overwrite-default. Settings: emulator/core/config.py,
-overridden by --config (a TOML file) and the options. The recipe's box is emulator/core/priors.py.
+A set is configured by one TOML file (emulator/core/setconfig.py; the shipped set's is emulator/configs/default.toml)
+and built as a whole (emulator/build.py); --folder says where it goes (default: under BOLTZEMU_EMULATORS or the
+package's sets, by its name). The shipped default set is refused unless --overwrite-default. Building needs classy
+(the class extra).
 """
 
 import argparse
 import json
-import time
 import warnings
 
-import numpy as np
 from rich.console import Console
 from rich.table import Table
 
 from boltzemu.emulator.api import describe
-from boltzemu.emulator.core.config import EmulatorRun, load_config
-from boltzemu.emulator.core.paths import DATA
-from boltzemu.emulator.core.pca import choose_components
-from boltzemu.emulator.core.registry import destination
-from boltzemu.emulator.transfer import data
-from boltzemu.emulator.transfer.data import generate
-from boltzemu.emulator.transfer.network import box, predict, save, train
 from boltzemu.log import get
 
 logger = get(__name__)
-
-MODELS = ("lcdm", "nu", "nu_w", "nu_w0wa")
-CORRECTIONS = ("normal", "inverted", "single", "n_eff", "n_eff_nu", "masses", "two_masses")
-
-
-def _generate(arguments):
-    warnings.filterwarnings("ignore")
-    overrides = {"class_data.model": arguments.model} if arguments.model else {}
-    config = load_config(arguments.config, EmulatorRun, **overrides).class_data
-    for name, n in zip(("train", "validation", "test"), config.sizes):
-        start = time.perf_counter()
-        path = generate(config, name)
-        logger.info("%s %s: %d CLASS runs in %.0f s -> %s", config.model, name, n, time.perf_counter() - start, path)
-
-
-def _train_transfer(arguments):
-    overrides = {key: value for key, value in (("class_data.model", arguments.model),
-                                               ("emulator.batch_size", arguments.batch_size),
-                                               ("emulator.early_stopping.patience", arguments.patience))
-                 if value is not None}
-    run = load_config(arguments.config, EmulatorRun, **overrides)
-    model, config = run.class_data.model, run.emulator
-    folder = destination(arguments.set, arguments.overwrite_default) / "transfer"
-    tr, va = data.load(model, "train"), data.load(model, "validation")
-    tr["y"] = tr["y"].reshape(len(tr["y"]), -1)       # (n, n_species, n_z, n_k) -> (n, n_species n_z n_k)
-    va["y"] = va["y"].reshape(len(va["y"]), -1)
-    pca, error = choose_components(tr["y"], va["y"], config.pca_tolerance, config.max_components,
-                                   config.pca_max_samples)
-    logger.info("%s: PCA %d components, validation compression error %.2g %% (explained variance %.5f %%)", model,
-                len(pca.scale), 100 * error, 100 * pca.explained.sum())
-    start = time.perf_counter()
-    coefficients = pca.encode(tr["y"])
-    del tr["y"]
-    network, history = train(model, tr["params"], coefficients, pca.arrays(), va["params"], va["y"], config)
-    logger.info("Adam batch size: %d of %d cosmologies", config.batch_size or len(tr["params"]), len(tr["params"]))
-    logger.info("training: %.0f s", time.perf_counter() - start)
-    names, ranges = box(model)
-    error = np.max(np.abs(np.asarray(predict({"parameters": names, "ranges": ranges}, network, pca.arrays(),
-                                             va["params"])) - va["y"]))
-    logger.info("validation: max |error| in T over all (k, z) %.2g %%", 100 * error)
-    save(folder, model, network, pca.arrays(), tr["k"], tr["z"], tr["species"], run,
-         overwrite_default=arguments.overwrite_default)
-    np.save(DATA / model / "emulator_history.npy", np.array([h[1:] for h in history]))
-    logger.info("saved to %s", folder / model)
-
-
-def _generate_correction(arguments):
-    from boltzemu.emulator.transfer import corrections  # noqa: PLC0415 (imports the CLASS machinery)
-
-    start = time.perf_counter()
-    path = corrections.generate(arguments.name)
-    logger.info("%s: %.0f s -> %s", arguments.name, time.perf_counter() - start, path)
-
-
-def _train_correction(arguments):
-    from boltzemu.emulator.transfer import corrections  # noqa: PLC0415
-
-    folder = destination(arguments.set, arguments.overwrite_default) / "corrections"
-    network, arrays, description = corrections.train(arguments.name)
-    corrections.save(folder, network, arrays, description, overwrite_default=arguments.overwrite_default)
-    logger.info("saved to %s", folder / arguments.name)
 
 
 def _describe(arguments):
@@ -100,45 +29,51 @@ def _describe(arguments):
         print(json.dumps(summary, indent=2))
         return
     table = Table(title=f"emulators at {arguments.name}", title_justify="left")
-    for column in ("emulator", "kind", "training box", "created"):
+    for column in ("emulator", "kind", "training box", "test error", "created"):
         table.add_column(column)
     for key, info in summary.items():
         box_lines = "\n".join(f"{p} [{lo:g}, {hi:g}]" for p, (lo, hi) in (info["ranges"] or {}).items())
         created = (info.get("provenance") or {}).get("created") or "unknown (see --json)"
-        table.add_row(key, info["kind"], box_lines, created)
+        error = info.get("test_max_error")
+        table.add_row(key, info["kind"], box_lines, "" if error is None else f"{100 * error:.3g} %", created)
     Console().print(table)                     # the command's output: stdout, unlike the log
+
+
+def _build_set(arguments):
+    from boltzemu.emulator import build  # noqa: PLC0415 (imports the CLASS machinery)
+    from boltzemu.emulator.core.setconfig import load_set_config  # noqa: PLC0415
+
+    warnings.filterwarnings("ignore")
+    config = load_set_config(arguments.config)
+    folder = build.build(config, arguments.folder, overwrite_default=arguments.overwrite_default)
+    logger.info("set %s built in %s", config.name, folder)
+
+
+def _status_set(arguments):
+    from boltzemu.emulator import build  # noqa: PLC0415
+    from boltzemu.emulator.core.setconfig import load_set_config  # noqa: PLC0415
+
+    config = load_set_config(arguments.config)
+    table = Table(title=f"emulator set {config.name}", title_justify="left")
+    table.add_column("component")
+    table.add_column("state")
+    for component, state in build.status(config, arguments.folder).items():
+        table.add_row(component, state)
+    Console().print(table)
 
 
 def parser():
     top = argparse.ArgumentParser(prog="boltzemu-emulator", description=__doc__.splitlines()[0])
     kinds = top.add_subparsers(dest="kind", required=True)
 
-    transfer = kinds.add_parser("transfer", help="boltzemu's emulators of CLASS's transfer function")
-    transfer_actions = transfer.add_subparsers(dest="action", required=True)
-    generate = transfer_actions.add_parser("generate", help="CLASS training, validation and test sets of a model")
-    transfer_train = transfer_actions.add_parser("train", help="train the transfer emulator of a model")
-
-    for command in (generate, transfer_train):
-        command.add_argument("--config", help="TOML file overriding emulator/core/config.py")
-        command.add_argument("--model", choices=MODELS)
-    for command in (transfer_train,):
-        command.add_argument("--set", required=True, help="the set to write to (a name or a path)")
-        command.add_argument("--overwrite-default", action="store_true",
-                             help="allow writing into the shipped default set (replaces the published networks)")
-    transfer_train.add_argument("--batch-size", type=int,
-                                help="cosmologies per Adam step (default: all); L-BFGS uses all")
-    transfer_train.add_argument("--patience", type=int,
-                                help="validation checks without improvement before a stage stops")
-    generate.set_defaults(run=_generate)
-    transfer_train.set_defaults(run=_train_transfer)
-
-    correction = kinds.add_parser("correction", help="corrections of the transfer emulators: hierarchies, N_eff")
-    correction_actions = correction.add_subparsers(dest="action", required=True)
-    for action, run in (("generate", _generate_correction), ("train", _train_correction)):
-        command = correction_actions.add_parser(action, help=f"{action} a correction")
-        command.add_argument("--name", required=True, choices=CORRECTIONS)
-        if action == "train":
-            command.add_argument("--set", required=True, help="the set to write to (a name or a path)")
+    emulator_set = kinds.add_parser("set", help="emulator sets, configured, built and used as a whole")
+    set_actions = emulator_set.add_subparsers(dest="action", required=True)
+    for action, run, text in (("build", _build_set, "build a set: CLASS runs, training, final check (resumes)"),
+                              ("status", _status_set, "what is built and what is left")):
+        command = set_actions.add_parser(action, help=text)
+        command.add_argument("--config", help="the set's TOML file (default: the shipped default set's)")
+        command.add_argument("--folder", help="where the set goes (default: the registry's place for its name)")
+        if action == "build":
             command.add_argument("--overwrite-default", action="store_true",
                                  help="allow writing into the shipped default set")
         command.set_defaults(run=run)

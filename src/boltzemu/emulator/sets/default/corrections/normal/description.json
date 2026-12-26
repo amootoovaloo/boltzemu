@@ -8,6 +8,10 @@
     "h",
     "m_nu"
   ],
+  "species": [
+    "cb",
+    "total"
+  ],
   "ranges": {
     "omega_cdm": [
       0.096,
@@ -26,48 +30,33 @@
       0.544
     ]
   },
-  "species": [
-    "cb",
-    "total"
-  ],
   "width": 128,
   "depth": 3,
-  "n_components": 4,
-  "test_max_error": 0.00014885199577876714,
-  "largest_correction": 0.0021300213411450386,
   "conventions": {
     "n_massive_nu": 3,
     "N_eff": 3.044,
     "T_CMB": 2.7255,
     "neutrino_temperature_ratio": 0.7163687246184776,
-    "class_k_norm": 1e-05
+    "class_k_norm": 1e-05,
+    "growth": "ccl",
+    "growth_settings": {
+      "quadrature_nodes": 64,
+      "ode_a_initial": 1e-06,
+      "ode_steps": 4000,
+      "superhorizon_steps": 1000
+    }
   },
   "provenance": {
-    "created": "2026-12-21",
-    "commit": "533ed5d48638dca70980871d5acc58cd374332eb",
+    "created": "2026-12-26",
+    "commit": "a677565d19639e20bb3f5de905fd485f046893e2",
     "boltzemu": "0.0.1",
     "jax": "0.12.1",
     "classy": "3.4.5.0"
   },
+  "data_hash": "470688013d1a",
+  "set": "default",
+  "largest_correction": 0.001838836871939531,
   "config": {
-    "name": "normal",
-    "k_min": 1e-05,
-    "k_max": 50.0,
-    "n_k": 1000,
-    "z_max": 10.0,
-    "n_z": 21,
-    "n_s": 0.965,
-    "sizes": [
-      512,
-      128,
-      128
-    ],
-    "seeds": [
-      11,
-      12,
-      13
-    ],
-    "workers": 24,
     "emulator": {
       "pca_tolerance": 5e-05,
       "max_components": 80,
@@ -87,6 +76,20 @@
         "patience": 20,
         "min_improvement": 0.01
       }
-    }
-  }
+    },
+    "sizes": [
+      512,
+      128,
+      128
+    ],
+    "seeds": [
+      11,
+      12,
+      13
+    ]
+  },
+  "n_components": 4,
+  "compression_error": 4.7701866842690655e-05,
+  "test_max_error": 0.00016708457599090532,
+  "test_median_error": 6.045862572776703e-06
 }

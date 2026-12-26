@@ -55,11 +55,11 @@ def test_cmb_lensing_against_ccl(extended):
 @pytest.mark.parametrize("extended", [False, True])
 @pytest.mark.slow
 def test_isw_against_ccl(extended):
-    # ISW with the growth rate of all matter (neutrinos clustering, as CCL); counts trace cdm + baryons, so the
-    # cross term uses sqrt(P_cb P_m) in both codes
+    # ISW with the growth rate of all matter (neutrinos clustering, as CCL); counts follow cosmo.matter, all matter by
+    # default as in CCL, so both terms use P_m
     ccl, cosmo, cc = cosmologies(extended)
     z, k = np.linspace(0, 10, 300)[::-1], np.logspace(-5, 3, 600)
-    p_cb, p_m = (np.asarray(cosmo.with_matter(m).linear_matter_power(k, 1 / (1 + z))) for m in ("cb", "total"))
+    p_m = np.asarray(cosmo.with_matter("total").linear_matter_power(k, 1 / (1 + z)))
 
     def table(p):
         return ccl.Pk2D(a_arr=1 / (1 + z), lk_arr=np.log(k), pk_arr=np.log(p), is_logp=True)
@@ -68,7 +68,7 @@ def test_isw_against_ccl(extended):
     counts = bp.NumberCountsTracer(cosmo, has_rsd=False, dndz=(Z, NZ), bias=(Z, 1.5 + 0 * Z))
     counts_c = ccl.NumberCountsTracer(cc, has_rsd=False, dndz=(Z, NZ), bias=(Z, 1.5 + 0 * Z))
     isw, isw_c = bp.ISWTracer(cosmo), ccl.ISWTracer(cc)
-    for ours, theirs, pk in [((isw, counts), (isw_c, counts_c), table(np.sqrt(p_cb * p_m))),
+    for ours, theirs, pk in [((isw, counts), (isw_c, counts_c), table(p_m)),
                              ((isw, isw), (isw_c, isw_c), table(p_m))]:
         mine = np.asarray(cells.angular_cl(cosmo, *ours, ell, nonlinear=False))
         assert np.max(np.abs(mine / ccl.angular_cl(cc, *theirs, ell, p_of_k_a=pk) - 1)) < 5e-4
@@ -80,9 +80,10 @@ def test_growth_rate_of_all_matter_against_ccl():
     f_matter = np.asarray(ode.rate_of_a(a, cosmo.expansion, clustering="matter"))
     f_ccl = ccl.growth_rate(cc, a)
     assert np.allclose(1 - f_matter, 1 - f_ccl, rtol=2e-4, atol=0)
-    f_cb = np.asarray(ode.rate_of_a(a, cosmo.expansion))                     # neutrinos do not cluster: slower
+    f_cb = np.asarray(ode.rate_of_a(a, cosmo.expansion, clustering="cb"))   # neutrinos do not cluster: slower
     assert np.all(f_cb < f_matter)
-    assert np.allclose(f_cb, ode.growth_rate(a, None, None, cosmo.expansion), rtol=1e-5, atol=0)
+    # CCL's growth, by default: the interpolated rate and the derivative of the solution agree
+    assert np.allclose(f_matter, ode.growth_rate(a, None, None, cosmo.expansion), rtol=1e-5, atol=0)
 
 
 @pytest.mark.slow

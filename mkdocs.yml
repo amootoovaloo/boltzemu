@@ -89,7 +89,7 @@ nav:
       - Emulation:
           - 01 · The ΛCDM emulator: tutorials/emulation/01_emulator.ipynb
           - 02 · Neutrinos and dark energy: tutorials/emulation/02_emulator_extensions.ipynb
-          - 03 · Train your own: tutorials/emulation/03_train_your_own.ipynb
+          - 03 · Build your own set: tutorials/emulation/03_train_your_own.ipynb
           - 04 · Beyond the training set: tutorials/emulation/04_beyond_the_training_set.ipynb
           - 05 · Neutrino masses: tutorials/emulation/05_neutrino_masses.ipynb
       - Observables:
@@ -110,6 +110,7 @@ nav:
       - Background and neutrinos: api/background.md
       - Constants: api/constants.md
       - Emulators: api/emulator.md
+      - Nonlinear spectra: api/nonlinear.md
       - Using pyccl: api/pyccl_bridge.md
       - Distances: api/jaxccl/distances.md
       - Power spectra: api/jaxccl/power.md

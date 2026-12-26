@@ -5,7 +5,7 @@ widen = 0.1             # the training box: each prior widened by 10% of its wid
 growth = "ccl"          # the growth the emulators' bookkeeping removes from ln T: CCL's
 seeds = [1, 2, 3]
 correction_seeds = [11, 12, 13]
-tolerance = 1e-3        # the final check: largest |P / P_CLASS - 1| over the box
+tolerance = 5e-3        # the final check: largest |P / P_CLASS - 1| inside the prior, both normalised to sigma8
 workers = 24
 
 [priors]

@@ -17,23 +17,27 @@ import jax.numpy as jnp
 import numpy as np
 
 import boltzemu as bp
-from boltzemu.emulator.core.priors import EMULATOR_MODELS, EMULATOR_RANGES
+from boltzemu.emulator.core.setconfig import MODEL_INPUTS, load_set_config
+
+CONFIG = load_set_config()                    # the shipped set: its training boxes
 
 CASES = {"lcdm": {}, "nu": {}, "nu_w": {}, "nu_w0wa": {}}
 
 
 def draws(model, n, seed=0):
     """n parameter rows drawn uniformly in the model's training box, shape (n, n_parameters)."""
-    names = EMULATOR_MODELS[model]
-    low, high = (np.array([EMULATOR_RANGES[p][i] for p in names]) for i in (0, 1))
+    names = MODEL_INPUTS[model]
+    ranges = CONFIG.model_ranges(model)
+    low, high = (np.array([ranges[p][i] for p in names]) for i in (0, 1))
     return jnp.asarray(np.random.default_rng(seed).uniform(low, high, size=(n, len(names))))
 
 
 def cosmology(model, row):
     """The Cosmology of one row. Batched over rows (not over Cosmology objects), parameters the model does
     not vary (w0 = -1 for "nu") stay fixed numbers, so the model's own networks are used."""
-    values = dict(zip(EMULATOR_MODELS[model], row))
-    return bp.Cosmology(n_s=0.965, sigma8=0.81, transfer_function="emulator", **values, **CASES[model])
+    values = dict(zip(MODEL_INPUTS[model], row))
+    return bp.Cosmology(n_s=0.965, sigma8=0.81, transfer_function="emulator", mass_split="equal", **values,
+                        **CASES[model])
 
 
 def timed(function, *args, repeats):

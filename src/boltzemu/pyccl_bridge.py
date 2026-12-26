@@ -18,7 +18,6 @@ import importlib.util
 
 import numpy as np
 
-from boltzemu.background import neutrino_temperature_ratio
 from boltzemu.constants import LIMBER
 
 
@@ -45,8 +44,8 @@ def ccl_parameters(cosmo):
     r"""The keyword arguments of `pyccl.Cosmology` that describe the same universe as `cosmo`.
 
     Every parameter is set explicitly, so that CCL's defaults, which differ from boltzemu's in places, play no part:
-    the neutrino temperature `T_ncdm` follows from $N_\mathrm{eff}$, as in boltzemu, and the neutrino masses are split
-    as in boltzemu.
+    the neutrino temperature `T_ncdm` is boltzemu's (0.71637 by default, where CCL's is 0.71611), and the neutrino
+    masses are split as in boltzemu.
 
     Args:
         cosmo: A boltzemu `Cosmology` (its values must be concrete, not traced inside `jit`).
@@ -62,7 +61,7 @@ def ccl_parameters(cosmo):
                 m_nu=_number(cosmo.m_nu) if cosmo.masses is None else [float(m) for m in np.asarray(cosmo.masses)],
                 mass_split=_mass_split(cosmo), w0=_number(cosmo.w0), wa=_number(cosmo.wa),
                 Omega_k=_number(cosmo.Omega_k), Neff=n_eff, T_CMB=_number(cosmo.T_CMB),
-                T_ncdm=float(neutrino_temperature_ratio(n_eff)), mg_parametrization=_mg(cosmo))
+                T_ncdm=_number(cosmo.T_ncdm), mg_parametrization=_mg(cosmo))
 
 
 def to_ccl(cosmo, **options):

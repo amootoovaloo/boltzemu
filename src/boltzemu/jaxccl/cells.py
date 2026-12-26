@@ -61,8 +61,7 @@ cluster with the rest of the matter.
 (concrete arrays, so that the grid is known when the function is compiled). For CMB lensing and the ISW it continues
 past the galaxies with `LIMBER.n_z_high` redshifts uniform in $\ln(1 + z)$. Above `LIMBER.z_power` $= 10$, where
 the emulator ends, $P(k, z) = P(k, 10)\, [D(z)/D(10)]^2$: structure there is linear, and a power function of one's
-own is only ever called at $z \le 10$. $D$ is the growth of the spectrum's matter: cold dark matter and baryons for
-`"cb"`, all matter for `"total"` (the neutrinos clustering, as CCL extrapolates).
+own is only ever called at $z \le 10$. $D$ is CCL's growth factor, the only one boltzemu has, as CCL extrapolates.
 """
 
 from typing import Optional
@@ -421,7 +420,7 @@ class _Grid(eqx.Module):
 def limber_grid(cosmo, z):
     z = jnp.asarray(z)
     a = 1 / (1 + z)
-    d = cosmo._growth_ccl(jnp.concatenate([jnp.zeros(1), z]))      # CCL's (intrinsic alignments, RSD)
+    d = cosmo._growth(jnp.concatenate([jnp.zeros(1), z]))      # CCL's (intrinsic alignments, RSD)
     growth = d[1:] / d[0]
     omega_m = cosmo.omega_m + (cosmo.expansion.omega_nu(1.0) if cosmo.n_massive_nu else 0.0)
     chi = distances.comoving_radial_distance(cosmo, a)
@@ -478,7 +477,9 @@ def _isw_prefactor(ell):
 
 
 def tracer_terms(tracer, grid, cosmo):
-    """(kind, W on the grid, ell prefactor function, spectrum) for each term of a tracer."""
+    """(kind, W on the grid, ell prefactor function, spectrum) for each term of a tracer. Galaxies (their density, their
+    redshift-space distortions, a `ZPower` tracer) follow `cosmo.matter`, all matter by default as in CCL; lensing,
+    intrinsic alignments, CMB lensing and the ISW effect use all matter, what light responds to."""
     lensing = cosmo.lensing_strength(1 / (1 + grid.z))                          # 1 + Sigma(a); 1 in general relativity
     if isinstance(tracer, CMBLensing):
         return [("cmb_lensing", lensing * _plane_kernel(tracer, grid, cosmo), _magnification_prefactor, "total")]
@@ -490,7 +491,7 @@ def tracer_terms(tracer, grid, cosmo):
     if isinstance(tracer, ZPower):
         inside = (grid.z >= tracer.z_min) & (grid.z <= tracer.z_max)
         kernel = jnp.where(inside, tracer.amplitude * (1 + grid.z) ** (-tracer.alpha), 0.0)
-        return [("z_power", kernel, _unit_prefactor, "cb")]
+        return [("z_power", kernel, _unit_prefactor, cosmo.matter)]
     if isinstance(tracer, Tracer):
         return [("custom", (term, term.radial(grid.chi)), term.angular_factor, term.matter) for term in tracer.terms]
     nz = _normalised(tracer, grid)
@@ -504,9 +505,9 @@ def tracer_terms(tracer, grid, cosmo):
         return terms
     if isinstance(tracer, NumberCounts):
         bias = _on_grid(tracer.z, tracer.bias, grid)
-        terms = [("density", bias * nz * grid.hubble, _unit_prefactor, "cb")]
+        terms = [("density", bias * nz * grid.hubble, _unit_prefactor, cosmo.matter)]   # galaxies: cosmo.matter
         if tracer.rsd:
-            terms.append(("rsd", grid.rate * grid.growth * nz * grid.hubble, _unit_prefactor, "cb"))
+            terms.append(("rsd", grid.rate * grid.growth * nz * grid.hubble, _unit_prefactor, cosmo.matter))
         if tracer.magnification is not None:
             s = _on_grid(tracer.z, tracer.magnification, grid)
             kernel = lensing * _lensing_kernel(nz * (5 * s - 2), grid)
@@ -598,10 +599,7 @@ def _power_tables(cosmo, grid, power, z):
         last = _at_redshifts(power, species, K_LIMBER, jnp.array([LIMBER.z_power]))
         low, edge = jnp.log(jnp.abs(values)), jnp.log(jnp.abs(last))[0]
         z_high = jnp.concatenate([jnp.array([LIMBER.z_power]), grid.z[n_low:]])
-        if matter == "total" and cosmo.n_massive_nu:
-            d = ode.growth_of_a(1 / (1 + z_high), None, None, cosmo.expansion, clustering="matter")
-        else:
-            d = species._growth(z_high)
+        d = species._growth(z_high)                                         # CCL's growth, as CCL extrapolates
         high = edge[None, :] + 2 * jnp.log(d[1:] / d[0])[:, None]
         signs = jnp.concatenate([jnp.sign(values), jnp.broadcast_to(jnp.sign(last), high.shape)])
         tables[matter] = jnp.concatenate([low, high]), signs

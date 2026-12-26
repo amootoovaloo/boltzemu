@@ -1,35 +1,16 @@
-"""Settings of the training runs, validated with pydantic.
+"""How a network is trained: its PCA, its shape and its optimisers, validated with pydantic.
 
-Three kinds of numbers live in three places:
+Two kinds of numbers live in two places:
 
     constants.py   physical constants and the definitions a trained network depends on (fixed)
-    priors.py      the parameter box, and the training ranges derived from it
-    config.py      how a network is trained: data grids and sizes, network sizes, optimisers (this file)
+    config.py      how a network is trained (this file); what a set is built from is its configuration,
+                   core/setconfig.py, which holds one EmulatorConfig for its base emulators and one for its corrections
 
-Every setting has a default, so the configurations need no file. A TOML file changes some of them:
-
-    [class_data]                 [emulator]                   [growth]
-    sizes = [4096, 512, 512]     batch_size = 1024            max_steps = 20000
-                                 [emulator.early_stopping]
-                                 patience = 0
-
-    config = load_config("configs/nu_w.toml")       # an EmulatorRun: config.class_data, config.emulator
-
-The settings are frozen (no change after validation) and stored with the weights they produced.
+Every setting has a default. The settings are frozen (no change after validation) and stored with the weights they
+produced.
 """
 
-import tomllib
-from pathlib import Path
-from typing import Literal
-
-from pydantic import BaseModel, ConfigDict, Field, PositiveFloat, PositiveInt, model_validator
-
-Model = Literal["lcdm", "nu", "nu_w", "nu_w0wa"]
-
-# CLASS cosmologies per emulator (scrambled Sobol design, powers of 2): training, validation (for choosing
-# settings) and test (held out until the end); more for more input dimensions
-DEFAULT_SIZES = {"lcdm": (1024, 256, 256), "nu": (4096, 512, 512), "nu_w": (8192, 1024, 1024),
-                 "nu_w0wa": (16384, 2048, 2048)}
+from pydantic import BaseModel, ConfigDict, Field, PositiveFloat, PositiveInt
 
 
 class Settings(BaseModel):
@@ -42,30 +23,6 @@ class EarlyStoppingConfig(Settings):
     validation_every: PositiveInt = 100     # steps between two validation checks
     patience: int = Field(20, ge=0)         # checks without improvement before stopping (0: never stop early)
     min_improvement: float = Field(0.01, ge=0, lt=1)   # an improvement lowers the best error by at least this fraction
-
-
-class ClassDataConfig(Settings):
-    """The CLASS training, validation and test sets of one emulator."""
-
-    model: Model = "lcdm"
-    k_min: PositiveFloat = 1e-5             # 1/Mpc: the emulated k grid covers the sigma8 integral
-    k_max: PositiveFloat = 50.0
-    n_k: PositiveInt = 1000                 # log-spaced k values
-    z_max: float = Field(10.0, gt=0)        # redshifts 0 to z_max ...
-    n_z: int = Field(51, ge=2)              # ... in n_z - 1 equal steps (0.2)
-    n_s: PositiveFloat = 0.965              # n_s of the CLASS runs (T(k) does not depend on it)
-    # training, validation and test set sizes; None: DEFAULT_SIZES
-    sizes: tuple[PositiveInt, PositiveInt, PositiveInt] | None = None
-    seeds: tuple[int, int, int] = (1, 2, 3)
-    workers: PositiveInt = 24               # CLASS runs in parallel (one thread each)
-
-    @model_validator(mode="after")
-    def _check(self):
-        if self.k_min >= self.k_max:
-            raise ValueError(f"k_min ({self.k_min}) must be below k_max ({self.k_max})")
-        if self.sizes is None:
-            object.__setattr__(self, "sizes", DEFAULT_SIZES[self.model])
-        return self
 
 
 class EmulatorConfig(Settings):
@@ -85,55 +42,3 @@ class EmulatorConfig(Settings):
     seed: int = 0
     log_every: int = Field(2000, ge=0)
     early_stopping: EarlyStoppingConfig = EarlyStoppingConfig()
-
-
-class EmulatorRun(Settings):
-    """Everything boltzemu-emulator transfer generate and transfer train need."""
-
-    class_data: ClassDataConfig = ClassDataConfig()
-    emulator: EmulatorConfig = EmulatorConfig()
-
-
-# pairs of CLASS runs per correction (training, validation, test)
-CORRECTION_SIZES = {"normal": (512, 128, 128), "inverted": (512, 128, 128), "single": (512, 128, 128),
-                    "n_eff": (1024, 256, 256), "n_eff_nu": (2048, 256, 256),
-                    "masses": (2048, 256, 256), "two_masses": (512, 128, 128)}
-
-
-class CorrectionConfig(Settings):
-    """A correction to the transfer emulators (emulator.transfer.corrections): its CLASS pairs and its network."""
-
-    name: Literal["normal", "inverted", "single", "n_eff", "n_eff_nu", "masses", "two_masses"]
-    k_min: PositiveFloat = 1e-5             # 1/Mpc
-    k_max: PositiveFloat = 50.0
-    n_k: PositiveInt = 1000                 # log-spaced
-    z_max: float = Field(10.0, gt=0)
-    n_z: int = Field(21, ge=2)              # equal steps: the corrections change slowly with redshift
-    n_s: PositiveFloat = 0.965
-    sizes: tuple[PositiveInt, PositiveInt, PositiveInt] | None = None    # None: CORRECTION_SIZES
-    seeds: tuple[int, int, int] = (11, 12, 13)
-    workers: PositiveInt = 24
-    emulator: EmulatorConfig = EmulatorConfig(pca_tolerance=5e-5)
-
-    @model_validator(mode="after")
-    def _check(self):
-        if self.sizes is None:
-            object.__setattr__(self, "sizes", CORRECTION_SIZES[self.name])
-        return self
-
-
-def load_config(path=None, kind=EmulatorRun, **overrides):
-    """A validated configuration of a kind (EmulatorRun, CorrectionConfig...) from a TOML file and keyword
-    overrides; values missing from both keep their defaults."""
-    values = {}
-    if path is not None:
-        values = tomllib.loads(Path(path).read_text())
-        if kind is EmulatorRun:
-            values = {key: values[key] for key in ("class_data", "emulator") if key in values}
-    for key, value in overrides.items():                # "emulator.batch_size" sets a nested value
-        *parents, name = key.split(".")
-        table = values
-        for parent in parents:
-            table = table.setdefault(parent, {})
-        table[name] = value
-    return kind.model_validate(values)

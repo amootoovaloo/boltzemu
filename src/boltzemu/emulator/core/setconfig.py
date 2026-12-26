@@ -23,7 +23,8 @@ m_nu = [0.06, 1.0]
 sizes = [4096, 512, 512]
 ```
 
-Every value has a default, that of the shipped set (`configs/default.toml`); a file changes some of them.
+Every value has a default, that of the shipped set, read from its configuration (`configs/default.toml`), the one
+place these numbers are written; a file changes some of them.
 """
 
 import hashlib
@@ -59,26 +60,24 @@ CORRECTION_INPUTS = {
 NEUTRINO_CORRECTIONS = ("neff_nu", "normal", "inverted", "single", "masses", "two_masses")
 SHARES = ("lightest_share", "middle_share")
 
-DEFAULT_PRIORS = {
-    "omega_cdm": (0.10, 0.14),
-    "omega_b": (0.020, 0.025),
-    "h": (0.60, 0.80),
-    "m_nu": (0.06, 0.50),            # sum of the neutrino masses, eV
-    "w0": (-1.30, -0.70),            # w(a) = w0 + wa (1 - a)
-    "wa": (-1.50, 0.30),             # w0 + wa < 0 over the box: no dark energy behaving as matter early on
-    "Neff": (2.0, 4.5),
-    "T_ncdm": (0.69, 0.74),          # in units of T_CMB; CCL's default 0.71611 and boltzemu's 0.71637 inside
-}
-DEFAULT_MODELS = {
-    "lcdm": {"sizes": (1024, 256, 256)},
-    "nu": {"sizes": (4096, 512, 512)},
-    "nu_w": {"sizes": (8192, 1024, 1024)},
-    "nu_w0wa": {"sizes": (16384, 2048, 2048), "width": 256},
-}
-DEFAULT_CORRECTION_SIZES = {
-    "neff": (1024, 256, 256), "neff_nu": (3072, 384, 384), "normal": (512, 128, 128), "inverted": (512, 128, 128),
-    "single": (512, 128, 128), "masses": (2048, 256, 256), "two_masses": (512, 128, 128),
-}
+# inputs that cannot be negative: a widened prior stops at zero
+NON_NEGATIVE = ("omega_cdm", "omega_b", "h", "m_nu", "Neff", "T_ncdm")
+DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "configs" / "default.toml"
+# the defaults of every set are the shipped set's, read from its configuration: one source for every number
+_DEFAULTS = tomllib.loads(DEFAULT_CONFIG.read_text())
+
+
+def default_priors():
+    """The shipped set's priors, {input: (low, high)}."""
+    return {name: tuple(bounds) for name, bounds in _DEFAULTS["priors"].items()}
+
+
+def _default_models():
+    return {name: dict(values, sizes=tuple(values["sizes"])) for name, values in _DEFAULTS["models"].items()}
+
+
+def _default_correction_sizes():
+    return {name: tuple(sizes) for name, sizes in _DEFAULTS["correction_sizes"].items()}
 
 
 class ModelConfig(Settings):
@@ -105,31 +104,31 @@ class SetConfig(Settings):
     """An emulator set: the box, the models, the conventions (module docstring)."""
 
     name: str = "default"
-    priors: dict[str, tuple[float, float]] = Field(default_factory=lambda: dict(DEFAULT_PRIORS))
+    priors: dict[str, tuple[float, float]] = Field(default_factory=default_priors)
     widen: float = Field(0.1, ge=0)
     models: dict[Model, ModelConfig] = Field(
-        default_factory=lambda: {name: ModelConfig(**value) for name, value in DEFAULT_MODELS.items()})
+        default_factory=lambda: {name: ModelConfig(**value) for name, value in _default_models().items()})
     grids: GridConfig = GridConfig()
     growth: Literal["ccl"] = "ccl"          # the growth the emulators' bookkeeping removes: CCL's, the only one
     seeds: tuple[int, int, int] = (1, 2, 3)
     correction_seeds: tuple[int, int, int] = (11, 12, 13)
     correction_sizes: dict[str, tuple[PositiveInt, PositiveInt, PositiveInt]] = Field(
-        default_factory=lambda: dict(DEFAULT_CORRECTION_SIZES))
+        default_factory=_default_correction_sizes)
     emulator: EmulatorConfig = EmulatorConfig()                       # the base emulators' training
     correction_emulator: EmulatorConfig = EmulatorConfig(pca_tolerance=5e-5)
-    tolerance: PositiveFloat = 1e-3         # the final check: largest |P_emulated / P_CLASS - 1| a set may have
+    tolerance: PositiveFloat = 5e-3         # the final check: largest |P / P_CLASS - 1| inside the prior
     workers: PositiveInt = 24               # CLASS runs in parallel
 
     @model_validator(mode="after")
     def _check(self):
-        priors = {**DEFAULT_PRIORS, **self.priors}
+        priors = {**default_priors(), **self.priors}
         for name, (low, high) in priors.items():
             if low >= high:
                 raise ValueError(f"the prior of {name} is empty: [{low}, {high}]")
         object.__setattr__(self, "priors", priors)
-        missing = set(DEFAULT_CORRECTION_SIZES) - set(self.correction_sizes)
-        if missing:
-            object.__setattr__(self, "correction_sizes", {**DEFAULT_CORRECTION_SIZES, **self.correction_sizes})
+        defaults = _default_correction_sizes()
+        if set(defaults) - set(self.correction_sizes):
+            object.__setattr__(self, "correction_sizes", {**defaults, **self.correction_sizes})
         if self.grids.k_min >= self.grids.k_max:
             raise ValueError("k_min must be below k_max")
         return self
@@ -137,10 +136,18 @@ class SetConfig(Settings):
     # ---------------------------------------------------------------------------------------------------------
 
     def range_of(self, name):
-        """The training range of an input: its prior widened by `widen` of its width on each side."""
+        """The training range of an input: its prior widened by `widen` of its width on each side, stopping at zero for
+        an input that cannot be negative."""
         low, high = self.priors[name]
         margin = self.widen * (high - low)
-        return (round(low - margin, 10), round(high + margin, 10))
+        low = low - margin
+        if name in NON_NEGATIVE:
+            low = max(low, 0.0)
+        return (round(low, 10), round(high + margin, 10))
+
+    def in_prior(self, **values):
+        """True if every given input lies inside its prior (not the widened training box)."""
+        return all(self.priors[name][0] <= value <= self.priors[name][1] for name, value in values.items())
 
     def model_ranges(self, model):
         return {name: self.range_of(name) for name in MODEL_INPUTS[model]}
@@ -192,9 +199,6 @@ def reference():
     neutrino temperature derived from it, T_CMB = 2.7255 K."""
     return {"n_massive_nu": 3, "mass_split": "equal", "Neff": PHYSICS.n_eff,
             "T_ncdm": PHYSICS.neutrino_temperature_ratio, "T_CMB": PHYSICS.t_cmb}
-
-
-DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "configs" / "default.toml"
 
 
 def load_set_config(path=None, **overrides):

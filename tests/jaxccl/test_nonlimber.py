@@ -57,7 +57,7 @@ def brute_force(cosmo, ell):
         return np.trapezoid(kernel[:, None] * bessel * root[species], chi, axis=0)
 
     n, rate = distribution(N_LENS), np.asarray(bp.growth_rate(cosmo, a))
-    counts = (delta(1.5 * n * hubble, j, "cb") - delta(rate * n * hubble, second, "cb")
+    counts = (delta(1.5 * n * hubble, j, cosmo.matter) - delta(rate * n * hubble, second, cosmo.matter)  # galaxies
               + ell * (ell + 1) * delta(lensing(n * (5 * 0.4 - 2)), j / x**2, "total"))
     shear = np.sqrt((ell + 2) * (ell + 1) * ell * (ell - 1)) * delta(lensing(distribution(N_SOURCE)), j / x**2, "total")
     return [2 / np.pi * np.trapezoid(k**2 * one * two, k) for one, two in

@@ -2,14 +2,14 @@
 
 In x = ln a, with primes d/dx,
 
-    D'' + (2 + d ln H / d ln a) D' - 3/2 Omega_cb(a) D = 0,
+    D'' + (2 + d ln H / d ln a) D' - 3/2 Omega_m(a) D = 0,
 
 with the full expansion history of background.Expansion (radiation, massive neutrinos, dark
 energy); in modified gravity the source is multiplied by 1 + mu(a) (boltzemu.modified_gravity).
-Only cold dark matter and baryons cluster: for massive neutrinos this is the growth on
-scales well below their free-streaming length (scale-independent). clustering="matter" lets the massive
-neutrinos cluster too (source 3/2 Omega_m(a), their full density counted, as in CCL): the growth on scales
-well above the free-streaming length, which the ISW effect probes. It starts at
+CCL's growth, the only one Cosmology uses (clustering="matter", the default): the massive neutrinos cluster with
+the rest of the matter, their full density counted. clustering="cb" keeps the source to cold dark matter and baryons
+(3/2 Omega_cb(a)), the growth on scales well below the neutrinos' free-streaming length; it is there to compare with
+CLASS's scale-independent growth, and nothing in Cosmology uses it. It starts at
 GROWTH.ode_a_initial, deep in radiation domination, on the growing mode of the matter-radiation era
 (Meszaros), D = a + 2 a_eq / 3, a_eq = Omega_rel / Omega_cb (all relativistic species at that time),
 which tends to D = a in matter domination
@@ -30,7 +30,7 @@ _X = jnp.linspace(np.log(GROWTH.ode_a_initial), 0.0, GROWTH.ode_steps + 1)
 CLUSTERING = ("cb", "matter")
 
 
-def _rhs(x, y, expansion, clustering="cb"):
+def _rhs(x, y, expansion, clustering="matter"):
     a = jnp.exp(x)
     growth, growth_prime = y                                  # D and dD/dln a
     omega = expansion.omega_cb_of_a(a) if clustering == "cb" else expansion.omega_matter_of_a(a)
@@ -38,7 +38,7 @@ def _rhs(x, y, expansion, clustering="cb"):
     return jnp.stack([growth_prime, -(2 + expansion.dlnh_dlna(a)) * growth_prime + source * growth])
 
 
-def trajectory(omega_m, omega_r, expansion=None, clustering="cb"):
+def trajectory(omega_m, omega_r, expansion=None, clustering="matter"):
     """D and dD/dln a on the grid _X (flat LCDM from omega_m and omega_r, or a general expansion); clustering
     "cb" (cold dark matter and baryons) or "matter" (with the massive neutrinos)."""
     if clustering not in CLUSTERING:
@@ -63,7 +63,7 @@ def trajectory(omega_m, omega_r, expansion=None, clustering="cb"):
     return jnp.concatenate([y0[None], ys])
 
 
-def growth_of_a(a, omega_m, omega_r, expansion=None, clustering="cb"):
+def growth_of_a(a, omega_m, omega_r, expansion=None, clustering="matter"):
     """D(a) for an array of scale factors a (cubic Hermite interpolation in ln a); clustering as for trajectory."""
     ys = trajectory(omega_m, omega_r, expansion, clustering)
     x = jnp.log(jnp.atleast_1d(jnp.asarray(a, dtype=float)))
@@ -85,7 +85,7 @@ def growth_rate(a, omega_m, omega_r, expansion=None):
     return jax.vmap(jax.grad(log_d))(jnp.log(jnp.atleast_1d(jnp.asarray(a, dtype=float))))
 
 
-def rate_of_a(a, expansion, clustering="cb"):
+def rate_of_a(a, expansion, clustering="matter"):
     """f = d ln D / d ln a for an array of scale factors from one integration: D'/D of the trajectory,
     interpolated in ln a (cheaper than growth_rate for many a)."""
     ys = trajectory(None, None, expansion, clustering)
@@ -155,7 +155,7 @@ def superhorizon_growth_today(expansion):
     return y[0]
 
 
-def growth(cosmo, z, clustering="cb"):
+def growth(cosmo, z, clustering="matter"):
     """D(z) for a Cosmology, with its full expansion history; clustering as for trajectory (the same without
     massive neutrinos)."""
     clustering = clustering if cosmo.n_massive_nu else "cb"

@@ -1,38 +1,33 @@
-"""The training configurations: defaults, validation, TOML files, and short training runs that use them."""
+"""The training configurations: an emulator's settings, a set's configuration (defaults, validation, TOML files), and
+a short training run."""
 
 import numpy as np
 import pydantic
 import pytest
 
-from boltzemu.emulator.core.config import (
-    DEFAULT_SIZES,
-    ClassDataConfig,
-    EarlyStoppingConfig,
-    EmulatorConfig,
-    EmulatorRun,
-    load_config,
-)
+from boltzemu.emulator.core import table
+from boltzemu.emulator.core.config import EarlyStoppingConfig, EmulatorConfig
 from boltzemu.emulator.core.pca import PCA
+from boltzemu.emulator.core.setconfig import SetConfig, default_priors, load_set_config
 from boltzemu.emulator.core.training import EarlyStopping
-from boltzemu.emulator.transfer.network import train
 
 
 def test_defaults():
-    run = EmulatorRun()
-    assert run.class_data.sizes == DEFAULT_SIZES["lcdm"]
-    assert ClassDataConfig(model="nu_w").sizes == DEFAULT_SIZES["nu_w"]
-    assert run.emulator.early_stopping.patience == 20
+    default = load_set_config()                       # the shipped set's configs/default.toml
+    assert default.models["nu_w0wa"].sizes == (16384, 2048, 2048) and default.models["nu_w0wa"].width == 256
+    assert default.priors == default_priors() and default.growth == "ccl"
+    assert default.emulator.early_stopping.patience == 20 and default.correction_emulator.pca_tolerance == 5e-5
 
 
 def test_validation():
-    with pytest.raises(pydantic.ValidationError):
-        ClassDataConfig(k_min=10.0, k_max=1.0)
     with pytest.raises(pydantic.ValidationError):
         EmulatorConfig(width=0)
     with pytest.raises(pydantic.ValidationError):
         EmulatorConfig(widht=64)                         # unknown names are refused, not ignored
     with pytest.raises(pydantic.ValidationError):
-        ClassDataConfig(model="wcdm")
+        SetConfig(models={"wcdm": {}})
+    with pytest.raises(pydantic.ValidationError):
+        SetConfig(growth="cb")                           # one growth factor, CCL's
 
 
 def test_frozen():
@@ -41,28 +36,26 @@ def test_frozen():
 
 
 def test_toml_and_overrides(tmp_path):
-    path = tmp_path / "run.toml"
-    path.write_text('[class_data]\nmodel = "nu"\n\n[emulator]\nbatch_size = 512\n\n'
-                    '[emulator.early_stopping]\npatience = 0\n')
-    run = load_config(path, EmulatorRun, **{"emulator.width": 64})
-    assert run.class_data.model == "nu" and run.class_data.sizes == DEFAULT_SIZES["nu"]
-    assert (run.emulator.batch_size, run.emulator.width, run.emulator.early_stopping.patience) == (512, 64, 0)
+    path = tmp_path / "set.toml"
+    path.write_text('name = "wide"\n\n[priors]\nm_nu = [0.06, 1.0]\n\n[models.nu]\nsizes = [2048, 256, 256]\n')
+    config = load_set_config(path, workers=8)
+    assert config.name == "wide" and config.workers == 8 and list(config.models) == ["nu"]
+    assert config.model_ranges("nu")["m_nu"] == (0.0, 1.094) and config.priors["h"] == default_priors()["h"]   # >= 0
 
 
 def test_emulator_training_runs():
-
     rng = np.random.default_rng(0)
+    names, ranges = ["omega_cdm", "omega_b", "h"], {"omega_cdm": (0.1, 0.14), "omega_b": (0.02, 0.025), "h": (0.6, 0.8)}
     params = rng.uniform([0.1, 0.02, 0.6], [0.14, 0.025, 0.8], (64, 3))
     y = np.sin(params @ rng.normal(size=(3, 20)))
     pca = PCA.fit(y, 3)
     config = EmulatorConfig(width=8, depth=1, adam_steps=30, lbfgs_steps=10, batch_size=16, log_every=0,
                             early_stopping={"validation_every": 10})
-    network, history = train("lcdm", params, pca.encode(y), pca.arrays(), params[:8], y[:8], config)
+    network, history = table.fit(names, ranges, params, pca.encode(y), pca.arrays(), params[:8], y[:8], config)
     assert len(history) == 4 and np.isfinite(history[-1][3])
 
 
 def test_early_stopping_counts_slow_progress():
-
     stopper = EarlyStopping(EarlyStoppingConfig(patience=5, min_improvement=0.01))
     for i in range(50):                                  # 0.5% better at every check: 1% every two checks
         stopper.update(0.995**i, i)
