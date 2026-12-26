@@ -13,6 +13,10 @@ CCL given the same spectra, or with a brute-force calculation where CCL is not a
 | Halofit on the emulator, $10^{-3} \le k \le 30$ Mpc⁻¹ | CLASS | 0.05% (curved: 0.1%); with massive neutrinos (all matter) or $w_a \neq 0$, where boltzemu follows CCL's halofit: CCL, 0.006% on the same linear spectrum |
 | Growth factor and rate, any split | CCL | 0.001% |
 | HMcode-2020 (`matter_power_spectrum="hmcode2020"`), the boost $P_\mathrm{NL}/P_\mathrm{L}$, $10^{-3} \le k \le 10$ Mpc⁻¹, $0 \le z \le 2$ | CCL with CAMB | 0.06-0.13% (ΛCDM, feedback included); 0.14-0.21% with massive neutrinos |
+| BBKS and Eisenstein-Hu without wiggles, linear $P(k)$ | CCL | 0.0001% |
+| `CosmologyCalculator` on the same tables | CCL's calculator | 0.06% (the two codes' splines) |
+| CosmicEmu (Mira-Titan II, IV): the emulator's table; between its redshifts | CCL | $10^{-7}$%; 0.07% (splines) |
+| Mira-Titan mass function (`MassFuncBocquet20`) | CCL | $10^{-7}$% |
 | $C_\ell$ of shear, clustering, magnification, $10 \le \ell \le 3000$ | CCL | 0.07% |
 | Correlation functions | brute force | 0.03% of the largest value |
 | Trispectrum of 2 to 4 halos | brute force | 0.002% |

@@ -64,14 +64,20 @@ def ccl_parameters(cosmo):
                 T_ncdm=_number(cosmo.T_ncdm), mg_parametrization=_mg(cosmo))
 
 
+def _named(backend, name):
+    """True if a backend (a name or a callable) is the one called name."""
+    return isinstance(backend, str) and backend == name
+
+
 def to_ccl(cosmo, **options):
     r"""The same cosmology as a `pyccl.Cosmology`, which computes $P(k)$ itself.
 
     Args:
         cosmo: A boltzemu `Cosmology`.
         **options: Passed to `pyccl.Cosmology`, such as `transfer_function` and `matter_power_spectrum`. By default the
-            transfer function is CCL's Eisenstein & Hu if `cosmo` uses it, and CLASS otherwise (what the emulators
-            reproduce).
+            transfer function is the analytic fit `cosmo` uses (`"eisenstein_hu"`, `"eisenstein_hu_nowiggles"`,
+            `"bbks"`), and CLASS otherwise (what the emulators reproduce); `matter_power_spectrum="linear"` is passed
+            on.
 
     Returns:
         A `pyccl.Cosmology`.
@@ -87,8 +93,11 @@ def to_ccl(cosmo, **options):
     """
     import pyccl  # noqa: PLC0415 (optional dependency)
 
-    default = "eisenstein_hu" if cosmo.transfer_function == "eisenstein_hu" else "boltzmann_class"
-    options = {"transfer_function": default, **options}
+    analytic = [name for name in ("eisenstein_hu", "eisenstein_hu_nowiggles", "bbks")
+                if _named(cosmo.transfer_function, name)]
+    default = analytic[0] if analytic else "boltzmann_class"
+    nonlinear = {"matter_power_spectrum": "linear"} if _named(cosmo.matter_power_spectrum, "linear") else {}
+    options = {"transfer_function": default, **nonlinear, **options}
     if options["transfer_function"] == "boltzmann_class" and importlib.util.find_spec("classy") is None:
         raise ImportError('CCL\'s transfer_function="boltzmann_class" needs classy, which pyccl does not install: '
                           "pip install classy (or uv sync --extra class); or pass transfer_function=... yourself, "

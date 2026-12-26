@@ -91,4 +91,5 @@ def transfer(cosmo, k):
 
 
 def transfer_no_wiggle(cosmo, k):
+    cosmo.require_lcdm("eisenstein_hu_nowiggles")
     return transfer_no_wiggle_of_k(k, cosmo.omega_cdm, cosmo.omega_b, cosmo.T_CMB)

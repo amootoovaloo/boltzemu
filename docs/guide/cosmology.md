@@ -36,13 +36,28 @@ the dependence on scale lives in $T(k, z)$). Give either `sigma8` or `A_s`.
 | | Name | Covers |
 |---|---|---|
 | Transfer function | `"emulator"` (default) | the shipped emulator set of CLASS: everything above |
-| | `"eisenstein_hu"` | ΛCDM with massless neutrinos (any curvature, any $T_\mathrm{CMB}$) |
+| | `"eisenstein_hu"`, `"eisenstein_hu_nowiggles"`, `"bbks"` | CCL's analytic fits: ΛCDM with massless neutrinos (any curvature, any $T_\mathrm{CMB}$) |
 | | `bp.emulator.load(...)` | another emulator set, or an emulator of $P(k, z)$ itself |
 | | a function `(k, a, cosmo) -> T` | your own, called as CCL's spectra are |
 | Growth factor | always | CCL's: the growth equation with the full background, massive neutrinos clustering |
 | Nonlinear $P(k)$ | `"halofit"` | Takahashi et al. (2012) on the linear spectrum, as CCL has it: Bird et al.'s neutrino terms, $w = w_0$ at every redshift |
 | | `"hmcode2020"` | HMcode-2020 in JAX, with its baryonic feedback (`extra_parameters`, CCL's keys) |
+| | `bp.CosmicemuMTIIPk()`, `bp.CosmicemuMTIVPk()` | CCL's CosmicEmu (Mira-Titan II and IV), in JAX; needs pyccl for its data |
+| | `"linear"` | the linear spectrum, as CCL's |
 | | an emulator, or `(k, a, cosmo) -> P` | your own, a `Pk2D` included, as in CCL |
+
+## CCL's other ways in
+
+- **Methods.** Every function of the CCL port is also a method, as in CCL: `cosmo.angular_cl(t1, t2, ell)` is
+  `bp.angular_cl(cosmo, t1, t2, ell)`, `cosmo.WeakLensingTracer(dndz=...)` is `bp.WeakLensingTracer(cosmo, ...)`.
+- **Parameters by name.** `cosmo["Omega_m"]`, `cosmo["Omega_nu_mass"]`, `cosmo["H0"]`... with CCL's names and
+  meanings.
+- **Files.** `cosmo.to_dict()`, `cosmo.write_yaml(filename)`, `bp.Cosmology.read_yaml(filename)`; a file written by
+  CCL is read with `transfer_function="emulator"` in place of its Boltzmann code.
+- **Tables.** `bp.CosmologyCalculator(..., pk_linear=..., pk_nonlin=...)` builds a cosmology on tabulated spectra, as
+  CCL's calculator, with CCL's dictionaries; or halofit or HMcode on the linear table (`nonlinear_model=`).
+
+Tutorial [CCL's other ways in](../tutorials/jaxccl/10_ccl_conveniences.ipynb) shows each against CCL.
 
 ## How the extensions are computed
 

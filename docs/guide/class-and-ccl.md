@@ -47,6 +47,10 @@ boltzemu's.
 | Curvature | `Omega_k` | `Omega_k` |
 | Matter of $P(k)$ | `matter="total"`, the default (or `"cb"`) | all matter only |
 | Baryons | `baryonic_effects=` | `baryonic_effects=` |
+| Analytic fits | `"eisenstein_hu"`, `"eisenstein_hu_nowiggles"`, `"bbks"`, with $\sigma_8$ or $A_s$ | the same names, with $\sigma_8$ only |
+| Emulators of others | `matter_power_spectrum=bp.CosmicemuMTIVPk()`; `bp.halos.MassFuncBocquet20()` | `ccl.CosmicemuMTIVPk()`; `ccl.halos.MassFuncBocquet20()` |
+| Tables | `bp.CosmologyCalculator(pk_linear=..., ...)`, the background from the parameters | `ccl.CosmologyCalculator`, background and growth may be tables |
+| Methods | `cosmo.angular_cl(...)`, `cosmo["Omega_m"]`, `to_dict`, YAML | the same |
 
 </div>
 

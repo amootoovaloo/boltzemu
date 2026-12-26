@@ -16,6 +16,8 @@ k). The modules' own functions keep boltzemu's conventions (an axis for a even w
 on Cosmology and the backends, and never imports the emulators (tests/test_architecture.py).
 """
 
+import sys
+
 from boltzemu.backends.nonlinear import halofit
 from boltzemu.cosmology import Cosmology
 from boltzemu.jaxccl import (
@@ -25,10 +27,12 @@ from boltzemu.jaxccl import (
     covariances,
     distances,
     halos,
+    methods,
     neutrinos,
     nl_pt,
     power,
 )
+from boltzemu.jaxccl.calculator import CosmologyCalculator
 from boltzemu.jaxccl.cells import (
     ISW,
     CMBLensing,
@@ -38,6 +42,7 @@ from boltzemu.jaxccl.cells import (
     ZPower,
     angular_cl_matrix,
 )
+from boltzemu.jaxccl.cosmicemu import CosmicemuMTIIPk, CosmicemuMTIVPk
 from boltzemu.jaxccl.covariances import (
     Tk3D,
     angular_cl_cov_cNG,
@@ -100,6 +105,8 @@ from boltzemu.jaxccl.neutrinos import nu_masses
 from boltzemu.jaxccl.pk2d import Pk2D
 from boltzemu.modified_gravity import MuSigmaMG  # noqa: E402
 
+methods.attach(Cosmology, sys.modules[__name__], halos, nl_pt)   # CCL's methods: cosmo.angular_cl(...), cosmo["h"]
+
 __all__ = [
     "age_of_universe", "angular_cl", "angular_cl_cov_cNG", "angular_cl_cov_SSC", "angular_cl_matrix",
     "angular_diameter_distance", "baryons", "BaryonsSchneider15", "BaryonsvanDaalen19", "cells", "CMBLensing",
@@ -112,5 +119,6 @@ __all__ = [
     "neutrinos", "nl_pt", "nu_masses", "NumberCountsTracer", "omega_x", "power", "rho_x", "scale_factor_of_chi",
     "sigma2_B_disc", "sigma2_B_from_mask", "sigma8", "sigma_critical", "sigmaM", "sigmaR", "sigmaV", "Pk2D", "Tk3D",
     "WeakLensing", "WeakLensingTracer", "CIBTracer", "tSZTracer", "ZPower", "MuSigmaMG", "Tracer",
-    "DEFAULT_POWER_SPECTRUM", "CosmologyVanillaLCDM", "linear_power", "nonlin_power",
+    "DEFAULT_POWER_SPECTRUM", "CosmologyVanillaLCDM", "CosmologyCalculator", "CosmicemuMTIIPk", "CosmicemuMTIVPk",
+    "linear_power", "nonlin_power",
 ]

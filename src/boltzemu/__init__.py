@@ -24,7 +24,10 @@ from boltzemu.jaxccl import (  # noqa: E402
     CIBTracer,
     CMBLensing,
     CMBLensingTracer,
+    CosmicemuMTIIPk,
+    CosmicemuMTIVPk,
     Cosmology,
+    CosmologyCalculator,
     CosmologyVanillaLCDM,
     ISWTracer,
     NumberCounts,
@@ -107,7 +110,9 @@ __all__ = [
     "sigma2_B_disc", "sigma2_B_from_mask", "sigma8", "sigma_critical", "sigmaM", "sigmaR", "sigmaV", "Pk2D", "Tk3D",
     "WeakLensing", "WeakLensingTracer", "emulator", "jaxccl", "device", "on_device", "set_device", "set_logging",
     "CIBTracer", "tSZTracer", "ZPower", "MuSigmaMG", "Tracer", "DEFAULT_POWER_SPECTRUM",
-    "CosmologyVanillaLCDM", "linear_power", "nonlin_power", "to_ccl", "ccl_calculator", "ccl_parameters",
+    "CosmologyVanillaLCDM", "CosmologyCalculator", "CosmicemuMTIIPk", "CosmicemuMTIVPk",
+    "linear_power", "nonlin_power", "to_ccl", "ccl_calculator",
+    "ccl_parameters",
 ]
 
 _from_environment()   # BOLTZEMU_DEVICE=cpu|gpu|auto

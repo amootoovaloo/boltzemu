@@ -17,3 +17,5 @@
 ::: boltzemu.jaxccl.halos.pk
 
 ::: boltzemu.jaxccl.halos.pk_4pt
+
+::: boltzemu.jaxccl.halos.bocquet20

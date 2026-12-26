@@ -16,7 +16,7 @@ import numpy as np
 
 from boltzemu.backends.growth import ode as growth_ode
 from boltzemu.backends.nonlinear import halofit, hmcode
-from boltzemu.backends.transfer import eisenstein_hu, emulator as transfer_emulator
+from boltzemu.backends.transfer import bbks, eisenstein_hu, emulator as transfer_emulator
 from boltzemu.background import Expansion, massive_weight, massless_species, photon_density, radiation_density
 from boltzemu.constants import HMCODE, PHYSICS, SIGMA8
 from boltzemu.modified_gravity import MuSigmaMG
@@ -100,8 +100,10 @@ def _ccl_shape(values, a):
     return values[0] if np.ndim(a) == 0 else values
 
 
-NONLINEAR_BACKENDS = ("halofit", "hmcode2020")
-TRANSFER_BACKENDS = {"eisenstein_hu": eisenstein_hu.transfer, "emulator": transfer_emulator.transfer}
+NONLINEAR_BACKENDS = ("halofit", "hmcode2020", "linear")
+TRANSFER_BACKENDS = {"eisenstein_hu": eisenstein_hu.transfer,
+                     "eisenstein_hu_nowiggles": eisenstein_hu.transfer_no_wiggle,
+                     "bbks": bbks.transfer, "emulator": transfer_emulator.transfer}
 HIERARCHIES = ("normal", "inverted")
 MASS_SPLITS = (*HIERARCHIES, "equal", "single", "list")          # CCL's ("sum" is for nu_masses only)
 _LIST_RTOL, _LIST_ATOL = 1e-6, 1e-9                               # a list matches a named split (eV)
@@ -124,8 +126,8 @@ class Cosmology(eqx.Module):
     - `transfer_function="emulator"`: ΛCDM, three equal massive neutrinos, $w_0$ and $w_a$ (dark energy other than
       Λ only with massive neutrinos); through corrections, a hierarchy, one massive species and $N_\mathrm{eff}$;
       $\Omega_k$ and $T_\mathrm{CMB}$ without training.
-    - `transfer_function="eisenstein_hu"`: ΛCDM with massless neutrinos and the standard $N_\mathrm{eff}$, any
-      $\Omega_k$ and $T_\mathrm{CMB}$.
+    - `transfer_function="eisenstein_hu"`, `"eisenstein_hu_nowiggles"`, `"bbks"` (CCL's analytic fits): ΛCDM with
+      massless neutrinos and the standard $N_\mathrm{eff}$, any $\Omega_k$ and $T_\mathrm{CMB}$.
     - The growth factor: always the growth equation, with the full background, for everything above.
     - `bp.emulator.load(...)`: another trained family, as `transfer_function=`; `transfer_function=`
       also takes an emulator of the linear $P(k, z)$ itself, and `matter_power_spectrum=` one of the nonlinear
@@ -144,16 +146,18 @@ class Cosmology(eqx.Module):
         n_massive_nu: The number of massive species, from `m_nu` and `mass_split` as CCL counts them (not an
             argument): none if $\sum m_\nu = 0$, one for `"single"`, the length of a list, three otherwise.
         transfer_function: Transfer backend, CCL's name: `"emulator"` (the default, as CCL defaults to a Boltzmann
-            code), `"eisenstein_hu"`, a set's family of emulators, an emulator of the linear $P$ itself, or a function
-            `(k, a, cosmo) -> T`, as CCL's spectra are called.
+            code), `"eisenstein_hu"`, `"eisenstein_hu_nowiggles"` or `"bbks"` (analytic fits, as CCL's), a set's family
+            of emulators, an emulator of the linear $P$ itself, or a function `(k, a, cosmo) -> T`, as CCL's spectra are
+            called.
         matter: The spectrum: `"total"` (the default, all matter, as in CCL) or `"cb"` (cold dark matter and baryons,
             what galaxies trace below the neutrinos' free-streaming length). It is the spectrum of `sigma8`, of
             `linear_matter_power` and `nonlin_matter_power`, of the halo model and of galaxy clustering in
             `angular_cl`; lensing always uses all matter.
-        matter_power_spectrum: The nonlinear spectrum: `"halofit"`; `"hmcode2020"`, HMcode-2020 computed here, in
-            JAX, on the cosmology's linear spectrum (`backends.nonlinear.hmcode`; CCL's `"camb"` runs CAMB, which
-            boltzemu does not, and is refused), its version and feedback in `extra_parameters`; an emulator of it; or
-            any spectrum `(k, a, cosmo) -> P` (a `Pk2D`, as in CCL).
+        matter_power_spectrum: The nonlinear spectrum: `"halofit"`; `"linear"` (the linear spectrum, as CCL's);
+            `"hmcode2020"`, HMcode-2020 computed here, in JAX, on the cosmology's linear spectrum
+            (`backends.nonlinear.hmcode`; CCL's `"camb"` runs CAMB, which boltzemu does not, and is refused), its
+            version and feedback in `extra_parameters`; an emulator of it; or any spectrum `(k, a, cosmo) -> P` (a
+            `Pk2D`, as in CCL).
         mg_parametrization: $\mu$-$\Sigma$ modified gravity (`bp.MuSigmaMG`).
         Omega_k: Curvature today, $\Omega_k = -K/H_0^2$, positive for an open universe.
         Neff: Effective number of neutrino species, the massive ones included (CCL's name).
@@ -267,6 +271,10 @@ class Cosmology(eqx.Module):
         self._check_modified_gravity()
 
     def _check_backends(self):
+        if isinstance(self.transfer_function, str) and self.transfer_function.startswith("boltzmann_"):
+            raise ValueError(f'transfer_function="{self.transfer_function}" runs a Boltzmann code in CCL; boltzemu '
+                             'runs none, and emulates CLASS instead: transfer_function="emulator" (the default; for '
+                             'a CCL YAML file, Cosmology.read_yaml(filename, transfer_function="emulator"))')
         if not callable(self.transfer_function) and self.transfer_function not in TRANSFER_BACKENDS:
             raise ValueError(f"transfer_function must be one of {tuple(TRANSFER_BACKENDS)}, or a function "
                              "(k, a, cosmo) -> T")
@@ -621,6 +629,8 @@ class Cosmology(eqx.Module):
             return hmcode.nonlinear_power(self, k, z, self.hmcode_version, t_agn)
         if callable(self.matter_power_spectrum):                 # an emulator, or any spectrum (k, a, cosmo)
             return of_scale_factors(self.matter_power_spectrum, self, k, 1 / (1 + jnp.atleast_1d(z)))
+        if self.matter_power_spectrum == "linear":
+            return self._linear_power(k, z)
         return halofit.nonlinear_power(self, k, z)
 
     def with_matter(self, matter):
