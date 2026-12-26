@@ -48,6 +48,8 @@ from boltzemu.constants import HMCODE
 MASSES = jnp.logspace(HMCODE.log10_mass_min, HMCODE.log10_mass_max, HMCODE.n_mass)          # Msun/h
 K_GRID = jnp.logspace(np.log10(HMCODE.k_min), np.log10(HMCODE.k_max), HMCODE.n_k)           # h/Mpc
 WIGGLE_GRID = jnp.logspace(np.log10(HMCODE.wiggle_k_min), np.log10(HMCODE.wiggle_k_max), HMCODE.wiggle_n_k)
+# the wiggle grid's step in ln k, a Python number (taken from the JAX array it would be traced under jit)
+_WIGGLE_DLNK = float(np.log(HMCODE.wiggle_k_max / HMCODE.wiggle_k_min) / (HMCODE.wiggle_n_k - 1))
 _P, _Q = HMCODE.sheth_tormen_p, HMCODE.sheth_tormen_q
 _A_ST = float(np.sqrt(2 * _Q) / (np.sqrt(np.pi) + np.exp(gammaln(0.5 - _P)) / 2**_P))       # g(nu) integrates to one
 VERSIONS = ("mead2020", "mead2020_feedback")
@@ -188,9 +190,8 @@ def _gaussian_smooth(values, sigma_samples):
 
 def wiggle(k, power_at_k, power_wiggle_grid, h, omega_m, omega_b, t_cmb, n_s):
     """The linear spectrum's wiggle at k: P minus its ratio to the no-wiggle spectrum smoothed in ln k."""
-    dlnk = float(np.log(WIGGLE_GRID[1] / WIGGLE_GRID[0]))
     ratio = power_wiggle_grid / no_wiggle(WIGGLE_GRID, h, omega_m, omega_b, t_cmb, n_s)
-    smooth = _gaussian_smooth(ratio, HMCODE.wiggle_sigma / dlnk)
+    smooth = _gaussian_smooth(ratio, HMCODE.wiggle_sigma / _WIGGLE_DLNK)
     smooth_at_k = jnp.interp(jnp.log(k), jnp.log(WIGGLE_GRID), smooth)
     return power_at_k - smooth_at_k * no_wiggle(k, h, omega_m, omega_b, t_cmb, n_s)
 

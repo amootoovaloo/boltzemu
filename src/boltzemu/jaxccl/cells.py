@@ -43,15 +43,16 @@ approximation $j_\ell''$ is expanded into $j_{\ell-2}$, $j_\ell$ and $j_{\ell+2}
 evaluated at its own distance $\chi (\nu + 2i)/\nu$, $i = -1, 0, 1$ (Padmanabhan et al. 2007), with the growth
 ratio $D(z')/D(z)$ between the shifted and the central redshift.
 
-**Spectra.** Galaxy density and RSD trace cold dark matter and baryons ($P_{cb}$); lensing, magnification and
-intrinsic alignments trace all matter ($P_m$); cross terms use $\sqrt{P_{cb} P_m}$, exact in linear theory. Without
-massive neutrinos the two are the same. $P$ is nonlinear (halofit) unless `nonlinear=False`, or a spectrum of
-one's own passed as `power` (CCL's `p_of_k_a`): a `Pk2D`, or any function `(k, a, cosmo) -> P(k, a)` with CCL's
-shapes. It is called with the cosmology of each spectrum, `cosmo.with_matter("cb")` and `("total")`, so it can tell
-them apart; the baryon models of `jaxccl.baryons` are such functions. The tSZ and CIB spectra (electron pressure,
-CIB emissivity) are the one passed as `power=`, a halo-model
-`HaloModelPk2D` from `bp.halos`. In $\mu$-$\Sigma$ modified gravity the lensing kernels (shear, magnification, CMB
-lensing) are multiplied by $1 + \Sigma(a)$.
+**Spectra.** Galaxy density and RSD follow `cosmo.matter`: all matter ($P_m$) by default, as in CCL, or cold dark matter
+and baryons ($P_{cb}$) with `matter="cb"`; lensing, magnification and intrinsic alignments trace all matter; cross terms
+use $\sqrt{P_{cb} P_m}$, exact in linear theory. Without massive neutrinos the two are the same, and only $P_m$ is
+computed; with them, only the spectra the tracers use. $P$ is the cosmology's nonlinear spectrum
+(`matter_power_spectrum`, halofit by default) unless `nonlinear=False`, or a spectrum of one's own passed as `power`
+(CCL's `p_of_k_a`): a `Pk2D`, or any function `(k, a, cosmo) -> P(k, a)` with CCL's shapes. It is called with the
+cosmology of each spectrum used, `cosmo.with_matter("cb")` or `("total")`, so it can tell them apart; the baryon models
+of `jaxccl.baryons` are such functions. The tSZ and CIB spectra (electron pressure, CIB emissivity) are the one passed
+as `power=`, a halo-model `HaloModelPk2D` from `bp.halos`. In $\mu$-$\Sigma$ modified gravity the lensing kernels
+(shear, magnification, CMB lensing) are multiplied by $1 + \Sigma(a)$.
 
 **The ISW kernel** is in kelvin, from the linear Poisson equation and scale-independent growth, as in CCL. $f$ is
 the growth rate of all matter, massive neutrinos included: on the very large scales of the ISW the neutrinos
@@ -584,12 +585,22 @@ def _at_redshifts(power, cosmo, k, z):
     return of_scale_factors(power, cosmo, k, 1 / (1 + jnp.atleast_1d(z)))
 
 
-def _power_tables(cosmo, grid, power, z):
-    """(ln |P|, sign of P) on (z grid, K_LIMBER) for each spectrum needed: `"cb"` and `"total"`. power is called at
-    z <= LIMBER.z_power only; above, P(k, LIMBER.z_power) is scaled by the growth factor squared (module docstring)."""
+def _species(cosmo, terms):
+    """The spectra the terms use, `"cb"` and/or `"total"`: only `"total"` without massive neutrinos, where the two are
+    the same (a spectrum that exists only for all matter, such as HMcode's, then serves every term)."""
+    if cosmo.n_massive_nu == 0:
+        return ("total",)
+    used = {term[3] for tracer in terms for term in tracer}
+    return tuple(matter for matter in ("cb", "total") if matter in used)
+
+
+def _power_tables(cosmo, grid, power, z, species):
+    """(ln |P|, sign of P) on (z grid, K_LIMBER) for each spectrum in species (_species), the same table under both
+    names without massive neutrinos. power is called at z <= LIMBER.z_power only; above, P(k, LIMBER.z_power) is
+    scaled by the growth factor squared (module docstring)."""
     n_low = int(np.sum(z <= LIMBER.z_power))
     tables = {}
-    for matter in ("cb", "total"):
+    for matter in species:
         species = cosmo.with_matter(matter)
         if n_low == len(z):
             values = _at_redshifts(power, species, K_LIMBER, grid.z)
@@ -604,7 +615,7 @@ def _power_tables(cosmo, grid, power, z):
         signs = jnp.concatenate([jnp.sign(values), jnp.broadcast_to(jnp.sign(last), high.shape)])
         tables[matter] = jnp.concatenate([low, high]), signs
     if cosmo.n_massive_nu == 0:
-        tables["total"] = tables["cb"]
+        tables["cb"] = tables["total"]
     return tables
 
 
@@ -634,14 +645,15 @@ def _poisson(kind, ell, grid):
 def _limber(terms, tables, ell, grid):
     """The Limber integral for every pair of tracers: shape (n_tracers, n_tracers, n_ell). terms: tracer_terms of
     each tracer; tables: _power_tables. All the terms at once: each kernel carries sqrt|P| of its spectrum."""
-    at = {species: _power_at(tables[species], ell, grid) for species in ("cb", "total")}
+    at = {species: _power_at(table, ell, grid) for species, table in tables.items()}
     root = {species: jnp.sqrt(at[species][0]) for species in at}
+    sign = at["cb" if "cb" in at else "total"][1]                          # the same for both spectra
     kernels = jnp.stack([prefactor(ell)[:, None] * effective_kernel(kind, kernel, ell, grid) * root[species]
                          * _poisson(kind, ell, grid)
                          for tracer in terms for kind, kernel, prefactor, species in tracer])    # (n_terms, n_ell, n_z)
     steps = jnp.diff(grid.z)
     trapezoid = 0.5 * (jnp.pad(steps, (0, 1)) + jnp.pad(steps, (1, 0)))
-    weight = trapezoid / (grid.hubble * grid.distance**2) * at["cb"][1]     # dchi / r^2 = dz / (H r^2), sign of P
+    weight = trapezoid / (grid.hubble * grid.distance**2) * sign           # dchi / r^2 = dz / (H r^2), sign of P
     pairs = jnp.einsum("alz,blz,lz->abl", kernels, kernels, weight)
     owner = jnp.asarray(np.repeat(np.eye(len(terms)), [len(tracer) for tracer in terms], axis=1))
     return jnp.einsum("ia,jb,abl->ijl", owner, owner, pairs)
@@ -654,11 +666,11 @@ def _exact(cosmo, terms, tables, ell, grid, power):
     """The exact integral of the linear spectrum (nonlimber) for every pair: tables and power are those of the
     linear spectrum."""
     ln_k = jnp.log(K_LIMBER)
-    species = ("cb", "total") if cosmo.n_massive_nu else ("cb",)
+    species = _species(cosmo, terms)
     growth = {s: nonlimber.growth_on_chi(ln_k, tables[s][0], grid.chi) for s in species}
     today = {s: _at_redshifts(power, cosmo.with_matter(s), jnp.asarray(nonlimber.K), grid.z[:1])[0] for s in species}
-    if "total" not in species:
-        growth["total"], today["total"] = growth["cb"], today["cb"]
+    if cosmo.n_massive_nu == 0:
+        growth["cb"], today["cb"] = growth["total"], today["total"]
 
     def exact_term(kind, kernel, prefactor, matter):
         if kind == "custom":
@@ -713,7 +725,8 @@ def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True, power=None, l_limber=
     grid = limber_grid(cosmo, z)
     chosen = default_power(nonlinear) if power is None else power
     terms = [tracer_terms(t, grid, cosmo) for t in tracers]
-    tables = _power_tables(cosmo, grid, chosen, z)
+    species = _species(cosmo, terms)
+    tables = _power_tables(cosmo, grid, chosen, z, species)
     limber = _limber(terms, tables, jnp.asarray(ell, dtype=float), grid)
     if l_limber < 0:
         return limber
@@ -730,7 +743,7 @@ def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True, power=None, l_limber=
         return limber
     linear = default_power(False) if power_linear is None else power_linear
     same = power is None and not nonlinear
-    linear_tables = tables if same else _power_tables(cosmo, grid, linear, z)
+    linear_tables = tables if same else _power_tables(cosmo, grid, linear, z, species)
     correction = (_exact(cosmo, terms, linear_tables, ell[low], grid, linear)
                   - _limber(terms, linear_tables, jnp.asarray(ell[low]), grid))
     return limber.at[..., low].add(correction)

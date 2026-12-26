@@ -97,3 +97,29 @@ def test_hmcode_against_ccl_with_camb(version, log10_t_agn, neutrinos, rtol):
         boost_mine = np.asarray(mine.nonlin_matter_power(K, a) / mine.linear_matter_power(K, a))
         boost_theirs = ccl.nonlin_matter_power(theirs, K, a) / ccl.linear_matter_power(theirs, K, a)
         assert np.allclose(boost_mine, boost_theirs, rtol=rtol, atol=0)
+
+
+def test_hmcode_under_jit():
+    # every grid step is a Python number: under jit, one taken from a JAX array would be traced
+    def power(log10_t_agn):
+        cosmo = bp.Cosmology(**PARAMS, matter_power_spectrum="camb",
+                             extra_parameters={"camb": {"halofit_version": "mead2020_feedback"}},
+                             HMCode_logT_AGN=log10_t_agn)
+        return cosmo.nonlin_matter_power(K, 0.8)
+
+    assert np.allclose(jax.jit(power)(7.8), power(7.8), rtol=1e-10, atol=0)
+    assert np.isfinite(np.asarray(jax.jit(jax.jacfwd(power))(7.8))).all()
+
+
+@pytest.mark.parametrize("neutrinos", [{}, {"m_nu": 0.1}])
+def test_angular_cl_with_hmcode(neutrinos):
+    # angular_cl tabulates only the spectra its tracers use (without massive neutrinos, only all matter): HMcode,
+    # which exists only for all matter, then serves shear and galaxies alike
+    cosmo = bp.Cosmology(**PARAMS, **neutrinos, matter_power_spectrum="hmcode2020")
+    z = np.linspace(0.0, 3.0, 300)
+    n_z = np.exp(-0.5 * ((z - 1.0) / 0.2) ** 2)
+    shear = bp.WeakLensingTracer(cosmo, dndz=(z, n_z))
+    galaxies = bp.NumberCountsTracer(cosmo, has_rsd=False, dndz=(z, n_z), bias=(z, np.ones_like(z)))
+    ell = np.geomspace(20, 3000, 10)
+    cl = np.asarray(bp.angular_cl_matrix(cosmo, [shear, galaxies], ell))
+    assert np.isfinite(cl).all() and (np.diagonal(cl, axis1=0, axis2=1) > 0).all()
