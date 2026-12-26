@@ -1,0 +1,56 @@
+# The shipped emulator set: boltzemu-emulator set build --config this file (boltzemu.emulator.core.setconfig).
+# The corrections are not listed: every model gets every correction its physics needs, on the same box.
+name = "default"
+widen = 0.1             # the training box: each prior widened by 10% of its width on each side
+growth = "ccl"          # the growth the emulators' bookkeeping removes from ln T: CCL's
+seeds = [1, 2, 3]
+correction_seeds = [11, 12, 13]
+tolerance = 1e-3        # the final check: largest |P / P_CLASS - 1| over the box
+workers = 24
+
+[priors]
+omega_cdm = [0.10, 0.14]
+omega_b = [0.020, 0.025]
+h = [0.60, 0.80]
+m_nu = [0.06, 0.50]     # eV, the sum of the masses
+w0 = [-1.30, -0.70]
+wa = [-1.50, 0.30]
+Neff = [2.0, 4.5]
+T_ncdm = [0.69, 0.74]   # in units of T_CMB
+
+[grids]
+k_min = 1e-5
+k_max = 50.0
+n_k = 1000
+z_max = 10.0
+n_z = 51
+n_z_corrections = 21
+n_s = 0.965
+
+[models.lcdm]
+sizes = [1024, 256, 256]
+
+[models.nu]
+sizes = [4096, 512, 512]
+
+[models.nu_w]
+sizes = [8192, 1024, 1024]
+
+[models.nu_w0wa]
+sizes = [16384, 2048, 2048]
+width = 256
+
+[correction_sizes]
+neff = [1024, 256, 256]
+neff_nu = [3072, 384, 384]
+normal = [512, 128, 128]
+inverted = [512, 128, 128]
+single = [512, 128, 128]
+masses = [2048, 256, 256]
+two_masses = [512, 128, 128]
+
+[emulator]
+pca_tolerance = 1e-4
+
+[correction_emulator]
+pca_tolerance = 5e-5
