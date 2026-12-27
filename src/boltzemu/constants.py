@@ -427,6 +427,9 @@ class Limber:
         kernel_jump: A tracer's kernel of one's own jumps where it changes between two nodes by more than this fraction
             of its largest value: the grid has points at both nodes.
         kernel_jumps_max: Above this many jumps (a noisy kernel), only the kernel's ends are grid points.
+        edge_shift: Relative offset of the grid points either side of a kernel's edge, so that the trapezoid rule
+            keeps the edge sharp: a step of a tracer's kernel, or the last redshift of a galaxy sample (as CCL, its
+            $n(z)$ is zero beyond).
         z_power: Above this redshift $P(k, z) = P(k, z_p)\, [D(z) / D(z_p)]^2$, $z_p$ = `z_power`.
         k_min: Smallest wavenumber of the $P(k, z)$ table, $\mathrm{Mpc}^{-1}$.
         k_max: Largest wavenumber, $\mathrm{Mpc}^{-1}$.
@@ -442,6 +445,7 @@ class Limber:
     n_z_high: int = 300
     kernel_jump: float = 0.05
     kernel_jumps_max: int = 32
+    edge_shift: float = 1e-9
     z_power: float = 10.0
     k_min: float = 1e-5
     k_max: float = 1e3

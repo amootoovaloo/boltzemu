@@ -406,12 +406,16 @@ def grid_redshifts(tracers, nearby=False):
     z = np.linspace(LIMBER.z_min, z_near, LIMBER.n_z)
     if z_far > z_near:
         z = np.concatenate([z, np.expm1(np.linspace(np.log1p(z_near), np.log1p(z_far), LIMBER.n_z_high + 1))[1:]])
+    # n(z) is zero beyond a sample's last redshift: a point just after it keeps the edge sharp
+    beyond = [end * (1 + LIMBER.edge_shift) for end in galaxies]
+    z = np.unique(np.concatenate([z, [x for x in beyond if x < z[-1]]]))
     steps = [(t.z_min, t.z_max) for t in tracers if isinstance(t, ZPower)]
     steps += [term.z_range for t in tracers if isinstance(t, Tracer) for term in t.terms if term.chi is not None]
     own = any(isinstance(t, Tracer) for t in tracers)
     if steps or own or nearby:
         low = np.geomspace(LIMBER.z_min_low, LIMBER.z_low, LIMBER.n_z_low)
-        edges = [edge * (1 + shift) for ends in steps for edge in ends for shift in (-1e-9, 0.0, 1e-9)]
+        shifts = (-LIMBER.edge_shift, 0.0, LIMBER.edge_shift)
+        edges = [edge * (1 + shift) for ends in steps for edge in ends for shift in shifts]
         z = np.concatenate([low, z[z > LIMBER.z_low], [e for e in edges if LIMBER.z_min_low < e <= z_far]])
         z = np.unique(z[z <= z_far])
     return z

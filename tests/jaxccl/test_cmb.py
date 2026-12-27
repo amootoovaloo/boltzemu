@@ -52,6 +52,21 @@ def test_cmb_lensing_against_ccl(extended):
         assert np.max(np.abs(mine / ccl.angular_cl(cc, *theirs, ell, p_of_k_a=pk) - 1)) < tolerance
 
 
+@pytest.mark.slow
+def test_cmb_lensing_cross_with_a_cut_sample():
+    # a sample whose n(z) stops where it is not zero: CCL's n(z) is zero beyond, and so is boltzemu's (a grid point
+    # just after its last redshift; without it the trapezoid rule spread sources beyond z = 3: 0.6% here)
+    ccl, cosmo, cc = cosmologies(False)
+    pk = table(ccl, cosmo, nonlinear=True)
+    ell = np.geomspace(2, 3000, 15)
+    cut = np.exp(-0.5 * ((Z - 2.5) / 0.5) ** 2)
+    mine = np.asarray(bp.angular_cl(cosmo, bp.CMBLensingTracer(cosmo), bp.WeakLensingTracer(cosmo, dndz=(Z, cut)),
+                                    ell))
+    theirs = ccl.angular_cl(cc, ccl.CMBLensingTracer(cc, z_source=LIMBER.z_cmb_source),
+                            ccl.WeakLensingTracer(cc, dndz=(Z, cut)), ell, p_of_k_a=pk)
+    assert np.max(np.abs(mine / theirs - 1)) < 5e-4
+
+
 @pytest.mark.parametrize("extended", [False, True])
 @pytest.mark.slow
 def test_isw_against_ccl(extended):
