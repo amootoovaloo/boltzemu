@@ -3,12 +3,15 @@ r"""The halo-model power spectrum, trispectrum and super-sample response, their 
 """
 
 
+import dataclasses
 import functools
 
+import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
 
+from boltzemu import compiled
 from boltzemu.constants import COVARIANCES
 from boltzemu.jaxccl import covariances
 from boltzemu.jaxccl.pk2d import Pk2D
@@ -17,20 +20,31 @@ from boltzemu.jaxccl.pk2d import Pk2D
 # power spectrum, trispectrum and super-sample response
 
 
-def _linear(cosmo, k, a):
-    return cosmo.linear_matter_power(k, a)
+class _Spectrum(eqx.Module):
+    """The 2-halo spectrum as a function of (cosmo, k, a): the linear one (given None), the nonlinear one
+    ("nonlinear"), or a spectrum of one's own, `(k, a, cosmo) -> P` (a `Pk2D` or a function). A module rather than a
+    closure, so that the compiled functions that take it are found again (`_each_a`)."""
+
+    given: object = None
+
+    def __call__(self, cosmo, k, a):
+        if self.given is None:
+            return cosmo.linear_matter_power(k, a)
+        if isinstance(self.given, str):
+            return cosmo.nonlin_matter_power(k, a)
+        return self.given(k, a, cosmo)
 
 
 def _spectrum(p_of_k_a):
-    """The 2-halo spectrum as a function of (cosmo, k, a) for a number a: linear by default (None or CCL's
-    "linear"), CCL's "nonlinear", or a spectrum of one's own, `(k, a, cosmo) -> P` (a `Pk2D` or a function)."""
+    """The 2-halo spectrum (`_Spectrum`): linear by default (None or CCL's "linear"), CCL's "nonlinear", or a
+    spectrum of one's own."""
     if p_of_k_a is None or (isinstance(p_of_k_a, str) and p_of_k_a == "linear"):
-        return _linear
+        return _Spectrum()
     if isinstance(p_of_k_a, str):
         if p_of_k_a not in ("nonlinear", "delta_matter:delta_matter"):
             raise ValueError(f"p_of_k_a must be 'linear', 'nonlinear', a Pk2D or a function; got {p_of_k_a!r}")
-        return lambda cosmo, k, a: cosmo.nonlin_matter_power(k, a)
-    return lambda cosmo, k, a: p_of_k_a(k, a, cosmo)
+        return _Spectrum("nonlinear")
+    return _Spectrum(p_of_k_a)
 
 
 def ccl_shape(k_axes):
@@ -45,12 +59,52 @@ def ccl_shape(k_axes):
     return wrap
 
 
-def _each_a(function, a):
-    """function(a) for a number, or for each a of an array (stacked along a first axis). Compiled once and run
-    as a loop (jax.lax.map), which keeps the memory of one scale factor at a time."""
-    if np.ndim(a) == 0:
-        return jax.jit(function)(jnp.asarray(a, dtype=float))
-    return jax.jit(lambda values: jax.lax.map(function, values))(jnp.asarray(a, dtype=float))
+@dataclasses.dataclass(frozen=True)
+class _Ref:
+    """The place of an object in the pool of `_each_a`."""
+
+    index: int
+
+
+def _share(tree, pool, seen):
+    """tree with each object (anything but containers, None and Python numbers and strings) replaced by its _Ref
+    in pool, the same object by the same _Ref."""
+    if isinstance(tree, (tuple, list)):
+        return type(tree)(_share(x, pool, seen) for x in tree)
+    if tree is None or isinstance(tree, (bool, int, float, str)):
+        return tree
+    if id(tree) not in seen:
+        seen[id(tree)] = len(pool)
+        pool.append(tree)
+    return _Ref(seen[id(tree)])
+
+
+def _unshare(tree, pool):
+    if isinstance(tree, (tuple, list)):
+        return type(tree)(_unshare(x, pool) for x in tree)
+    return pool[tree.index] if isinstance(tree, _Ref) else tree
+
+
+@eqx.filter_jit
+def _mapped(kernel, a, layout, pool):
+    operands = _unshare(layout, pool)
+    if a.ndim == 0:
+        return kernel(a, *operands)
+    return jax.lax.map(lambda value: kernel(value, *operands), a)
+
+
+def _each_a(kernel, a, *operands):
+    """kernel(a, *operands) for a number a, or for each a of an array (stacked along a first axis), run as a loop
+    (jax.lax.map), which keeps the memory of one scale factor at a time.
+
+    kernel is a function of the module (not a closure) and the operands are passed to it: their arrays and Python
+    floats are traced and the rest compared by value (`boltzemu.compiled`), so that a second call, with a new
+    cosmology or new profiles of the same kinds, reuses the compiled function. An object given twice is the same
+    object inside (the halo integrals are shared by identity, `pk_4pt._HaloIntegrals`).
+    """
+    pool = []
+    layout = _share(operands, pool, {})
+    return _mapped(kernel, jnp.asarray(a, dtype=float), layout, compiled.traced_floats(tuple(pool)))
 
 
 @ccl_shape(1)
@@ -60,7 +114,11 @@ def halomod_mean_profile_1pt(cosmo, hmc, k, a, prof):
     At $k \to 0$, for example, the mean electron pressure. Shape (n_a, n_k), or (n_k,) for a number `a`.
     """
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
-    return _each_a(lambda a: hmc.I_0_1(cosmo, k, a, prof) / prof.get_normalization(cosmo, a, hmc), a)
+    return _each_a(_mean_1pt, a, cosmo, hmc, k, prof)
+
+
+def _mean_1pt(a, cosmo, hmc, k, prof):
+    return hmc.I_0_1(cosmo, k, a, prof) / prof.get_normalization(cosmo, a, hmc)
 
 
 @ccl_shape(1)
@@ -71,7 +129,11 @@ def halomod_bias_1pt(cosmo, hmc, k, a, prof):
     (n_k,) for a number `a`.
     """
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
-    return _each_a(lambda a: hmc.I_1_1(cosmo, k, a, prof) / prof.get_normalization(cosmo, a, hmc), a)
+    return _each_a(_bias_1pt, a, cosmo, hmc, k, prof)
+
+
+def _bias_1pt(a, cosmo, hmc, k, prof):
+    return hmc.I_1_1(cosmo, k, a, prof) / prof.get_normalization(cosmo, a, hmc)
 
 
 @ccl_shape(1)
@@ -115,26 +177,27 @@ def halomod_power_spectrum(cosmo, hmc, k, a, prof, *, prof2=None, prof_2pt=None,
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
     prof2 = prof if prof2 is None else prof2
     spectrum = _spectrum(p_of_k_a)
+    return _each_a(_power, a, cosmo, hmc, k, prof, prof2, prof_2pt, spectrum, get_1h, get_2h, smooth_transition,
+                   suppress_1h)
 
-    def one(a):
-        norm = prof.get_normalization(cosmo, a, hmc) * prof2.get_normalization(cosmo, a, hmc)
-        two_halo = 0.0
-        if get_2h:
-            i11 = hmc.I_1_1(cosmo, k, a, prof)
-            i11_2 = i11 if prof2 is prof else hmc.I_1_1(cosmo, k, a, prof2)
-            two_halo = spectrum(cosmo, k, a) * i11 * i11_2
-        one_halo = 0.0
-        if get_1h:
-            one_halo = hmc.I_0_2(cosmo, k, a, prof, prof2, prof_2pt)
-            if suppress_1h is not None:
-                k_star = suppress_1h(a)
-                one_halo = one_halo * (k / k_star) ** 4 / (1 + (k / k_star) ** 4)
-        if smooth_transition is None:
-            return (one_halo + two_halo) / norm
-        alpha = smooth_transition(a)
-        return (one_halo**alpha + two_halo**alpha) ** (1 / alpha) / norm
 
-    return _each_a(one, a)
+def _power(a, cosmo, hmc, k, prof, prof2, prof_2pt, spectrum, get_1h, get_2h, smooth_transition, suppress_1h):
+    norm = prof.get_normalization(cosmo, a, hmc) * prof2.get_normalization(cosmo, a, hmc)
+    two_halo = 0.0
+    if get_2h:
+        i11 = hmc.I_1_1(cosmo, k, a, prof)
+        i11_2 = i11 if prof2 is prof else hmc.I_1_1(cosmo, k, a, prof2)
+        two_halo = spectrum(cosmo, k, a) * i11 * i11_2
+    one_halo = 0.0
+    if get_1h:
+        one_halo = hmc.I_0_2(cosmo, k, a, prof, prof2, prof_2pt)
+        if suppress_1h is not None:
+            k_star = suppress_1h(a)
+            one_halo = one_halo * (k / k_star) ** 4 / (1 + (k / k_star) ** 4)
+    if smooth_transition is None:
+        return (one_halo + two_halo) / norm
+    alpha = smooth_transition(a)
+    return (one_halo**alpha + two_halo**alpha) ** (1 / alpha) / norm
 
 
 @ccl_shape(2)
@@ -146,14 +209,14 @@ def halomod_trispectrum_1h(cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, pr
     prof2 = prof if prof2 is None else prof2
     prof3 = prof if prof3 is None else prof3
     prof4 = prof2 if prof4 is None else prof4
+    return _each_a(_trispectrum_1h, a, cosmo, hmc, k, prof, prof2, prof3, prof4, prof12_2pt, prof34_2pt)
 
-    def one(a):
-        norm = 1.0
-        for p in (prof, prof2, prof3, prof4):
-            norm = norm * p.get_normalization(cosmo, a, hmc)
-        return hmc.I_0_22(cosmo, k, a, prof, prof2, prof3, prof4, prof12_2pt, prof34_2pt) / norm
 
-    return _each_a(one, a)
+def _trispectrum_1h(a, cosmo, hmc, k, prof, prof2, prof3, prof4, prof12_2pt, prof34_2pt):
+    norm = 1.0
+    for p in (prof, prof2, prof3, prof4):
+        norm = norm * p.get_normalization(cosmo, a, hmc)
+    return hmc.I_0_22(cosmo, k, a, prof, prof2, prof3, prof4, prof12_2pt, prof34_2pt) / norm
 
 
 @ccl_shape(1)
@@ -172,24 +235,24 @@ def halomod_ssc_response(cosmo, hmc, k, a, prof, *, prof2=None, prof_2pt=None, p
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
     prof2 = prof if prof2 is None else prof2
     spectrum = _spectrum(p_of_k_a)
+    return _each_a(_ssc_response, a, cosmo, hmc, k, prof, prof2, prof_2pt, spectrum)
 
-    def one(a):
-        norm = prof.get_normalization(cosmo, a, hmc) * prof2.get_normalization(cosmo, a, hmc)
-        i11 = hmc.I_1_1(cosmo, k, a, prof)
-        i11_2 = i11 if prof2 == prof else hmc.I_1_1(cosmo, k, a, prof2)
-        ln_k = jnp.log(k)
-        ln_p, slope = jax.jvp(lambda x: jnp.log(spectrum(cosmo, jnp.exp(x), a)), (ln_k,), (jnp.ones_like(ln_k),))
-        p = jnp.exp(ln_p)
-        response = ((47 / 21 - slope / 3) * i11 * i11_2 * p + hmc.I_1_2(cosmo, k, a, prof, prof2, prof_2pt)) / norm
-        if prof.is_number_counts or prof2.is_number_counts:
-            n1, n2 = prof.get_normalization(cosmo, a, hmc), prof2.get_normalization(cosmo, a, hmc)
-            b1 = i11 / n1 if prof.is_number_counts else 0.0
-            b2 = i11_2 / n2 if prof2.is_number_counts else 0.0
-            spectrum_12 = (p * i11 * i11_2 + hmc.I_0_2(cosmo, k, a, prof, prof2, prof_2pt)) / (n1 * n2)
-            response = response - (b1 + b2) * spectrum_12
-        return response
 
-    return _each_a(one, a)
+def _ssc_response(a, cosmo, hmc, k, prof, prof2, prof_2pt, spectrum):
+    norm = prof.get_normalization(cosmo, a, hmc) * prof2.get_normalization(cosmo, a, hmc)
+    i11 = hmc.I_1_1(cosmo, k, a, prof)
+    i11_2 = i11 if prof2 is prof else hmc.I_1_1(cosmo, k, a, prof2)
+    ln_k = jnp.log(k)
+    ln_p, slope = jax.jvp(lambda x: jnp.log(spectrum(cosmo, jnp.exp(x), a)), (ln_k,), (jnp.ones_like(ln_k),))
+    p = jnp.exp(ln_p)
+    response = ((47 / 21 - slope / 3) * i11 * i11_2 * p + hmc.I_1_2(cosmo, k, a, prof, prof2, prof_2pt)) / norm
+    if prof.is_number_counts or prof2.is_number_counts:
+        n1, n2 = prof.get_normalization(cosmo, a, hmc), prof2.get_normalization(cosmo, a, hmc)
+        b1 = i11 / n1 if prof.is_number_counts else 0.0
+        b2 = i11_2 / n2 if prof2.is_number_counts else 0.0
+        spectrum_12 = (p * i11 * i11_2 + hmc.I_0_2(cosmo, k, a, prof, prof2, prof_2pt)) / (n1 * n2)
+        response = response - (b1 + b2) * spectrum_12
+    return response
 
 
 def _tk3d_grids(lk_arr, a_arr):

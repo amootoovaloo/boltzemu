@@ -170,3 +170,42 @@ def test_tk3d_and_derivatives():
     step = 1e-4
     numerical = (total(0.12 + step) - total(0.12 - step)) / (2 * step)
     assert np.isclose(jax.grad(total)(0.12), numerical, rtol=1e-4)
+
+
+def test_halo_model_compiled_once():
+    # a second call, with a new cosmology and new objects of the same kinds, reuses the compiled functions (the
+    # halo-model kernels, the growth ODE, halofit's nonlinear scale): nothing is compiled again
+    import logging  # noqa: PLC0415
+
+    def spectra(sigma8):
+        cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=sigma8,
+                             transfer_function="emulator")
+        mass_def = halos.MassDef200m
+        concentration = halos.ConcentrationDuffy08(mass_def=mass_def)
+        hmc = halos.HMCalculator(mass_function=halos.MassFuncTinker08(mass_def=mass_def),
+                                 halo_bias=halos.HaloBiasTinker10(mass_def=mass_def), mass_def=mass_def)
+        nfw = halos.HaloProfileNFW(mass_def=mass_def, concentration=concentration, fourier_analytic=True)
+        k = np.geomspace(1e-3, 10, 64)
+        return (halos.halomod_power_spectrum(cosmo, hmc, k, 1.0, nfw),
+                halos.halomod_power_spectrum(cosmo, hmc, k, np.array([0.5, 1.0]), nfw),
+                cosmo.nonlin_matter_power(k, 0.8))
+
+    spectra(0.81)
+    compiled = []
+
+    class Count(logging.Handler):
+        def emit(self, record):
+            if "Compiling" in record.getMessage():
+                compiled.append(record.getMessage())
+
+    handler, logger = Count(), logging.getLogger("jax")
+    level = logger.level
+    logger.addHandler(handler)
+    logger.setLevel(logging.DEBUG)
+    try:
+        with jax.log_compiles(True):
+            spectra(0.83)
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(level)
+    assert compiled == []

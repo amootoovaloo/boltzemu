@@ -179,34 +179,36 @@ def _correlations(prof13_2pt, prof14_2pt, prof24_2pt, prof32_2pt):
 
 
 def _evaluate(terms, cosmo, hmc, k, a, profiles, p_of_k_a):
-    """The sum of the terms(halo integrals, P, P at the sums, triangles) over the norm at each scale factor."""
+    """The sum of the terms over the norm at each scale factor. Each term is (function, operands), the function
+    called as function(halo integrals, P, P at the sums, triangles, *operands): functions of the module and their
+    operands rather than closures, so that `_each_a` finds the compiled sum again."""
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
-    linear = _spectrum(p_of_k_a)
+    return _each_a(_terms_at, a, cosmo, hmc, k, profiles, _spectrum(p_of_k_a), terms)
 
-    def one(a):
-        halo, triangles = _HaloIntegrals(cosmo, hmc, k, a), _Triangles(k)
-        ln_p = jnp.log(linear(cosmo, jnp.exp(jnp.asarray(_LN_K)), a))
-        p, p_sum = _spectrum_at(jnp.log(k), ln_p), triangles.spectrum(ln_p)
-        return sum(term(halo, p, p_sum, triangles) for term in terms) / halo.norm(profiles)
 
-    return _each_a(one, a)
+def _terms_at(a, cosmo, hmc, k, profiles, linear, terms):
+    halo, triangles = _HaloIntegrals(cosmo, hmc, k, a), _Triangles(k)
+    ln_p = jnp.log(linear(cosmo, jnp.exp(jnp.asarray(_LN_K)), a))
+    p, p_sum = _spectrum_at(jnp.log(k), ln_p), triangles.spectrum(ln_p)
+    return sum(term(halo, p, p_sum, triangles, *operands) for term, operands in terms) / halo.norm(profiles)
+
+
+def _one_halo(halo, p, p_sum, triangles, profiles, prof12_2pt, prof34_2pt):
+    one, two, three, four = profiles
+    return (halo.transform((three, four, prof34_2pt)) * halo.number) @ halo.transform((one, two, prof12_2pt)).T
 
 
 def _term_1h(profiles, prof12_2pt, prof34_2pt):
-    one, two, three, four = profiles
+    return _one_halo, (profiles, prof12_2pt, prof34_2pt)
 
-    def term(halo, p, p_sum, triangles):
-        return (halo.transform((three, four, prof34_2pt)) * halo.number) @ halo.transform((one, two, prof12_2pt)).T
 
-    return term
+def _two_halo_22(halo, p, p_sum, triangles, profiles, correlations):
+    j13, j14, j23, j24 = _across(halo, profiles, correlations)
+    return _average(p_sum) * (j13 * j24 + j14 * j23)
 
 
 def _term_2h_22(profiles, correlations):
-    def term(halo, p, p_sum, triangles):
-        j13, j14, j23, j24 = _across(halo, profiles, correlations)
-        return _average(p_sum) * (j13 * j24 + j14 * j23)
-
-    return term
+    return _two_halo_22, (profiles, correlations)
 
 
 @ccl_shape(2)
@@ -223,16 +225,16 @@ def halomod_trispectrum_2h_22(cosmo, hmc, k, a, prof, *, prof2=None, prof3=None,
     return _evaluate([_term_2h_22(profiles, correlations)], cosmo, hmc, k, a, profiles, p_of_k_a)
 
 
-def _term_2h_13(profiles, prof12_2pt, prof34_2pt):
+def _two_halo_13(halo, p, p_sum, triangles, profiles, prof12_2pt, prof34_2pt):
     one, two, three, four = profiles
+    at_k1, at_k2 = (one, two, prof12_2pt), (three, four, prof34_2pt)
+    first = halo.I(one) * halo.J(two, at_k2) + halo.I(two) * halo.J(one, at_k2)
+    second = halo.I(three)[:, None] * halo.J(at_k1, four) + halo.I(four)[:, None] * halo.J(at_k1, three)
+    return p * first + p[:, None] * second
 
-    def term(halo, p, p_sum, triangles):
-        at_k1, at_k2 = (one, two, prof12_2pt), (three, four, prof34_2pt)
-        first = halo.I(one) * halo.J(two, at_k2) + halo.I(two) * halo.J(one, at_k2)
-        second = halo.I(three)[:, None] * halo.J(at_k1, four) + halo.I(four)[:, None] * halo.J(at_k1, three)
-        return p * first + p[:, None] * second
 
-    return term
+def _term_2h_13(profiles, prof12_2pt, prof34_2pt):
+    return _two_halo_13, (profiles, prof12_2pt, prof34_2pt)
 
 
 @ccl_shape(2)
@@ -244,17 +246,18 @@ def halomod_trispectrum_2h_13(cosmo, hmc, k, a, prof, *, prof2=None, prof3=None,
     return _evaluate([_term_2h_13(profiles, prof12_2pt, prof34_2pt)], cosmo, hmc, k, a, profiles, p_of_k_a)
 
 
-def _term_3h(profiles, correlations):
-    def term(halo, p, p_sum, triangles):
-        p1, p2 = p[None, :], p[:, None]
-        bispectrum = (12 / 7 * p1 * p2 + 2 * p1 * _average(p_sum * triangles.f2_1)
-                      + 2 * p2 * _average(p_sum * triangles.f2_2))
-        j13, j14, j23, j24 = _across(halo, profiles, correlations)
-        i1, i2 = (halo.I(q)[None, :] for q in profiles[:2])
-        i3, i4 = (halo.I(q)[:, None] for q in profiles[2:])
-        return bispectrum * (i1 * i3 * j24 + i1 * i4 * j23 + i2 * i3 * j14 + i2 * i4 * j13)
+def _three_halo(halo, p, p_sum, triangles, profiles, correlations):
+    p1, p2 = p[None, :], p[:, None]
+    bispectrum = (12 / 7 * p1 * p2 + 2 * p1 * _average(p_sum * triangles.f2_1)
+                  + 2 * p2 * _average(p_sum * triangles.f2_2))
+    j13, j14, j23, j24 = _across(halo, profiles, correlations)
+    i1, i2 = (halo.I(q)[None, :] for q in profiles[:2])
+    i3, i4 = (halo.I(q)[:, None] for q in profiles[2:])
+    return bispectrum * (i1 * i3 * j24 + i1 * i4 * j23 + i2 * i3 * j14 + i2 * i4 * j13)
 
-    return term
+
+def _term_3h(profiles, correlations):
+    return _three_halo, (profiles, correlations)
 
 
 @ccl_shape(2)
@@ -271,15 +274,16 @@ def halomod_trispectrum_3h(cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, pr
     return _evaluate([_term_3h(profiles, correlations)], cosmo, hmc, k, a, profiles, p_of_k_a)
 
 
-def _term_4h(profiles):
-    def term(halo, p, p_sum, triangles):
-        p1, p2 = p[None, :], p[:, None]
-        own = _t1113_t1122(halo.k, p, p_sum, triangles)                               # its transpose: k1 <-> k2
-        tree = p1**2 * own + p2**2 * own.T + 16 * p1 * p2 * _average(p_sum * triangles.f2_1 * triangles.f2_2)
-        i1, i2, i3, i4 = (halo.I(q) for q in profiles)
-        return tree * (i1 * i2)[None, :] * (i3 * i4)[:, None]
+def _four_halo(halo, p, p_sum, triangles, profiles):
+    p1, p2 = p[None, :], p[:, None]
+    own = _t1113_t1122(halo.k, p, p_sum, triangles)                                   # its transpose: k1 <-> k2
+    tree = p1**2 * own + p2**2 * own.T + 16 * p1 * p2 * _average(p_sum * triangles.f2_1 * triangles.f2_2)
+    i1, i2, i3, i4 = (halo.I(q) for q in profiles)
+    return tree * (i1 * i2)[None, :] * (i3 * i4)[:, None]
 
-    return term
+
+def _term_4h(profiles):
+    return _four_halo, (profiles,)
 
 
 @ccl_shape(2)
@@ -362,6 +366,16 @@ def halomod_Tk3D_cNG(cosmo, hmc, prof, *, prof2=None, prof3=None, prof4=None, pr
     return _table(a, ln_k, total, use_log)
 
 
+def _matter_response(value, cosmo, hmc, ln_k, prof, linear):
+    """The matter response and spectrum at one scale factor, for halomod_Tk3D_SSC_linear_bias."""
+    k = jnp.exp(ln_k)
+    rho2 = prof.get_normalization(cosmo, value, hmc) ** 2
+    ln_p, slope = jax.jvp(lambda x: jnp.log(linear(cosmo, jnp.exp(x), value)), (ln_k,), (jnp.ones_like(ln_k),))
+    p = jnp.exp(ln_p)
+    return ((47 / 21 - slope / 3) * p + hmc.I_1_2(cosmo, k, value, prof) / rho2,
+            p + hmc.I_0_2(cosmo, k, value, prof) / rho2)
+
+
 def halomod_Tk3D_SSC_linear_bias(cosmo, hmc, *, prof, bias1=1.0, bias2=1.0, bias3=1.0, bias4=1.0,  # noqa: N802
                                  is_number_counts1=False, is_number_counts2=False, is_number_counts3=False,
                                  is_number_counts4=False, p_of_k_a=None, lk_arr=None, a_arr=None,
@@ -389,18 +403,8 @@ def halomod_Tk3D_SSC_linear_bias(cosmo, hmc, *, prof, bias1=1.0, bias2=1.0, bias
         HOD: the matter integrals are done once for every pair of tracers.
     """
     a, ln_k = _tk3d_grids(lk_arr, a_arr)
-    linear, ln_k_array = _spectrum(p_of_k_a), jnp.asarray(ln_k)
-
-    def one(value):
-        k = jnp.exp(ln_k_array)
-        rho2 = prof.get_normalization(cosmo, value, hmc) ** 2
-        ln_p, slope = jax.jvp(lambda x: jnp.log(linear(cosmo, jnp.exp(x), value)), (ln_k_array,),
-                              (jnp.ones_like(ln_k_array),))
-        p = jnp.exp(ln_p)
-        return ((47 / 21 - slope / 3) * p + hmc.I_1_2(cosmo, k, value, prof) / rho2,
-                p + hmc.I_0_2(cosmo, k, value, prof) / rho2)
-
-    response, spectrum = _each_a(one, a)
+    ln_k_array = jnp.asarray(ln_k)
+    response, spectrum = _each_a(_matter_response, a, cosmo, hmc, ln_k_array, prof, _spectrum(p_of_k_a))
     biases = [jnp.asarray(b, dtype=float) * jnp.ones(len(a)) for b in (bias1, bias2, bias3, bias4)]
     counts = (is_number_counts1, is_number_counts2, is_number_counts3, is_number_counts4)
 

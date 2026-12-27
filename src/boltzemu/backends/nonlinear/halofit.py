@@ -42,8 +42,10 @@ def _integrals(delta2, ln_r):
     return integrate(base), integrate(base * 2 * x2), integrate(base * 4 * x2 * (1 - x2))
 
 
+@jax.jit
 def nonlinear_scale(delta2):
-    """ln R with sigma(R) = 1, and whether it exists inside the range the k grid resolves."""
+    """ln R with sigma(R) = 1, and whether it exists inside the range the k grid resolves. Compiled once (the
+    bisection loop would otherwise be compiled again at each call outside jit)."""
     ln_r_min = np.log(np.sqrt(-np.log(HALOFIT.sigma_precision)) / HALOFIT.k_max)
     ln_r_max = np.log(1 / HALOFIT.min_k_nonlinear)
     computable = _integrals(delta2, ln_r_min)[0] >= 1.0

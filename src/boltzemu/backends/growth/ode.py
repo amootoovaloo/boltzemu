@@ -21,6 +21,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from boltzemu import compiled
 from boltzemu.background import Expansion
 from boltzemu.constants import GROWTH
 
@@ -38,9 +39,11 @@ def _rhs(x, y, expansion, clustering="matter"):
     return jnp.stack([growth_prime, -(2 + expansion.dlnh_dlna(a)) * growth_prime + source * growth])
 
 
+@compiled.jit
 def trajectory(omega_m, omega_r, expansion=None, clustering="matter"):
     """D and dD/dln a on the grid _X (flat LCDM from omega_m and omega_r, or a general expansion); clustering
-    "cb" (cold dark matter and baryons) or "matter" (with the massive neutrinos)."""
+    "cb" (cold dark matter and baryons) or "matter" (with the massive neutrinos). Compiled once for each kind of
+    expansion (`boltzemu.compiled`), so that the integration is not compiled again for each new cosmology."""
     if clustering not in CLUSTERING:
         raise ValueError(f"clustering must be one of {CLUSTERING}")
     expansion = Expansion(omega_cb=omega_m, omega_r=omega_r) if expansion is None else expansion
@@ -116,6 +119,7 @@ def _superhorizon_rhs(x, y, expansion):
     return jnp.stack([growth_prime, -(2 + expansion.dlnh_dlna(a)) * growth_prime + source * growth])
 
 
+@compiled.jit
 def superhorizon_growth_today(expansion):
     r"""The growth today of the mode outside the horizon, $k \to 0$, in the synchronous gauge (CLASS's), normalised
     as $D = a$ in matter domination: what the $A_s$ normalisation of $P(k)$ needs.
