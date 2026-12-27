@@ -94,6 +94,7 @@ nav:
       - Observables: guide/observables.md
       - Accuracy: guide/accuracy.md
       - Compiling and speed: guide/speed.md
+      - Coming from CCL: guide/from-ccl.md
       - Differences from CCL: guide/differences.md
       - Glossary: guide/glossary.md
   - Tutorials:

@@ -13,7 +13,7 @@ checked against an exact result: a brute-force integral, an analytic transform o
 | Language | C and NumPy | JAX: `jit`, `grad` and `vmap` apply to every parameter, of the cosmology and of the tracers |
 | Linear spectrum | CLASS, CAMB or a fit | the emulators of CLASS, in milliseconds; the fits are there too |
 | Nonlinear spectrum | halofit, or HMcode from CAMB | halofit and HMcode-2020, both in JAX, at every $k$ |
-| Massive neutrinos | one spectrum, of all matter, for every tracer | galaxies trace cold dark matter and baryons, lensing traces all matter |
+| Massive neutrinos | one spectrum, of all matter, for every tracer | all matter by default; with `matter="cb"`, galaxies trace cold dark matter and baryons |
 | Halo-model galaxies | the plain product of profiles by default | the galaxies' own pairing, `Profile2ptHOD`, by default |
 | Limber integral | adaptive quadrature to a tolerance | a fixed grid, the same at every call, so it can be compiled |
 | Correlation functions | FFTLog or the Bessel integral | the Bessel integral, whichever method is named |
