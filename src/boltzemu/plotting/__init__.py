@@ -3,7 +3,9 @@
     from boltzemu.plotting import COLORS, LINES, use_style, ratio_axes, tolerance_band
 
 Each model keeps one colour and one line style in every figure, so curves are told apart
-by dash as well as colour (the orange and aqua slots are below 3:1 contrast on white).
+by dash as well as colour (the orange and aqua slots are below 3:1 contrast on white). The model colours
+stay apart under the three kinds of colour blindness (simulated with Machado et al. 2009): the closest
+pair is 0.11 apart in OKLab, about ten times the smallest visible difference.
 """
 
 import re
@@ -12,6 +14,12 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
 
+try:
+    from IPython import get_ipython
+    from matplotlib_inline.backend_inline import set_matplotlib_formats
+except ImportError:  # no IPython: figures are only saved, at savefig.dpi
+    get_ipython = None
+
 STYLE = Path(__file__).with_name("boltzemu.mplstyle")
 
 COLORS = {
@@ -19,8 +27,8 @@ COLORS = {
     "boltzemu": "#257de0",       # boltzemu: blue
     "eisenstein_hu": "#f47230",  # fitting formula: orange
     "exact": "#00b894",          # exact (analytic) results: aqua
-    "fluid": "#6a4ce2",          # simplified perturbation equations, reference solver: violet
-    "ode": "#008a17",            # growth equation with radiation, ODE solution: green
+    "fluid": "#b8318c",          # simplified perturbation equations, reference solver: magenta
+    "ode": "#3d6b00",            # growth equation with radiation, ODE solution: olive green
     "band": "#ececec",           # tolerance band
     "zero": "#9c9c9c",           # zero line on ratio panels
     "annotation": "#666666",     # secondary text
@@ -48,8 +56,14 @@ SEQUENTIAL_BLUES_5 = ["#9ecae1", "#6baed6", "#4292c6", "#2171b5", "#084594"]
 
 
 def use_style():
-    """Apply the boltzemu style to all following figures."""
+    """Apply the boltzemu style to all following figures.
+
+    In a notebook, figures are also shown at twice the resolution ("retina"), so that they are sharp on
+    high-density screens and on the documentation site.
+    """
     plt.style.use(STYLE)
+    if get_ipython is not None and get_ipython() is not None:
+        set_matplotlib_formats("retina")
 
 
 def ratio_axes(figsize=(7, 5.6), height_ratios=(2.6, 1)):

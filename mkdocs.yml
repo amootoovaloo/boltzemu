@@ -46,6 +46,7 @@ extra_javascript:
   - javascripts/hero.js
   - javascripts/fold.js
   - javascripts/breaks.js
+  - javascripts/alt.js
   - https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-mml-chtml.js
 plugins:
   - search

@@ -323,3 +323,17 @@
   hyphens: none;
   -webkit-hyphens: none;
 }
+
+/* Notebook figures: centred, never wider than the text; in the dark scheme, on a white card, since the figures are
+   drawn on white */
+.jp-OutputArea-output img {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  height: auto;
+}
+[data-md-color-scheme="slate"] .jp-OutputArea-output img {
+  background: #ffffff;
+  border-radius: 0.3rem;
+  padding: 0.4rem;
+}
