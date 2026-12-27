@@ -6,6 +6,7 @@ Each model keeps one colour and one line style in every figure, so curves are to
 by dash as well as colour (the orange and aqua slots are below 3:1 contrast on white).
 """
 
+import re
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -108,9 +109,31 @@ def table(rows, columns, caption=None):
             return False
 
     right = [all(numeric(row[i]) for row in rows) for i in range(len(columns))]
-    lines = ["| " + " | ".join(str(c) for c in columns) + " |",
+    lines = ["| " + " | ".join(scientific(c) for c in columns) + " |",
              "|" + "|".join("---:" if r else ":---" for r in right) + "|"]
-    lines += ["| " + " | ".join(str(v) for v in row) + " |" for row in rows]
+    lines += ["| " + " | ".join(scientific(v) for v in row) + " |" for row in rows]
     if caption:
-        lines += ["", f"*{caption}*"]
+        lines += ["", f"*{scientific(caption)}*"]
     return Markdown("\n".join(lines))
+
+
+_E_NUMBER = re.compile(r"(?<![\w.])([-+]?\d+(?:\.\d+)?)e([-+]?\d+)(?![\w.])")
+_CODE_OR_MATH = re.compile(r"(`[^`]*`|\$[^$]*\$)")
+
+
+def scientific(text):
+    r"""text with its numbers in e notation written as a physicist would: 2.5e-04 as $2.5 \times 10^{-4}$, 0.0e+00
+    as 0. Code (in backticks) and mathematics (in dollars) are left as they are."""
+
+    def one(match):
+        mantissa, exponent = match.group(1), int(match.group(2))
+        if float(mantissa) == 0:
+            return "0"
+        if exponent == 0:
+            return mantissa
+        if float(mantissa) == 1:
+            return f"$10^{{{exponent}}}$"
+        return f"${mantissa} \\times 10^{{{exponent}}}$"
+
+    parts = _CODE_OR_MATH.split(str(text))
+    return "".join(part if _CODE_OR_MATH.fullmatch(part) else _E_NUMBER.sub(one, part) for part in parts)

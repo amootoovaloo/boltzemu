@@ -99,7 +99,8 @@ checked, and unpacks them with Python's safe archive filter.
 | [Emulation 01, 02](tutorials/emulation/01_emulator.ipynb) | the CLASS runs of the default set in `data/sets/default/` (`boltzemu-emulator set build`) |
 | [Emulation 03, 04](tutorials/emulation/03_train_your_own.ipynb) | `class` |
 | [Emulation 05](tutorials/emulation/05_neutrino_masses.ipynb), [Observables 01](tutorials/jaxccl/01_observables.ipynb) | `class`, `dev` |
-| Observables 02 to 14, inference | `dev` (some compare with CCL run with CLASS: `class`) |
+| Observables 02 to 13, inference | `dev` (some compare with CCL run with CLASS: `class`) |
+| CCL's examples (`tutorials/cclx`) | `dev` and `class` (CCL is run with CLASS) |
 | [Checks](tutorials/checks/01_against_class.ipynb) | `class`, `dev` |
 
 ## Devices

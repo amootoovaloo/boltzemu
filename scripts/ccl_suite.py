@@ -143,7 +143,9 @@ def main():
     work = Path(arguments.work).resolve()
     work.mkdir(parents=True, exist_ok=True)
     folder, version = pyccl_folder_and_version()
-    results = {"pyccl": version}
+    previous = work / "summary.json"
+    results = json.loads(previous.read_text()) if arguments.only and previous.exists() else {}
+    results["pyccl"] = version                    # with --only, the other part's results are kept
     for kind in ("tests", "benchmarks"):
         if arguments.only not in (None, kind):
             continue

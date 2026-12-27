@@ -4,8 +4,11 @@ extend = "../pyproject.toml"
 line-length = 88
 
 [format]
-exclude = ["*.py"]
+# cclx/: CCL's example notebooks, their code kept as CCL wrote it
+exclude = ["*.py", "cclx/*.ipynb"]
 
 [lint.per-file-ignores]
 "*.py" = ["E501"]
 "*.ipynb" = ["E402"]
+# CCL's code as CCL wrote it (its names, imports and labels); the comparison cells keep its names
+"cclx/*.ipynb" = ["E402", "E501", "F401", "I001", "N816", "W293", "W605"]

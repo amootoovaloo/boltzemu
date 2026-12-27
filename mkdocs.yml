@@ -41,6 +41,7 @@ extra_javascript:
   - javascripts/mathjax.js
   - javascripts/hero.js
   - javascripts/fold.js
+  - javascripts/breaks.js
   - https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-mml-chtml.js
 plugins:
   - search
@@ -109,7 +110,9 @@ nav:
           - 11 · The Mira-Titan emulators: tutorials/jaxccl/11_mira_titan.ipynb
           - 12 · Lagrangian perturbation theory: tutorials/jaxccl/12_lagrangian_pt.ipynb
           - 13 · Baccoemu and the Dark Emulator: tutorials/jaxccl/13_baccoemu_dark_emulator.ipynb
-          - 14 · CCL's own examples, on boltzemu: tutorials/jaxccl/14_a_ccl_script.ipynb
+      - CCL's examples:
+          - Angular spectra and correlations: tutorials/cclx/01_cells_correlations.ipynb
+          - Halo-model spectra: tutorials/cclx/02_halo_model_pk.ipynb
       - Inference:
           - 01 · Derivatives: tutorials/inference/01_derivatives.ipynb
           - 02 · Fisher forecast: tutorials/inference/02_fisher_forecast.ipynb

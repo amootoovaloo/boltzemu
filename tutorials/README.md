@@ -37,9 +37,13 @@ Notebooks are numbered within each folder. Three folders: `emulation/` builds $P
 | [Observables 11 · The Mira-Titan emulators](jaxccl/11_mira_titan.ipynb) | CosmicEmu and the Mira-Titan mass function, against CCL | `pyccl` and `miratitanhmfemulator` |
 | [Observables 12 · Lagrangian perturbation theory](jaxccl/12_lagrangian_pt.ipynb) | galaxy spectra at one loop in Lagrangian PT, against velocileptors and CCL | `pyccl` and `velocileptors` |
 | [Observables 13 · Baccoemu and the Dark Emulator](jaxccl/13_baccoemu_dark_emulator.ipynb) | Baccoemu's spectra and hybrid bias, and the Dark Emulator's mass function, against CCL | `pyccl`, `baccoemu` and `dark-emulator` |
-| [Observables 14 · CCL's own examples, on boltzemu](jaxccl/14_a_ccl_script.ipynb) | two of CCL's own example notebooks run on boltzemu with only their import changed | `pyccl` and `classy` |
 | [Inference 01 · Derivatives](inference/01_derivatives.ipynb) | exact derivatives of $P(k)$ and the shear $C_\ell$ with respect to all 8 parameters, against finite differences of CLASS and CLASS + CCL | `classy` and `pyccl` (about 1.5 minutes) |
 | [Inference 02 · Fisher forecast](inference/02_fisher_forecast.ipynb) | a 3×2pt Fisher forecast with nonlinear bias, TATT alignments and exact low multipoles, and what a simpler model would get wrong | nothing more (under a minute) |
+
+Two of CCL's own example notebooks, from its [CCLX repository](https://github.com/LSSTDESC/CCLX), run on boltzemu
+with only their import changed, each closed by a comparison with CCL: [$C_\ell$s and
+correlations](cclx/01_cells_correlations.ipynb) and [halo-model spectra](cclx/02_halo_model_pk.ipynb). They need
+`pyccl` and `classy`.
 
 Two pages gather the checks: [against CLASS](checks/01_against_class.ipynb), the emulators' accuracy and speed,
 and [against CCL](checks/02_against_ccl.ipynb), every function's accuracy, CCL's own tests and benchmarks run on
