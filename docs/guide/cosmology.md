@@ -92,7 +92,12 @@ Tutorial [CCL's other ways in](../tutorials/observables/09_ccl_conveniences.ipyn
     cosmo = bp.Cosmology(
         ...,
         matter_power_spectrum="hmcode2020",
-        extra_parameters={"hmcode2020": {"halofit_version": "mead2020_feedback", "HMCode_logT_AGN": 7.8}},
+        extra_parameters={
+            "hmcode2020": {
+                "halofit_version": "mead2020_feedback",
+                "HMCode_logT_AGN": 7.8,
+            }
+        },
     )
     ```
 

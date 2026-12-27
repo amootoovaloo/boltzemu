@@ -173,8 +173,9 @@ that of all matter too (`matter="total"`), as CCL's and CLASS's are.
     import pyccl as ccl
 
     cosmo = ccl.Cosmology(
-        Omega_c=omega_cdm / h**2, Omega_b=omega_b / h**2, h=h, n_s=n_s, sigma8=sigma8,
-        Neff=Neff, T_CMB=T_CMB, transfer_function="boltzmann_class",
+        Omega_c=omega_cdm / h**2, Omega_b=omega_b / h**2, h=h, n_s=n_s,
+        sigma8=sigma8, Neff=Neff, T_CMB=T_CMB,
+        transfer_function="boltzmann_class",
     )
     p_ccl = ccl.linear_matter_power(cosmo, k, a)  # Mpc^3
     ```
@@ -226,9 +227,9 @@ that of all matter too (`matter="total"`), as CCL's and CLASS's are.
     import pyccl as ccl
 
     cosmo = ccl.Cosmology(
-        Omega_c=omega_cdm / h**2, Omega_b=omega_b / h**2, h=h, n_s=n_s, sigma8=sigma8,
-        m_nu=m_nu, mass_split="equal", T_ncdm=T_ncdm,
-        Neff=Neff, T_CMB=T_CMB, transfer_function="boltzmann_class",
+        Omega_c=omega_cdm / h**2, Omega_b=omega_b / h**2, h=h, n_s=n_s,
+        sigma8=sigma8, m_nu=m_nu, mass_split="equal", T_ncdm=T_ncdm, Neff=Neff,
+        T_CMB=T_CMB, transfer_function="boltzmann_class",
     )
     p_ccl = ccl.linear_matter_power(cosmo, k, a)  # Mpc^3
     ```
@@ -281,8 +282,8 @@ that of all matter too (`matter="total"`), as CCL's and CLASS's are.
     import pyccl as ccl
 
     cosmo = ccl.Cosmology(
-        Omega_c=omega_cdm / h**2, Omega_b=omega_b / h**2, h=h, n_s=n_s, sigma8=sigma8,
-        m_nu=m_nu, mass_split="equal", T_ncdm=T_ncdm, w0=w0,
+        Omega_c=omega_cdm / h**2, Omega_b=omega_b / h**2, h=h, n_s=n_s,
+        sigma8=sigma8, m_nu=m_nu, mass_split="equal", T_ncdm=T_ncdm, w0=w0,
         Neff=Neff, T_CMB=T_CMB, transfer_function="boltzmann_class",
     )
     p_ccl = ccl.linear_matter_power(cosmo, k, a)  # Mpc^3
@@ -337,9 +338,9 @@ that of all matter too (`matter="total"`), as CCL's and CLASS's are.
     import pyccl as ccl
 
     cosmo = ccl.Cosmology(
-        Omega_c=omega_cdm / h**2, Omega_b=omega_b / h**2, h=h, n_s=n_s, sigma8=sigma8,
-        m_nu=m_nu, mass_split="equal", T_ncdm=T_ncdm, w0=w0, wa=wa,
-        Neff=Neff, T_CMB=T_CMB, transfer_function="boltzmann_class",
+        Omega_c=omega_cdm / h**2, Omega_b=omega_b / h**2, h=h, n_s=n_s,
+        sigma8=sigma8, m_nu=m_nu, mass_split="equal", T_ncdm=T_ncdm, w0=w0,
+        wa=wa, Neff=Neff, T_CMB=T_CMB, transfer_function="boltzmann_class",
     )
     p_ccl = ccl.linear_matter_power(cosmo, k, a)  # Mpc^3
     ```

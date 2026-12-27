@@ -82,7 +82,9 @@ class Pk2D(eqx.Module):
     Examples:
         >>> import boltzemu as bp
         >>> import numpy as np
-        >>> cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81)
+        >>> cosmo = bp.Cosmology(
+        ...     omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81
+        ... )
         >>> a, k = np.linspace(0.5, 1.0, 6), np.geomspace(1e-3, 10, 400)
         >>> table = np.log(np.asarray(cosmo.linear_matter_power(k, a)))
         >>> pk = bp.Pk2D(a_arr=a, lk_arr=np.log(k), pk_arr=table, is_logp=True)

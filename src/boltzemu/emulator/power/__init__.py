@@ -2,11 +2,14 @@ r"""Emulators of the matter power spectrum itself, linear or nonlinear, trained 
 CAMB, simulations): a table emulator (`core.table`) of $\ln P$ on a $(z, k)$ grid.
 
 ```python
-emu = bp.emulator.train("linear_power", inputs={"omega_cdm": oc, "h": h, "sigma8": s8},
-                        k=k, z=z, values=p)    # p: (n_samples, n_z, n_k), or (n_samples, n_k) at one z
+# p: (n_samples, n_z, n_k), or (n_samples, n_k) at one z
+inputs = {"omega_cdm": oc, "h": h, "sigma8": s8}
+emu = bp.emulator.train("linear_power", inputs=inputs, k=k, z=z, values=p)
 emu.save("my_runs/plin")
-cosmo = bp.Cosmology(..., transfer_function=bp.emulator.load("my_runs/plin"))              # as CCL's transfer_function
-cosmo = bp.Cosmology(..., matter_power_spectrum=bp.emulator.load("my_runs/pnl"))  # as CCL's
+# as CCL's transfer_function
+cosmo = bp.Cosmology(..., transfer_function=bp.emulator.load("my_runs/plin"))
+# as CCL's
+cosmo = bp.Cosmology(..., matter_power_spectrum=bp.emulator.load("my_runs/pnl"))
 ```
 
 An emulator is a spectrum `(k, a, cosmo) -> P(k, a)`, called as CCL's spectra, in $\mathrm{Mpc}^3$ for $k$ in

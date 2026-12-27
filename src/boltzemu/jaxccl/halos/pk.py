@@ -135,14 +135,17 @@ def halomod_power_spectrum(
     Examples:
         >>> import boltzemu as bp
         >>> import numpy as np
-        >>> cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81)
+        >>> cosmo = bp.Cosmology(
+        ...     omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81
+        ... )
         >>> hm, mass_def = bp.halos, "200m"
         >>> hmc = hm.HMCalculator(
         ...     mass_function=hm.MassFuncTinker08(mass_def=mass_def),
         ...     halo_bias=hm.HaloBiasTinker10(mass_def=mass_def),
         ...     mass_def=mass_def,
         ... )
-        >>> nfw = hm.HaloProfileNFW(mass_def=mass_def, concentration=hm.ConcentrationDuffy08(mass_def=mass_def))
+        >>> duffy = hm.ConcentrationDuffy08(mass_def=mass_def)
+        >>> nfw = hm.HaloProfileNFW(mass_def=mass_def, concentration=duffy)
         >>> pk = hm.halomod_power_spectrum(cosmo, hmc, np.array([0.1, 1.0]), 1.0, nfw)
         >>> print(", ".join(f"{p:.1f}" for p in np.asarray(pk)))  # Mpc^3
         11715.0, 789.1

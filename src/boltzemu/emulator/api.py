@@ -1,10 +1,14 @@
 r"""`bp.emulator`: load emulators by name or path, describe them, and train power-spectrum emulators from arrays.
 
 ```python
-bp.emulator.load("default")             # a set: .transfer, .corrections (families of networks)
-bp.emulator.load("default/transfer")    # a family: Cosmology(..., transfer_function=...)
-bp.emulator.load("my_runs/plin")        # one emulator: Cosmology(..., transfer_function=...) for a linear P(k)
-bp.emulator.describe("default")         # what each emulator covers: kind, inputs, box, conventions
+# a set: .transfer, .corrections (families of networks)
+bp.emulator.load("default")
+# a family: Cosmology(..., transfer_function=...)
+bp.emulator.load("default/transfer")
+# one emulator: Cosmology(..., transfer_function=...) for a linear P(k)
+bp.emulator.load("my_runs/plin")
+# what each emulator covers: kind, inputs, box, conventions
+bp.emulator.describe("default")
 bp.emulator.train("linear_power", inputs={...}, k=k, z=z, values=p)
 ```
 
@@ -85,9 +89,11 @@ def load(name, outside_box="error"):
 
     Examples:
         >>> import boltzemu as bp
-        >>> transfer = bp.emulator.load("default/transfer", outside_box="nan")  # NaN outside the box, for samplers
+        >>> # NaN outside the box, for samplers
+        >>> transfer = bp.emulator.load("default/transfer", outside_box="nan")
         >>> cosmo = bp.Cosmology(
-        ...     omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81, transfer_function=transfer
+        ...     omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
+        ...     transfer_function=transfer,
         ... )
         >>> print(f"{float(cosmo.linear_matter_power(0.1, 1.0)):.1f}")
         10496.1

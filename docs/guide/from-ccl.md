@@ -36,10 +36,17 @@ put CCL's keys under `"hmcode2020"` in place of `"camb"`:
 
 ```python
 cosmo = ccl.Cosmology(
-    Omega_c=0.27, Omega_b=0.045, h=0.67, n_s=0.96, sigma8=0.8,
+    Omega_c=0.27,
+    Omega_b=0.045,
+    h=0.67,
+    n_s=0.96,
+    sigma8=0.8,
     matter_power_spectrum="hmcode2020",
     extra_parameters={
-        "hmcode2020": {"halofit_version": "mead2020_feedback", "HMCode_logT_AGN": 7.8}
+        "hmcode2020": {
+            "halofit_version": "mead2020_feedback",
+            "HMCode_logT_AGN": 7.8,
+        }
     },
 )
 ```
@@ -72,7 +79,9 @@ k = np.geomspace(1e-4, 1, 200)
 
 @jax.jit
 def power(omega_c, sigma8):
-    cosmo = ccl.Cosmology(Omega_c=omega_c, Omega_b=0.045, h=0.67, n_s=0.96, sigma8=sigma8)
+    cosmo = ccl.Cosmology(
+        Omega_c=omega_c, Omega_b=0.045, h=0.67, n_s=0.96, sigma8=sigma8
+    )
     return ccl.nonlin_matter_power(cosmo, k, 1.0)
 
 

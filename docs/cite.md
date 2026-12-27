@@ -5,7 +5,8 @@ emulators, and CCL, whose library it follows.
 
 ```bibtex
 @software{boltzemu,
-  title   = {boltzemu: emulators of CLASS and the Core Cosmology Library in JAX},
+  title   = {boltzemu: emulators of CLASS and the Core Cosmology Library in
+             JAX},
   author  = {{The boltzemu developers}},
   year    = {2026},
   version = {0.0.1},
@@ -13,7 +14,8 @@ emulators, and CCL, whose library it follows.
 }
 
 @article{CLASS,
-  title   = {The Cosmic Linear Anisotropy Solving System (CLASS) II: Approximation schemes},
+  title   = {The Cosmic Linear Anisotropy Solving System (CLASS) II:
+             Approximation schemes},
   author  = {Blas, Diego and Lesgourgues, Julien and Tram, Thomas},
   journal = {Journal of Cosmology and Astroparticle Physics},
   volume  = {2011},
@@ -25,7 +27,8 @@ emulators, and CCL, whose library it follows.
 }
 
 @article{CCL,
-  title   = {Core Cosmology Library: Precision Cosmological Predictions for LSST},
+  title   = {Core Cosmology Library: Precision Cosmological Predictions for
+             LSST},
   author  = {Chisari, Nora Elisa and others},
   journal = {The Astrophysical Journal Supplement Series},
   volume  = {242},

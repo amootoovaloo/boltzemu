@@ -56,7 +56,9 @@ Install JAX's GPU build (the `gpu` extra of the [installation](../installation.m
 device; the same code runs unchanged, and `jax.vmap` evaluates many cosmologies as one batch:
 
 ```python
-bp.set_device("gpu")  # or "cpu", or "auto" (the default: the GPU if there is one)
+bp.set_device(
+    "gpu"
+)  # or "cpu", or "auto" (the default: the GPU if there is one)
 ```
 
 ## Do I need CLASS or CCL?

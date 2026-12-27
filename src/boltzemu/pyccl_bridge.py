@@ -106,7 +106,9 @@ def to_ccl(cosmo, **options):
     Examples:
         >>> import boltzemu as bp
         >>> import numpy as np
-        >>> cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81)
+        >>> cosmo = bp.Cosmology(
+        ...     omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81
+        ... )
         >>> import pyccl
         >>> theirs = bp.to_ccl(cosmo)  # the same universe in pyccl
         >>> print(f"{pyccl.comoving_radial_distance(theirs, 0.5):.1f}")  # Mpc

@@ -6,7 +6,8 @@ $$
 
 ```python
 baryons = bp.baryons.VanDaalen19(fbar=0.7)
-cl = bp.angular_cl(cosmo, shear, shear, ell, power=baryons)      # halofit times the boost
+# halofit times the boost
+cl = bp.angular_cl(cosmo, shear, shear, ell, power=baryons)
 ```
 
 Each model is an Equinox module: a spectrum `(k, a, cosmo) -> P(k, a)`, called as CCL's `Pk2D`, that can be

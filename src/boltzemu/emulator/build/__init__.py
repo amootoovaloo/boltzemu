@@ -2,8 +2,10 @@ r"""Build an emulator set as a whole, from its configuration (`core.setconfig`):
 and the pairs of every correction, their training, the final check against CLASS, and the set's manifest.
 
 ```
-boltzemu-emulator set build --config my-set.toml        # everything, resuming where it stopped
-boltzemu-emulator set status --config my-set.toml       # what is built and what is left
+# everything, resuming where it stopped
+boltzemu-emulator set build --config my-set.toml
+# what is built and what is left
+boltzemu-emulator set status --config my-set.toml
 ```
 
 Each set keeps its own training data, in `data/sets/<name>/`, which store $\ln T(k, z)$ itself, before any growth is

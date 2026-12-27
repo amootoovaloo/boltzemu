@@ -1,7 +1,7 @@
-# The notebooks are read on the documentation site, whose code column fits about 90 characters; the scripts here
+# The notebooks are read on the documentation site, whose code column fits about 85 characters; the scripts here
 # keep the project's 120.
 extend = "../pyproject.toml"
-line-length = 88
+line-length = 80
 
 [format]
 exclude = ["*.py"]

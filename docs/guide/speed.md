@@ -124,7 +124,9 @@ computes a few spectra. For many evaluations, `jax.jit` around the whole computa
 since it compiles the computation as one.
 
 ```python
-cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81)
+cosmo = bp.Cosmology(
+    omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81
+)
 pk = cosmo.linear_matter_power(k, 1.0)  # 1.5 s the first time, then about 17 ms
 ```
 

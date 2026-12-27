@@ -485,3 +485,33 @@
   color: var(--md-accent-fg-color);
   border-color: var(--md-accent-fg-color);
 }
+
+/* notebook cells use the full width of the text, as the pages' code blocks do: no "In [n]:" and "Out[n]:" prompts */
+.jp-InputPrompt,
+.jp-OutputPrompt {
+  display: none !important;
+}
+.jupyter-wrapper .jp-Cell .jp-InputArea,
+.jupyter-wrapper .jp-Cell .jp-OutputArea-child {
+  margin-left: 0;
+}
+.jupyter-wrapper .jp-InputArea-editor {
+  width: 100%;
+}
+/* and at the size of the pages' code (Material's 0.85em of the text), not JupyterLab's 13 px */
+.jupyter-wrapper .jp-InputArea pre,
+.jupyter-wrapper .jp-OutputArea pre,
+.jupyter-wrapper .highlight-ipynb pre,
+.jupyter-wrapper .highlight-ipynb code {
+  font-size: 0.68rem;
+}
+.jupyter-wrapper .jp-Notebook {
+  width: 100%;
+  max-width: 100%;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+.jupyter-wrapper .jp-Notebook .jp-Cell {
+  padding-left: 0;
+  padding-right: 0;
+}

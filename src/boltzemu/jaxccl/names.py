@@ -53,8 +53,11 @@ def linear_matter_power(cosmo, k: ArrayLike, a: ArrayLike):
     Examples:
         >>> import boltzemu as bp
         >>> import numpy as np
-        >>> cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81)
-        >>> print(f"{float(bp.linear_matter_power(cosmo, 0.1, 1.0)):.1f}")  # Mpc^3, k in Mpc^-1, a = 1
+        >>> cosmo = bp.Cosmology(
+        ...     omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81
+        ... )
+        >>> # Mpc^3, k in Mpc^-1, a = 1
+        >>> print(f"{float(bp.linear_matter_power(cosmo, 0.1, 1.0)):.1f}")
         10496.1
     """
     return _at_a(power.linear_power(cosmo, k, a), a)
@@ -67,8 +70,11 @@ def nonlin_matter_power(cosmo, k: ArrayLike, a: ArrayLike):
     Examples:
         >>> import boltzemu as bp
         >>> import numpy as np
-        >>> cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81)
-        >>> print(f"{float(bp.nonlin_matter_power(cosmo, 1.0, 1.0)):.2f}")  # halofit, at k = 1 Mpc^-1 today
+        >>> cosmo = bp.Cosmology(
+        ...     omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81
+        ... )
+        >>> # halofit, at k = 1 Mpc^-1 today
+        >>> print(f"{float(bp.nonlin_matter_power(cosmo, 1.0, 1.0)):.2f}")
         859.10
     """
     return _at_a(power.nonlinear_power(cosmo, k, a), a)
@@ -140,7 +146,9 @@ def sigma8(cosmo, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):
     Examples:
         >>> import boltzemu as bp
         >>> import numpy as np
-        >>> cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81)
+        >>> cosmo = bp.Cosmology(
+        ...     omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81
+        ... )
         >>> print(f"{float(bp.sigma8(cosmo)):.4f}")
         0.8100
     """
@@ -153,7 +161,9 @@ def growth_factor(cosmo, a: ArrayLike):
     Examples:
         >>> import boltzemu as bp
         >>> import numpy as np
-        >>> cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81)
+        >>> cosmo = bp.Cosmology(
+        ...     omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81
+        ... )
         >>> bp.growth_factor(cosmo, np.array([1.0, 0.5])).round(4)
         Array([1.    , 0.6061], dtype=float64)
     """
@@ -279,9 +289,12 @@ def angular_cl(
     Examples:
         >>> import boltzemu as bp
         >>> import numpy as np
-        >>> cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81)
+        >>> cosmo = bp.Cosmology(
+        ...     omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81
+        ... )
         >>> z = np.linspace(0.0, 2.0, 200)
-        >>> shear = bp.WeakLensingTracer(cosmo, dndz=(z, np.exp(-0.5 * ((z - 0.8) / 0.2) ** 2)))
+        >>> nz = np.exp(-0.5 * ((z - 0.8) / 0.2) ** 2)
+        >>> shear = bp.WeakLensingTracer(cosmo, dndz=(z, nz))
         >>> cl = bp.angular_cl(cosmo, shear, shear, np.array([100.0, 1000.0]))
         >>> print(", ".join(f"{c:.3e}" for c in np.asarray(cl)))
         4.964e-09, 2.854e-10
@@ -326,12 +339,16 @@ def correlation(cosmo, *, ell: ArrayLike, C_ell, theta: ArrayLike, type="NN", me
     Examples:
         >>> import boltzemu as bp
         >>> import numpy as np
-        >>> cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81)
+        >>> cosmo = bp.Cosmology(
+        ...     omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81
+        ... )
         >>> z = np.linspace(0.0, 2.0, 200)
-        >>> shear = bp.WeakLensingTracer(cosmo, dndz=(z, np.exp(-0.5 * ((z - 0.8) / 0.2) ** 2)))
+        >>> nz = np.exp(-0.5 * ((z - 0.8) / 0.2) ** 2)
+        >>> shear = bp.WeakLensingTracer(cosmo, dndz=(z, nz))
         >>> ell = np.geomspace(2, 3e4, 300)
         >>> cl = bp.angular_cl(cosmo, shear, shear, ell)
-        >>> xi = bp.correlation(cosmo, ell=ell, C_ell=cl, theta=np.array([0.1, 1.0]), type="GG+")
+        >>> theta = np.array([0.1, 1.0])  # degrees
+        >>> xi = bp.correlation(cosmo, ell=ell, C_ell=cl, theta=theta, type="GG+")
         >>> print(", ".join(f"{x:.3e}" for x in np.asarray(xi)))  # theta in degrees
         3.683e-05, 4.523e-06
     """

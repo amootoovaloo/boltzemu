@@ -14,19 +14,23 @@ the set needs:
   of them, so whatever its box, it carries the same physics.
 
 ```bash
-uv run --extra class boltzemu-emulator set build --config my-set.toml     # resumes where it stopped
-uv run boltzemu-emulator set status --config my-set.toml                  # what is built and what is left
+# resumes where it stopped
+uv run --extra class boltzemu-emulator set build --config my-set.toml
+# what is built and what is left
+uv run boltzemu-emulator set status --config my-set.toml
 ```
 
 ```toml
 name = "wide"
 
-[priors]                  # each prior is widened by 10% of its width into the training box
+# each prior is widened by 10% of its width into the training box
+[priors]
 omega_cdm = [0.08, 0.16]
 m_nu = [0.06, 1.0]
 
 [models.nu]
-sizes = [4096, 512, 512]  # CLASS runs: training, validation, test
+# CLASS runs: training, validation, test
+sizes = [4096, 512, 512]
 ```
 
 Values not given keep those of the shipped set, `src/boltzemu/emulator/configs/default.toml`.
@@ -55,7 +59,8 @@ The shipped set, `default`, is one such set, built from `default.toml`, with the
 corrections:
 
 ```bash
-uv run boltzemu-emulator describe default        # what each component covers, and its test error
+# what each component covers, and its test error
+uv run boltzemu-emulator describe default
 ```
 
 The CLASS settings, the boxes, and the same universe in CCL are in [CLASS, the emulators and CCL](class-and-ccl.md).
@@ -65,10 +70,14 @@ The CLASS settings, the boxes, and the same universe in CCL are in [CLASS, the e
 An emulator of the linear or nonlinear spectrum, from arrays of any source (CLASS, another code, simulations):
 
 ```python
-emulator = bp.emulator.train("linear_power", inputs={"omega_cdm": ..., "h": ...}, k=k, z=z, values=p,
-                             physics={"mass_split": "normal"})
+emulator = bp.emulator.train(
+    "linear_power", inputs={"omega_cdm": ..., "h": ...}, k=k, z=z, values=p,
+    physics={"mass_split": "normal"},
+)
 emulator.save("my-emulators/plin")
-cosmo = bp.Cosmology(..., transfer_function=bp.emulator.load("my-emulators/plin"))
+cosmo = bp.Cosmology(
+    ..., transfer_function=bp.emulator.load("my-emulators/plin")
+)
 ```
 
 Corrections cannot apply to it, as it emulates the whole spectrum. Instead it records the physics of its runs for

@@ -33,8 +33,10 @@ its angular prefactor. A tracer of one's own mixes with the shipped ones in `ang
 
 ```python
 tracer = bp.Tracer()
-tracer.add_tracer(cosmo, kernel=(chi, w), transfer_a=(a, b_of_a))           # galaxies with bias b(a)
-tracer.add_tracer(cosmo, kernel=(chi, w), transfer_a=(a, -f_of_a), der_bessel=2)  # their RSD
+# galaxies with bias b(a)
+tracer.add_tracer(cosmo, kernel=(chi, w), transfer_a=(a, b_of_a))
+# their redshift-space distortions
+tracer.add_tracer(cosmo, kernel=(chi, w), transfer_a=(a, -f_of_a), der_bessel=2)
 cl = bp.angular_cl(cosmo, tracer, tracer, ell)
 ```
 
@@ -53,10 +55,13 @@ class Isothermal(bp.halos.HaloProfileMatter):
     truncated: bool = True
 
     def _real(self, cosmo, r, M, a):
-        radius = self.mass_def.get_radius(cosmo, M, a) / a         # comoving
+        radius = self.mass_def.get_radius(cosmo, M, a) / a  # comoving
         return M[:, None] / (4 * jnp.pi * radius[:, None] * r[None, :] ** 2)
 
-pk = bp.halos.halomod_power_spectrum(cosmo, hmc, k, a, Isothermal(mass_def="200m"))
+
+pk = bp.halos.halomod_power_spectrum(
+    cosmo, hmc, k, a, Isothermal(mass_def="200m")
+)
 ```
 
 ## Using pyccl itself

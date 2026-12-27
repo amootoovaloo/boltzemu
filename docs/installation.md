@@ -32,10 +32,14 @@ emulators, a GPU build of JAX, and the tools that build this site. Several can b
 === "uv"
 
     ```bash
-    uv sync --extra class                        # CLASS
-    uv sync --extra dev --extra class            # everything the tests and tutorials use
-    uv sync --extra gpu                          # NVIDIA GPU (Linux, CUDA 12)
-    uv sync --extra docs                         # this site
+    # CLASS
+    uv sync --extra class
+    # everything the tests and tutorials use
+    uv sync --extra dev --extra class
+    # NVIDIA GPU (Linux, CUDA 12)
+    uv sync --extra gpu
+    # this site
+    uv sync --extra docs
     ```
 
 === "pip"

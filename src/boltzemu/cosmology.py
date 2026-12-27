@@ -152,8 +152,11 @@ class Cosmology(eqx.Module):
 
     Examples:
         >>> import boltzemu as bp
-        >>> cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81)
-        >>> print(f"{float(cosmo.linear_matter_power(0.1, 1.0)):.1f}")  # Mpc^3, at k = 0.1 Mpc^-1 today
+        >>> cosmo = bp.Cosmology(
+        ...     omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81
+        ... )
+        >>> # Mpc^3, at k = 0.1 Mpc^-1 today
+        >>> print(f"{float(cosmo.linear_matter_power(0.1, 1.0)):.1f}")
         10496.1
         >>> cosmo["h"], cosmo.matter
         (0.67, 'total')

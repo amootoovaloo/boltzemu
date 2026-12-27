@@ -26,14 +26,20 @@ The optional dependencies (CLASS, CCL and the other references, a GPU build of J
 import numpy as np
 import boltzemu as bp
 
-cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
-                     transfer_function="emulator")
+cosmo = bp.Cosmology(
+    omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
+    transfer_function="emulator",
+)
 
-k = np.logspace(-4, 1, 200)                      # 1/Mpc
-pk = cosmo.linear_matter_power(k, [1.0, 0.5])    # a = 1 and 0.5; Mpc^3, shape (2, 200)
+k = np.logspace(-4, 1, 200)  # 1/Mpc
+pk = cosmo.linear_matter_power(
+    k, [1.0, 0.5]
+)  # a = 1 and 0.5; Mpc^3, shape (2, 200)
 
-z = np.linspace(0, 3, 300)                       # cosmic shear, with CCL's names
-shear = bp.WeakLensingTracer(cosmo, dndz=(z, np.exp(-0.5 * ((z - 1.0) / 0.2) ** 2)))
+z = np.linspace(0, 3, 300)  # cosmic shear, with CCL's names
+shear = bp.WeakLensingTracer(
+    cosmo, dndz=(z, np.exp(-0.5 * ((z - 1.0) / 0.2) ** 2))
+)
 cl = bp.angular_cl(cosmo, shear, shear, np.geomspace(10, 3000, 30))
 ```
 
@@ -53,8 +59,10 @@ The tutorials are also in [`tutorials/`](tutorials/), starting with `getting_sta
 ## Development
 
 ```bash
-uv sync --extra dev --extra class                # CCL and CLASS, the references
-uv run pytest -n 8                               # or -m "not slow" for the quick tests
+# CCL and CLASS, the references
+uv sync --extra dev --extra class
+# or -m "not slow" for the quick tests
+uv run pytest -n 8
 uvx ruff check
 ```
 

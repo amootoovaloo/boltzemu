@@ -6,8 +6,10 @@
 import numpy as np
 import boltzemu as bp
 
-cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
-                     transfer_function="emulator")
+cosmo = bp.Cosmology(
+    omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
+    transfer_function="emulator",
+)
 k = np.geomspace(1e-4, 10, 200)  # (1)!
 p_lin = cosmo.linear_matter_power(k, [1.0, 0.5])  # (2)!
 p_nl = cosmo.nonlin_matter_power(k, 0.5)  # (3)!
@@ -27,10 +29,12 @@ CCL's `Omega_c` and `Omega_b` are accepted too. Every unit, input and output, is
 ## Beyond ΛCDM
 
 ```python
-cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
-                     m_nu=0.12, mass_split="normal",  # (1)!
-                     w0=-0.9, wa=-0.3, Omega_k=0.01, Neff=3.2, T_CMB=2.7255,
-                     transfer_function="emulator", matter="total")
+cosmo = bp.Cosmology(
+    omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
+    m_nu=0.12, mass_split="normal",  # (1)!
+    w0=-0.9, wa=-0.3, Omega_k=0.01, Neff=3.2, T_CMB=2.7255,
+    transfer_function="emulator", matter="total",
+)
 ```
 
 1. A sum of masses split as in the normal hierarchy, the default, as in CCL; `"inverted"`, `"equal"` (three equal
@@ -47,7 +51,9 @@ n_z = np.exp(-0.5 * ((z - 1.0) / 0.2) ** 2)
 shear = bp.WeakLensingTracer(cosmo, dndz=(z, n_z))
 ell = np.geomspace(10, 3000, 30)
 cl = bp.angular_cl(cosmo, shear, shear, ell)
-xi = bp.correlation(cosmo, ell=ell, C_ell=cl, theta=np.geomspace(0.01, 3, 20), type="GG+")
+xi = bp.correlation(
+    cosmo, ell=ell, C_ell=cl, theta=np.geomspace(0.01, 3, 20), type="GG+"
+)
 ```
 
 ## Derivatives
@@ -55,10 +61,14 @@ xi = bp.correlation(cosmo, ell=ell, C_ell=cl, theta=np.geomspace(0.01, 3, 20), t
 ```python
 import jax
 
+
 def shear_spectrum(omega_cdm):
-    c = bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
-                     transfer_function="emulator")
+    c = bp.Cosmology(
+        omega_cdm=omega_cdm, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
+        transfer_function="emulator",
+    )
     return bp.angular_cl(c, bp.WeakLensing(z, n_z), bp.WeakLensing(z, n_z), ell)
+
 
 jacobian = jax.jacfwd(shear_spectrum)(0.12)  # (1)!
 ```

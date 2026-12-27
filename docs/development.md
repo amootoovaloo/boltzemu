@@ -2,10 +2,14 @@
 
 ```bash
 uv sync --extra dev --extra class
-uv run pytest -n 8                       # the whole suite in parallel, about 3 minutes (CCL and CLASS are the references)
-uv run pytest -n 8 -m "not slow"         # the quick tests, under a minute
-uvx ruff check                           # lint: the package, tests, scripts and notebooks
-uv run mkdocs serve                      # this site (the docs extra)
+# the whole suite in parallel, about 3 minutes
+uv run pytest -n 8
+# the quick tests, under a minute
+uv run pytest -n 8 -m "not slow"
+# lint: the package, tests, scripts and notebooks
+uvx ruff check
+# this site (the docs extra)
+uv run mkdocs serve
 ```
 
 Every extra, with its pip equivalent, is listed in [Installation](installation.md).

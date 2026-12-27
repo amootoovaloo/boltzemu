@@ -3,7 +3,8 @@ r"""Lagrangian perturbation theory for galaxy clustering, CCL's `LagrangianPTCal
 ```python
 ptc = bp.nl_pt.LagrangianPTCalculator(cosmo=cosmo)
 galaxies = bp.nl_pt.PTNumberCountsTracer(b1=1.8, b2=0.5, bs=-0.3)
-pk = ptc.get_biased_pk2d(galaxies)               # for bp.angular_cl(..., power=pk)
+# for bp.angular_cl(..., power=pk)
+pk = ptc.get_biased_pk2d(galaxies)
 ```
 
 CCL computes the Lagrangian spectra with velocileptors (Chen, Vlah & White 2020), its resummed, $k$-expanded

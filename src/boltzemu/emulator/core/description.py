@@ -9,7 +9,7 @@ Every emulator is one folder holding its network, its compression where it has o
     ranges           the box it was trained on, per input
     conventions      the physical definitions it depends on (conventions(kind)); checked when it is loaded
     provenance       when and from what it was made: git commit, package versions, a note
-    ...              what the kind needs besides (grids, network shape, the training configuration)
+    ...              what the kind needs besides (grids, network shape, training)
 
 At run time only the description is read, never the set's configuration: the configuration is the recipe for the next
 emulator, so changing it cannot affect one that exists.

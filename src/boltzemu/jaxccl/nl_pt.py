@@ -3,8 +3,11 @@ r"""One-loop perturbation theory for galaxy clustering and intrinsic alignments 
 ```python
 ptc = bp.nl_pt.EulerianPTCalculator(with_NC=True, with_IA=True, cosmo=cosmo)
 galaxies = bp.nl_pt.PTNumberCountsTracer(b1=1.8, b2=0.5, bs=-0.3)
-shapes = bp.nl_pt.PTIntrinsicAlignmentTracer(c1=(z, c1), c2=(z, c2), cdelta=(z, cd))
-pk = ptc.get_biased_pk2d(galaxies, tracer2=shapes)    # for bp.angular_cl(..., p_of_k_a=pk)
+shapes = bp.nl_pt.PTIntrinsicAlignmentTracer(
+    c1=(z, c1), c2=(z, c2), cdelta=(z, cd)
+)
+# for bp.angular_cl(..., p_of_k_a=pk)
+pk = ptc.get_biased_pk2d(galaxies, tracer2=shapes)
 ```
 
 The expansions are CCL's. For galaxies,

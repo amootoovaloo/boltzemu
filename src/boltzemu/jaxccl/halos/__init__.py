@@ -2,18 +2,21 @@ r"""The halo model (CCL's halos): mass definitions, mass functions, halo bias, c
 halo-model power spectrum, trispectrum and super-sample response.
 
 ```python
-hmc = bp.halos.HMCalculator(mass_function=bp.halos.MassFuncTinker08(mass_def="200m"),
-                            halo_bias=bp.halos.HaloBiasTinker10(mass_def="200m"),
-                            mass_def="200m")
-nfw = bp.halos.HaloProfileNFW(mass_def="200m",
-                              concentration=bp.halos.ConcentrationDuffy08(mass_def="200m"))
+hmc = bp.halos.HMCalculator(
+    mass_function=bp.halos.MassFuncTinker08(mass_def="200m"),
+    halo_bias=bp.halos.HaloBiasTinker10(mass_def="200m"),
+    mass_def="200m",
+)
+duffy = bp.halos.ConcentrationDuffy08(mass_def="200m")
+nfw = bp.halos.HaloProfileNFW(mass_def="200m", concentration=duffy)
 pk = bp.halos.halomod_power_spectrum(cosmo, hmc, k, a, nfw)
-tk = bp.halos.halomod_Tk3D_cNG(cosmo, hmc, nfw)       # for bp.angular_cl_cov_cNG
+# for bp.angular_cl_cov_cNG
+tk = bp.halos.halomod_Tk3D_cNG(cosmo, hmc, nfw)
 n = hmc.number_counts(cosmo, selection=lambda m, a: m > 1e14)   # per steradian
 g = nfw.shear(cosmo, r, m, a_lens=0.7, a_source=0.4)  # lensing by one halo
-hod = bp.halos.HaloProfileHOD(mass_def="200m",
-                              concentration=bp.halos.ConcentrationDuffy08(mass_def="200m"))
-p_gg = bp.halos.halomod_Pk2D(cosmo, hmc, hod)         # for bp.angular_cl(..., p_of_k_a=p_gg)
+hod = bp.halos.HaloProfileHOD(mass_def="200m", concentration=duffy)
+# for bp.angular_cl(..., p_of_k_a=p_gg)
+p_gg = bp.halos.halomod_Pk2D(cosmo, hmc, hod)
 ```
 
 **Units and conventions** are CCL's: masses in $M_\odot$ (not $h^{-1} M_\odot$), $k$ in $\mathrm{Mpc}^{-1}$,
