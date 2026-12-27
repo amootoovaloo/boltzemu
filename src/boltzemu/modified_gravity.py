@@ -16,8 +16,8 @@ and the halo model. $\Sigma$ multiplies the lensing kernels: cosmic shear, magni
 tracer follows CCL: its growth rate includes $\mu$, but $\Sigma$ is not applied. $\sigma_8$ is that of the modified
 cosmology; to compare theories with the same early universe, give $A_s$.
 
-CCL's scale-dependent parameters (`c1_mg`, `c2_mg`, `lambda_mg`) need an external code there (ISiTGR) and are
-refused here.
+CCL's scale-dependent parameters (`c1_mg`, `c2_mg`, `lambda_mg`) are refused, as CCL refuses them unless ISiTGR,
+a modified Boltzmann code, computes the linear spectrum (`transfer_function="boltzmann_isitgr"`).
 """
 
 import equinox as eqx
@@ -43,7 +43,11 @@ class MuSigmaMG(eqx.Module):
     def __check_init__(self):
         scales = (self.c1_mg, self.c2_mg, self.lambda_mg)
         if not (scales[:2] == (1, 1) or scales == (0, 0, 0)):
-            raise NotImplementedError("scale-dependent modified gravity (c1_mg, c2_mg, lambda_mg) is not supported")
+            raise NotImplementedError(
+                "scale-dependent modified gravity (c1_mg, c2_mg, lambda_mg) needs ISiTGR, as in CCL, where it requires "
+                'transfer_function="boltzmann_isitgr"; boltzemu runs no Boltzmann code. mu_0 and sigma_0 alone are '
+                "supported"
+            )
 
     def changes_growth(self):
         r"""False only if $\mu_0$ is known to be zero (a traced $\mu_0$ counts as a change)."""
