@@ -61,7 +61,8 @@ from boltzemu.jaxccl.pk2d import of_scale_factors
 from boltzemu.jaxccl.power import linear_power, nonlinear_power
 
 ORDERS = {"NN": 0, "GG+": 0, "NG": 2, "GG-": 4}
-FFTLOG_GRID = jnp.logspace(np.log10(FFTLOG.k_min), np.log10(FFTLOG.k_max), FFTLOG.n)
+# NumPy, as every fixed grid and cached table: a jnp array made inside jit is traced, and a cache would keep the tracer
+FFTLOG_GRID = np.logspace(np.log10(FFTLOG.k_min), np.log10(FFTLOG.k_max), FFTLOG.n)
 _K = FFTLOG_GRID
 
 
@@ -73,7 +74,7 @@ def _weights(theta_deg, order, ell_max, method):
         weights = (2 * ell + 1) / (4 * np.pi) * special.eval_legendre(ell[None, :], np.cos(theta)[:, None])
     else:
         weights = ell / (2 * np.pi) * special.jv(order, ell[None, :] * theta[:, None])
-    return jnp.asarray(weights)
+    return weights
 
 
 def angular_correlation(ell: ArrayLike, cl, theta: ArrayLike, kind="NN", method="bessel"):
@@ -95,7 +96,7 @@ def angular_correlation(ell: ArrayLike, cl, theta: ArrayLike, kind="NN", method=
     ell_max = max(int(_ell_max_corr()), int(ell.max()))  # CCL's, or the largest multipole given if beyond it
     values = _extended(ell, jnp.asarray(cl, dtype=float), np.arange(ell_max + 1, dtype=float))
     theta = tuple(np.atleast_1d(np.asarray(theta, dtype=float)).tolist())
-    return _weights(theta, ORDERS[kind], ell_max, method) @ values
+    return jnp.asarray(_weights(theta, ORDERS[kind], ell_max, method)) @ values
 
 
 def _ell_max_corr():
@@ -124,7 +125,7 @@ def _fftlog_kernel(order, q, n, step):
     log_gamma_ratio = special.loggamma((order + s) / 2) - special.loggamma((3 + order - s) / 2)
     u = 2 ** (s - 2) * np.sqrt(np.pi) * np.exp(log_gamma_ratio)
     u[n // 2] = u[n // 2].real  # Nyquist term: keep the result real
-    return jnp.asarray(u)
+    return u
 
 
 def hankel(p, r: ArrayLike, order):
@@ -143,7 +144,7 @@ def hankel(p, r: ArrayLike, order):
     r0 = 1 / (k0 * np.exp((size - 1) * step))  # r grid: reciprocal of the (padded) k grid
     m = np.fft.fftfreq(size) * size
     phase = jnp.asarray(np.exp(-1j * 2 * np.pi * m / (size * step) * np.log(k0 * r0)))
-    kernel = _fftlog_kernel(order, FFTLOG.bias, size, step)
+    kernel = jnp.asarray(_fftlog_kernel(order, FFTLOG.bias, size, step))
     coefficients = jnp.fft.fft(a, axis=-1) / size * phase[None, :] * kernel[None, :]
     r_grid = r0 * np.exp(np.arange(size) * step)
     g = jnp.real(jnp.fft.fft(coefficients, axis=-1)) * jnp.asarray(r_grid) ** -FFTLOG.bias

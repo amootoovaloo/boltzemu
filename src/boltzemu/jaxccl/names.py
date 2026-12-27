@@ -349,7 +349,7 @@ def correlation(cosmo, *, ell: ArrayLike, C_ell, theta: ArrayLike, type="NN", me
         >>> cl = bp.angular_cl(cosmo, shear, shear, ell)
         >>> theta = np.array([0.1, 1.0])  # degrees
         >>> xi = bp.correlation(cosmo, ell=ell, C_ell=cl, theta=theta, type="GG+")
-        >>> print(", ".join(f"{x:.3e}" for x in np.asarray(xi)))  # theta in degrees
+        >>> print(", ".join(f"{x:.3e}" for x in np.asarray(xi)))
         3.683e-05, 4.523e-06
     """
     methods = {"fftlog": "bessel", "bessel": "bessel", "legendre": "legendre"}
@@ -358,7 +358,7 @@ def correlation(cosmo, *, ell: ArrayLike, C_ell, theta: ArrayLike, type="NN", me
         raise ValueError(f"Invalid correlation method {method!r}: 'fftlog', 'bessel' or 'legendre'")
     return _like(
         correlations.angular_correlation(
-            ell, C_ell, jnp.atleast_1d(jnp.asarray(theta, dtype=float)), type, methods[method]
+            ell, C_ell, np.atleast_1d(np.asarray(theta, dtype=float)), type, methods[method]
         ),
         theta,
     )
