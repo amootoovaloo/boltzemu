@@ -60,7 +60,7 @@ the dependence on scale lives in $T(k, z)$). Give either `sigma8` or `A_s`.
 
 Tutorial [CCL's other ways in](../tutorials/jaxccl/09_ccl_conveniences.ipynb) shows each against CCL.
 
-## How the extensions are computed
+## How extensions work
 
 - **Curvature.** On scales well inside the curvature radius the transfer function is that of the flat universe:
   curvature changes the growth, which the growth equation computes, and the Poisson equation, $(k^2 - 3K)\Phi$,

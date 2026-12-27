@@ -60,7 +60,7 @@ uv run boltzemu-emulator describe default        # what each component covers, a
 
 The CLASS settings, the boxes, and the same universe in CCL are in [CLASS, the emulators and CCL](class-and-ccl.md).
 
-## Emulators of $P(k, z)$ itself
+## Emulating $P(k, z)$
 
 An emulator of the linear or nonlinear spectrum, from arrays of any source (CLASS, another code, simulations):
 

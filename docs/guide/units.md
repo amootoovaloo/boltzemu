@@ -9,7 +9,7 @@ every code.
 !!! warning "Codes that use $h$"
     CAMB's `get_matter_power_spectrum`, many emulators and most papers give $k$ in $h\,\mathrm{Mpc}^{-1}$
     and $P$ in $h^{-3}\mathrm{Mpc}^3$. Their numbers differ from boltzemu's by powers of $h$: see
-    [converting to units with $h$](#converting-to-units-with-h) below.
+    [units with $h$](#units-with-h) below.
 
 ## What goes in
 
@@ -103,7 +103,7 @@ Galaxy counts, cosmic shear and CMB lensing are dimensionless, so their $C_\ell$
 temperature, in K (its kernel carries $T_\mathrm{CMB}$, as CCL's does), so its $C_\ell$ with another tracer is in
 K and with itself in $\mathrm{K}^2$.
 
-## Converting to units with $h$
+## Units with $h$
 
 To compare with a code that uses $h\,\mathrm{Mpc}^{-1}$:
 
@@ -123,7 +123,7 @@ k_h = jnp.logspace(-3, 1, 200)                       # h/Mpc
 pk_h = cosmo.linear_matter_power(k_h * cosmo.h, a) * cosmo.h**3   # (Mpc/h)^3
 ```
 
-## Conventions that differ from CCL
+## Departures from CCL
 
 The units are the same; a few defaults are not. `bp.to_ccl(cosmo)` passes boltzemu's `T_ncdm` (and every other
 parameter) to pyccl, so that the two compute the same thing. The neutrino mass split is CCL's, `"normal"` by default.

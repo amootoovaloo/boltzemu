@@ -6,7 +6,7 @@
 
 ::: boltzemu.jaxccl.methods
 
-## Cosmologies on tabulated spectra
+## Tabulated spectra
 
 ::: boltzemu.jaxccl.calculator
 
@@ -16,6 +16,6 @@
 
 ::: boltzemu.backends.transfer.eisenstein_hu
 
-## CCL's options, errors and abstract classes
+## CCL's options and errors
 
 ::: boltzemu.jaxccl.compat

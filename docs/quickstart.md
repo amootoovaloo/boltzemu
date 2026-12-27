@@ -1,6 +1,6 @@
 # Quick start
 
-## A cosmology and its spectrum
+## A cosmology
 
 ```python
 import numpy as np
@@ -39,7 +39,7 @@ cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0
 
 See [the cosmology](guide/cosmology.md) for what each parameter needs.
 
-## Observables, with CCL's names
+## Observables
 
 ```python
 z = np.linspace(0, 3, 300)

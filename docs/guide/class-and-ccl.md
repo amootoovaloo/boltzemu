@@ -27,7 +27,7 @@ boltzemu's.
 
 </div>
 
-## The same universe in boltzemu and CCL
+## The same universe
 
 <div class="bz-nowrap" markdown>
 
@@ -60,7 +60,7 @@ The amplitude and $n_s$ are fixed in the training runs because the emulators lea
 depends on neither: boltzemu multiplies it by the primordial spectrum of the cosmology at hand. Curvature and
 $T_\mathrm{CMB}$ need no emulator of their own (see [the cosmology](cosmology.md)).
 
-## The emulators and their boxes
+## The emulators' boxes
 
 The model is chosen from the cosmology. Outside its box an emulator refuses, also inside `jit`.
 
