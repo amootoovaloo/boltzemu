@@ -327,8 +327,7 @@
   -webkit-hyphens: none;
 }
 
-/* Notebook figures: centred, never wider than the text; in the dark scheme, on a white card, since the figures are
-   drawn on white */
+/* Notebook figures: centred, never wider than the text */
 .jp-OutputArea-output img {
   display: block;
   margin: 0 auto;
@@ -336,9 +335,10 @@
   height: auto;
 }
 [data-md-color-scheme="slate"] .jp-OutputArea-output img {
-  background: #ffffff;
+  /* the figures are drawn on white: in the dark scheme their lightness is inverted and their hues turned back, so
+     the background turns dark, black lines light, and each colour keeps its hue */
+  filter: invert(0.9) hue-rotate(180deg) saturate(1.15);
   border-radius: 0.3rem;
-  padding: 0.4rem;
 }
 
 /* ---- cards of the Quick glance: tinted, lifted, a coloured edge each; the link cards clickable as a whole ---- */
@@ -445,4 +445,26 @@
   text-align: left;
   hyphens: manual;
   -webkit-hyphens: manual;
+}
+/* every card the same shape: the title on one line, three lines of text, the link at the bottom */
+.md-typeset .grid.cards.bz-cards > ul > li {
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+.md-typeset .grid.cards.bz-cards > ul > li > p:first-child {
+  white-space: nowrap;
+  margin-bottom: 0;
+}
+.md-typeset .grid.cards.bz-cards > ul > li > p:first-child strong,
+.md-typeset .grid.cards.bz-stats > ul > li > p:first-child strong {
+  font-size: min(1.02rem, 5.6cqi);  /* shrinks with a narrow card rather than wrapping */
+}
+.md-typeset .grid.cards.bz-cards > ul > li > hr + p {
+  min-height: calc(3 * 1.6em);
+  margin-bottom: 0;
+}
+.md-typeset .grid.cards.bz-links > ul > li > p:last-child {
+  margin-top: auto;
+  padding-top: 0.6em;
 }

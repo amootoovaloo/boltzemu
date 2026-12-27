@@ -19,29 +19,33 @@ cl = bp.angular_cl(cosmo, shear, shear, ell)  # (2)!
 
 <div class="grid cards bz-cards bz-stats" markdown>
 
--   :material-bullseye-arrow:{ .lg .middle } __0.01% to 0.1% from CLASS__
+-   :material-bullseye-arrow:{ .lg .middle } __0.01–0.1% from CLASS__
 
     ---
 
-    The linear power spectrum, across the emulators' priors and $0 \le z \le 10$.
+    The linear matter power spectrum agrees with fresh CLASS runs across every emulator's prior, from today out
+    to $z = 10$.
 
--   :material-speedometer:{ .lg .middle } __100 to 300 times faster__
+-   :material-speedometer:{ .lg .middle } __100–300× faster__
 
     ---
 
-    than a CLASS run, once compiled; 1.5 to 50 times faster than CCL.
+    Than one CLASS run once compiled, and 1.5 to 50 times faster than CCL for the same observables, as the speed
+    checks measure.
 
 -   :material-function-variant:{ .lg .middle } __Differentiable__
 
     ---
 
-    Exact derivatives of every observable in every parameter, for forecasts and samplers.
+    Exact derivatives of every observable with respect to every parameter, in one call, ready for forecasts and
+    gradient-based samplers.
 
--   :material-check-decagram:{ .lg .middle } __CCL's code runs as written__
+-   :material-check-decagram:{ .lg .middle } __CCL's code as written__
 
     ---
 
-    CCL's own example notebooks run on boltzemu with only their imports changed, and agree with CCL.
+    CCL's own example notebooks run on boltzemu with only their imports changed, and each page compares the
+    two codes.
 
 </div>
 
@@ -59,8 +63,8 @@ cl = bp.angular_cl(cosmo, shear, shear, ell)  # (2)!
 
     ---
 
-    ΛCDM, massive neutrinos and $w_0 w_a$ dark energy, at $0 \le z \le 10$, with corrections for neutrino
-    hierarchies and $N_\mathrm{eff}$; curvature and $T_\mathrm{CMB}$ need no training.
+    ΛCDM, massive neutrinos and $w_0 w_a$ dark energy up to $z = 10$, with corrections for the neutrino
+    hierarchies and $N_\mathrm{eff}$.
 
     [:octicons-arrow-right-24: The cosmology](guide/cosmology.md)
 
@@ -68,8 +72,8 @@ cl = bp.angular_cl(cosmo, shear, shear, ell)  # (2)!
 
     ---
 
-    Distances, halofit and HMcode, angular spectra, correlations, the halo model, covariances: code written for
-    CCL runs with `bp` in place of `ccl`.
+    Distances, halofit and HMcode, angular spectra, correlations, the halo model and covariances, with CCL's
+    names and signatures.
 
     [:octicons-arrow-right-24: CCL's examples](tutorials/ccl_examples/01_distances.ipynb)
 
@@ -77,16 +81,17 @@ cl = bp.angular_cl(cosmo, shear, shear, ell)  # (2)!
 
     ---
 
-    On your own box, from CLASS or any source of $P(k, z)$, built and checked as a whole.
+    Train a set on a box of your choice, from CLASS or any other source of $P(k, z)$, built and checked as a
+    whole.
 
     [:octicons-arrow-right-24: Emulators](guide/emulators.md)
 
--   :material-sigma:{ .lg .middle } __Derivatives__
+-   :material-sigma:{ .lg .middle } __Inference__
 
     ---
 
-    Of any observable with respect to any parameter, in one call, for Fisher forecasts and gradient-based
-    samplers.
+    A 3×2pt Fisher forecast with nonlinear bias and alignments, built on exact derivatives of every spectrum in
+    every parameter.
 
     [:octicons-arrow-right-24: Inference](tutorials/inference/01_derivatives.ipynb)
 
