@@ -51,12 +51,12 @@ Measured on one CPU (Apple M3 Ultra), with the default emulators:
 | Computation | First call | Every later call |
 |:---|:---|:---|
 | Linear $P(k)$, 1000 values of $k$ | 1.4 s | 1.4 ms |
-| Halofit $P(k)$, 1000 values of $k$ | 0.6 s | 2.1 ms |
-| HMcode-2020 $P(k)$, 1000 values of $k$ | 1.5 s | 12 ms |
-| Linear $P(k)$ of 100 cosmologies (`vmap`) | 0.6 s | 57 ms |
-| Shear $C_\ell$, 50 multipoles | 0.9 s | 61 ms |
-| Derivatives of that $C_\ell$ in 5 parameters | 2.2 s | 125 ms |
-| Halo-model $P(k)$, 100 values of $k$ | 2.2 s | 10 ms |
+| Halofit $P(k)$, 1000 values of $k$ | 1.6 s | 3.8 ms |
+| HMcode-2020 $P(k)$, 1000 values of $k$ | 2.4 s | 5.8 ms |
+| Linear $P(k)$ of 100 cosmologies (`vmap`) | 1.7 s | 55 ms |
+| Shear $C_\ell$, 50 multipoles | 2.0 s | 25 ms |
+| Derivatives of that $C_\ell$ in 5 parameters | 3.3 s | 46 ms |
+| Halo-model $P(k)$, 100 values of $k$ | 3.2 s | 4.3 ms |
 
 </div>
 
@@ -76,8 +76,8 @@ A compiled function is reused as long as its inputs keep their shapes and its op
 | Other parameter values: $\omega_\mathrm{cdm}$, $\sigma_8$, $\sum m_\nu$, ... | no | 1.4 ms |
 | Other values of $k$, as many of them | no | 1.4 ms |
 | Another number of $k$, $\ell$ or redshifts | yes | 0.4 s |
-| Another option, such as the nonlinear model | yes, once | 1.5 s |
-| Another $n(z)$ on the same redshifts | no | 63 ms |
+| Another option, such as the nonlinear model | yes, once | 1.6 s |
+| Another $n(z)$ on the same redshifts | no | 25 ms |
 
 </div>
 
@@ -110,7 +110,7 @@ def shear_cl(omega_cdm, nz):
 
 
 nz = jnp.exp(-0.5 * ((z - 0.8) / 0.2) ** 2)
-cl = shear_cl(0.12, nz)  # 0.9 s the first time, then 63 ms for any n(z)
+cl = shear_cl(0.12, nz)  # 2 s the first time, then 25 ms for any n(z)
 ```
 
 Derivatives then reach $n(z)$ too: its mean, its width, or each of its values. A whole tracer passed as an argument
@@ -119,7 +119,7 @@ of `jax.jit` is refused, since its redshifts would then be unknown when compilin
 ## Without `jit`
 
 Calls written as in CCL work without `jax.jit`: boltzemu compiles its own pieces on their first call and reuses them,
-so a new cosmology costs about 17 ms for a linear spectrum (1.5 s the first time). That is simplest for a script that
+so a new cosmology costs about 15 ms for a linear spectrum (2.5 s the first time). That is simplest for a script that
 computes a few spectra. For many evaluations, `jax.jit` around the whole computation is about ten times faster,
 since it compiles the computation as one.
 
@@ -127,7 +127,7 @@ since it compiles the computation as one.
 cosmo = bp.Cosmology(
     omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81
 )
-pk = cosmo.linear_matter_power(k, 1.0)  # 1.5 s the first time, then about 17 ms
+pk = cosmo.linear_matter_power(k, 1.0)  # 2.5 s the first time, then 15 ms
 ```
 
 ## Timing it yourself
