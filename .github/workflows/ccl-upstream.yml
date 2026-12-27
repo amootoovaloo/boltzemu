@@ -1,0 +1,36 @@
+name: CCL upstream
+
+# boltzemu against the newest pyccl, once a week and on demand: the audit of every public name and signature of
+# pyccl, and CCL's own unit tests and benchmarks run on boltzemu (scripts/ccl_suite.py), which fail if a file passes
+# fewer of them than scripts/ccl_suite_baseline.json records. A new CCL release then shows what it changed.
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"          # Mondays
+  workflow_dispatch:
+
+jobs:
+  ccl:
+    name: newest pyccl
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync --extra dev --extra class
+      - name: the newest pyccl
+        run: |
+          uv pip install --upgrade pyccl
+          uv run --no-sync python -c "import pyccl; print('pyccl', pyccl.__version__)"
+      - name: every name and signature of pyccl
+        run: uv run --no-sync pytest -q tests/jaxccl/test_ccl_signatures.py
+      - name: CCL's tests and benchmarks, against the baseline
+        run: uv run --no-sync python scripts/ccl_suite.py --workers 4 --check scripts/ccl_suite_baseline.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ccl-suite-reports
+          path: data/ccl_suite/*.json

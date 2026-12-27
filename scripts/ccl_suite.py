@@ -2,6 +2,7 @@
 
     uv run python scripts/ccl_suite.py                 # both, into data/ccl_suite/
     uv run python scripts/ccl_suite.py --only tests    # CCL's unit tests only (they ship with pyccl)
+    uv run python scripts/ccl_suite.py --check scripts/ccl_suite_baseline.json   # fail if fewer pass than recorded
 
 CCL's unit tests are copied from the installed pyccl; its benchmarks, which compare CCL with independent codes, are
 fetched from CCL's repository at the installed version (git, a sparse clone of `benchmarks/`). In both, `import
@@ -179,6 +180,8 @@ def main():
     parser.add_argument("--work", default="data/ccl_suite", help="where to copy, fetch and report")
     parser.add_argument("--only", choices=("tests", "benchmarks"))
     parser.add_argument("--workers", type=int, default=8, help="pytest-xdist workers")
+    parser.add_argument("--write-baseline", metavar="FILE", help="record the tests passed per file, for --check")
+    parser.add_argument("--check", metavar="FILE", help="fail if a file passes fewer tests than this baseline records")
     arguments = parser.parse_args()
     work = Path(arguments.work).resolve()
     work.mkdir(parents=True, exist_ok=True)
@@ -198,6 +201,33 @@ def main():
             totals.update({k: entry[k] for k in ("passed", "failed", "error", "skipped")})
         print(f"CCL {version} {kind}: " + ", ".join(f"{totals[k]} {k}" for k in ("passed", "failed", "error")))
     (work / "summary.json").write_text(json.dumps(results, indent=1))
+    if arguments.write_baseline:
+        Path(arguments.write_baseline).write_text(json.dumps(baseline(results), indent=1, sort_keys=True) + "\n")
+    if arguments.check:
+        sys.exit(check(results, json.loads(Path(arguments.check).read_text())))
+
+
+def baseline(results):
+    """The tests passed in each file of each kind, and the pyccl version they were counted with."""
+    kinds = ("tests", "benchmarks")
+    counts = {kind: {name: entry["passed"] for name, entry in results[kind].items()} for kind in kinds}
+    return {"pyccl": results["pyccl"], **counts}
+
+
+def check(results, recorded):
+    """0 if every file passes at least as many tests as the baseline records; files that are new are reported."""
+    status = 0
+    for kind in ("tests", "benchmarks"):
+        now = {name: entry["passed"] for name, entry in results.get(kind, {}).items()}
+        for name, passed in sorted(recorded.get(kind, {}).items()):
+            if now.get(name, 0) < passed:
+                print(f"FEWER {kind}/{name}: {now.get(name, 0)} passed, {passed} recorded (pyccl {recorded['pyccl']})")
+                status = 1
+        for name in sorted(set(now) - set(recorded.get(kind, {}))):
+            print(f"NEW {kind}/{name}: {now[name]} passed (not in the baseline)")
+    verdict = "fewer pass" if status else "as many or more pass"
+    print(f"pyccl {results['pyccl']} against the baseline of pyccl {recorded['pyccl']}: {verdict}")
+    return status
 
 
 if __name__ == "__main__":
