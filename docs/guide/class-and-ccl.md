@@ -6,8 +6,8 @@ matches. `bp.to_ccl(cosmo)` sets every parameter explicitly, because some of CCL
 boltzemu's.
 
 !!! note "CCL's CLASS needs classy"
-    `transfer_function="boltzmann_class"` is an option of pyccl, but pyccl does not install CLASS itself: install
-    `classy` alongside it (`pip install classy`, or boltzemu's `class` extra, `uv sync --extra class`).
+    CCL's CLASS is an option of pyccl, but pyccl does not install CLASS itself: install `classy` alongside it
+    (boltzemu's `class` extra; see [Installation](../installation.md)).
 
 ## The CLASS runs
 
@@ -20,7 +20,7 @@ boltzemu's.
 | Densities, Hubble | `omega_cdm`, `omega_b`, `h` |
 | Primordial spectrum | `A_s` $= 2.1 \times 10^{-9}$, `n_s` $= 0.965$ |
 | Massive neutrinos | `N_ncdm=3`, `m_ncdm` $= \sum m_\nu / 3$ each, `T_ncdm` $= 0.71637$ |
-| Light species | `N_ur` $= N_\mathrm{eff} - N_\mathrm{ncdm} (T_\mathrm{ncdm}/T_0)^4$, $N_\mathrm{eff} = 3.044$ (none left) |
+| Light species | `N_ur` $= N_\mathrm{rel}$ (below), with $N_\mathrm{eff} = 3.044$ (none left) |
 | CMB temperature | `T_cmb` $= 2.7255$ K |
 | Dark energy | `Omega_Lambda=0`, `w0_fld`, `wa_fld` |
 | Spectra kept | all matter, and cold dark matter with baryons (`cdmbar=True`) |
@@ -34,7 +34,7 @@ boltzemu's.
 | | boltzemu `Cosmology` | CCL `pyccl.Cosmology` |
 |---|---|---|
 | Linear $P(k)$ | `transfer_function="emulator"` | `transfer_function="boltzmann_class"` |
-| Nonlinear $P(k)$ | halofit, the default; HMcode-2020 in JAX: `matter_power_spectrum="hmcode2020"`, `extra_parameters={"hmcode2020": {...}}` | `"camb"`, `{"camb": {...}}` (HMcode from CAMB); the same keys inside |
+| Nonlinear $P(k)$ | halofit, the default; HMcode-2020 in JAX, with CCL's options ([the cosmology](cosmology.md)) | HMcode from CAMB, the same options |
 | Densities | `omega_cdm`, `omega_b` | `Omega_c` $= \omega_c / h^2$, `Omega_b` $= \omega_b / h^2$ |
 | Hubble parameter | `h` | `h` |
 | Amplitude | `sigma8` or `A_s` | `sigma8` or `A_s` |
@@ -51,7 +51,7 @@ boltzemu's.
 | Emulators of others | `bp.CosmicemuMTIVPk()`, `bp.BaccoemuLinear()`, `bp.BaccoemuNonlinear()`, `bp.BaccoemuBaryons()`; `bp.halos.MassFuncBocquet20()`, `bp.halos.MassFuncNishimichi19()` | the same names under `ccl.` |
 | Lagrangian PT | `bp.nl_pt.LagrangianPTCalculator`, velocileptors' calculation in JAX | `ccl.nl_pt.LagrangianPTCalculator` (velocileptors) |
 | Hybrid Lagrangian bias | `bp.nl_pt.BaccoLbiasCalculator`, Baccoemu's networks in JAX | `ccl.nl_pt.BaccoLbiasCalculator` (baccoemu) |
-| Tables | `bp.CosmologyCalculator(pk_linear=..., ...)`, the background from the parameters | `ccl.CosmologyCalculator`, background and growth may be tables |
+| Tables | `bp.CosmologyCalculator`: spectra, background and growth may be tables | `ccl.CosmologyCalculator`, the same |
 | Methods | `cosmo.angular_cl(...)`, `cosmo["Omega_m"]`, `to_dict`, YAML | the same |
 
 </div>
@@ -83,14 +83,24 @@ The model is chosen from the cosmology. Outside its box an emulator refuses, als
 | `single` | `mass_split="single"` (one massive species) | as `nu` |
 | `masses`, `two_masses` | a list of three, or two, masses | as `nu`, any shares of the sum |
 | `neff` | $N_\mathrm{eff} \ne 3.044$, no massive neutrinos | $N_\mathrm{eff} \in [1.75, 4.75]$ |
-| `neff_nu` | $N_\mathrm{eff} \ne 3.044$ or `T_ncdm` $\ne 0.71637$, with three massive species | the massless species $N_\mathrm{rel} = N_\mathrm{eff} - 3 (T_\mathrm{ncdm}/T_0)^4 \in [0, 2.21]$, `T_ncdm` $\in [0.685, 0.745]$ |
-| `neff_single` | the same, with one massive species (in place of `single` plus `neff_nu`) | $N_\mathrm{rel} = N_\mathrm{eff} - (T_\mathrm{ncdm}/T_0)^4 \in [0.56, 3.90]$, `T_ncdm` as above |
-| `neff_two_masses` | the same, with a list of two masses (in place of `two_masses` plus `neff_nu`) | $N_\mathrm{rel} = N_\mathrm{eff} - 2 (T_\mathrm{ncdm}/T_0)^4 \in [0, 3.05]$, any share of the sum |
+| `neff_nu` | $N_\mathrm{eff} \ne 3.044$ or `T_ncdm` $\ne 0.71637$, with three massive species | $N_\mathrm{rel} \in [0, 2.21]$, `T_ncdm` $\in [0.685, 0.745]$ |
+| `neff_single` | the same, with one massive species (in place of `single` plus `neff_nu`) | $N_\mathrm{rel} \in [0.56, 3.90]$, `T_ncdm` as above |
+| `neff_two_masses` | the same, with a list of two masses (in place of `two_masses` plus `neff_nu`) | $N_\mathrm{rel} \in [0, 3.05]$, any share of the sum |
 
 </div>
 
-Dark energy other than $\Lambda$ comes with massive neutrinos only. `uv run boltzemu-emulator describe default`
-lists the same, from each emulator's `description.json`.
+$N_\mathrm{rel}$ is the number of massless species, with $N_\mathrm{ncdm}$ massive ones (three, one or two):
+
+$$
+N_\mathrm{rel} = N_\mathrm{eff} - N_\mathrm{ncdm} \left(\frac{T_\mathrm{ncdm}}{T_0}\right)^4 .
+$$
+
+Dark energy other than $\Lambda$ comes with massive neutrinos only. The command line lists the same, from each
+emulator's `description.json`:
+
+```bash
+uv run boltzemu-emulator describe default
+```
 
 ## Initialising each code
 

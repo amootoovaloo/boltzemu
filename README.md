@@ -14,8 +14,11 @@ boltzemu needs Python 3.11 or later. From a clone of the repository, with [uv](h
 ```bash
 git clone https://github.com/Harry45/boltzemu
 cd boltzemu
-uv sync
+uv sync                  # or: pip install -e .
 ```
+
+The optional dependencies (CLASS, CCL and the other references, a GPU build of JAX) are listed in the
+[installation page](docs/installation.md).
 
 ## A first example
 

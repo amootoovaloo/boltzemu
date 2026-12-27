@@ -5,8 +5,10 @@ uv sync --extra dev --extra class
 uv run pytest -n 8                       # the whole suite in parallel, about 3 minutes (CCL and CLASS are the references)
 uv run pytest -n 8 -m "not slow"         # the quick tests, under a minute
 uvx ruff check                           # lint: the package, tests, scripts and notebooks
-uv run mkdocs serve                      # this site (uv sync --extra docs)
+uv run mkdocs serve                      # this site (the docs extra)
 ```
+
+Every extra, with its pip equivalent, is listed in [Installation](installation.md).
 
 - **Layout.** `src/boltzemu/`: `backends/` compute $P(k, z)$ for `Cosmology`, `emulator/` holds the networks and
   their training, `jaxccl/` is the CCL port. `tests/` and `tutorials/` are split the same way.

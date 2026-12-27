@@ -86,6 +86,9 @@ nav:
   - Tutorials:
       - tutorials/README.md
       - Getting started: tutorials/00_getting_started.ipynb
+      - Checks:
+          - Against CLASS: tutorials/checks/01_against_class.ipynb
+          - Against CCL: tutorials/checks/02_against_ccl.ipynb
       - Emulation:
           - 01 · The ΛCDM emulator: tutorials/emulation/01_emulator.ipynb
           - 02 · Neutrinos and dark energy: tutorials/emulation/02_emulator_extensions.ipynb

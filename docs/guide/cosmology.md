@@ -55,8 +55,8 @@ the dependence on scale lives in $T(k, z)$). Give either `sigma8` or `A_s`.
   meanings.
 - **Files.** `cosmo.to_dict()`, `cosmo.write_yaml(filename)`, `bp.Cosmology.read_yaml(filename)`; a file written by
   CCL is read with `transfer_function="emulator"` in place of its Boltzmann code.
-- **Tables.** `bp.CosmologyCalculator(..., pk_linear=..., pk_nonlin=...)` builds a cosmology on tabulated spectra, as
-  CCL's calculator, with CCL's dictionaries; or halofit or HMcode on the linear table (`nonlinear_model=`).
+- **Tables.** `bp.CosmologyCalculator` builds a cosmology on tabulated spectra, background and growth, as CCL's
+  calculator, with CCL's dictionaries; or halofit or HMcode on the linear table (`nonlinear_model=`).
 
 Tutorial [CCL's other ways in](../tutorials/jaxccl/10_ccl_conveniences.ipynb) shows each against CCL.
 
@@ -85,13 +85,21 @@ Tutorial [CCL's other ways in](../tutorials/jaxccl/10_ccl_conveniences.ipynb) sh
   $(T_\mathrm{ncdm}/T_0)^4$ in $N_\mathrm{eff}$, $T_0 = (4/11)^{1/3}$, and the massless ones make up the rest, which may
   not be negative (CCL's rule). Its default, 0.71637, is that of three species sharing $N_\mathrm{eff} = 3.044$ (CCL's
   is 0.71611). The emulators reach other values through a correction.
-- **HMcode-2020.** `matter_power_spectrum="hmcode2020"` with `extra_parameters={"hmcode2020": {"halofit_version":
-  "mead2020_feedback", "HMCode_logT_AGN": 7.8}}` computes Mead et al. (2021) in JAX on boltzemu's linear spectra
-  (`backends.nonlinear.hmcode`), following Mead's reference implementation. The keys are CCL's; only the top key
-  differs. CCL writes `matter_power_spectrum="camb"` and `{"camb": {...}}` because it runs CAMB, which boltzemu
-  does not, so boltzemu refuses `"camb"` and says what to write instead. `HMCode_logT_AGN` can also be given
-  directly, as a number of the cosmology, and differentiated. Tutorial
-  [HMcode-2020](../tutorials/jaxccl/09_hmcode.ipynb) compares it with CLASS's and with CCL's (CAMB's).
+- **HMcode-2020.** Mead et al. (2021), computed in JAX on boltzemu's linear spectra (`backends.nonlinear.hmcode`),
+  following Mead's reference implementation. It is chosen, with its baryonic feedback, by
+
+    ```python
+    cosmo = bp.Cosmology(
+        ...,
+        matter_power_spectrum="hmcode2020",
+        extra_parameters={"hmcode2020": {"halofit_version": "mead2020_feedback", "HMCode_logT_AGN": 7.8}},
+    )
+    ```
+
+    The keys are CCL's; only the top key differs. CCL writes `"camb"` in both places because it runs CAMB, which
+  boltzemu does not, so boltzemu refuses `"camb"` and says what to write instead. `HMCode_logT_AGN` can also be
+  given directly, as a number of the cosmology, and differentiated. Tutorial
+  [HMcode-2020](../tutorials/jaxccl/09_hmcode.ipynb) compares it with CCL's (CAMB's).
 - **The $A_s$ normalisation.** $A_s$ is defined outside the horizon, where the perturbations of the radiation,
   and of the massive neutrinos at their adiabatic sound speed, source the growth too: the amplitude today is that of
   this mode, and the time dependence that of the growth backend. Against CLASS, 0.01% in ΛCDM and 0.02% with massive

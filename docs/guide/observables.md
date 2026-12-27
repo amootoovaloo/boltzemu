@@ -13,14 +13,14 @@
 |---|---|---|
 | Distances, growth, densities | `comoving_radial_distance`, `angular_diameter_distance`, `growth_factor`, `omega_x`... | [observables](../tutorials/jaxccl/01_observables.ipynb) |
 | Angular spectra | `WeakLensingTracer`, `NumberCountsTracer`, `CMBLensingTracer`, `ISWTracer`, `tSZTracer`, `CIBTracer`, `angular_cl` | [observables](../tutorials/jaxccl/01_observables.ipynb), [beyond Limber](../tutorials/jaxccl/05_beyond_limber.ipynb) |
-| Tracers of one's own | `Tracer().add_tracer(cosmo, kernel=, transfer_a=, transfer_k=, transfer_ka=, der_bessel=, der_angles=)`, CCL's | below |
+| Tracers of one's own | `Tracer` and `add_tracer`, with CCL's arguments | below |
 | Spectra of one's own | `Pk2D` (CCL's signature, from tables of $P(k, a)$), or any function `(k, a, cosmo) -> P`, as CCL's `Pk2D` is called; `linear_power`, `nonlin_power` evaluate either | [the emulators in CCL](../tutorials/jaxccl/08_emulators_in_ccl.ipynb) |
 | Correlation functions | `correlation`, `correlation_3d`, `correlation_multipole`, `correlation_pi_sigma` | [observables](../tutorials/jaxccl/01_observables.ipynb) |
 | Halo model | `bp.halos`: mass functions, bias, concentrations, profiles, `halomod_power_spectrum`, trispectra, cluster counts and lensing; `get_delta_c`, `mass2radius_lagrangian` | [against CCL](../tutorials/jaxccl/02_ccl_comparison.ipynb), [clusters](../tutorials/jaxccl/07_clusters.ipynb) |
 | Covariances | `angular_cl_cov_cNG`, `angular_cl_cov_SSC`, `sigma2_B_disc`, Gaussian covariances | [clusters](../tutorials/jaxccl/07_clusters.ipynb) |
 | Nonlinear bias, alignments | `bp.nl_pt.EulerianPTCalculator`, `bp.nl_pt.LagrangianPTCalculator`, `bp.nl_pt.BaccoLbiasCalculator` | [perturbation theory](../tutorials/jaxccl/06_perturbation_theory.ipynb), [Lagrangian](../tutorials/jaxccl/12_lagrangian_pt.ipynb), [Baccoemu](../tutorials/jaxccl/13_baccoemu_dark_emulator.ipynb) |
 | Baryons, modified gravity | `BaryonsvanDaalen19`, `BaryonsSchneider15`, `MuSigmaMG` | [modified gravity](../tutorials/jaxccl/04_modified_gravity.ipynb) |
-| Nonlinear $P(k)$ | halofit; HMcode-2020 and its baryonic feedback (`matter_power_spectrum="hmcode2020"`, `extra_parameters`) | [HMcode-2020](../tutorials/jaxccl/09_hmcode.ipynb) |
+| Nonlinear $P(k)$ | halofit; HMcode-2020 and its baryonic feedback | [HMcode-2020](../tutorials/jaxccl/09_hmcode.ipynb) |
 | Others' emulators | CosmicEmu, Baccoemu (linear, nonlinear, baryons), the Mira-Titan and Dark Emulator mass functions | [Mira-Titan](../tutorials/jaxccl/11_mira_titan.ipynb), [Baccoemu, Dark Emulator](../tutorials/jaxccl/13_baccoemu_dark_emulator.ipynb) |
 
 ## Ingredients of one's own

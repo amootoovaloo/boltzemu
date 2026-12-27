@@ -30,4 +30,6 @@ cl = bp.angular_cl(cosmo, shear, shear, ell)  # (2)!
   samplers ([tutorials](tutorials/README.md)).
 
 Every result is checked against CLASS, CCL or a brute-force calculation, and reported as a percentage error
-([accuracy](guide/accuracy.md)).
+([accuracy](guide/accuracy.md)). Two pages measure it afresh, with the speed of each code: the emulators
+[against CLASS](tutorials/checks/01_against_class.ipynb), and the observables
+[against CCL](tutorials/checks/02_against_ccl.ipynb), CCL's own tests and benchmarks included.

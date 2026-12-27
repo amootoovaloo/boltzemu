@@ -11,6 +11,8 @@ uv sync --extra dev --extra class
 uv run jupyter lab tutorials/
 ```
 
+[Installation](../installation.md) lists every extra, with its pip equivalent.
+
 Notebooks are numbered within each folder. Three folders: `emulation/` builds $P(k)$ (the emulators), `jaxccl/` turns it into observables (the CCL port), and
 `inference/` uses their derivatives with respect to the cosmological parameters. Each notebook needs:
 
@@ -30,8 +32,18 @@ Notebooks are numbered within each folder. Three folders: `emulation/` builds $P
 | [Observables 06 · Perturbation theory](jaxccl/06_perturbation_theory.ipynb) | nonlinear galaxy bias and TATT intrinsic alignments at one loop, against CCL | `pyccl` and `fast-pt` (under a minute) |
 | [Observables 07 · Clusters](jaxccl/07_clusters.ipynb) | cluster counts, lensing by one halo, and the trispectrum of one to four halos in the shear covariance, against CCL | `pyccl` (under a minute) |
 | [Observables 08 · The emulators in CCL](jaxccl/08_emulators_in_ccl.ipynb) | the same cosmology in pyccl (`bp.to_ccl`), and pyccl running on the emulators (`bp.ccl_calculator`) | `pyccl` and `classy` (under a minute) |
+| [Observables 09 · HMcode-2020](jaxccl/09_hmcode.ipynb) | HMcode-2020 in JAX, with CCL's options and its baryonic feedback, against CCL with CAMB | `pyccl` and `camb` (a few minutes) |
+| [Observables 10 · CCL's other ways in](jaxccl/10_ccl_conveniences.ipynb) | the analytic transfer functions, the calculator's own tables, CCL's conveniences | `pyccl` (under a minute) |
+| [Observables 11 · The Mira-Titan emulators](jaxccl/11_mira_titan.ipynb) | CosmicEmu and the Mira-Titan mass function, against CCL | `pyccl` and `miratitanhmfemulator` |
+| [Observables 12 · Lagrangian perturbation theory](jaxccl/12_lagrangian_pt.ipynb) | galaxy spectra at one loop in Lagrangian PT, against velocileptors and CCL | `pyccl` and `velocileptors` |
+| [Observables 13 · Baccoemu and the Dark Emulator](jaxccl/13_baccoemu_dark_emulator.ipynb) | Baccoemu's spectra and hybrid bias, and the Dark Emulator's mass function, against CCL | `pyccl`, `baccoemu` and `dark-emulator` |
+| [Observables 14 · A CCL script, unchanged](jaxccl/14_a_ccl_script.ipynb) | two of CCL's own example notebooks run on boltzemu with only their import changed | `pyccl` and `classy` |
 | [Inference 01 · Derivatives](inference/01_derivatives.ipynb) | exact derivatives of $P(k)$ and the shear $C_\ell$ with respect to all 8 parameters, against finite differences of CLASS and CLASS + CCL | `classy` and `pyccl` (about 1.5 minutes) |
 | [Inference 02 · Fisher forecast](inference/02_fisher_forecast.ipynb) | a 3×2pt Fisher forecast with nonlinear bias, TATT alignments and exact low multipoles, and what a simpler model would get wrong | nothing more (under a minute) |
+
+Two pages gather the checks: [against CLASS](checks/01_against_class.ipynb), the emulators' accuracy and speed,
+and [against CCL](checks/02_against_ccl.ipynb), every function's accuracy, CCL's own tests and benchmarks run on
+boltzemu, and the speed of both codes. They need `classy` and `pyccl`.
 
 `emulation/train_your_own.py` does what `emulation/03` does from the command line (`--help` lists the options;
 `--priors` takes a TOML file with your box).
