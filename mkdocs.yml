@@ -106,6 +106,7 @@ nav:
           - 11 · The Mira-Titan emulators: tutorials/jaxccl/11_mira_titan.ipynb
           - 12 · Lagrangian perturbation theory: tutorials/jaxccl/12_lagrangian_pt.ipynb
           - 13 · Baccoemu and the Dark Emulator: tutorials/jaxccl/13_baccoemu_dark_emulator.ipynb
+          - 14 · A CCL script, unchanged: tutorials/jaxccl/14_a_ccl_script.ipynb
       - Inference:
           - 01 · Derivatives: tutorials/inference/01_derivatives.ipynb
           - 02 · Fisher forecast: tutorials/inference/02_fisher_forecast.ipynb

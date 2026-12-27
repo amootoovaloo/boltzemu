@@ -84,3 +84,33 @@ def plain(label):
     text = re.sub(r" ?_ ?", "_", text)
     text = re.sub(r"\( ", "(", re.sub(r" \)", ")", text))
     return re.sub(r"\s+", " ", text).strip()
+
+
+def table(rows, columns, caption=None):
+    """A table for notebooks and the documentation, in place of printed lines: shown as Markdown.
+
+    Args:
+        rows: The rows, each a list of values (formatted as they should appear: numbers as strings).
+        columns: The column titles.
+        caption: A line under the table, or None.
+
+    Returns:
+        An IPython `Markdown` object: the last expression of a cell shows it; elsewhere, `display(table(...))`.
+        Text columns are aligned left, numbers right.
+    """
+    from IPython.display import Markdown  # noqa: PLC0415 (notebooks only)
+
+    def numeric(value):
+        try:
+            float(str(value).replace("%", "").replace(",", "").strip())
+            return True
+        except ValueError:
+            return False
+
+    right = [all(numeric(row[i]) for row in rows) for i in range(len(columns))]
+    lines = ["| " + " | ".join(str(c) for c in columns) + " |",
+             "|" + "|".join("---:" if r else ":---" for r in right) + "|"]
+    lines += ["| " + " | ".join(str(v) for v in row) + " |" for row in rows]
+    if caption:
+        lines += ["", f"*{caption}*"]
+    return Markdown("\n".join(lines))
