@@ -11,7 +11,9 @@ uv run jupyter lab tutorials/
 
 [Installation](../installation.md) lists every extra, with its pip equivalent.
 
-The tutorials are grouped by what you want to do. Each lists what it needs beyond boltzemu.
+The tutorials are grouped by what you want to do. Each lists what it needs beyond boltzemu. The
+[API reference](../api/index.md) describes every function they call, and the [glossary](../guide/glossary.md)
+explains the terms.
 
 ## Start here
 

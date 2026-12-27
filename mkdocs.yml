@@ -76,6 +76,7 @@ plugins:
             filters: ["!^_", "!^tree_(un)?flatten$"]
             show_symbol_type_heading: true
             show_symbol_type_toc: true
+            summary: {classes: true, functions: true}
 nav:
   - Home: index.md
   - Quick glance: glance.md
