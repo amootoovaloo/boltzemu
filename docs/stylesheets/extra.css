@@ -440,11 +440,11 @@
     transform: none;
   }
 }
-/* narrow cards: text left-aligned, no hyphenation (justified text leaves gaps at this width) */
-.md-typeset .grid.cards.bz-cards > ul > li p {
-  text-align: left;
-  hyphens: manual;
-  -webkit-hyphens: manual;
+/* card text justified, as all the prose; hyphenation keeps the spaces even at this width */
+.md-typeset .grid.cards.bz-cards > ul > li > hr + p {
+  text-align: justify;
+  hyphens: auto;
+  -webkit-hyphens: auto;
 }
 /* every card the same shape: the title on one line, three lines of text, the link at the bottom */
 .md-typeset .grid.cards.bz-cards > ul > li {
