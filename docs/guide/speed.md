@@ -48,8 +48,8 @@ Measured on one CPU (Apple M3 Ultra), with the default emulators:
 
 <div class="bz-nowrap" markdown>
 
-| Computation | First call, compiling | Every later call |
-|---|---:|---:|
+| Computation | First call | Every later call |
+|:---|:---|:---|
 | Linear $P(k)$, 1000 values of $k$ | 1.4 s | 1.4 ms |
 | Halofit $P(k)$, 1000 values of $k$ | 0.6 s | 2.1 ms |
 | HMcode-2020 $P(k)$, 1000 values of $k$ | 1.5 s | 12 ms |
@@ -69,13 +69,20 @@ parameters cost about twice one spectrum, where finite differences need at least
 
 A compiled function is reused as long as its inputs keep their shapes and its options stay the same:
 
-| Change | Compiles again? | Time measured |
-|---|---|---:|
-| Other parameter values ($\omega_\mathrm{cdm}$, $\sigma_8$, $\sum m_\nu$, ...) | no | 1.4 ms |
-| Other values of $k$, the same number of them | no | 1.4 ms |
-| Another number of $k$ (500 instead of 1000), $\ell$ or redshifts | yes | 0.4 s |
-| Another option: `matter_power_spectrum`, `transfer_function`, `mass_split` | yes, once per option | 1.5 s |
-| Another $n(z)$ on the same redshifts | no | 63 ms (a shear $C_\ell$) |
+<div class="bz-nowrap" markdown>
+
+| Change | Compiles again? | Time |
+|:---|:---|:---|
+| Other parameter values: $\omega_\mathrm{cdm}$, $\sigma_8$, $\sum m_\nu$, ... | no | 1.4 ms |
+| Other values of $k$, as many of them | no | 1.4 ms |
+| Another number of $k$, $\ell$ or redshifts | yes | 0.4 s |
+| Another option, such as the nonlinear model | yes, once | 1.5 s |
+| Another $n(z)$ on the same redshifts | no | 63 ms |
+
+</div>
+
+The options are those chosen by name: `matter_power_spectrum`, `transfer_function`, `mass_split`. The times are
+those of a linear $P(k)$ at 1000 values of $k$, and of a shear $C_\ell$ at 50 multipoles for the last row.
 
 So keep the arrays of $k$, $\ell$ and redshifts fixed through a run, and choose the options outside the compiled
 function.
