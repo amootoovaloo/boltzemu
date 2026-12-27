@@ -27,9 +27,19 @@ def test_analytic_transfer_as_ccl(transfer):
 
 
 @pytest.mark.parametrize("transfer", ["bbks", "eisenstein_hu_nowiggles"])
-def test_analytic_transfer_is_lcdm_only(transfer):
-    with pytest.raises(NotImplementedError, match="only LCDM"):
-        bp.Cosmology(**PARAMS, m_nu=0.1, transfer_function=transfer).linear_matter_power(0.1, 1.0)
+@pytest.mark.parametrize("extension", [dict(m_nu=0.3), dict(m_nu=0.1, mass_split="single"), dict(w0=-0.9, wa=0.1),
+                                       dict(Neff=3.5)])
+def test_analytic_transfer_beyond_lcdm_as_ccl(transfer, extension):
+    # CCL's fits apply to any cosmology: Omega_m counts the massive neutrinos today, the rest acts through the growth
+    # (measured: 6e-6; Eisenstein & Hu with wiggles keeps the paper's formula, 0.04% from CCL's:
+    # test_eisenstein_hu_differs_from_ccl_as_documented)
+    ccl = pytest.importorskip("pyccl")
+    mine = bp.Cosmology(**PARAMS, **extension, transfer_function=transfer, matter_power_spectrum="linear",
+                        T_ncdm=0.71611)
+    theirs = ccl.Cosmology(Omega_c=0.12 / 0.67**2, Omega_b=0.0224 / 0.67**2, h=0.67, n_s=0.965, sigma8=0.81,
+                           **extension, transfer_function=transfer, matter_power_spectrum="linear")
+    for a in A:
+        assert np.allclose(mine.linear_matter_power(K, a), ccl.linear_matter_power(theirs, K, a), rtol=2e-5, atol=0)
 
 
 def test_linear_nonlinear_spectrum_as_ccl():

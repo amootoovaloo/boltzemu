@@ -18,8 +18,31 @@ from boltzemu.jaxccl import distances, power
 
 class HMIngredients(eqx.Module):
     """The base of the ingredients of the halo model (CCL's `HMIngredients`): `MassFunc`, `HaloBias` and
-    `Concentration`. `from_name` and `create_instance` are CCL's: a model's class from its name (`"Tinker08"`), and
-    an instance from a name, a class or an instance."""
+    `Concentration`. `from_name` and `create_instance` are CCL's: a model's class from its name (`"Tinker08"`, the
+    class attribute `name`), and an instance from a name, a class or an instance. As in CCL, a model refuses a mass
+    definition it is not defined for (`_check_mass_def_strict`), unless `mass_def_strict=False`."""
+
+    _mass_def_strict_always = False             # CCL's: True where no mass definition but the model's own will do
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        for prefix in ("MassFunc", "HaloBias", "Concentration"):  # CCL's name of the model, "Tinker08"
+            if cls.__name__.startswith(prefix) and cls.__name__ != prefix:
+                cls.name = cls.__name__[len(prefix):]
+
+    def _check_mass_def_strict(self, mass_def):
+        """CCL's: True if the model is not defined for `mass_def` (any definition will do by default)."""
+        return False
+
+    def __check_init__(self):
+        mass_def = getattr(self, "mass_def", None)
+        if not isinstance(mass_def, MassDef) or not self._check_mass_def_strict(mass_def):
+            return
+        message = f"{type(self).__name__} is not defined for {mass_def.name} masses"
+        if self._mass_def_strict_always:
+            raise ValueError(f"{message} and this requirement cannot be relaxed.")
+        if getattr(self, "mass_def_strict", True):
+            raise ValueError(f"{message}. To relax this check set `mass_def_strict=False`.")
 
     @classmethod
     def _registry(cls):
@@ -111,6 +134,16 @@ class MassDef(eqx.Module):
         if chosen is not None and any(d.name != chosen.name for d in defs):
             raise ValueError("the halo-model ingredients use different mass definitions")
         return chosen
+
+    def __eq__(self, other):
+        """Equal to another with the same overdensity and density, or to its name, as in CCL (`MassDef200m == "200m"`).
+        """
+        if isinstance(other, str):
+            return self.name == other
+        return isinstance(other, MassDef) and (self.delta, self.rho_type) == (other.delta, other.rho_type)
+
+    def __hash__(self):
+        return hash((self.delta, self.rho_type))
 
     def get_Delta(self, cosmo, a):  # noqa: N802 (CCL's name)
         r"""CCL's name for `get_delta`: $\Delta$ with respect to this definition's density."""

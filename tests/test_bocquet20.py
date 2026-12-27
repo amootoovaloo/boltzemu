@@ -30,7 +30,7 @@ def test_bocquet20_as_ccl(a):
 
 
 def test_bocquet20_refusals():
-    with pytest.raises(ValueError, match="200c masses only"):
+    with pytest.raises(ValueError, match="not defined for 200m masses"):
         bp.halos.MassFuncBocquet20(mass_def="200m")
     mass_function = bp.halos.MassFuncBocquet20()
     with pytest.raises(ValueError, match="omega_m is"):

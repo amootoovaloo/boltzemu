@@ -17,7 +17,16 @@ import numpy as np
 from boltzemu.backends.growth import ode as growth_ode
 from boltzemu.backends.nonlinear import halofit, hmcode
 from boltzemu.backends.transfer import bbks, eisenstein_hu, emulator as transfer_emulator
-from boltzemu.background import Expansion, massive_weight, massless_species, photon_density, radiation_density
+from boltzemu.background import (
+    Expansion,
+    TabulatedExpansion,
+    joined,
+    massive_weight,
+    massless_species,
+    photon_density,
+    radiation_density,
+    tabulated,
+)
 from boltzemu.constants import HMCODE, PHYSICS, SIGMA8
 from boltzemu.modified_gravity import MuSigmaMG
 from boltzemu.neutrinos import minimum_sum, nu_masses
@@ -229,15 +238,18 @@ class Cosmology(eqx.Module):
     Omega_g: Optional[float] = None  # noqa: N815 (CCL's name)
     extra_parameters: Optional[tuple] = eqx.field(static=True, default=None)
     HMCode_logT_AGN: Optional[float] = None  # noqa: N815 (CCL's name)
+    background_table: Optional[eqx.Module] = None           # CCL's CosmologyCalculator(background=...)
+    growth_table: Optional[eqx.Module] = None               # CCL's CosmologyCalculator(growth=...)
 
     def __init__(self, omega_cdm=None, omega_b=None, h=None, n_s=None, sigma8=None, A_s=None, m_nu=0.0, w0=-1.0,
                  wa=0.0, transfer_function="emulator", matter="total", *,
                  matter_power_spectrum="halofit", mg_parametrization=None, Omega_c=None, Omega_b=None,  # noqa: N803 (CCL's names)
                  Omega_k=0.0, Neff=PHYSICS.n_eff, T_CMB=PHYSICS.t_cmb, mass_split="normal",  # noqa: N803
                  T_ncdm=PHYSICS.neutrino_temperature_ratio, baryonic_effects=None, Omega_g=None,  # noqa: N803
-                 extra_parameters=None, HMCode_logT_AGN=None):  # noqa: N803
+                 extra_parameters=None, HMCode_logT_AGN=None, background_table=None, growth_table=None):  # noqa: N803
         """Build a cosmology; the arguments are the attributes (see the class), with CCL's `Omega_c` and `Omega_b`
-        accepted in place of `omega_cdm` and `omega_b`."""
+        accepted in place of `omega_cdm` and `omega_b`. `background_table` and `growth_table` are CCL's tabulated
+        background and growth (`CosmologyCalculator`)."""
         if h is None or n_s is None:
             raise TypeError("h and n_s are required")
         for physical, fraction, name in ((omega_cdm, Omega_c, "cdm"), (omega_b, Omega_b, "b")):
@@ -262,6 +274,7 @@ class Cosmology(eqx.Module):
         self.n_massive_nu = len(masses) if masses is not None else _massive_species(m_nu, mass_split)
         self.transfer_function, self.matter = transfer_function, matter
         self.matter_power_spectrum, self.mg_parametrization = matter_power_spectrum, mg_parametrization
+        self.background_table, self.growth_table = background_table, growth_table
 
     def __check_init__(self):
         self._check_backends()
@@ -379,11 +392,14 @@ class Cosmology(eqx.Module):
             masses = nu_masses(m_nu=jnp.asarray(self.m_nu, dtype=float), mass_split=self.mass_split)
         else:
             masses = None
-        return Expansion(omega_cb=self.omega_m, omega_r=self.omega_r, h=self.h, m_nu=self.m_nu,
+        arguments = dict(omega_cb=self.omega_m, omega_r=self.omega_r, h=self.h, m_nu=self.m_nu,
                          w0=self.w0, wa=self.wa, n_massive=self.n_massive_nu,
                          mu_0=0.0 if self.mg_parametrization is None else self.mg_parametrization.mu_0,
                          omega_k=self.Omega_k, n_eff=self.Neff, t_cmb=self.T_CMB, masses=masses,
                          t_ncdm=self.T_ncdm)
+        if self.background_table is not None:
+            return TabulatedExpansion(**arguments, table=self.background_table)
+        return Expansion(**arguments)
 
     def lensing_strength(self, a):
         r"""$1 + \Sigma(a)$: how much more strongly gravity bends light than in general relativity."""
@@ -475,7 +491,12 @@ class Cosmology(eqx.Module):
         def log_d(ln_a):
             return jnp.log(self._growth(jnp.atleast_1d(jnp.exp(-ln_a) - 1))[0])
 
-        rate = jax.vmap(jax.grad(log_d))(jnp.log(jnp.atleast_1d(jnp.asarray(a, dtype=float))))
+        a_flat = jnp.atleast_1d(jnp.asarray(a, dtype=float))
+        rate = jax.vmap(jax.grad(log_d))(jnp.log(a_flat))
+        if self.growth_table is not None:                    # CCL's: the table's f
+            table = self.growth_table
+            inside = tabulated(table.a, table.growth_rate, a_flat)
+            rate = jnp.where(a_flat < table.a[0], rate, inside)
         return _ccl_shape(rate, a)
 
     def transfer(self, k, a=1.0):
@@ -515,8 +536,16 @@ class Cosmology(eqx.Module):
 
     def _growth(self, z):
         """D(z), CCL's growth (the massive neutrinos clustering with the rest of the matter), normalised to D = a deep
-        in matter domination: the only growth factor of boltzemu, the one P(k, z) and the emulators' bookkeeping use."""
-        return growth_ode.growth(self, z, clustering="matter")
+        in matter domination: the only growth factor of boltzemu, the one P(k, z) and the emulators' bookkeeping use.
+        With a `GrowthTable`, the table's D (as CCL's growth_factor_unnorm), and the equation's before it, scaled to
+        join it."""
+        if self.growth_table is None:
+            return growth_ode.growth(self, z, clustering="matter")
+        table = self.growth_table
+        z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
+        return joined(1 / (1 + z), table.a, table.growth_factor,
+                      lambda a: growth_ode.growth(self, 1 / jnp.atleast_1d(a) - 1, clustering="matter").reshape(
+                          jnp.shape(a)))
 
     def _check_photons_for_emulators(self):
         """The emulators know the early universe of T_CMB: an Omega_g that differs from its photons is refused."""

@@ -36,7 +36,7 @@ import numpy as np
 
 from boltzemu.constants import PERTURBATION, TRISPECTRUM
 from boltzemu.jaxccl import covariances
-from boltzemu.jaxccl.halos.pk import _each_a, _spectrum, _tk3d_grids
+from boltzemu.jaxccl.halos.pk import _each_a, _spectrum, _tk3d_grids, ccl_shape
 from boltzemu.jaxccl.halos.profiles import Profile2pt
 
 # ------------------------------------------------------------------------------------------------------------
@@ -168,12 +168,13 @@ def _across(halo, profiles, correlations):
 
 
 def _correlations(prof13_2pt, prof14_2pt, prof24_2pt, prof32_2pt):
-    """The two-point profiles of (13, 14, 23, 24): Profile2pt only, since the two profiles are at different k."""
+    """The two-point profiles of (13, 14, 23, 24). The two profiles are at different k, where every two-point profile
+    of CCL's (`Profile2ptHOD`, `Profile2ptCIB`) is the product (1 + r_corr) u_a(k1) u_b(k2), as CCL's diag=False."""
     given = (prof13_2pt, prof14_2pt, prof32_2pt, prof24_2pt)
     given = tuple(prof13_2pt if p is None else p for p in given)
     for p in given:
-        if p is not None and type(p) is not Profile2pt:
-            raise TypeError("profiles at two different wavenumbers can only be paired by a Profile2pt")
+        if p is not None and not isinstance(p, Profile2pt):
+            raise TypeError("the two-point profiles must be Profile2pt objects")
     return given
 
 
@@ -208,6 +209,7 @@ def _term_2h_22(profiles, correlations):
     return term
 
 
+@ccl_shape(2)
 def halomod_trispectrum_2h_22(cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, prof4=None, prof13_2pt=None,
                               prof14_2pt=None, prof24_2pt=None, prof32_2pt=None, p_of_k_a=None,
                               separable_growth=False):
@@ -233,6 +235,7 @@ def _term_2h_13(profiles, prof12_2pt, prof34_2pt):
     return term
 
 
+@ccl_shape(2)
 def halomod_trispectrum_2h_13(cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, prof4=None, prof12_2pt=None,
                               prof34_2pt=None, p_of_k_a=None):
     r"""The two-halo trispectrum with one point in a halo and three in the other: shape (n_a, n_k2, n_k1)."""
@@ -254,6 +257,7 @@ def _term_3h(profiles, correlations):
     return term
 
 
+@ccl_shape(2)
 def halomod_trispectrum_3h(cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, prof4=None, prof13_2pt=None,
                            prof14_2pt=None, prof24_2pt=None, prof32_2pt=None, p_of_k_a=None,
                            separable_growth=False):
@@ -278,6 +282,7 @@ def _term_4h(profiles):
     return term
 
 
+@ccl_shape(2)
 def halomod_trispectrum_4h(cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, prof4=None, p_of_k_a=None,
                            separable_growth=False):
     r"""The four-halo trispectrum, with the tree-level trispectrum: shape (n_a, n_k2, n_k1).

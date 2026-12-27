@@ -50,6 +50,9 @@ class HaloBiasTinker10(HaloBias):
         nupa = nu**small_a
         return 1 - big_a * nupa / (nupa + PHYSICS.delta_c_eds**small_a) + 0.183 * nu**1.5 + big_c * nu**2.4
 
+    def _check_mass_def_strict(self, mass_def):  # CCL's
+        return mass_def.delta == "fof"
+
 
 class HaloBiasSheth99(HaloBias):  # default FoF masses, as CCL
     r"""The halo bias of Sheth & Tormen (1999)."""
@@ -61,6 +64,9 @@ class HaloBiasSheth99(HaloBias):  # default FoF masses, as CCL
         delta_c = _delta_c(cosmo, a, self.use_delta_c_fit)
         anu2 = 0.707 * (delta_c / sigma) ** 2
         return 1 + (anu2 - 1 + 2 * 0.3 / (1 + anu2**0.3)) / delta_c
+
+    def _check_mass_def_strict(self, mass_def):  # CCL's
+        return mass_def.delta != "fof"
 
 
 class HaloBiasSheth01(HaloBias):
@@ -75,6 +81,9 @@ class HaloBiasSheth01(HaloBias):
         sqrt_a = 0.84083292038
         return 1 + (sqrt_a * anu2 * (1 + 0.5 / anu2c) - anu2c / (anu2c + t1)) / (sqrt_a * PHYSICS.delta_c_eds)
 
+    def _check_mass_def_strict(self, mass_def):  # CCL's
+        return mass_def.delta != "fof"
+
 
 class HaloBiasBhattacharya11(HaloBias):
     r"""The halo bias of Bhattacharya et al. (2011), for friends-of-friends masses."""
@@ -84,3 +93,8 @@ class HaloBiasBhattacharya11(HaloBias):
     def _get_bsigma(self, cosmo, sigma, a):
         anu2 = 0.788 * a**0.01 * (PHYSICS.delta_c_eds / sigma) ** 2
         return 1 + (anu2 - 1.795 + 2 * 0.807 / (1 + anu2**0.807)) / PHYSICS.delta_c_eds
+
+    def _check_mass_def_strict(self, mass_def):  # CCL's
+        return mass_def.delta != "fof"
+
+

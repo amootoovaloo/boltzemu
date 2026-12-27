@@ -7,8 +7,12 @@ $P(k, z)$ itself would be) and whose nonlinear spectrum is the second table, or 
 first (`nonlinear_model=`). Every function of boltzemu then runs on the tables, and stays differentiable in them and
 in the parameters.
 
-Departures from CCL: the background and the growth are always computed from the parameters (`background=` and
-`growth=` are refused); and tables of other pairs than `"delta_matter:delta_matter"` are refused.
+The background (`background=`: $\chi(a)$ and $E(a)$) and the growth (`growth=`: $D(a)$ and $f(a)$) may be given as
+CCL's, as tables interpolated in $a$ as CCL's (Akima's interpolation, GSL's; $a(\chi)$ by the same on the reversed
+table); without them they follow from the parameters. The densities of the species stay those of the parameters, as
+in CCL. Departures from CCL: before the tables' first scale
+factor, where CCL refuses, the parameters' background and growth are used, scaled to join the tables; and tables of
+other pairs than `"delta_matter:delta_matter"` are refused.
 """
 
 import warnings
@@ -18,6 +22,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from boltzemu.background import BackgroundTable, GrowthTable
 from boltzemu.cosmology import Cosmology
 from boltzemu.jaxccl.pk2d import Pk2D
 
@@ -61,6 +66,21 @@ class _NoNonlinear(eqx.Module):
                          '("halofit" or "hmcode2020"), as in CCL; or nonlinear=False where it is used')
 
 
+def _arrays(table, name, keys):
+    """CCL's checks of a tabulated background or growth: the keys, the scale factors increasing to 1, the shapes."""
+    missing = [key for key in keys if key not in table]
+    if missing:
+        raise ValueError(f"{name} must contain {keys}; missing {missing}")
+    a, *values = (jnp.asarray(table[key], dtype=float) for key in keys)
+    if not bool(np.all(np.diff(np.asarray(a)) > 0)):
+        raise ValueError("Scale factor not monotonically increasing.")
+    if abs(float(a[-1]) - 1) > 1e-5:
+        raise ValueError("Scale factor should end at 1.")
+    if any(v.shape != a.shape for v in values):
+        raise ValueError("Shape mismatch of input arrays.")
+    return (a, *values)
+
+
 def CosmologyCalculator(*, Omega_c=None, Omega_b=None, h=None, n_s=None, sigma8=None, A_s=None,  # noqa: N802, N803
                         Omega_k=0.0, Omega_g=None, Neff=None, m_nu=0.0, mass_split="normal", w0=-1.0,  # noqa: N803
                         wa=0.0, T_CMB=None, T_ncdm=None, mg_parametrization=None, background=None,  # noqa: N803
@@ -73,8 +93,10 @@ def CosmologyCalculator(*, Omega_c=None, Omega_b=None, h=None, n_s=None, sigma8=
     amplitude, and `cosmo["sigma8"]` is NaN unless given.
 
     Args:
-        background: CCL's tabulated background: refused (boltzemu computes it from the parameters).
-        growth: CCL's tabulated growth: refused, as `background`.
+        background: CCL's tabulated background, `{"a": a, "chi": chi, "h_over_h0": E}`: the scale factors increasing to
+            1, $\chi$ in Mpc and $E = H/H_0$ there. None: from the parameters.
+        growth: CCL's tabulated growth, `{"a": a, "growth_factor": D, "growth_rate": f}`: $D(a)$ (CCL's
+            `growth_factor_unnorm`; `growth_factor` is $D/D(1)$) and $f = d\ln D/d\ln a$. None: from the parameters.
         pk_linear: The linear spectrum of all matter, CCL's dictionary `{"a": a, "k": k,
             "delta_matter:delta_matter": P}`, `a` (n_a,), `k` in $\mathrm{Mpc}^{-1}$ (n_k,), `P` in
             $\mathrm{Mpc}^3$ (n_a, n_k).
@@ -85,9 +107,13 @@ def CosmologyCalculator(*, Omega_c=None, Omega_b=None, h=None, n_s=None, sigma8=
     Returns:
         A `Cosmology`.
     """
-    if background is not None or growth is not None:
-        raise NotImplementedError("CosmologyCalculator: boltzemu computes the background and the growth from the "
-                                  "parameters; pass the power spectra only (pk_linear, pk_nonlin)")
+    tables = {}
+    if background is not None:
+        a, chi, e = _arrays(background, "background", ("a", "chi", "h_over_h0"))
+        tables["background_table"] = BackgroundTable(a=a, chi=chi, h_over_h0=e)
+    if growth is not None:
+        a, d, f = _arrays(growth, "growth", ("a", "growth_factor", "growth_rate"))
+        tables["growth_table"] = GrowthTable(a=a, growth_factor=d, growth_rate=f)
     if pk_linear is None:
         raise ValueError("CosmologyCalculator needs pk_linear: boltzemu computes no linear spectrum of its own here")
     if pk_nonlin is not None and nonlinear_model is not None:
@@ -108,5 +134,5 @@ def CosmologyCalculator(*, Omega_c=None, Omega_b=None, h=None, n_s=None, sigma8=
                          Omega_k=Omega_k, m_nu=m_nu, mass_split=mass_split, w0=w0, wa=wa,
                          mg_parametrization=mg_parametrization, matter="total",
                          transfer_function=TabulatedPower(_table(pk_linear, "pk_linear")),
-                         matter_power_spectrum=nonlinear, **optional)
+                         matter_power_spectrum=nonlinear, **optional, **tables)
 

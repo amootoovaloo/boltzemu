@@ -26,6 +26,18 @@ def test_nishimichi19_as_ccl(a):
     assert np.allclose(values[reference > 0], reference[reference > 0], rtol=RTOL, atol=0)
 
 
+@pytest.mark.parametrize("change", [dict(w0=-1.4), dict(n_s=0.9), dict(Omega_c=0.23)])
+def test_nishimichi19_outside_its_box_as_ccl(change):
+    # outside the emulator's box, inside its widest range: the coefficients at the box's edge, the rest of the
+    # cosmology itself, as the Dark Emulator does under CCL (measured: 2e-5)
+    mine = bp.Cosmology(**{**PARAMS, **change})
+    theirs = ccl.Cosmology(**{**PARAMS, **change}, transfer_function="eisenstein_hu")
+    masses = np.geomspace(2e12, 5e15, 50)
+    for a in (1.0, 0.6):
+        values = np.asarray(bp.halos.MassFuncNishimichi19()(mine, masses, a))
+        assert np.allclose(values, ccl.halos.MassFuncNishimichi19()(theirs, masses, a), rtol=RTOL, atol=0)
+
+
 def test_growth_integral():
     from dark_emulator.darkemu.sigmaM import _linearGrowth  # noqa: PLC0415 (after importorskip)
 
@@ -38,11 +50,11 @@ def test_nishimichi19_refusals_and_derivatives():
     mass_function = bp.halos.MassFuncNishimichi19()
     with pytest.raises(RuntimeError, match="extrapolate=True"):
         mass_function(bp.Cosmology(**PARAMS), 1e11, 1.0)
-    with pytest.raises(ValueError, match="outside the Dark Emulator's range"):
-        mass_function(bp.Cosmology(**{**PARAMS, "w0": -1.4}), 1e14, 1.0)
+    with pytest.raises(RuntimeError, match="out of supported range"):                 # beyond its widest range
+        mass_function(bp.Cosmology(**{**PARAMS, "n_s": 0.8}), 1e14, 1.0)
     with pytest.raises(ValueError, match="A_s must be provided"):
         mass_function(bp.Cosmology(**{k: v for k, v in PARAMS.items() if k != "A_s"}, sigma8=0.8), 1e14, 1.0)
-    with pytest.raises(ValueError, match="200m"):
+    with pytest.raises(ValueError, match="not defined for 200c masses"):
         bp.halos.MassFuncNishimichi19(mass_def="200c")
 
     def ln_n(theta):

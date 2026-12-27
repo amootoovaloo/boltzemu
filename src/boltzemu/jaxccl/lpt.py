@@ -41,6 +41,7 @@ import numpy as np
 from scipy.special import loggamma
 
 from boltzemu.constants import LPT
+from boltzemu.interpolation import second_derivatives, spline
 from boltzemu.jaxccl import power
 from boltzemu.jaxccl.pk2d import Pk2D
 
@@ -52,34 +53,7 @@ _KINDS = ("linear", "nonlinear", "pt")
 # splines and interpolation (JAX)
 
 
-def _second_derivatives(x, y, ends):
-    """The second derivatives of the cubic spline through (x, y): ends "natural" or "not-a-knot"."""
-    n = len(x)
-    h = jnp.diff(x)
-    rows = jnp.zeros((n, n))
-    rhs = jnp.zeros(n)
-    i = jnp.arange(1, n - 1)
-    rows = rows.at[i, i - 1].set(h[:-1]).at[i, i].set(2 * (h[:-1] + h[1:])).at[i, i + 1].set(h[1:])
-    slopes = jnp.diff(y) / h
-    rhs = rhs.at[i].set(6 * (slopes[1:] - slopes[:-1]))
-    if ends == "natural":
-        rows = rows.at[0, 0].set(1.0).at[-1, -1].set(1.0)
-    else:                                       # the third derivative continuous at the second and last-but-one nodes
-        rows = rows.at[0, 0].set(-h[1]).at[0, 1].set(h[0] + h[1]).at[0, 2].set(-h[0])
-        rows = rows.at[-1, -3].set(-h[-1]).at[-1, -2].set(h[-2] + h[-1]).at[-1, -1].set(-h[-2])
-    return jnp.linalg.solve(rows, rhs)
-
-
-def _spline(x, y, m, x_new, derivative=False):
-    """The cubic spline of second derivatives m through (x, y) at x_new (its end polynomials beyond the ends)."""
-    j = jnp.clip(jnp.searchsorted(x, x_new) - 1, 0, len(x) - 2)
-    h = x[j + 1] - x[j]
-    a, b = x[j + 1] - x_new, x_new - x[j]
-    if derivative:
-        return (-m[j] * a**2 / (2 * h) + m[j + 1] * b**2 / (2 * h) - (y[j] / h - m[j] * h / 6)
-                + (y[j + 1] / h - m[j + 1] * h / 6))
-    return (m[j] * a**3 / (6 * h) + m[j + 1] * b**3 / (6 * h) + (y[j] / h - m[j] * h / 6) * a
-            + (y[j + 1] / h - m[j + 1] * h / 6) * b)
+_second_derivatives, _spline = second_derivatives, spline
 
 
 def _log_interp(x, y, x_new):
@@ -424,9 +398,11 @@ class LagrangianPTCalculator(eqx.Module):
         return table, leading
 
     def update_ingredients(self, cosmo):
-        r"""The calculator for another cosmology (a new object)."""
-        return eqx.tree_at(lambda c: (c.table, c.leading), self, self._ingredients(cosmo),
-                           is_leaf=lambda x: x is None)
+        r"""The calculator for another cosmology, as CCL's: updated in place and returned (under jit or grad, a new
+        calculator is returned instead; use the returned one)."""
+        from boltzemu.jaxccl.nl_pt import _updated  # noqa: PLC0415 (nl_pt imports this module)
+
+        return _updated(self, ("table", "leading"), self._ingredients(cosmo), cosmo)
 
     def _column(self, i):
         """CCL's lpt_table[:, :, i] (column 0 being k): (n_a, n_k)."""

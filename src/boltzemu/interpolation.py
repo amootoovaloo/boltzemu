@@ -27,3 +27,52 @@ def linear_extrapolated(x, xp, fp):
     low = fp[0] + (x - xp[0]) * (fp[1] - fp[0]) / (xp[1] - xp[0])
     high = fp[-1] + (x - xp[-1]) * (fp[-1] - fp[-2]) / (xp[-1] - xp[-2])
     return jnp.where(x < xp[0], low, jnp.where(x > xp[-1], high, inside))
+
+
+def second_derivatives(x, y, ends):
+    """The second derivatives of the cubic spline through (x, y): ends "natural" or "not-a-knot"."""
+    n = len(x)
+    h = jnp.diff(x)
+    rows = jnp.zeros((n, n))
+    rhs = jnp.zeros(n)
+    i = jnp.arange(1, n - 1)
+    rows = rows.at[i, i - 1].set(h[:-1]).at[i, i].set(2 * (h[:-1] + h[1:])).at[i, i + 1].set(h[1:])
+    slopes = jnp.diff(y) / h
+    rhs = rhs.at[i].set(6 * (slopes[1:] - slopes[:-1]))
+    if ends == "natural":
+        rows = rows.at[0, 0].set(1.0).at[-1, -1].set(1.0)
+    else:                                       # the third derivative continuous at the second and last-but-one nodes
+        rows = rows.at[0, 0].set(-h[1]).at[0, 1].set(h[0] + h[1]).at[0, 2].set(-h[0])
+        rows = rows.at[-1, -3].set(-h[-1]).at[-1, -2].set(h[-2] + h[-1]).at[-1, -1].set(-h[-2])
+    return jnp.linalg.solve(rows, rhs)
+
+
+def spline(x, y, m, x_new, derivative=False):
+    """The cubic spline of second derivatives m through (x, y) at x_new (its end polynomials beyond the ends)."""
+    j = jnp.clip(jnp.searchsorted(x, x_new) - 1, 0, len(x) - 2)
+    h = x[j + 1] - x[j]
+    a, b = x[j + 1] - x_new, x_new - x[j]
+    if derivative:
+        return (-m[j] * a**2 / (2 * h) + m[j + 1] * b**2 / (2 * h) - (y[j] / h - m[j] * h / 6)
+                + (y[j + 1] / h - m[j + 1] * h / 6))
+    return (m[j] * a**3 / (6 * h) + m[j + 1] * b**3 / (6 * h) + (y[j] / h - m[j] * h / 6) * a
+            + (y[j + 1] / h - m[j + 1] * h / 6) * b)
+
+
+def akima(x, y, x_new):
+    """Akima's interpolation through (x, y) at x_new (inside [x[0], x[-1]]), as GSL's `akima` (CCL's splines of
+    tabulated backgrounds and growth) and scipy's `Akima1DInterpolator`: a cubic Hermite interpolant whose slope at
+    each node weighs the two neighbouring secants by the change of the secants beyond them."""
+    x, y, x_new = (jnp.asarray(v, dtype=float) for v in (x, y, x_new))
+    h = jnp.diff(x)
+    m = jnp.diff(y) / h
+    m = jnp.concatenate([jnp.stack([3 * m[0] - 2 * m[1], 2 * m[0] - m[1]]), m,
+                         jnp.stack([2 * m[-1] - m[-2], 3 * m[-1] - 2 * m[-2]])])        # two more at each end
+    w_left, w_right = jnp.abs(m[3:] - m[2:-1]), jnp.abs(m[1:-2] - m[:-3])
+    total = w_left + w_right
+    safe = jnp.where(total > 0, total, 1.0)
+    slopes = jnp.where(total > 0, (w_left * m[1:-2] + w_right * m[2:-1]) / safe, 0.5 * (m[1:-2] + m[2:-1]))
+    j = jnp.clip(jnp.searchsorted(x, x_new) - 1, 0, len(x) - 2)
+    t = (x_new - x[j]) / h[j]
+    return ((2 * t**3 - 3 * t**2 + 1) * y[j] + (t**3 - 2 * t**2 + t) * h[j] * slopes[j]
+            + (-2 * t**3 + 3 * t**2) * y[j + 1] + (t**3 - t**2) * h[j] * slopes[j + 1])

@@ -7,8 +7,11 @@ redshift distribution, `EmulatorPk` the emulated spectra, `Baryons` the baryonic
 """
 
 import abc
+import dataclasses
 import enum
 import warnings as warnings_builtin
+
+from boltzemu.constants import CCL_GSL_PARAMS, CCL_PHYSICAL_CONSTANTS, CCL_SPLINE_PARAMS
 
 
 class CorrelationMethods(str, enum.Enum):
@@ -123,6 +126,50 @@ class warnings:  # noqa: N801 (CCL's name)
         warnings_builtin.warn(*args, **kwargs)
 
 
+class CCLParameters:
+    """CCL's settings objects (`gsl_params`, `spline_params`, `physical_constants`): parameters read and set by
+    attribute or by key, `reload()` to CCL's defaults, `freeze()` and `unfreeze()`; an unknown name is a KeyError."""
+
+    def __init__(self, defaults, frozen=False):
+        object.__setattr__(self, "_bak", dataclasses.asdict(defaults))
+        object.__setattr__(self, "_values", dict(self._bak))
+        object.__setattr__(self, "_frozen", frozen)
+
+    def __getattr__(self, name):
+        values = object.__getattribute__(self, "_values")
+        if name in values:
+            return values[name]
+        raise AttributeError(name)
+
+    def __setattr__(self, name, value):
+        if self._frozen:
+            raise AttributeError(f"Instances of {type(self).__name__} are frozen.")
+        if name not in self._values:
+            raise KeyError(f"Parameter {name} does not exist.")
+        self._values[name] = value
+
+    __getitem__ = __getattr__
+    __setitem__ = __setattr__
+
+    def __repr__(self):
+        return repr(self._values)
+
+    def reload(self):
+        """CCL's defaults again."""
+        self._values.update(self._bak)
+
+    def freeze(self):
+        object.__setattr__(self, "_frozen", True)
+
+    def unfreeze(self):
+        object.__setattr__(self, "_frozen", False)
+
+
+gsl_params = CCLParameters(CCL_GSL_PARAMS)
+spline_params = CCLParameters(CCL_SPLINE_PARAMS)
+physical_constants = CCLParameters(CCL_PHYSICAL_CONSTANTS, frozen=True)
+
+
 def check(status, cosmo=None):
     """CCL's check of the status its C library returns: a `CCLError` unless it is 0."""
     if status != 0:
@@ -143,3 +190,32 @@ def register(cells, cosmicemu, baccoemu):
     NzTracer.register(cells.NumberCounts)
     for spectrum in (cosmicemu._CosmicEmu, baccoemu.BaccoemuLinear, baccoemu.BaccoemuNonlinear):
         EmulatorPk.register(spectrum)
+
+
+def update_parameters(self, **parameters):
+    """CCL's: change some of the object's parameters in place, by name; None leaves one as it is, as in CCL.
+
+    boltzemu's objects are JAX pytrees, otherwise unchanged once built: use this outside `jit` and `grad` (inside them,
+    build the object again). A cosmology cannot be changed, as in CCL.
+    """
+    import dataclasses  # noqa: PLC0415
+
+    from boltzemu.jaxccl.halos.massdef import _mass_def  # noqa: PLC0415
+
+    fields = {field.name for field in dataclasses.fields(self)}
+    biases = getattr(self, "biases", None)
+    for name, value in parameters.items():
+        if value is None:
+            continue
+        if isinstance(biases, dict) and name in biases:          # a PT tracer's bias
+            object.__setattr__(self, "biases", {**self.biases, name: value})
+        elif name in fields:
+            object.__setattr__(self, name, _mass_def(value) if name == "mass_def" else value)
+        else:
+            raise ValueError(f"{type(self).__name__} has no parameter {name!r}")
+
+
+def register_updates(*classes):
+    """Give CCL's `update_parameters` to these classes (and so their subclasses)."""
+    for cls in classes:
+        cls.update_parameters = update_parameters

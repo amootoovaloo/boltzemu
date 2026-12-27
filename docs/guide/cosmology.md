@@ -36,7 +36,7 @@ the dependence on scale lives in $T(k, z)$). Give either `sigma8` or `A_s`.
 | | Name | Covers |
 |---|---|---|
 | Transfer function | `"emulator"` (default) | the shipped emulator set of CLASS: everything above |
-| | `"eisenstein_hu"`, `"eisenstein_hu_nowiggles"`, `"bbks"` | CCL's analytic fits: ΛCDM with massless neutrinos (any curvature, any $T_\mathrm{CMB}$) |
+| | `"eisenstein_hu"`, `"eisenstein_hu_nowiggles"`, `"bbks"` | CCL's analytic fits, for any cosmology as in CCL: the massive neutrinos count in $\Omega_m$ today, and the rest acts through the growth factor |
 | | `bp.emulator.load(...)` | another emulator set, or an emulator of $P(k, z)$ itself |
 | | a function `(k, a, cosmo) -> T` | your own, called as CCL's spectra are |
 | Growth factor | always | CCL's: the growth equation with the full background, massive neutrinos clustering |

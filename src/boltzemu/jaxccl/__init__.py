@@ -49,6 +49,7 @@ from boltzemu.jaxccl.cells import (
 from boltzemu.jaxccl.compat import (
     CCLDeprecationWarning,
     CCLError,
+    CCLParameters,
     CCLWarning,
     CorrelationMethods,
     CorrelationTypes,
@@ -62,6 +63,9 @@ from boltzemu.jaxccl.compat import (
     TransferFunctions,
     check,
     debug_mode,
+    gsl_params,
+    physical_constants,
+    spline_params,
     update_warning_verbosity,
     warnings,
 )
@@ -138,6 +142,8 @@ from boltzemu.jaxccl.neutrinos import nu_masses
 from boltzemu.jaxccl.pk2d import Pk2D
 from boltzemu.modified_gravity import MuSigmaMG  # noqa: E402
 
+__version__ = __import__("importlib.metadata").metadata.version("boltzemu")   # CCL's ccl.__version__: boltzemu's
+
 methods.attach(Cosmology, sys.modules[__name__], halos, nl_pt)   # CCL's methods: cosmo.angular_cl(...), cosmo["h"]
 
 __all__ = [
@@ -152,17 +158,18 @@ __all__ = [
     "neutrinos", "nl_pt", "nu_masses", "NumberCountsTracer", "omega_x", "power", "rho_x", "scale_factor_of_chi",
     "sigma2_B_disc", "sigma2_B_from_mask", "sigma8", "sigma_critical", "sigmaM", "sigmaR", "sigmaV", "Pk2D", "Tk3D",
     "WeakLensing", "WeakLensingTracer", "CIBTracer", "tSZTracer", "ZPower", "MuSigmaMG", "Tracer",
-    "DEFAULT_POWER_SPECTRUM", "CosmologyVanillaLCDM", "CosmologyCalculator", "CosmicemuMTIIPk", "CosmicemuMTIVPk",
-    "BaccoemuLinear",
-    "BaccoemuNonlinear", "BaccoemuBaryons",
+    "DEFAULT_POWER_SPECTRUM", "__version__", "CosmologyVanillaLCDM", "CosmologyCalculator", "CosmicemuMTIIPk",
+    "CosmicemuMTIVPk", "BaccoemuLinear", "BaccoemuNonlinear", "BaccoemuBaryons",
     "linear_power", "nonlin_power", "get_pk_spline_a", "get_pk_spline_lk",
     "Baryons", "BaryonsBaccoemu", "CCLDeprecationWarning", "CCLError", "CCLWarning", "CorrelationMethods",
     "CorrelationTypes", "EmulatorPk", "ExtrapolationMethods", "IntegrationMethods", "MatterPowerSpectra",
     "NeutrinoMassSplits", "NzTracer", "Species", "TransferFunctions", "check", "debug_mode",
     "update_warning_verbosity", "warnings", "compute_distances", "get_camb_pk_lin", "get_class_pk_lin",
-    "get_isitgr_pk_lin", "parse_pk", "parse_pk2d",
+    "get_isitgr_pk_lin", "parse_pk", "parse_pk2d", "gsl_params", "physical_constants", "spline_params", "CCLParameters",
 ]
 
 Baryons = baryons.Baryons
 BaryonsBaccoemu = baccoemu.BaryonsBaccoemu
 compat.register(cells, cosmicemu, baccoemu)
+compat.register_updates(halos.HaloProfile, halos.Profile2pt, halos.massdef.HMIngredients, baryons.Baryons,
+                        nl_pt.PTTracer)

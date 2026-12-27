@@ -3,6 +3,8 @@ r"""The halo-model power spectrum, trispectrum and super-sample response, their 
 """
 
 
+import functools
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -20,11 +22,27 @@ def _linear(cosmo, k, a):
 
 
 def _spectrum(p_of_k_a):
-    """The 2-halo spectrum as a function of (cosmo, k, a) for a number a: linear by default, or a spectrum of one's
-    own, `(k, a, cosmo) -> P` (a `Pk2D` or a function)."""
-    if p_of_k_a is None:
+    """The 2-halo spectrum as a function of (cosmo, k, a) for a number a: linear by default (None or CCL's
+    "linear"), CCL's "nonlinear", or a spectrum of one's own, `(k, a, cosmo) -> P` (a `Pk2D` or a function)."""
+    if p_of_k_a is None or (isinstance(p_of_k_a, str) and p_of_k_a == "linear"):
         return _linear
+    if isinstance(p_of_k_a, str):
+        if p_of_k_a not in ("nonlinear", "delta_matter:delta_matter"):
+            raise ValueError(f"p_of_k_a must be 'linear', 'nonlinear', a Pk2D or a function; got {p_of_k_a!r}")
+        return lambda cosmo, k, a: cosmo.nonlin_matter_power(k, a)
     return lambda cosmo, k, a: p_of_k_a(k, a, cosmo)
+
+
+def ccl_shape(k_axes):
+    """CCL's shapes for a function of (cosmo, hmc, k, a, ...): the k axes (k_axes of them, last) dropped when k is a
+    number."""
+    def wrap(function):
+        @functools.wraps(function)
+        def shaped(cosmo, hmc, k, a, *args, **kwargs):
+            values = function(cosmo, hmc, k, a, *args, **kwargs)
+            return values[(Ellipsis,) + (0,) * k_axes] if np.ndim(k) == 0 else values
+        return shaped
+    return wrap
 
 
 def _each_a(function, a):
@@ -35,6 +53,7 @@ def _each_a(function, a):
     return jax.jit(lambda values: jax.lax.map(function, values))(jnp.asarray(a, dtype=float))
 
 
+@ccl_shape(1)
 def halomod_mean_profile_1pt(cosmo, hmc, k, a, prof):
     r"""The mean of the field: $\int n(M)\, u(k|M)\, d\log_{10} M$ over the profile's normalisation.
 
@@ -44,6 +63,7 @@ def halomod_mean_profile_1pt(cosmo, hmc, k, a, prof):
     return _each_a(lambda a: hmc.I_0_1(cosmo, k, a, prof) / prof.get_normalization(cosmo, a, hmc), a)
 
 
+@ccl_shape(1)
 def halomod_bias_1pt(cosmo, hmc, k, a, prof):
     r"""$\int n(M)\, b(M)\, u(k|M)\, d\log_{10} M$ over the profile's normalisation.
 
@@ -54,6 +74,7 @@ def halomod_bias_1pt(cosmo, hmc, k, a, prof):
     return _each_a(lambda a: hmc.I_1_1(cosmo, k, a, prof) / prof.get_normalization(cosmo, a, hmc), a)
 
 
+@ccl_shape(1)
 def halomod_power_spectrum(cosmo, hmc, k, a, prof, *, prof2=None, prof_2pt=None, p_of_k_a=None, get_1h=True,
                            get_2h=True, smooth_transition=None, suppress_1h=None, extrap_pk=False):
     r"""The halo-model power spectrum.
@@ -116,6 +137,7 @@ def halomod_power_spectrum(cosmo, hmc, k, a, prof, *, prof2=None, prof_2pt=None,
     return _each_a(one, a)
 
 
+@ccl_shape(2)
 def halomod_trispectrum_1h(cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, prof4=None, prof12_2pt=None,
                            prof34_2pt=None):
     r"""The one-halo trispectrum, $T(k_1, k_2) = I_{0,22}(k_1, k_2) / \rho_1 \rho_2 \rho_3 \rho_4$: shape (n_a, n_k,
@@ -134,6 +156,7 @@ def halomod_trispectrum_1h(cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, pr
     return _each_a(one, a)
 
 
+@ccl_shape(1)
 def halomod_ssc_response(cosmo, hmc, k, a, prof, *, prof2=None, prof_2pt=None, p_of_k_a=None):
     r"""The super-sample response of the halo-model spectrum, $dP/d\delta_b$: shape (n_a, n_k).
 

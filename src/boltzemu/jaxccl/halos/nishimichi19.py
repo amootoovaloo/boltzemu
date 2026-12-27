@@ -19,8 +19,13 @@ law of the slope between $10^{12}$ and $10^{12.1}$, and the conversion to $dn/d\
 The Gaussian processes' means are kernel rows times weights that `george` solves once, at loading; the kernels are
 written here in JAX (`george`'s: a `ConstantKernel` of `ndim` dimensions is worth `ndim` times its constant, and the
 quadratic forms of the full metrics are measured from `george`'s own values). The data are the `dark_emulator`
-package's, read from its installation. Cosmologies outside the emulator's range are refused (the Dark Emulator
-itself moves them to the edge and corrects them linearly, which is not reproduced).
+package's, read from its installation.
+
+A cosmology outside the emulator's box (`RANGE`) but inside its wider range (`LINEAR_RANGE`, which bounds neither
+$A_s$ nor $w$) is treated as the Dark Emulator treats it, through `darkemu_x_hod` as CCL calls it: $\sigma(M)$, the
+density and the growth are those of the cosmology itself, the Gaussian process of $\sigma(M)$ extrapolating, while the
+coefficients $A(z)$ and $a(z)$ are those at the nearest point of the box (the parameters clipped to it). Beyond the
+wider range the cosmology is refused, as by the Dark Emulator.
 """
 
 import functools
@@ -32,10 +37,15 @@ import numpy as np
 
 from boltzemu.jaxccl.halos.hmfunc import MassFunc
 from boltzemu.jaxccl.halos.massdef import MassDef, _mass_def
+from boltzemu.log import get
+
+logger = get(__name__)
 
 RANGE = (("omega_b", 0.0211375, 0.0233625), ("omega_c", 0.10782, 0.13178), ("Omega_de", 0.54752, 0.82128),
          ("ln(10^10 A_s)", 2.4752, 3.7128), ("n_s", 0.916275, 1.012725), ("w", -1.2, -0.8))
 OMEGA_NU = 0.00064                          # fixed by Nishimichi et al., as in CCL
+LINEAR_RANGE = (("omega_b", 0.02025, 0.02425), ("omega_c", 0.0998, 0.1398), ("Omega_de", 0.4594, 0.9094),
+                ("ln(10^10 A_s)", -np.inf, np.inf), ("n_s", 0.8645, 1.0645), ("w", -np.inf, np.inf))
 RHO_CRIT = 2.77536627e11                    # the Dark Emulator's, (Msun/h) / (Mpc/h)^3
 LN10 = 2.30258509299                        # CCL's value
 
@@ -145,7 +155,8 @@ def ln_dndm(params, z):
     lnm = np.log(e.masses)
     om = 1 - ode
     f_to_num = -(om * RHO_CRIT) * jnp.gradient(jnp.log(sigma)) / np.gradient(lnm) / e.masses**2
-    x6 = (jnp.stack([ob, oc, ode, ln_as, ns, w]) - e.bounds[:, 0]) / (e.bounds[:, 1] - e.bounds[:, 0])
+    inside = jnp.clip(jnp.stack([ob, oc, ode, ln_as, ns, w]), *np.array([r[1:] for r in RANGE]).T)   # to the box
+    x6 = (inside - e.bounds[:, 0]) / (e.bounds[:, 1] - e.bounds[:, 0])
     pca = []
     for gp in e.hmf_gps:
         d = x6[None, :] - e.hmf_x
@@ -169,9 +180,8 @@ class MassFuncNishimichi19(MassFunc):
     mass_def_strict: bool = eqx.field(static=True, default=True)
     extrapolate: bool = eqx.field(static=True, default=False)
 
-    def __check_init__(self):
-        if self.mass_def_strict and self.mass_def.name != "200m":
-            raise ValueError("Nishimichi et al. (2019) is defined for 200m masses only")
+    def _check_mass_def_strict(self, mass_def):  # CCL's
+        return mass_def.name != "200m"
 
     def parameters(self, cosmo):
         """The Dark Emulator's six parameters, as CCL builds them."""
@@ -201,14 +211,19 @@ class MassFuncNishimichi19(MassFunc):
 
 
 def _check(params):
-    """Refuse a cosmology outside the emulator's range (when its parameters are known numbers)."""
+    """Refuse a cosmology beyond the Dark Emulator's wider range, and say when one is outside its box (when the
+    parameters are known numbers)."""
     try:
         values = [float(v) for v in params]
     except (TypeError, jax.errors.ConcretizationTypeError, jax.errors.TracerArrayConversionError):
         return
-    for (name, low, high), value in zip(RANGE, values):
+    for (name, low, high), (_, wide_low, wide_high), value in zip(RANGE, LINEAR_RANGE, values):
+        if not wide_low <= value <= wide_high:
+            raise RuntimeError(f"Cosmological parameters are out of supported range: {name} = {value:.6g} is outside "
+                               f"[{wide_low}, {wide_high}], the Dark Emulator's widest range")
         if not low <= value <= high:
-            raise ValueError(f"{name} = {value:.6g} is outside the Dark Emulator's range [{low}, {high}]")
+            logger.warning("%s = %.6g is outside the Dark Emulator's range [%s, %s]: its mass-function coefficients "
+                           "are taken at the edge, as the Dark Emulator does", name, value, low, high)
 
 
 def _known_true(mask):

@@ -187,9 +187,13 @@ def test_four_halos_scale_as_the_sixth_power_of_sigma8():
     assert np.allclose(slope * 0.81 / value, 6.0, rtol=1e-2, atol=0)
 
 
-def test_only_a_plain_correlation_between_different_wavenumbers():
+def test_correlations_between_different_wavenumbers_as_ccl():
+    # at two wavenumbers every two-point profile is the product of the two (CCL's diag=False): the HOD's too
+    plain = halos.halomod_trispectrum_2h_22(COSMO, HMC, K, A, GALAXIES, prof13_2pt=halos.Profile2pt())
+    hod = halos.halomod_trispectrum_2h_22(COSMO, HMC, K, A, GALAXIES, prof13_2pt=halos.Profile2ptHOD())
+    assert np.allclose(hod, plain, rtol=1e-12, atol=0)
     with pytest.raises(TypeError, match="Profile2pt"):
-        halos.halomod_trispectrum_2h_22(COSMO, HMC, K, A, GALAXIES, prof13_2pt=halos.Profile2ptHOD())
+        halos.halomod_trispectrum_2h_22(COSMO, HMC, K, A, GALAXIES, prof13_2pt="plain")
 
 
 @pytest.fixture(scope="module")
@@ -229,7 +233,8 @@ def test_low_multipoles_of_the_covariance_against_ccl(shear_covariance, ccl_setu
     covariance, dndz, ell = shear_covariance
     ccl, cc, _, _, _ = ccl_setup
     table = halos.halomod_Tk3D_1h(COSMO, HMC, MATTER)
-    same = ccl.Tk3D(a_arr=np.array(table.a), lk_arr=np.array(table.ln_k), tkk_arr=np.array(table.table), is_logt=True)
+    same = ccl.Tk3D(a_arr=np.array(table.a), lk_arr=np.array(table.ln_k),
+                    tkk_arr=np.swapaxes(np.array(table.table), 1, 2), is_logt=True)        # CCL's layout, [a, k2, k1]
     shear = ccl.WeakLensingTracer(cc, dndz=dndz)
     expected = ccl.covariances.angular_cl_cov_cNG(cc, shear, shear, ell=ell, t_of_kk_a=same, fsky=0.3,
                                                   integration_method="spline")

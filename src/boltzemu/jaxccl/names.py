@@ -33,6 +33,11 @@ from boltzemu.cosmology import Cosmology
 from boltzemu.jaxccl import baryons, cells, correlations, distances, halos, power
 
 
+def _like(values, x):
+    """CCL's shapes: the last axis dropped when x (the separations or angles) is a number."""
+    return values[..., 0] if np.ndim(x) == 0 else values
+
+
 def _at_a(values, a):
     """Drop the leading scale-factor axis when a is a number, as CCL does."""
     return values[0] if np.ndim(a) == 0 else values
@@ -193,16 +198,39 @@ def angular_cl(cosmo, tracer1, tracer2, ell, *, p_of_k_a=None, l_limber=-1, limb
     spectrum is integrated exactly (jaxccl.nonlimber; CCL's FKEM); a p_of_k_a of one's own then needs its linear
     part, p_of_k_a_lin ("delta_matter:delta_matter" for the linear matter spectrum).
 
-    CCL's numerical choices are accepted: limber_integration_method (boltzemu integrates on its own grid, see
-    `cells`), fkem_chi_min and fkem_Nchi (the distances of `NONLIMBER`) have no effect; limber_max_error only serves
-    CCL's l_limber="auto", which boltzemu does not have. return_meta also returns CCL's {"l_limber": ...}."""
-    if isinstance(l_limber, str):
-        raise NotImplementedError("l_limber must be a number: choose it by comparing with Limber (~ 100 to 200)")
+    As in CCL, the exact integral is used up to the first multipole at or above l_limber, included, and that multipole
+    is CCL's l_limber of return_meta. l_limber="auto" finds it as CCL does: the first multipole where Limber is within
+    limber_max_error of the exact integral (CCL compares each pair of the tracers' terms, boltzemu the two tracers).
+    CCL's other numerical choices are accepted: limber_integration_method (boltzemu integrates on its own grid, see
+    `cells`), fkem_chi_min and fkem_Nchi (the distances of `NONLIMBER`) have no effect. return_meta also returns CCL's
+    {"l_limber": ...}."""
+    if isinstance(l_limber, str) and l_limber != "auto":
+        raise ValueError("l_limber must be a number or 'auto'")
     if non_limber_integration_method != "FKEM":
         raise NotImplementedError("only CCL's FKEM non-Limber method is available")
     linear = cells.default_power(False) if p_of_k_a_lin == "delta_matter:delta_matter" else p_of_k_a_lin
-    cl = cells.angular_cl(cosmo, tracer1, tracer2, ell, nonlinear, power=_power_function(p_of_k_a),
-                          l_limber=l_limber, power_linear=linear)
+    power = _power_function(p_of_k_a)
+
+    def computed(last):
+        return cells.angular_cl(cosmo, tracer1, tracer2, ell, nonlinear, power=power, l_limber=last,
+                                power_linear=linear)
+
+    try:
+        ells = np.atleast_1d(np.asarray(ell, dtype=float))
+    except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError):
+        if l_limber == "auto":
+            raise ValueError("l_limber='auto' needs the multipoles as numbers (not traced under jit)") from None
+        return computed(l_limber)                   # cells refuses traced multipoles with the exact integral
+    if l_limber == "auto":
+        limber, exact = computed(-1), computed(float(ells[-1]))
+        close = np.flatnonzero(np.abs(np.asarray(exact) / np.asarray(limber) - 1) < limber_max_error)
+        l_limber = float(ells[close[0]]) if close.size else float(ells[-1])
+        cl = jnp.where(jnp.asarray(ells) <= l_limber, exact, limber).reshape(jnp.shape(exact))
+    else:
+        if l_limber >= 0:
+            above = ells[ells >= l_limber]
+            l_limber = float(above[0]) if above.size else l_limber          # CCL's: the first at or above it
+        cl = computed(l_limber)
     return (cl, {"l_limber": l_limber}) if return_meta else cl
 
 
@@ -216,20 +244,32 @@ def BaryonsSchneider15(log10Mc=baryons.LOG10_MC, eta_b=baryons.ETA_B, k_s=baryon
     return baryons.Schneider15(log10_mc=log10Mc, eta_b=eta_b, k_s=k_s)
 
 
+BaryonsvanDaalen19.name, BaryonsSchneider15.name = "vanDaalen19", "Schneider15"     # CCL's class attributes
+
+
 def correlation(cosmo, *, ell, C_ell, theta, type="NN", method="fftlog"):
-    """Angular correlation function at theta (degrees) from C_ell at ell; type "NN", "NG", "GG+" or "GG-"."""
+    """Angular correlation function at theta (degrees) from C_ell at ell; type "NN", "NG", "GG+" or "GG-"; method
+    "fftlog", "bessel" or "legendre", in any case, as CCL's ("fftlog" computes the integral of "bessel")."""
     methods = {"fftlog": "bessel", "bessel": "bessel", "legendre": "legendre"}
-    return correlations.angular_correlation(ell, C_ell, theta, type, methods[method])
+    method = str(method).lower()
+    if method not in methods:
+        raise ValueError(f"Invalid correlation method {method!r}: 'fftlog', 'bessel' or 'legendre'")
+    return _like(correlations.angular_correlation(ell, C_ell, jnp.atleast_1d(jnp.asarray(theta, dtype=float)), type,
+                                                  methods[method]), theta)
 
 
 def correlation_3d(cosmo, *, r, a, p_of_k_a=None):
     """xi(r, a) of the nonlinear spectrum of cosmo.matter (or p_of_k_a), r in Mpc."""
-    return _at_a(correlations.correlation_3d(cosmo, r, a, power=_power_function(p_of_k_a)), a)
+    values = correlations.correlation_3d(cosmo, jnp.atleast_1d(jnp.asarray(r, dtype=float)), a,
+                                         power=_power_function(p_of_k_a))
+    return _like(_at_a(values, a), r)
 
 
 def correlation_multipole(cosmo, *, r, a, beta, ell, p_of_k_a=None):
     """Multipole ell (0, 2 or 4) of the Kaiser redshift-space correlation function, beta = f / b."""
-    return _at_a(correlations.correlation_multipole(cosmo, r, a, beta, ell, power=_power_function(p_of_k_a)), a)
+    values = correlations.correlation_multipole(cosmo, jnp.atleast_1d(jnp.asarray(r, dtype=float)), a, beta, ell,
+                                                power=_power_function(p_of_k_a))
+    return _like(_at_a(values, a), r)
 
 
 # ------------------------------------------------------------------------------------------------------------
@@ -294,23 +334,30 @@ def get_kappa_kernel(cosmo, *, z_source, n_samples=100):
 def correlation_3dRsd(cosmo, *, r, a, mu, beta, p_of_k_a=None, use_spline=True):  # noqa: N802
     """xi(r, mu) of the Kaiser model from its multipoles. use_spline (CCL's: interpolate the multipoles, or
     compute them at each r) has no effect: they are computed at each r."""
-    return _at_a(correlations.correlation_3d_rsd(cosmo, r, a, mu, beta, power=_power_function(p_of_k_a)), a)
+    values = correlations.correlation_3d_rsd(cosmo, jnp.atleast_1d(jnp.asarray(r, dtype=float)), a, mu, beta,
+                                             power=_power_function(p_of_k_a))
+    return _like(_at_a(values, a), r)
 
 
 def correlation_3dRsd_avgmu(cosmo, *, r, a, beta, p_of_k_a=None):  # noqa: N802
     """xi(r) of the Kaiser model averaged over mu (the monopole)."""
-    return _at_a(correlations.correlation_3d_rsd_avgmu(cosmo, r, a, beta, power=_power_function(p_of_k_a)), a)
+    values = correlations.correlation_3d_rsd_avgmu(cosmo, jnp.atleast_1d(jnp.asarray(r, dtype=float)), a, beta,
+                                                   power=_power_function(p_of_k_a))
+    return _like(_at_a(values, a), r)
 
 
 def correlation_pi_sigma(cosmo, *, pi, sigma, a, beta, use_spline=True, p_of_k_a=None):
     """xi(pi, sigma) of the Kaiser model. use_spline has no effect (see `correlation_3dRsd`)."""
-    return _at_a(correlations.correlation_pi_sigma(cosmo, pi, sigma, a, beta, power=_power_function(p_of_k_a)), a)
+    separations = jnp.atleast_1d(jnp.asarray(sigma, dtype=float))
+    values = correlations.correlation_pi_sigma(cosmo, pi, separations, a, beta, power=_power_function(p_of_k_a))
+    return _like(_at_a(values, a), sigma)
 
 
 def get_pk_spline_a(cosmo=None, spline_params=None):
     """CCL's sampling of the scale factor for P(k, a) tables: 11 points log-spaced from 0.01 to 0.1, then 40
-    linear from 0.1 to 1 (CCL's A_SPLINE_* defaults), the first of the linear ones dropped."""
-    p = {**_SPLINE_A, **(spline_params or {})}
+    linear from 0.1 to 1 (CCL's A_SPLINE_* defaults, or the current `spline_params`), the first of the linear ones
+    dropped."""
+    p = _spline_settings(spline_params)
     log_part = np.logspace(np.log10(p["A_SPLINE_MINLOG_PK"]), np.log10(p["A_SPLINE_MIN_PK"]), p["A_SPLINE_NLOG_PK"])
     lin_part = np.linspace(p["A_SPLINE_MIN_PK"], p["A_SPLINE_MAX"], p["A_SPLINE_NA_PK"])
     return np.concatenate([log_part[:-1], lin_part])
@@ -318,10 +365,13 @@ def get_pk_spline_a(cosmo=None, spline_params=None):
 
 def get_pk_spline_lk(cosmo=None, spline_params=None):
     """CCL's sampling of ln k for P(k, a) tables: from K_MIN to K_MAX, N_K points per decade (CCL's defaults)."""
-    p = {**_SPLINE_A, **(spline_params or {})}
+    p = _spline_settings(spline_params)
     n = int(np.ceil(np.log10(p["K_MAX"] / p["K_MIN"]) * p["N_K"]))
     return np.log(np.logspace(np.log10(p["K_MIN"]), np.log10(p["K_MAX"]), n))
 
 
-_SPLINE_A = dict(A_SPLINE_MINLOG_PK=0.01, A_SPLINE_MIN_PK=0.1, A_SPLINE_MAX=1.0, A_SPLINE_NLOG_PK=11, A_SPLINE_NA_PK=40,
-                 K_MIN=5e-5, K_MAX=1000.0, N_K=167)
+def _spline_settings(spline_params):
+    """CCL's spline parameters: those given, else the current `spline_params` (CCL's defaults unless changed)."""
+    from boltzemu.jaxccl.compat import spline_params as current  # noqa: PLC0415
+
+    return dict(current._values) if spline_params is None else {**current._bak, **dict(spline_params)}

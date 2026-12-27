@@ -111,6 +111,10 @@ class Tk3D(eqx.Module):
     along $k_1 = k_2$: the trispectrum of several halos has a narrow ridge there, which bilinear interpolation would
     mix with its sides.
 
+    CCL lays its arrays out as (n_a, n_k2, n_k1), the last axis for $k_1$, the wavenumber of the first pair of tracers
+    of a covariance (as its trispectrum functions return them); boltzemu's `table` is (n_a, n_k1, n_k2). CCL's
+    arguments (`tkk_arr`), its call `tk(k, a)` and `get_spline_arrays` are in CCL's layout.
+
     Attributes:
         a: Scale factors, increasing, (n_a,).
         ln_k: $\ln k$, k in $\mathrm{Mpc}^{-1}$, (n_k,).
@@ -135,14 +139,14 @@ class Tk3D(eqx.Module):
         Args:
             a: Scale factors (boltzemu's name; CCL's: `a_arr`).
             ln_k: $\ln k$ (CCL's: `lk_arr`).
-            table: The full table (CCL's: `tkk_arr`), (n_a, n_k, n_k).
+            table: The full table, (n_a, n_k1, n_k2) (CCL's: `tkk_arr`, (n_a, n_k2, n_k1)).
             pk1: The first factor of a separable trispectrum (CCL's: `pk1_arr`).
             pk2: The second (CCL's: `pk2_arr`).
             is_log: Whether the arrays hold logarithms (CCL's: `is_logt`, True by default when CCL's arguments are
                 used).
             a_arr: See `a`.
             lk_arr: See `ln_k`.
-            tkk_arr: See `table`.
+            tkk_arr: See `table`: CCL's layout, (n_a, n_k2, n_k1).
             pk1_arr: See `pk1`.
             pk2_arr: See `pk2`.
             is_logt: See `is_log`.
@@ -152,25 +156,28 @@ class Tk3D(eqx.Module):
         ccl_style = a_arr is not None or lk_arr is not None
         self.a = jnp.asarray(a_arr if a is None else a, dtype=float)
         self.ln_k = jnp.asarray(lk_arr if ln_k is None else ln_k, dtype=float)
-        self.table = tkk_arr if table is None else table
+        self.table = table if table is not None else (None if tkk_arr is None else jnp.swapaxes(
+            jnp.asarray(tkk_arr, dtype=float), 1, 2))
         self.pk1 = pk1_arr if pk1 is None else pk1
         self.pk2 = pk2_arr if pk2 is None else pk2
         self.is_log = bool(is_logt if is_logt is not None else (True if ccl_style else is_log))
 
     def get_spline_arrays(self):
-        r"""CCL's: (a, $\ln k$, $\ln k$, the arrays), the arrays [T] or [$p_1$, $p_2$], not logarithms."""
-        out = [self.table] if self.table is not None else [self.pk1, self.pk2 if self.pk2 is not None else self.pk1]
+        r"""CCL's: (a, $\ln k$, $\ln k$, the arrays), the arrays [T] (CCL's layout, (n_a, n_k2, n_k1)) or [$p_1$,
+        $p_2$], not logarithms."""
+        out = ([jnp.swapaxes(self.table, 1, 2)] if self.table is not None
+               else [self.pk1, self.pk2 if self.pk2 is not None else self.pk1])
         out = [jnp.exp(x) if self.is_log else x for x in out]
         return self.a, self.ln_k, self.ln_k, out
 
     def __call__(self, k1, k2=None, a=None):
         r"""$T$ at k1 (n_a', n1), k2 (n_a', n2) and a (n_a',): shape (n_a', n1, n2). Or CCL's call, `tk(k, a)`: at
-        k (n_k,) on both sides, (n_k, n_k) for a number a, (n_a, n_k, n_k) for an array."""
+        k (n_k,) on both sides, in CCL's layout, [k2, k1]: (n_k, n_k) for a number a, (n_a, n_k, n_k) for an array."""
         if a is None:                                                  # CCL's tk(k, a)
             k, a_ccl = jnp.atleast_1d(jnp.asarray(k1, dtype=float)), jnp.asarray(k2, dtype=float)
             a_flat = jnp.atleast_1d(a_ccl)
-            values = self(jnp.broadcast_to(k, a_flat.shape + k.shape), jnp.broadcast_to(k, a_flat.shape + k.shape),
-                          a_flat)
+            values = jnp.swapaxes(self(jnp.broadcast_to(k, a_flat.shape + k.shape),
+                                       jnp.broadcast_to(k, a_flat.shape + k.shape), a_flat), -1, -2)
             return values[0] if a_ccl.ndim == 0 else values
         a = jnp.atleast_1d(jnp.asarray(a, dtype=float))
         if self.table is None:

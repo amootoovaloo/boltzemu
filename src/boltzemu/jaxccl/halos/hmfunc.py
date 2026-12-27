@@ -85,6 +85,9 @@ class MassFuncTinker08(MassFunc):
         c = _tinker([1.19, 1.27, 1.34, 1.45, 1.58, 1.8, 1.97, 2.24, 2.44], ld)
         return big_a * ((b / sigma) ** small_a + 1) * jnp.exp(-c / sigma**2)
 
+    def _check_mass_def_strict(self, mass_def):  # CCL's
+        return mass_def.delta == "fof"
+
 
 class MassFuncTinker10(MassFunc):
     r"""The mass function of Tinker et al. (2010), for spherical-overdensity masses; `norm_all_z` normalises it at every
@@ -110,6 +113,8 @@ class MassFuncTinker10(MassFunc):
             alpha = alpha * jnp.exp(z * (p + q * z))
         return nu * alpha * (1 + (beta * nu) ** (-2 * phi)) * nu ** (2 * eta) * jnp.exp(-0.5 * gamma * nu**2)
 
+    def _check_mass_def_strict(self, mass_def):  # CCL's
+        return mass_def.delta == "fof"
 
 
 class MassFuncSheth99(MassFunc):  # default FoF masses, as CCL
@@ -123,6 +128,9 @@ class MassFuncSheth99(MassFunc):  # default FoF masses, as CCL
     def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
         nu = _delta_c(cosmo, a, self.use_delta_c_fit) / sigma
         return nu * 0.21615998645 * (1 + (0.707 * nu**2) ** -0.3) * jnp.exp(-0.707 * nu**2 / 2)
+
+    def _check_mass_def_strict(self, mass_def):  # CCL's
+        return mass_def.delta != "fof"
 
 
 class MassFuncPress74(MassFunc):  # default FoF masses, as CCL
@@ -138,6 +146,9 @@ class MassFuncPress74(MassFunc):  # default FoF masses, as CCL
     def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
         nu = PHYSICS.delta_c_eds / sigma
         return np.sqrt(2 / np.pi) * nu * jnp.exp(-0.5 * nu**2)
+
+    def _check_mass_def_strict(self, mass_def):  # CCL's
+        return mass_def.delta != "fof"
 
 
 class MassFuncWatson13(MassFunc):
@@ -161,6 +172,9 @@ class MassFuncWatson13(MassFunc):
                  * jnp.exp(0.072 * (1.0 - delta_178) / sigma**2.13))
         return f_178 * gamma
 
+    def _check_mass_def_strict(self, mass_def):  # CCL's
+        return mass_def.name == "vir"
+
 
 _DESPALI_16 = {True: (0.3953, -0.1768, 0.7057, 0.2125, 0.3268, 0.2206, 0.1937, -0.0457),
                False: (0.3292, -0.1362, 0.7665, 0.2263, 0.4332, 0.2488, 0.2554, -0.1151)}
@@ -181,6 +195,9 @@ class MassFuncDespali16(MassFunc):
         nu_p = small_a * (_delta_c(cosmo, a, True) / sigma) ** 2
         return 2.0 * big_a * jnp.sqrt(nu_p / 2.0 / np.pi) * jnp.exp(-0.5 * nu_p) * (1.0 + nu_p ** (-p))
 
+    def _check_mass_def_strict(self, mass_def):  # CCL's
+        return mass_def.delta == "fof"
+
 
 _BOCQUET_16 = {(True, "200m"): (0.228, 2.15, 1.69, 1.3, 0.285, -0.058, -0.366, -0.045),
                (False, "200m"): (0.175, 1.53, 2.55, 1.19, -0.012, -0.04, -0.194, -0.021),
@@ -198,10 +215,6 @@ class MassFuncBocquet16(MassFunc):
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def, kw_only=True)
     hydro: bool = eqx.field(static=True, default=True)
 
-    def __check_init__(self):
-        if self.mass_def_strict and self.mass_def.name not in ("200m", "200c", "500c"):
-            raise ValueError("Bocquet et al. (2016) is defined for 200m, 200c and 500c masses only")
-
     def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
         a0, s0, b0, c0, az, sz, bz, cz = _BOCQUET_16[(self.hydro, self.mass_def.name)]
         zp1 = 1 / a
@@ -218,6 +231,11 @@ class MassFuncBocquet16(MassFunc):
             f = f * (alpha + (-0.017 + 0.00374 * om) * ln_m)
         return f
 
+    _mass_def_strict_always = True
+
+    def _check_mass_def_strict(self, mass_def):  # CCL's
+        return mass_def.name not in ("200m", "200c", "500c")
+
 
 class MassFuncAngulo12(MassFunc):
     r"""The mass function of Angulo et al. (2012), for friends-of-friends masses."""
@@ -227,6 +245,9 @@ class MassFuncAngulo12(MassFunc):
     def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
         return 0.201 * ((2.08 / sigma) ** 1.7 + 1.0) * jnp.exp(-1.172 / sigma**2)
 
+    def _check_mass_def_strict(self, mass_def):  # CCL's
+        return mass_def.delta != "fof"
+
 
 class MassFuncJenkins01(MassFunc):
     r"""The mass function of Jenkins et al. (2001), for friends-of-friends masses."""
@@ -235,3 +256,8 @@ class MassFuncJenkins01(MassFunc):
 
     def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
         return 0.315 * jnp.exp(-jnp.abs(0.61 - jnp.log(sigma)) ** 3.8)
+
+    def _check_mass_def_strict(self, mass_def):  # CCL's
+        return mass_def.delta != "fof"
+
+

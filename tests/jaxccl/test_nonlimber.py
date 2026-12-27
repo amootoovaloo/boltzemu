@@ -131,8 +131,13 @@ def test_options():
         bp.angular_cl(cosmo, counts, counts, ell, p_of_k_a=full, l_limber=100)
     with pytest.raises(ValueError, match="traced"):
         jax.jit(lambda x: bp.angular_cl(cosmo, counts, counts, x, l_limber=100))(ell)
-    with pytest.raises(NotImplementedError, match="number"):
-        bp.angular_cl(cosmo, counts, counts, ell, l_limber="auto")
+    # CCL's l_limber="auto": the exact integral up to the first multipole where Limber is within limber_max_error
+    auto, meta = bp.angular_cl(cosmo, counts, counts, ell, l_limber="auto", limber_max_error=0.01, return_meta=True)
+    switch = meta["l_limber"]
+    assert switch in ell and np.allclose(np.asarray(auto)[ell > switch], limber[ell > switch], rtol=1e-12, atol=0)
+    # CCL's boundary: the exact integral up to the first multipole at or above l_limber, included
+    _, meta = bp.angular_cl(cosmo, counts, counts, ell, l_limber=50, return_meta=True)
+    assert meta == {"l_limber": 100.0}
 
 
 @pytest.mark.slow

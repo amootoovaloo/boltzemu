@@ -216,10 +216,18 @@ class PTTracer(eqx.Module):
     biases: dict
 
     def get_bias(self, bias_name, z):
-        """CCL's: one of the tracer's biases at redshifts z; a KeyError for one it was not given."""
-        if self.biases.get(bias_name) is None:
+        """CCL's: one of the tracer's biases at redshifts z (zero for one not given); a KeyError for a name the tracer
+        does not have."""
+        if bias_name not in self.biases:
             raise KeyError(f"Bias {bias_name} not included in this tracer")
         return self.bias(bias_name, jnp.asarray(z, dtype=float))
+
+    def __getattr__(self, name):
+        """CCL's attributes `b1`, `c1`, ...: the bias as a function of the redshift."""
+        biases = self.__dict__.get("biases") or {}
+        if name in biases:
+            return lambda z: self.get_bias(name, z)
+        raise AttributeError(name)
 
     def bias(self, name, z):
         value = self.biases.get(name)
@@ -290,6 +298,17 @@ def translate_IA_norm(cosmo, *, z, a1=1.0, a1delta=None, a2=None, Om_m2_for_c2=F
 # the calculator
 
 
+def _updated(calculator, names, values, cosmo):
+    """CCL's update_ingredients: the calculator itself, updated, for a concrete cosmology; under jit or grad, where it
+    cannot change (it would keep traced arrays), a new calculator. Either way the calculator to use is returned."""
+    if any(isinstance(leaf, jax.core.Tracer) for leaf in jax.tree_util.tree_leaves(cosmo)):
+        return eqx.tree_at(lambda c: tuple(getattr(c, n) for n in names), calculator, values,
+                           is_leaf=lambda x: x is None)
+    for name, value in zip(names, values):
+        object.__setattr__(calculator, name, value)
+    return calculator
+
+
 class PTPk2D(Pk2D):
     r"""A perturbation-theory $P(k, a)$: a `Pk2D` of $P$ itself (it may change sign), with CCL's extrapolation
     orders, as CCL's `get_biased_pk2d` builds it."""
@@ -358,9 +377,9 @@ class EulerianPTCalculator(eqx.Module):
         return terms, growth4, leading
 
     def update_ingredients(self, cosmo):
-        r"""The calculator for another cosmology (a new object)."""
-        return eqx.tree_at(lambda c: (c.terms, c.growth4, c.leading), self, self._ingredients(cosmo),
-                           is_leaf=lambda x: x is None)
+        r"""The calculator for another cosmology, as CCL's: updated in place and returned (under jit or grad, a new
+        calculator is returned instead; use the returned one)."""
+        return _updated(self, ("terms", "growth4", "leading"), self._ingredients(cosmo), cosmo)
 
     def _loop(self, *names):
         return self.growth4[:, None] * sum(self.terms[name] for name in names)

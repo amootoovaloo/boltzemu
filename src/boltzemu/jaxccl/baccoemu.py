@@ -334,6 +334,8 @@ class BaccoemuBaryons(_Baryons):
     $M_\odot$, $\log_{10}$). The boost is one below the network's smallest wavenumber and continued linearly in
     $\ln k$ above its largest, as baccoemu does."""
 
+    name = "BaccoemuBaryons"                       # CCL's
+
     log10_M_c: float = 14.174                     # noqa: N815 (CCL's names)
     log10_eta: float = -0.3
     log10_beta: float = -0.22
@@ -519,9 +521,11 @@ class BaccoLbiasCalculator(eqx.Module):
         return jnp.stack(tables, axis=1), jnp.stack(linears), transition
 
     def update_ingredients(self, cosmo):
-        r"""The calculator for another cosmology (a new object)."""
-        return eqx.tree_at(lambda c: (c.table, c.linear, c.transition), self, self._ingredients(cosmo),
-                           is_leaf=lambda x: x is None)
+        r"""The calculator for another cosmology, as CCL's: updated in place and returned (under jit or grad, a new
+        calculator is returned instead; use the returned one)."""
+        from boltzemu.jaxccl.nl_pt import _updated  # noqa: PLC0415 (nl_pt imports this module)
+
+        return _updated(self, ("table", "linear", "transition"), self._ingredients(cosmo), cosmo)
 
     def _smooth(self, p, leading):
         t = self.transition[None, :]

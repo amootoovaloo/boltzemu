@@ -94,9 +94,8 @@ class MassFuncBocquet20(MassFunc):
         if self.emulator is None:
             object.__setattr__(self, "emulator", _load())
 
-    def __check_init__(self):
-        if self.mass_def_strict and self.mass_def.name != "200c":
-            raise ValueError("Bocquet et al. (2020) is defined for 200c masses only")
+    def _check_mass_def_strict(self, mass_def):  # CCL's
+        return mass_def.name != "200c"
 
     def parameters(self, cosmo):
         """The emulator's eight parameters, CCL's way (omega_m and omega_nu with the massive neutrinos)."""

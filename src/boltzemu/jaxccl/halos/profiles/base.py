@@ -175,6 +175,10 @@ class HaloProfile(_Lens):
     concentration: object = eqx.field(static=True, default=None, kw_only=True)     # CCL's: for profiles that use one
     is_number_counts: bool = eqx.field(static=True, default=False, kw_only=True)   # CCL's: True for galaxies
 
+    def fourier_variance(self, cosmo, k, M, a):  # noqa: N803 (CCL's names)
+        r"""$\langle u^2 \rangle(k|M)$, CCL's default: the square of the profile (galaxy profiles have their own)."""
+        return self.fourier(cosmo, k, M, a) ** 2
+
     def update_precision_fftlog(self, **kwargs):
         """CCL's settings of its FFTLog: boltzemu's transforms take theirs from `HALOS` (constants), so these have no
         effect; the profile itself is returned."""

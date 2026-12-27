@@ -57,10 +57,41 @@ def test_calculator_halofit_and_refusals(tables):
                        atol=0)
     with pytest.raises(ValueError, match="no nonlinear spectrum"):
         bp.CosmologyCalculator(**CCL_PARAMS, pk_linear=linear).nonlin_matter_power(K, 1.0)
-    with pytest.raises(NotImplementedError, match="background"):
+    with pytest.raises(ValueError, match="background must contain"):
         bp.CosmologyCalculator(**CCL_PARAMS, pk_linear=linear, background={"a": A_TABLE})
     with pytest.raises(ValueError, match="reads only"):
         bp.CosmologyCalculator(**CCL_PARAMS, pk_linear={**linear, "delta_matter:delta_galaxy": linear["a"]})
+
+
+def test_tabulated_background_and_growth_as_ccl(tables):
+    # CCL's tables, here deliberately unlike the parameters' (E 1% higher, D distorted), so that each quantity must
+    # come from them; interpolated as CCL's (Akima), the same to rounding. Below the tables boltzemu continues with the
+    # parameters (CCL refuses); CCL's lookback time fails on such a calculator, boltzemu's integrates the table's E
+    ccl = pytest.importorskip("pyccl")
+    t_ncdm, (linear, _) = tables
+    reference = ccl.Cosmology(**CCL_PARAMS, T_ncdm=t_ncdm, transfer_function="eisenstein_hu")
+    a = linear["a"]
+    background = {"a": a, "chi": ccl.comoving_radial_distance(reference, a),
+                  "h_over_h0": 1.01 * ccl.h_over_h0(reference, a)}
+    growth = {"a": a, "growth_factor": 2 * ccl.growth_factor(reference, a) * (1 + 0.05 * (1 - a)),
+              "growth_rate": ccl.growth_rate(reference, a)}
+    mine = bp.CosmologyCalculator(**CCL_PARAMS, T_ncdm=t_ncdm, pk_linear=linear, background=background, growth=growth)
+    theirs = ccl.CosmologyCalculator(**CCL_PARAMS, T_ncdm=t_ncdm, pk_linear=linear, background=background,
+                                     growth=growth)
+    x = np.array([0.2, 0.237, 0.41, 0.66, 0.93, 0.995])
+    for name in ("h_over_h0", "comoving_radial_distance", "luminosity_distance", "growth_factor",
+                 "growth_factor_unnorm", "growth_rate"):
+        assert np.allclose(getattr(bp, name)(mine, x), getattr(ccl, name)(theirs, x), rtol=1e-12, atol=0), name
+    chi = ccl.comoving_radial_distance(theirs, x)
+    assert np.allclose(bp.scale_factor_of_chi(mine, chi), ccl.scale_factor_of_chi(theirs, chi), rtol=1e-12, atol=0)
+    assert np.isfinite(float(bp.age_of_universe(mine, 1.0)))
+    early = np.array([0.05, 0.1])                                                   # before the tables: joined
+    assert np.all(np.isfinite(np.asarray(bp.growth_factor(mine, early))))
+    for broken, message in (({**background, "a": a[::-1]}, "monotonically"),
+                            ({**background, "a": a * 0.9}, "end at 1"),
+                            ({**background, "chi": background["chi"][:-1]}, "Shape mismatch")):
+        with pytest.raises(ValueError, match=message):
+            bp.CosmologyCalculator(**CCL_PARAMS, pk_linear=linear, background=broken)
 
 
 def test_calculator_under_jit_and_grad(tables):

@@ -20,6 +20,8 @@ def _simpson_weights(n, step):
     """Weights of scipy.integrate.simpson on n uniform points (for even n, Simpson on the first n - 1 points
     and the correction of the last interval scipy uses)."""
     w = np.zeros(n)
+    if n == 2:                                                                      # scipy: the trapezoid
+        return np.full(2, step / 2)
     odd = n if n % 2 else n - 1
     w[:odd] += np.r_[1, np.tile([4, 2], (odd - 3) // 2), 4, 1] * step / 3 if odd >= 3 else 0
     if n % 2 == 0:
@@ -29,11 +31,29 @@ def _simpson_weights(n, step):
     return w
 
 
+def _spline_weights(n, step):
+    """Weights of the integral of the natural cubic spline through n uniform points, CCL's (GSL's) "spline":
+
+    int = sum_i [h (y_i + y_{i+1}) / 2 - h^3 (M_i + M_{i+1}) / 24], with the second derivatives M = S y."""
+    if n < 3:
+        return np.full(n, step / 2) if n == 2 else np.zeros(n)
+    rows = np.zeros((n, n))
+    rhs = np.zeros((n, n))
+    rows[0, 0] = rows[-1, -1] = 1.0                                    # natural ends
+    for i in range(1, n - 1):
+        rows[i, i - 1:i + 2] = step / 6 * np.array([1.0, 4.0, 1.0])
+        rhs[i, i - 1:i + 2] = np.array([1.0, -2.0, 1.0]) / step
+    second = np.linalg.solve(rows, rhs)                                # M = S y
+    ends = np.r_[1.0, np.full(n - 2, 2.0), 1.0]                        # how often each node bounds an interval
+    return step / 2 * ends - step**3 / 24 * ends @ second
+
+
 class HMCalculator(eqx.Module):
     r"""Integrals of halo properties over the mass function, as CCL's `HMCalculator`.
 
-    Simpson's rule in $\log_{10} M$, plus the low-mass correction of the package docstring. The integrals are named as
-    CCL's: $I_{i,j}$ has $i$ powers of the bias and $j$ profiles.
+    Simpson's rule in $\log_{10} M$ (or, with `integration_method_M="spline"`, the integral of the natural cubic
+    spline through the samples, as CCL's), plus the low-mass correction of the package docstring. The integrals are
+    named as CCL's: $I_{i,j}$ has $i$ powers of the bias and $j$ profiles.
     """
 
     mass_function: Callable = eqx.field(static=True)
@@ -56,8 +76,8 @@ class HMCalculator(eqx.Module):
         self.mass_def = chosen
 
     def __check_init__(self):
-        if self.integration_method_M != "simpson":
-            raise NotImplementedError("only Simpson's rule in log10 M is available (CCL's default)")
+        if self.integration_method_M not in ("simpson", "spline"):
+            raise ValueError("Invalid integration method: 'simpson' or 'spline', as CCL's")
 
     @property
     def log10_mass(self):
@@ -68,7 +88,8 @@ class HMCalculator(eqx.Module):
         return 10.0 ** self.log10_mass
 
     def _weights(self):
-        return jnp.asarray(_simpson_weights(self.nM, (self.log10M_max - self.log10M_min) / (self.nM - 1)))
+        rule = _simpson_weights if self.integration_method_M == "simpson" else _spline_weights
+        return jnp.asarray(rule(self.nM, (self.log10M_max - self.log10M_min) / (self.nM - 1)))
 
     def ingredients(self, cosmo, a):
         r"""$n(M)$, its low-mass correction, $b(M)$ and its correction, at one scale factor."""
@@ -182,8 +203,9 @@ class HMCalculator(eqx.Module):
 
         Args:
             cosmo: The cosmology.
-            selection: A function $S(M, a)$ of the masses (n_M,) and a scale factor, written with `jax.numpy`: the
-                probability that a halo is selected.
+            selection: A function $S(M, a)$ of the masses (n_M,) and a scale factor: the probability that a halo is
+                selected. Written with `jax.numpy`, it is differentiated; written with `numpy`, as CCL's, it is
+                evaluated beforehand at each scale factor.
             a_min: Smallest scale factor.
             a_max: Largest scale factor.
             na: Scale factors of the integral.
@@ -203,12 +225,24 @@ class HMCalculator(eqx.Module):
         """
         a = jnp.linspace(a_min, a_max, na)
         m, w = jnp.asarray(self.mass), self._weights()
+        try:                                                        # a selection written with jax.numpy
+            jax.eval_shape(lambda value: selection(m, value), a[0])
+            selected = None
+        except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError):
+            # one written with numpy, as CCL's: evaluated beforehand at each scale factor (not differentiated)
+            selected = jnp.stack([jnp.asarray(selection(np.asarray(m), float(value)), dtype=float).reshape(m.shape)
+                                  for value in np.asarray(a)])
 
-        def per_a(value):
-            return jnp.sum(w * self.mass_function(cosmo, m, value) * selection(m, value))
+        def per_a(arguments):
+            value, index = arguments
+            # CCL's selection may be (n_M, 1)
+            chosen = jnp.reshape(selection(m, value), m.shape) if selected is None else selected[index]
+            return jnp.sum(w * self.mass_function(cosmo, m, value) * chosen)
 
-        weights = jnp.asarray(_simpson_weights(na, 1.0)) * (a_max - a_min) / (na - 1)
-        return jnp.sum(weights * distances.comoving_volume_element(cosmo, a) * jax.lax.map(per_a, a))
+        rule = _simpson_weights if self.integration_method_M == "simpson" else _spline_weights   # CCL's, in a too
+        weights = jnp.asarray(rule(na, 1.0)) * (a_max - a_min) / (na - 1)       # linear in the step: bounds traced
+        counts = jax.lax.map(per_a, (a, jnp.arange(na)))
+        return jnp.sum(weights * distances.comoving_volume_element(cosmo, a) * counts)
 
     def _product(self, cosmo, k, a, prof, prof2, prof_2pt=None):
         """<u1 u2>(k|M), shape (n_k, n_M): prof_2pt's, or by default the HOD's variance for a galaxy profile with

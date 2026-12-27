@@ -16,6 +16,8 @@ import functools
 import jax.numpy as jnp
 import numpy as np
 
+from boltzemu.constants import CCL_PHYSICAL_CONSTANTS
+
 # CCL's methods of Cosmology that are its functions with the cosmology first (CCL 3.3); boltzemu's functions of the
 # same names, in boltzemu (`bp.`), `bp.halos` or `bp.nl_pt`
 FUNCTIONS = (
@@ -84,7 +86,8 @@ def parameter(cosmo, name):
     neutrinos, as CCL's), `"Omega_l"`, `"Omega_g"`, `"Omega_k"`, `"Omega_nu_mass"`, `"Omega_nu_rel"`; and `"h"`,
     `"H0"` (km/s/Mpc), `"n_s"`, `"sigma8"` and `"A_s"` (NaN for the one not given, as in CCL), `"m_nu"` (the masses),
     `"sum_nu_masses"`, `"N_nu_mass"`, `"N_nu_rel"`, `"Neff"`, `"T_CMB"`, `"T_ncdm"`, `"w0"`, `"wa"`,
-    `"extra_parameters"`.
+    `"extra_parameters"`; and CCL's curvature, `"sqrtk"` ($\sqrt{|\Omega_k|}\, H_0/c$, $\mathrm{Mpc}^{-1}$) and
+    `"k_sign"` (-1 open, 0 flat, +1 closed).
     """
     from boltzemu.jaxccl import nu_masses, omega_x  # noqa: PLC0415 (the CCL port imports this module's caller)
 
@@ -101,7 +104,9 @@ def parameter(cosmo, name):
               "sigma8": lambda: jnp.nan if cosmo.sigma8 is None else cosmo.sigma8,
               "A_s": lambda: jnp.nan if cosmo.A_s is None else cosmo.A_s,
               "m_nu": lambda: _masses(cosmo, nu_masses),
-              "N_nu_rel": lambda: cosmo.Neff - cosmo.n_massive_nu * (cosmo.T_ncdm / (4 / 11) ** (1 / 3)) ** 4}
+              "N_nu_rel": lambda: cosmo.Neff - cosmo.n_massive_nu * (cosmo.T_ncdm / (4 / 11) ** (1 / 3)) ** 4,
+              "sqrtk": lambda: jnp.sqrt(jnp.abs(cosmo.Omega_k)) * cosmo.h / CCL_PHYSICAL_CONSTANTS.CLIGHT_HMPC,
+              "k_sign": lambda: -jnp.sign(cosmo.Omega_k)}                     # CCL's: -1 open, +1 closed
     if name not in simple:
         raise KeyError(f"{name!r} is not one of CCL's parameters that boltzemu knows: "
                        f"{sorted([*densities, *simple])}")

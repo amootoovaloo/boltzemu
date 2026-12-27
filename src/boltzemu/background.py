@@ -301,3 +301,49 @@ def dlnh_dlna(a, omega_m, omega_r=0.0):
     $$
     """
     return -(4 * omega_r * a**-4 + 3 * omega_m * a**-3) / (2 * hubble_ratio(a, omega_m, omega_r) ** 2)
+
+
+class BackgroundTable(eqx.Module):
+    r"""CCL's tabulated background (`CosmologyCalculator(background=...)`): the scale factors, increasing to 1, the
+    comoving radial distance $\chi(a)$ (Mpc) and $E(a) = H(a)/H_0$ there."""
+
+    a: jax.Array
+    chi: jax.Array
+    h_over_h0: jax.Array
+
+
+class GrowthTable(eqx.Module):
+    r"""CCL's tabulated growth (`CosmologyCalculator(growth=...)`): the scale factors, increasing to 1, the growth
+    factor $D(a)$ and the growth rate $f(a) = d\ln D / d\ln a$ there."""
+
+    a: jax.Array
+    growth_factor: jax.Array
+    growth_rate: jax.Array
+
+
+def tabulated(x, y, x_new):
+    """A table (x, y) at x_new, by Akima's interpolation as CCL (GSL's akima) interpolates tabulated backgrounds and
+    growth; x_new is held to the table's range (with a unit derivative inside it)."""
+    from boltzemu.interpolation import akima  # noqa: PLC0415
+
+    x_new = jnp.asarray(x_new, dtype=float)
+    held = jnp.where(x_new < x[0], x[0], jnp.where(x_new > x[-1], x[-1], x_new))
+    return akima(x, y, held.ravel()).reshape(x_new.shape)
+
+
+def joined(a, table_a, table_values, own):
+    """The table at a inside its scale factors; before them, `own(a)` (a function) scaled to join the table at its
+    first scale factor."""
+    a = jnp.asarray(a, dtype=float)
+    first = table_a[0]
+    return jnp.where(a < first, own(a) * table_values[0] / own(first), tabulated(table_a, table_values, a))
+
+
+class TabulatedExpansion(Expansion):
+    r"""An expansion history whose $E(a)$ is a `BackgroundTable`'s, interpolated as CCL's, and before the table that
+    of the parameters, scaled to join it. The densities of the species stay those of the parameters, as in CCL."""
+
+    table: BackgroundTable = None
+
+    def hubble_ratio(self, a):
+        return joined(a, self.table.a, self.table.h_over_h0, super().hubble_ratio)

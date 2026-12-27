@@ -157,8 +157,6 @@ def test_what_is_refused():
         cosmology(m_nu=0.08, mass_split="inverted")
     with pytest.raises(ValueError, match="mass_split"):
         cosmology(m_nu=0.1, mass_split="degenerate")
-    with pytest.raises(NotImplementedError, match="Neff"):
-        bp.Cosmology(**BASE, sigma8=0.8, Neff=3.5, transfer_function="eisenstein_hu").linear_matter_power(K, 1.0)
     curved = cosmology(Omega_k=0.02)
     tracer = bp.NumberCounts(np.linspace(0, 1, 50), np.ones(50), np.ones(50))
     with pytest.raises(NotImplementedError, match="flat"):

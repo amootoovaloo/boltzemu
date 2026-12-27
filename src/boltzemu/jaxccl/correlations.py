@@ -7,8 +7,12 @@ $$
 $$
 
 with $n = 0$ for `"NN"` ($w(\theta)$) and `"GG+"` ($\xi_+$), $n = 2$ for `"NG"` ($\gamma_t$) and $n = 4$ for `"GG-"`
-($\xi_-$). The sum runs over every integer $\ell$ up to the largest given, with $C_\ell$ interpolated linearly in
-$\ln\ell$ (zero below the smallest). For `"NN"` the full-sky Legendre sum is available too. The weights do not depend
+($\xi_-$). As in CCL, $C_\ell$ is interpolated by Akima's method through the multipoles given, held at its first
+value below them and continued above them as the power law of its last two values, and the sum runs over every
+integer $\ell$ up to CCL's `ELL_MAX_CORR` (60000, `spline_params`), or up to the largest multipole given if that is
+beyond it (where CCL would ignore the rest): the integral of CCL's Bessel method, whose
+integrand oscillates over at least 70 multipoles at the angles of interest ($\theta \le 5°$). For `"NN"` the full-sky
+Legendre sum is available too. The weights do not depend
 on cosmology: they are computed once with scipy, and the sum is a matrix product in JAX, so derivatives with respect
 to $C_\ell$, and through it every parameter, are exact.
 
@@ -82,13 +86,28 @@ def angular_correlation(ell, cl, theta, kind="NN", method="bessel"):
     if method == "legendre" and kind != "NN":
         raise ValueError("the Legendre sum is implemented for 'NN' only")
     ell = np.asarray(ell, dtype=float)
-    ell_max = int(ell.max())
-    integers = jnp.arange(ell_max + 1, dtype=float)
-    ln_ell = np.log(ell)
-    values = jnp.interp(jnp.log(jnp.maximum(integers, 1e-30)), ln_ell, jnp.asarray(cl, dtype=float))
-    values = jnp.where(integers >= ell.min(), values, 0.0)
+    ell_max = max(int(_ell_max_corr()), int(ell.max()))       # CCL's, or the largest multipole given if beyond it
+    values = _extended(ell, jnp.asarray(cl, dtype=float), np.arange(ell_max + 1, dtype=float))
     theta = tuple(np.atleast_1d(np.asarray(theta, dtype=float)).tolist())
     return _weights(theta, ORDERS[kind], ell_max, method) @ values
+
+
+def _ell_max_corr():
+    """CCL's ELL_MAX_CORR, the largest multipole of the angular correlation functions (`spline_params`)."""
+    from boltzemu.jaxccl.compat import spline_params  # noqa: PLC0415
+
+    return spline_params.ELL_MAX_CORR
+
+
+def _extended(ell, cl, at):
+    """C_ell at the multipoles `at`, as CCL's spline of it: Akima's interpolation inside the multipoles given, the first
+    value below them, the power law of the last two values above them."""
+    from boltzemu.interpolation import akima  # noqa: PLC0415
+
+    inside = akima(ell, cl, np.clip(at, ell[0], ell[-1]))
+    slope = jnp.log(cl[-1] / cl[-2]) / np.log(ell[-1] / ell[-2])
+    above = cl[-1] * (np.maximum(at, ell[-1]) / ell[-1]) ** slope
+    return jnp.where(at <= ell[0], cl[0], jnp.where(at > ell[-1], above, inside))
 
 
 @lru_cache(maxsize=8)

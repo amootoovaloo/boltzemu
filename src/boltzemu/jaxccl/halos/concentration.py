@@ -120,10 +120,13 @@ def convert_concentration(cosmo, *, c_old, Delta_old, Delta_new):  # noqa: N803 
 
 def mass_translator(*, mass_in, mass_out, concentration):
     r"""A function (cosmo, m, a) giving the mass in `mass_out` of halos of mass `m` in `mass_in`, for NFW profiles of
-    the
-    given concentration (CCL's `mass_translator`).
+    the given concentration (CCL's `mass_translator`): an object, or its name (`"Duffy08"`) for one with `mass_in`.
+    As in CCL, the concentration must be one for `mass_in` masses.
     """
     mass_in, mass_out = _mass_def(mass_in), _mass_def(mass_out)
+    concentration = Concentration.create_instance(concentration, mass_def=mass_in)
+    if getattr(concentration, "mass_def", mass_in).name != mass_in.name:
+        raise ValueError("mass_def of concentration doesn't match mass_in")
 
     def overdensity(mass_def, cosmo, a):
         r"""$\Delta$ with respect to the critical density."""

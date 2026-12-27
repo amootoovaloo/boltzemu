@@ -20,8 +20,9 @@ INTERNALS = {"CCLObject", "CCLAutoRepr", "CCLNamedClass", "UnlockInstance", "unl
              "CustomEq", "CustomRepr", "resample_array", "DefaultParams", "CCLParameters", "SplineParams",
              "GSLParams", "PhysicalConstants", "FFTLogParams", "CosmologyParams", "CLevelErrors"}
 
-# CCL's objects change in place (update_parameters); boltzemu's are immutable, so they have no such method: one builds
-# another (`cosmo.update_parameters` is refused with that advice)
+# CCL's objects change in place (update_parameters). boltzemu's profiles, halo ingredients, baryon models and PT
+# tracers do too (compat.update_parameters); its tables, tracers and calculators do not (one builds another), and a
+# cosmology cannot change, as in CCL
 IMMUTABLE = {"update_parameters"}
 
 # CCL names that boltzemu has as functions returning the object (the object has CCL's methods; tested below), abstract
@@ -47,8 +48,11 @@ def _arguments(obj):
         parameters = inspect.signature(target).parameters.values()
     except (TypeError, ValueError):
         return None
-    return {p.name for p in parameters if p.name not in ("self", "args", "kwargs")
-            and p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)}
+    parameters = list(parameters)
+    if any(p.kind == p.VAR_KEYWORD for p in parameters):
+        return None                                  # takes any name (boltzemu's update_parameters, by field)
+    return {p.name for p in parameters if p.name not in ("self", "args")
+            and p.kind != p.VAR_POSITIONAL}
 
 
 def _public_methods(cls):
@@ -91,7 +95,7 @@ def test_every_ccl_name_and_argument_exists():
 def test_factories_give_objects_with_ccl_methods():
     cosmo = bp.Cosmology(Omega_c=0.25, Omega_b=0.05, h=0.7, n_s=0.96, sigma8=0.8, transfer_function="eisenstein_hu")
     for model in (jaxccl.BaryonsSchneider15(), jaxccl.BaryonsvanDaalen19()):
-        assert _public_methods(ccl.baryons.BaryonsSchneider15) - _public_methods(type(model)) == IMMUTABLE
+        assert _public_methods(ccl.baryons.BaryonsSchneider15) - _public_methods(type(model)) == set()
     assert {"get_pk2d", "get_pk_at_a"} <= _public_methods(type(jaxccl.CosmicemuMTIVPk()))
     for name in _public_methods(ccl.Cosmology) - {"sigma8"}:
         assert callable(getattr(cosmo, name)), name
@@ -126,7 +130,7 @@ def test_spline_grids_and_tables_as_ccl(cosmologies):
     k = np.geomspace(1e-3, 10, 30)
     assert percent(table(k, 0.6), reference(k, 0.6)) < 1e-6
     # the cosmology's spectra as tables on CCL's grid (CCL's Eisenstein & Hu departs from the paper's by 0.04%, which
-    # boltzemu follows); at z > 10 halofit departs (plan: CCL's search of the nonlinear scale), hence a >= 0.1
+    # boltzemu follows); at z > 10 halofit departs (it finds no nonlinear scale there), hence a >= 0.1
     for a in (1.0, 0.5, 0.1):
         assert percent(mine.get_linear_power()(k, a), theirs.get_linear_power()(k, a)) < 0.05
         assert percent(mine.get_nonlin_power()(k, a), theirs.get_nonlin_power()(k, a)) < 0.05
@@ -181,9 +185,10 @@ def test_lagrangian_templates_as_ccl(cosmologies):
         assert np.abs(np.asarray(values) - expected).max() < 5e-3 * np.abs(expected).max(), kind
     assert calculator.get_pk2d_template("b3nl:b2") is None
     tracer = bp.nl_pt.PTNumberCountsTracer(b1=2.0)
-    assert tracer.get_bias("b1", 0.5) == 2.0
+    assert tracer.get_bias("b1", 0.5) == 2.0 and tracer.b1(0.5) == 2.0
+    assert tracer.get_bias("bs", 0.5) == 0.0                           # not given: zero, as CCL
     with pytest.raises(KeyError):
-        tracer.get_bias("bs", 0.5)
+        tracer.get_bias("c1", 0.5)
 
 
 def test_ccl_arguments_are_accepted(cosmologies):

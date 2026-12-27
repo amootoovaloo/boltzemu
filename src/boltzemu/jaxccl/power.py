@@ -128,7 +128,9 @@ def growth_factor(cosmo, a):
 
 def growth_rate(cosmo, a):
     r"""The growth rate $f(a) = d\ln D/d\ln a$ as CCL defines it, by automatic differentiation of the growth
-    equation."""
+    equation (with a tabulated growth, the table's $f$, as CCL's)."""
+    if getattr(cosmo, "growth_table", None) is not None:
+        return cosmo.growth_rate(jnp.atleast_1d(jnp.asarray(a, dtype=float)))
 
     def log_d(ln_a):
         return jnp.log(cosmo._growth(jnp.atleast_1d(jnp.exp(-ln_a) - 1))[0])

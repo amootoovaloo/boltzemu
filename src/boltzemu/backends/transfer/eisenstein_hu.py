@@ -1,12 +1,14 @@
-"""Eisenstein & Hu (1998, ApJ 496, 605) transfer function, k in 1/Mpc.
+r"""Eisenstein & Hu (1998, ApJ 496, 605) transfer function, k in 1/Mpc.
 
 `transfer` includes the baryon acoustic oscillations (their section 3); `transfer_no_wiggle`
 is their zero-baryon form with the baryon-suppressed shape (their section 4.2), useful for
-isolating the wiggles. Massless neutrinos only.
+isolating the wiggles. As in CCL, they apply to any cosmology, with the massive neutrinos counted in $\Omega_m$ today
+(`bbks.clustering_omega_cdm`); the rest of the physics acts through the growth factor.
 """
 
 import jax.numpy as jnp
 
+from boltzemu.backends.transfer.bbks import clustering_omega_cdm
 from boltzemu.constants import PHYSICS
 
 
@@ -86,10 +88,8 @@ def transfer_no_wiggle_of_k(k, omega_cdm, omega_b, t_cmb=PHYSICS.t_cmb):
 
 
 def transfer(cosmo, k):
-    cosmo.require_lcdm("eisenstein_hu")
-    return transfer_of_k(k, cosmo.omega_cdm, cosmo.omega_b, cosmo.T_CMB)
+    return transfer_of_k(k, clustering_omega_cdm(cosmo), cosmo.omega_b, cosmo.T_CMB)
 
 
 def transfer_no_wiggle(cosmo, k):
-    cosmo.require_lcdm("eisenstein_hu_nowiggles")
-    return transfer_no_wiggle_of_k(k, cosmo.omega_cdm, cosmo.omega_b, cosmo.T_CMB)
+    return transfer_no_wiggle_of_k(k, clustering_omega_cdm(cosmo), cosmo.omega_b, cosmo.T_CMB)

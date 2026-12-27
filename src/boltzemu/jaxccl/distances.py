@@ -25,7 +25,7 @@ and `grad` apply.
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.background import photon_density
+from boltzemu.background import photon_density, tabulated
 from boltzemu.constants import BACKGROUND, PHYSICS
 
 _LN_A = jnp.linspace(np.log(BACKGROUND.distance_a_min), 0.0, BACKGROUND.distance_n_a)
@@ -46,7 +46,13 @@ def _tables(cosmo):
     hubble_radius = 1 / cosmo.H0                           # c / H0, Mpc
     chi_rate = hubble_radius / (a * e)                               # d chi = c da / (a^2 H) = c dlna / (a H)
     time_rate = PHYSICS.hubble_time_gyr / cosmo.h / e                          # dt = da / (a H) = dlna / H
-    return (_cumulative_from_today(chi_rate), -chi_rate), (_cumulative_from_today(time_rate), -time_rate)
+    chi = _cumulative_from_today(chi_rate)
+    table = getattr(cosmo, "background_table", None)
+    if table is not None:                     # CCL's: the table's chi; before it, the integral, joined
+        inside = tabulated(table.a, table.chi, a)
+        start = jnp.interp(jnp.log(table.a[0]), _LN_A, chi)
+        chi = jnp.where(a < table.a[0], chi - start + table.chi[0], inside)
+    return (chi, -chi_rate), (_cumulative_from_today(time_rate), -time_rate)
 
 
 def _interp(table, a):
@@ -93,7 +99,12 @@ def comoving_radial_distance(cosmo, a):
     Returns:
         $\chi(a)$, shaped like `a`.
     """
-    return _interp(_tables(cosmo)[0], a)
+    chi = _interp(_tables(cosmo)[0], a)
+    table = getattr(cosmo, "background_table", None)
+    if table is None:
+        return chi
+    a = jnp.asarray(a, dtype=float)
+    return jnp.where(a < table.a[0], chi, tabulated(table.a, table.chi, a))      # CCL's: the table itself
 
 
 def _series(x, terms):
@@ -243,7 +254,12 @@ def scale_factor_of_chi(cosmo, chi):
     a = jnp.exp(ln_a)
     # one Newton step on the Hermite interpolant: exact to its accuracy, and differentiable
     dchi_dln_a = -_hubble_radius(cosmo) / (a * h_over_h0(cosmo, a))
-    return a * jnp.exp(-(comoving_radial_distance(cosmo, a) - chi) / dchi_dln_a)
+    a = a * jnp.exp(-(comoving_radial_distance(cosmo, a) - chi) / dchi_dln_a)
+    table = getattr(cosmo, "background_table", None)
+    if table is None:
+        return a
+    chi = jnp.asarray(chi, dtype=float)                       # CCL's: the reversed table, (chi, a), interpolated
+    return jnp.where(chi > table.chi[0], a, tabulated(table.chi[::-1], table.a[::-1], chi))
 
 
 # ------------------------------------------------------------------------------------------------------------

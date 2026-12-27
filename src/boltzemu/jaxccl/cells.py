@@ -362,17 +362,23 @@ class Tracer:
 
 
 def _kernel_range(cosmo, kernel):
-    """The redshifts (numbers) a kernel covers, for the grid of the Limber integral; everything up to the CMB if
-    the kernel is constant, or if the distances are not known when compiling."""
+    """The redshifts (numbers) a kernel covers, for the grid of the Limber integral: (z_min, z_max, then the nodes on
+    either side of each jump of the kernel, a change by more than `LIMBER.kernel_jump` of its largest value, where the
+    grid must have points too); everything up to the CMB if the kernel is constant, or if the distances are not known
+    when compiling."""
     if kernel is None:
         return (0.0, LIMBER.z_cmb_source)
     try:
         chi = np.asarray(jax.lax.stop_gradient(jnp.asarray(kernel[0], dtype=float)))
-        ends = np.asarray(jax.lax.stop_gradient(distances.scale_factor_of_chi(cosmo, jnp.asarray(chi[[0, -1]]))))
-    except jax.errors.ConcretizationTypeError:
+        w = np.asarray(jax.lax.stop_gradient(jnp.asarray(kernel[1], dtype=float)))
+        steps = np.flatnonzero(np.abs(np.diff(w)) > LIMBER.kernel_jump * np.max(np.abs(w)))
+        nodes = np.unique(np.r_[0, len(chi) - 1, steps, steps + 1]) if len(steps) <= LIMBER.kernel_jumps_max else (
+            np.array([0, len(chi) - 1]))
+        a = np.asarray(jax.lax.stop_gradient(distances.scale_factor_of_chi(cosmo, jnp.asarray(chi[nodes]))))
+    except (jax.errors.ConcretizationTypeError, jax.errors.TracerArrayConversionError):
         return (0.0, LIMBER.z_cmb_source)
-    z_min, z_max = (float(1 / a - 1) for a in ends)
-    return (max(z_min, 0.0), z_max)
+    z = 1 / a - 1
+    return (max(float(z[0]), 0.0), float(z[-1]), *(float(x) for x in z[1:-1]))
 
 
 def _extent(tracer):
