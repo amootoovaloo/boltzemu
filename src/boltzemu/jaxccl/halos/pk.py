@@ -2,8 +2,6 @@ r"""The halo-model power spectrum, trispectrum and super-sample response, their 
 (see the `halos` package docstring).
 """
 
-import dataclasses
-
 import equinox as eqx
 import jax
 import jax.numpy as jnp
@@ -21,7 +19,7 @@ from boltzemu.jaxccl.pk2d import Pk2D
 class _Spectrum(eqx.Module):
     """The 2-halo spectrum as a function of (cosmo, k, a): the linear one (given None), the nonlinear one
     ("nonlinear"), or a spectrum of one's own, `(k, a, cosmo) -> P` (a `Pk2D` or a function). A module rather than a
-    closure, so that the compiled functions that take it are found again (`_each_a`)."""
+    closure, so that the compiled functions that take it are found again (`compiled.each_a`)."""
 
     given: object = None
 
@@ -45,54 +43,6 @@ def _spectrum(p_of_k_a):
     return _Spectrum(p_of_k_a)
 
 
-@dataclasses.dataclass(frozen=True)
-class _Ref:
-    """The place of an object in the pool of `_each_a`."""
-
-    index: int
-
-
-def _share(tree, pool, seen):
-    """tree with each object (anything but containers, None and Python numbers and strings) replaced by its _Ref
-    in pool, the same object by the same _Ref."""
-    if isinstance(tree, (tuple, list)):
-        return type(tree)(_share(x, pool, seen) for x in tree)
-    if tree is None or isinstance(tree, (bool, int, float, str)):
-        return tree
-    if id(tree) not in seen:
-        seen[id(tree)] = len(pool)
-        pool.append(tree)
-    return _Ref(seen[id(tree)])
-
-
-def _unshare(tree, pool):
-    if isinstance(tree, (tuple, list)):
-        return type(tree)(_unshare(x, pool) for x in tree)
-    return pool[tree.index] if isinstance(tree, _Ref) else tree
-
-
-@eqx.filter_jit
-def _mapped(kernel, a, layout, pool):
-    operands = _unshare(layout, pool)
-    if a.ndim == 0:
-        return kernel(a, *operands)
-    return jax.lax.map(lambda value: kernel(value, *operands), a)
-
-
-def _each_a(kernel, a, *operands):
-    """kernel(a, *operands) for a number a, or for each a of an array (stacked along a first axis), run as a loop
-    (jax.lax.map), which keeps the memory of one scale factor at a time.
-
-    kernel is a function of the module (not a closure) and the operands are passed to it: their arrays and Python
-    floats are traced and the rest compared by value (`boltzemu.compiled`), so that a second call, with a new
-    cosmology or new profiles of the same kinds, reuses the compiled function. An object given twice is the same
-    object inside (the halo integrals are shared by identity, `pk_4pt._HaloIntegrals`).
-    """
-    pool = []
-    layout = _share(operands, pool, {})
-    return _mapped(kernel, jnp.asarray(a, dtype=float), layout, compiled.traced_floats(tuple(pool)))
-
-
 @shapes.of_k(1)
 def halomod_mean_profile_1pt(cosmo, hmc, k, a, prof):
     r"""The mean of the field: $\int n(M)\, u(k|M)\, d\log_{10} M$ over the profile's normalisation.
@@ -100,7 +50,7 @@ def halomod_mean_profile_1pt(cosmo, hmc, k, a, prof):
     At $k \to 0$, for example, the mean electron pressure. Shape (n_a, n_k), or (n_k,) for a number `a`.
     """
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
-    return _each_a(_mean_1pt, a, cosmo, hmc, k, prof)
+    return compiled.each_a(_mean_1pt, a, cosmo, hmc, k, prof)
 
 
 def _mean_1pt(a, cosmo, hmc, k, prof):
@@ -115,7 +65,7 @@ def halomod_bias_1pt(cosmo, hmc, k, a, prof):
     (n_k,) for a number `a`.
     """
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
-    return _each_a(_bias_1pt, a, cosmo, hmc, k, prof)
+    return compiled.each_a(_bias_1pt, a, cosmo, hmc, k, prof)
 
 
 def _bias_1pt(a, cosmo, hmc, k, prof):
@@ -177,7 +127,7 @@ def halomod_power_spectrum(
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
     prof2 = prof if prof2 is None else prof2
     spectrum = _spectrum(p_of_k_a)
-    return _each_a(
+    return compiled.each_a(
         _power, a, cosmo, hmc, k, prof, prof2, prof_2pt, spectrum, get_1h, get_2h, smooth_transition, suppress_1h
     )
 
@@ -211,7 +161,7 @@ def halomod_trispectrum_1h(
     prof2 = prof if prof2 is None else prof2
     prof3 = prof if prof3 is None else prof3
     prof4 = prof2 if prof4 is None else prof4
-    return _each_a(_trispectrum_1h, a, cosmo, hmc, k, prof, prof2, prof3, prof4, prof12_2pt, prof34_2pt)
+    return compiled.each_a(_trispectrum_1h, a, cosmo, hmc, k, prof, prof2, prof3, prof4, prof12_2pt, prof34_2pt)
 
 
 def _trispectrum_1h(a, cosmo, hmc, k, prof, prof2, prof3, prof4, prof12_2pt, prof34_2pt):
@@ -237,7 +187,7 @@ def halomod_ssc_response(cosmo, hmc, k, a, prof, *, prof2=None, prof_2pt=None, p
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
     prof2 = prof if prof2 is None else prof2
     spectrum = _spectrum(p_of_k_a)
-    return _each_a(_ssc_response, a, cosmo, hmc, k, prof, prof2, prof_2pt, spectrum)
+    return compiled.each_a(_ssc_response, a, cosmo, hmc, k, prof, prof2, prof_2pt, spectrum)
 
 
 def _ssc_response(a, cosmo, hmc, k, prof, prof2, prof_2pt, spectrum):

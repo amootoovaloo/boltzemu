@@ -34,10 +34,10 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu import shapes
+from boltzemu import compiled, shapes
 from boltzemu.constants import PERTURBATION, TRISPECTRUM
 from boltzemu.jaxccl import covariances
-from boltzemu.jaxccl.halos.pk import _each_a, _spectrum, _tk3d_grids
+from boltzemu.jaxccl.halos.pk import _spectrum, _tk3d_grids
 from boltzemu.jaxccl.halos.profiles import Profile2pt
 
 # ------------------------------------------------------------------------------------------------------------
@@ -184,9 +184,9 @@ def _correlations(prof13_2pt, prof14_2pt, prof24_2pt, prof32_2pt):
 def _evaluate(terms, cosmo, hmc, k, a, profiles, p_of_k_a):
     """The sum of the terms over the norm at each scale factor. Each term is (function, operands), the function
     called as function(halo integrals, P, P at the sums, triangles, *operands): functions of the module and their
-    operands rather than closures, so that `_each_a` finds the compiled sum again."""
+    operands rather than closures, so that `compiled.each_a` finds the compiled sum again."""
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
-    return _each_a(_terms_at, a, cosmo, hmc, k, profiles, _spectrum(p_of_k_a), terms)
+    return compiled.each_a(_terms_at, a, cosmo, hmc, k, profiles, _spectrum(p_of_k_a), terms)
 
 
 def _terms_at(a, cosmo, hmc, k, profiles, linear, terms):
@@ -552,7 +552,7 @@ def halomod_Tk3D_SSC_linear_bias(
     """
     a, ln_k = _tk3d_grids(lk_arr, a_arr)
     ln_k_array = jnp.asarray(ln_k)
-    response, spectrum = _each_a(_matter_response, a, cosmo, hmc, ln_k_array, prof, _spectrum(p_of_k_a))
+    response, spectrum = compiled.each_a(_matter_response, a, cosmo, hmc, ln_k_array, prof, _spectrum(p_of_k_a))
     biases = [jnp.asarray(b, dtype=float) * jnp.ones(len(a)) for b in (bias1, bias2, bias3, bias4)]
     counts = (is_number_counts1, is_number_counts2, is_number_counts3, is_number_counts4)
 

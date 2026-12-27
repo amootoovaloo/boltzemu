@@ -3,7 +3,12 @@
 `eqx.filter_jit` traces arrays and keys its cache on everything else by value. A cosmology keeps its parameters as
 Python floats (`jax.jit` traces them, so derivatives in them work): keyed by value, a new value would compile the
 function again. `traced_floats` turns those floats into arrays, so that one compiled function serves every value.
+
+`jit` compiles a function so; `each_a` runs a kernel at each scale factor of an array, compiled once, with the
+objects it is given shared by identity (the halo model's integrals rely on it).
 """
+
+import dataclasses
 
 import equinox as eqx
 import jax
@@ -26,3 +31,51 @@ def jit(function):
     call.__doc__ = function.__doc__
     call.__name__ = function.__name__
     return call
+
+
+@dataclasses.dataclass(frozen=True)
+class _Ref:
+    """The place of an object in the pool of `each_a`."""
+
+    index: int
+
+
+def _share(tree, pool, seen):
+    """tree with each object (anything but containers, None and Python numbers and strings) replaced by its _Ref
+    in pool, the same object by the same _Ref."""
+    if isinstance(tree, (tuple, list)):
+        return type(tree)(_share(x, pool, seen) for x in tree)
+    if tree is None or isinstance(tree, (bool, int, float, str)):
+        return tree
+    if id(tree) not in seen:
+        seen[id(tree)] = len(pool)
+        pool.append(tree)
+    return _Ref(seen[id(tree)])
+
+
+def _unshare(tree, pool):
+    if isinstance(tree, (tuple, list)):
+        return type(tree)(_unshare(x, pool) for x in tree)
+    return pool[tree.index] if isinstance(tree, _Ref) else tree
+
+
+@eqx.filter_jit
+def _mapped(kernel, a, layout, pool):
+    operands = _unshare(layout, pool)
+    if a.ndim == 0:
+        return kernel(a, *operands)
+    return jax.lax.map(lambda value: kernel(value, *operands), a)
+
+
+def each_a(kernel, a, *operands):
+    """kernel(a, *operands) for a number a, or for each a of an array (stacked along a first axis), run as a loop
+    (jax.lax.map), which keeps the memory of one scale factor at a time.
+
+    kernel is a function of the module (not a closure) and the operands are passed to it: their arrays and Python
+    floats are traced and the rest compared by value (`traced_floats`), so that a second call, with a new
+    cosmology or new profiles of the same kinds, reuses the compiled function. An object given twice is the same
+    object inside (the halo integrals are shared by identity, `pk_4pt._HaloIntegrals`).
+    """
+    pool = []
+    layout = _share(operands, pool, {})
+    return _mapped(kernel, jnp.asarray(a, dtype=float), layout, traced_floats(tuple(pool)))
