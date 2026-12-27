@@ -50,14 +50,22 @@ _BASE = ("omega_cdm", "omega_b", "h")
 # the corrections, their inputs (CCL's names where CCL has the parameter) and the models that need them
 CORRECTION_INPUTS = {
     "neff": (*_BASE, "Neff"),                                         # N_eff without massive neutrinos
-    "neff_nu": (*_BASE, "m_nu", "Neff", "T_ncdm"),                    # N_eff and T_ncdm with three equal masses
+    # N_eff and T_ncdm with three equal masses, through the massless species N_rel = N_eff - 3 (T_ncdm / T_0)^4: CCL's
+    # rule N_rel >= 0 makes the valid (N_eff, T_ncdm) a wedge, and (N_rel, T_ncdm) a box
+    "neff_nu": (*_BASE, "m_nu", "N_rel", "T_ncdm"),
+    # one massive species with N_eff and T_ncdm, N_rel = N_eff - (T_ncdm / T_0)^4: one correction, not a sum of two
+    "neff_single": (*_BASE, "m_nu", "N_rel", "T_ncdm"),
     "normal": (*_BASE, "m_nu"),
     "inverted": (*_BASE, "m_nu"),
     "single": (*_BASE, "m_nu"),
     "masses": (*_BASE, "m_nu", "lightest_share", "middle_share"),     # any three masses (neutrinos.mass_shares)
     "two_masses": (*_BASE, "m_nu", "middle_share"),                   # two massive species and one massless
+    # two massive species with N_eff and T_ncdm, N_rel = N_eff - 2 (T_ncdm / T_0)^4: as neff_single
+    "neff_two_masses": (*_BASE, "m_nu", "middle_share", "N_rel", "T_ncdm"),
 }
-NEUTRINO_CORRECTIONS = ("neff_nu", "normal", "inverted", "single", "masses", "two_masses")
+NEUTRINO_CORRECTIONS = ("neff_nu", "normal", "inverted", "single", "neff_single", "masses", "two_masses",
+                        "neff_two_masses")
+MASSIVE_SPECIES = {"neff_nu": 3, "neff_single": 1, "neff_two_masses": 2}   # of the corrections whose input is N_rel
 SHARES = ("lightest_share", "middle_share")
 
 # inputs that cannot be negative: a widened prior stops at zero
@@ -169,12 +177,23 @@ class SetConfig(Settings):
         for p in CORRECTION_INPUTS[name]:
             if p in SHARES:
                 ranges[p] = (0.0, 1.0)
+            elif p == "N_rel":
+                ranges[p] = self.massless_range(MASSIVE_SPECIES[name])
             else:
                 ranges[p] = self.range_of(p)
         if name in ("normal", "inverted"):
             smallest = minimum_sum(name) * (1 + 1e-3)
             ranges["m_nu"] = (max(ranges["m_nu"][0], round(smallest, 4)), ranges["m_nu"][1])
         return ranges
+
+    def massless_range(self, n_massive):
+        r"""The range of the massless species, $N_\mathrm{rel} = N_\mathrm{eff} - n (T_\mathrm{ncdm}/T_0)^4$, over the
+        training box of $N_\mathrm{eff}$ and $T_\mathrm{ncdm}$, from zero (CCL's rule) up."""
+        from boltzemu.background import massless_species  # noqa: PLC0415
+
+        (neff_low, neff_high), (t_low, t_high) = self.range_of("Neff"), self.range_of("T_ncdm")
+        low = max(0.0, float(massless_species(neff_low, n_massive, t_high)))
+        return (round(low, 6), round(float(massless_species(neff_high, n_massive, t_low)), 6))
 
     def hash_of(self, *parts):
         """A short hash of some fields of the configuration, by name: what a piece of data was made with."""

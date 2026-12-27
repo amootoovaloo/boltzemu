@@ -17,7 +17,8 @@ QUICK = EmulatorConfig(adam_steps=300, lbfgs_steps=100, log_every=0)
 
 def test_configuration_derives_every_correction():
     default = load_set_config()
-    assert default.corrections() == ["neff", "neff_nu", "normal", "inverted", "single", "masses", "two_masses"]
+    assert default.corrections() == ["neff", "neff_nu", "normal", "inverted", "single", "neff_single", "masses",
+                                     "two_masses", "neff_two_masses"]
     assert SetConfig(models={"lcdm": {}}).corrections() == ["neff"]
     assert default.model_ranges("nu")["m_nu"] == (0.016, 0.544)                   # the prior widened by 10%
     assert default.correction_ranges("normal")["m_nu"][0] > 0.0592                 # above the hierarchy's smallest sum

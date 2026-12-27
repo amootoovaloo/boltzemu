@@ -29,9 +29,11 @@ import jax.numpy as jnp
 import numpy as np
 
 from boltzemu.backends.transfer.eisenstein_hu import transfer_of_k
+from boltzemu.background import massless_species
 from boltzemu.constants import PHYSICS
 from boltzemu.emulator.core.models import available_model, check_lambda, guard_box
 from boltzemu.emulator.core.paths import EMULATOR_WEIGHTS
+from boltzemu.emulator.core.setconfig import MASSIVE_SPECIES
 from boltzemu.emulator.transfer.network import load, load_correction, predict
 from boltzemu.neutrinos import mass_shares
 
@@ -152,9 +154,13 @@ class TransferEmulators:
         result = _on_grid(y, grid_k, grid_z, k, z)
         for correction in self.corrections(cosmo):
             net, grids, info = _correction(str(self.set_folder), correction)
-            delta = self._table(info, net, grids, fields, cosmo.matter, checks)
+            # N_rel, the massless species, of the correction's own number of massive species (three for neff_nu,
+            # whatever the split: the correction is learnt with three equal masses)
+            own = dict(fields, N_rel=massless_species(cosmo.Neff, MASSIVE_SPECIES.get(correction, 3), cosmo.T_ncdm))
+            delta = self._table(info, net, grids, own, cosmo.matter, checks)
             if correction in ("neff", "neff_nu"):                       # exactly zero at the reference values
-                standard = dict(fields, Neff=PHYSICS.n_eff, T_ncdm=PHYSICS.neutrino_temperature_ratio)
+                standard = dict(fields, Neff=PHYSICS.n_eff, T_ncdm=PHYSICS.neutrino_temperature_ratio,
+                                N_rel=massless_species(PHYSICS.n_eff, 3, PHYSICS.neutrino_temperature_ratio))
                 delta = delta - self._table(info, net, grids, standard, cosmo.matter, [])
             result = result + _on_grid(delta, grids["k"], grids["z"], k, z)
         result = check_lambda(cosmo, name, result.reshape((len(z),) + k.shape))
@@ -170,7 +176,13 @@ class TransferEmulators:
         standard_neff = _known(cosmo.Neff, PHYSICS.n_eff)
         if cosmo.n_massive_nu:
             if not (standard_neff and _known(cosmo.T_ncdm, PHYSICS.neutrino_temperature_ratio)):
-                needed.append("neff_nu")
+                # one or two massive species with N_eff or T_ncdm: one joint correction where the set has it (sets
+                # built before them add the split's and N_eff's)
+                joint = {"single": "neff_single", "two_masses": "neff_two_masses"}.get(needed[0] if needed else "")
+                if joint and (self.set_folder / "corrections" / joint).exists():
+                    needed = [joint]
+                else:
+                    needed.append("neff_nu")
         elif not standard_neff:
             needed.append("neff")
         return needed

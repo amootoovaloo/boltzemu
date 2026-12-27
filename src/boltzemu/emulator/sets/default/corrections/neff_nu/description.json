@@ -7,7 +7,7 @@
     "omega_b",
     "h",
     "m_nu",
-    "Neff",
+    "N_rel",
     "T_ncdm"
   ],
   "species": [
@@ -31,9 +31,9 @@
       0.016,
       0.544
     ],
-    "Neff": [
-      1.75,
-      4.75
+    "N_rel": [
+      0.0,
+      2.20516
     ],
     "T_ncdm": [
       0.685,
@@ -58,14 +58,14 @@
   },
   "provenance": {
     "created": "2026-12-26",
-    "commit": "a677565d19639e20bb3f5de905fd485f046893e2",
+    "commit": "3aba57d9bdaf78a0e9931f45ea44976c60239ed1",
     "boltzemu": "0.0.1",
     "jax": "0.12.1",
     "classy": "3.4.5.0"
   },
-  "data_hash": "3e38eefd5727",
+  "data_hash": "da61bf74cdaa",
   "set": "default",
-  "largest_correction": 0.16277021169662476,
+  "largest_correction": 0.23978321254253387,
   "config": {
     "emulator": {
       "pca_tolerance": 5e-05,
@@ -98,8 +98,8 @@
       13
     ]
   },
-  "n_components": 42,
-  "compression_error": 4.291827674435256e-05,
-  "test_max_error": 0.0014214732999599244,
-  "test_median_error": 0.00024741315633676486
+  "n_components": 45,
+  "compression_error": 4.931352837288239e-05,
+  "test_max_error": 0.00182529407019838,
+  "test_median_error": 0.00020969334952799026
 }

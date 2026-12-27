@@ -34,7 +34,7 @@ from scipy.stats import qmc
 from boltzemu.backends import class_runs
 from boltzemu.constants import CLASS, EMULATORS, SET_BUILD
 from boltzemu.emulator.core.paths import DATA
-from boltzemu.emulator.core.setconfig import CORRECTION_INPUTS, MODEL_INPUTS
+from boltzemu.emulator.core.setconfig import CORRECTION_INPUTS, MASSIVE_SPECIES, MODEL_INPUTS
 from boltzemu.log import get, progress
 
 logger = get(__name__)
@@ -173,30 +173,19 @@ def generate_all_model_data(config):
 # the corrections' pairs of CLASS runs
 
 
-def valid_rows(name, rows):
-    """The points of a correction's design that describe a universe CCL accepts: for N_eff with massive neutrinos,
-    the massless species may not be negative, N_eff >= 3 (T_ncdm / T_0)^4."""
-    if name != "neff_nu":
-        return np.ones(len(rows), dtype=bool)
-    from boltzemu.background import massless_species  # noqa: PLC0415
-
-    names = CORRECTION_INPUTS[name]
-    neff, t_ncdm = rows[:, names.index("Neff")], rows[:, names.index("T_ncdm")]
-    return massless_species(neff, 3, t_ncdm) >= 0
-
-
 def correction_design(config, name, split):
-    """The points of one split of a correction: scrambled Sobol over its box, the invalid ones left out."""
+    """The points of one split of a correction: scrambled Sobol over its box (every point valid: with massive
+    neutrinos, N_eff enters through the massless species N_rel >= 0, CCL's rule)."""
     index = SPLITS.index(split)
     n, seed = config.correction_sizes[name][index], config.correction_seeds[index]
-    ranges = config.correction_ranges(name)
-    m = n
-    while True:                                          # draw more until n points are valid
-        rows = sobol(ranges, m, seed)
-        keep = rows[valid_rows(name, rows)]
-        if len(keep) >= n:
-            return keep[:n]
-        m *= 2
+    return sobol(config.correction_ranges(name), n, seed)
+
+
+def effective_species(n_rel, n_massive, t_ncdm):
+    r"""$N_\mathrm{eff} = N_\mathrm{rel} + n (T_\mathrm{ncdm}/T_0)^4$: the inverse of `background.massless_species`."""
+    from boltzemu.background import massive_weight  # noqa: PLC0415
+
+    return n_rel + n_massive * massive_weight(t_ncdm)
 
 
 def pair_options(name, values):
@@ -206,15 +195,22 @@ def pair_options(name, values):
 
     values = dict(values)
     neff, t_ncdm = values.pop("Neff", None), values.pop("T_ncdm", None)
+    if "N_rel" in values:
+        neff = effective_species(values.pop("N_rel"), MASSIVE_SPECIES[name], t_ncdm)
     shares = (values.pop("lightest_share", 0.0), values.pop("middle_share", None))
     reference = dict(values, n_massive=3) if "m_nu" in values else dict(values)
     if name == "neff":
         return dict(reference, N_eff=neff), reference
     if name == "neff_nu":
         return dict(reference, N_eff=neff, T_ncdm=t_ncdm), reference
-    if name in ("masses", "two_masses"):                 # zero masses are massless species, as in CCL
+    if name == "neff_single":
+        return dict(reference, N_eff=neff, T_ncdm=t_ncdm, mass_split="single", n_massive=1), reference
+    if name in ("masses", "two_masses", "neff_two_masses"):  # zero masses are massless species, as in CCL
         masses = tuple(float(m) for m in np.asarray(masses_from_shares(values["m_nu"], *shares)) if m > 0)
-        return dict(reference, n_massive=len(masses), masses=masses), reference
+        extended = dict(reference, n_massive=len(masses), masses=masses)
+        if name == "neff_two_masses":
+            extended.update(N_eff=neff, T_ncdm=t_ncdm)
+        return extended, reference
     return dict(reference, mass_split=name, n_massive=1 if name == "single" else 3), reference
 
 
@@ -352,8 +348,10 @@ def correction_growth(name, z, params):
         reference = _expansion(values, 3 if massive else 0)
         if name == "neff":
             extended = _expansion(values, 0, neff=values["Neff"])
-        elif name == "neff_nu":
-            extended = _expansion(values, 3, neff=values["Neff"], t_ncdm=values["T_ncdm"])
+        elif name in ("neff_nu", "neff_single"):
+            n_massive = MASSIVE_SPECIES[name]
+            neff = effective_species(values["N_rel"], n_massive, values["T_ncdm"])
+            extended = _expansion(values, n_massive, neff=neff, t_ncdm=values["T_ncdm"])
         elif name in ("normal", "inverted"):
             extended = _expansion(values, 3, masses=nu_masses(m_nu=values["m_nu"], mass_split=name))
         elif name == "single":
@@ -361,9 +359,13 @@ def correction_growth(name, z, params):
         elif name == "masses":
             masses = masses_from_shares(values["m_nu"], values["lightest_share"], values["middle_share"])
             extended = _expansion(values, 3, masses=masses)
-        else:                                            # two_masses: the lightest share is zero, a massless species
+        elif name == "two_masses":                       # the lightest share is zero, a massless species
             masses = masses_from_shares(values["m_nu"], 0.0, values["middle_share"])[1:]
             extended = _expansion(values, 2, masses=masses)
+        else:                                            # neff_two_masses: the same, with N_eff and T_ncdm
+            masses = masses_from_shares(values["m_nu"], 0.0, values["middle_share"])[1:]
+            neff = effective_species(values["N_rel"], 2, values["T_ncdm"])
+            extended = _expansion(values, 2, neff=neff, t_ncdm=values["T_ncdm"], masses=masses)
         return _ln_growth(extended, z) - _ln_growth(reference, z)
 
     return _batched(one, params)
@@ -402,10 +404,11 @@ def _fit(names, ranges, targets, emulator):
 
 
 def set_folder(config, folder=None):
-    """Where the set is written: folder, or the registry's place for its name."""
+    """Where the set is: folder, or the registry's place for its name. Only the place: `build` refuses to write into
+    the shipped default set itself (registry.guard), and `status` only reads."""
     from boltzemu.emulator.core.registry import destination  # noqa: PLC0415
 
-    return Path(folder) if folder is not None else destination(config.name)
+    return Path(folder) if folder is not None else destination(config.name, overwrite_default=True)
 
 
 def _write_component(path, network, arrays, description):

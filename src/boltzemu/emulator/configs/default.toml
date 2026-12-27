@@ -46,8 +46,10 @@ neff_nu = [3072, 384, 384]
 normal = [512, 128, 128]
 inverted = [512, 128, 128]
 single = [512, 128, 128]
+neff_single = [3072, 384, 384]
 masses = [2048, 256, 256]
 two_masses = [512, 128, 128]
+neff_two_masses = [3072, 384, 384]
 
 [emulator]
 pca_tolerance = 1e-4

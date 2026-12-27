@@ -31,7 +31,7 @@ def test_default_set_and_its_descriptions():
     assert default.names == ["corrections", "transfer"]
     assert sorted(default.transfer.models) == ["lcdm", "nu", "nu_w", "nu_w0wa"]
     summary = bp.emulator.describe("default")
-    assert len(summary) == 11                     # 4 transfer emulators, 7 corrections
+    assert len(summary) == 13                     # 4 transfer emulators, 9 corrections
     for entry in summary.values():
         assert entry["conventions"] == descriptions.current_conventions(entry["kind"], entry["conventions"])
         assert entry["conventions"]["growth"] == "ccl"

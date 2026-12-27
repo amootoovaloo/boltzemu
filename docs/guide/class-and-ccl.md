@@ -82,7 +82,9 @@ The model is chosen from the cosmology. Outside its box an emulator refuses, als
 | `single` | `mass_split="single"` (one massive species) | as `nu` |
 | `masses`, `two_masses` | a list of three, or two, masses | as `nu`, any shares of the sum |
 | `neff` | $N_\mathrm{eff} \ne 3.044$, no massive neutrinos | $N_\mathrm{eff} \in [1.75, 4.75]$ |
-| `neff_nu` | $N_\mathrm{eff} \ne 3.044$ or `T_ncdm` $\ne 0.71637$, with them | $N_\mathrm{eff} \in [1.75, 4.75]$, `T_ncdm` $\in [0.685, 0.745]$ |
+| `neff_nu` | $N_\mathrm{eff} \ne 3.044$ or `T_ncdm` $\ne 0.71637$, with three massive species | the massless species $N_\mathrm{rel} = N_\mathrm{eff} - 3 (T_\mathrm{ncdm}/T_0)^4 \in [0, 2.21]$, `T_ncdm` $\in [0.685, 0.745]$ |
+| `neff_single` | the same, with one massive species (in place of `single` plus `neff_nu`) | $N_\mathrm{rel} = N_\mathrm{eff} - (T_\mathrm{ncdm}/T_0)^4 \in [0.56, 3.90]$, `T_ncdm` as above |
+| `neff_two_masses` | the same, with a list of two masses (in place of `two_masses` plus `neff_nu`) | $N_\mathrm{rel} = N_\mathrm{eff} - 2 (T_\mathrm{ncdm}/T_0)^4 \in [0, 3.05]$, any share of the sum |
 
 </div>
 

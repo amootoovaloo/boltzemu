@@ -122,6 +122,11 @@
         128,
         128
       ],
+      "neff_single": [
+        3072,
+        384,
+        384
+      ],
       "masses": [
         2048,
         256,
@@ -131,6 +136,11 @@
         512,
         128,
         128
+      ],
+      "neff_two_masses": [
+        3072,
+        384,
+        384
       ]
     },
     "emulator": {
@@ -467,7 +477,7 @@
         "omega_b",
         "h",
         "m_nu",
-        "Neff",
+        "N_rel",
         "T_ncdm"
       ],
       "ranges": {
@@ -487,9 +497,9 @@
           0.016,
           0.544
         ],
-        "Neff": [
-          1.75,
-          4.75
+        "N_rel": [
+          0.0,
+          2.20516
         ],
         "T_ncdm": [
           0.685,
@@ -500,11 +510,106 @@
         "cb",
         "total"
       ],
-      "n_components": 42,
-      "test_max_error": 0.0014214732999599244,
-      "test_median_error": 0.00024741315633676486,
-      "largest_correction": 0.16277021169662476,
-      "data_hash": "3e38eefd5727"
+      "n_components": 45,
+      "test_max_error": 0.00182529407019838,
+      "test_median_error": 0.00020969334952799026,
+      "largest_correction": 0.23978321254253387,
+      "data_hash": "da61bf74cdaa"
+    },
+    "corrections/neff_single": {
+      "parameters": [
+        "omega_cdm",
+        "omega_b",
+        "h",
+        "m_nu",
+        "N_rel",
+        "T_ncdm"
+      ],
+      "ranges": {
+        "omega_cdm": [
+          0.096,
+          0.144
+        ],
+        "omega_b": [
+          0.0195,
+          0.0255
+        ],
+        "h": [
+          0.58,
+          0.82
+        ],
+        "m_nu": [
+          0.016,
+          0.544
+        ],
+        "N_rel": [
+          0.563133,
+          3.90172
+        ],
+        "T_ncdm": [
+          0.685,
+          0.745
+        ]
+      },
+      "species": [
+        "cb",
+        "total"
+      ],
+      "n_components": 69,
+      "test_max_error": 0.0022494118069098235,
+      "test_median_error": 0.000471615089208538,
+      "largest_correction": 0.20318488776683807,
+      "data_hash": "5108cb1ea6c7"
+    },
+    "corrections/neff_two_masses": {
+      "parameters": [
+        "omega_cdm",
+        "omega_b",
+        "h",
+        "m_nu",
+        "middle_share",
+        "N_rel",
+        "T_ncdm"
+      ],
+      "ranges": {
+        "omega_cdm": [
+          0.096,
+          0.144
+        ],
+        "omega_b": [
+          0.0195,
+          0.0255
+        ],
+        "h": [
+          0.58,
+          0.82
+        ],
+        "m_nu": [
+          0.016,
+          0.544
+        ],
+        "middle_share": [
+          0.0,
+          1.0
+        ],
+        "N_rel": [
+          0.0,
+          3.05344
+        ],
+        "T_ncdm": [
+          0.685,
+          0.745
+        ]
+      },
+      "species": [
+        "cb",
+        "total"
+      ],
+      "n_components": 76,
+      "test_max_error": 0.0014439167707697154,
+      "test_median_error": 0.0003735838775093883,
+      "largest_correction": 0.2216210812330246,
+      "data_hash": "f2e84d8c907c"
     },
     "corrections/normal": {
       "parameters": [
@@ -619,7 +724,7 @@
   },
   "check": {
     "cases": 192,
-    "largest_error": 0.0047628434767431616,
+    "largest_error": 0.002339865466516766,
     "tolerance": 0.005,
     "passed": true,
     "redshifts": [
@@ -636,16 +741,16 @@
       "nu": 0.00037440654419884645,
       "nu_w": 0.0006333134710941879,
       "nu_w0wa": 0.00161748613192092,
-      "nu_w0wa with single": 0.0047628434767431616,
-      "nu_w0wa with normal": 0.0020406613540649987,
-      "nu_w0wa with two_masses": 0.0021004740009287204,
-      "nu_w0wa with masses": 0.0014711491136358834,
-      "nu_w0wa with inverted": 0.001373999047984631
+      "nu_w0wa with single": 0.002339865466516766,
+      "nu_w0wa with normal": 0.0020933255797797035,
+      "nu_w0wa with two_masses": 0.00155543777401701,
+      "nu_w0wa with masses": 0.001430861956700391,
+      "nu_w0wa with inverted": 0.0012913242294234628
     }
   },
   "provenance": {
-    "created": "2026-12-26",
-    "commit": "a677565d19639e20bb3f5de905fd485f046893e2",
+    "created": "2026-12-27",
+    "commit": "3aba57d9bdaf78a0e9931f45ea44976c60239ed1",
     "boltzemu": "0.0.1",
     "jax": "0.12.1",
     "classy": "3.4.5.0"
