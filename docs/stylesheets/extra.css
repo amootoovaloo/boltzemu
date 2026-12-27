@@ -468,3 +468,20 @@
   margin-top: auto;
   padding-top: 0.6em;
 }
+
+/* the "Open in Colab" button beside a notebook's title: a small pill in the theme's colours */
+.md-typeset .md-content__button.bz-colab {
+  margin-top: 0.15rem;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 1rem;
+  font-size: 0.65rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--md-default-fg-color--light);
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.md-typeset .md-content__button.bz-colab:hover {
+  color: var(--md-accent-fg-color);
+  border-color: var(--md-accent-fg-color);
+}

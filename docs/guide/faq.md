@@ -69,3 +69,10 @@ says what it adds; without one, the functions that need it say what to install.
 
 As many as fit in memory: `jax.vmap` over a function of the parameters evaluates them in one call, 100 linear spectra
 of 1000 wavenumbers in about 60 ms on one CPU ([compiling and speed](speed.md)).
+
+## Can I run a tutorial without installing anything?
+
+Yes: "Open in Colab", beside a tutorial's title, runs it on Google Colab. Its first cell installs boltzemu and what
+the page needs there, and does nothing elsewhere. The two tutorials that read the default set's own CLASS runs
+([the ΛCDM emulator](../tutorials/emulation/01_emulator.ipynb) and
+[neutrinos, dark energy](../tutorials/emulation/02_emulator_extensions.ipynb)) run where those runs are.
