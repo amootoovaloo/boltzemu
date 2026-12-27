@@ -366,11 +366,22 @@ def nonlinear_power(cosmo, k, z, version="mead2020", log10_t_agn=HMCODE.log10_t_
         return _at_each_redshift(cosmo, k, z, version, log10_t_agn)
     linear = cosmo.with_matter("total")._linear_power
     x = jnp.log1p(z)
-    nodes = jnp.linspace(jnp.min(x), jnp.max(x), HMCODE.redshift_nodes)
+    nodes = jnp.linspace(jnp.min(x), jnp.max(x), _node_count(z))
     z_nodes = jnp.clip(jnp.expm1(nodes), jnp.min(z), jnp.max(z))  # the ends exactly those asked for
     boost = _at_each_redshift(cosmo, k, z_nodes, version, log10_t_agn) / linear(k, z_nodes)
     ln_boost = cubic(x, nodes, jnp.log(boost.reshape(len(nodes), -1))).reshape((len(z),) + k.shape)
     return jnp.exp(ln_boost) * linear(k, z)
+
+
+def _node_count(z):
+    """The redshift nodes of the interpolated boost: as many as the range of z needs, at the spacing of
+    `HMCODE.redshift_nodes` over 0 <= z <= 10; that many when z is not known when compiling."""
+    try:
+        span = float(np.log1p(np.max(np.asarray(z)))) - float(np.log1p(np.min(np.asarray(z))))
+    except (jax.errors.ConcretizationTypeError, jax.errors.TracerArrayConversionError):
+        return HMCODE.redshift_nodes
+    needed = int(np.ceil(span * HMCODE.nodes_per_unit)) + 1
+    return int(min(HMCODE.redshift_nodes, max(HMCODE.direct_redshifts, needed)))
 
 
 def _at_each_redshift(cosmo, k, z, version, log10_t_agn):

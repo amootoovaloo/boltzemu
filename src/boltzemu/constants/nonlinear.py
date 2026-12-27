@@ -70,7 +70,11 @@ class HMcode:
         direct_redshifts: Up to this many redshifts, the halo model is computed at each.
         redshift_nodes: For more (an angular spectrum asks for hundreds), the boost $P_\mathrm{NL}/P_\mathrm{L}$ is
             computed at this many redshifts, uniform in $\ln(1 + z)$ over those asked for, and interpolated (cubic in
-            $\ln(1 + z)$, in $\ln$ of the boost); the linear spectrum is exact at every redshift.
+            $\ln(1 + z)$, in $\ln$ of the boost); the linear spectrum is exact at every redshift. It is the most nodes,
+            for redshifts from 0 to 10.
+        nodes_per_unit: Nodes per unit of $\ln(1 + z)$ when the redshifts are known when compiling: as many as the
+            range asked for needs, at the spacing of `redshift_nodes` over $0 \le z \le 10$ (0.01% of the boost), at
+            least `direct_redshifts`.
     """
 
     newton_g: float = 6.6743e-11
@@ -81,7 +85,7 @@ class HMcode:
     n_mass: int = 256
     k_min: float = 1e-5
     k_max: float = 1e5
-    n_k: int = 4001
+    n_k: int = 1001
     sheth_tormen_p: float = 0.3
     sheth_tormen_q: float = 0.707
     bullock_gamma: float = 0.01
@@ -95,8 +99,9 @@ class HMcode:
     wiggle_n_k: int = 1001
     wiggle_truncate: float = 4.0
     log10_t_agn: float = 7.8
-    direct_redshifts: int = 64
+    direct_redshifts: int = 24
     redshift_nodes: int = 64
+    nodes_per_unit: float = 27.0
 
     @property
     def rho_critical(self):
