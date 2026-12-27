@@ -40,10 +40,13 @@ import functools
 import importlib.util
 import os
 import pickle
+import shutil
+import ssl
 import tarfile
 import urllib.request
 from pathlib import Path
 
+import certifi
 import equinox as eqx
 import jax
 import jax.numpy as jnp
@@ -56,6 +59,7 @@ from boltzemu.jaxccl.compat import get_pk_spline_a
 from boltzemu.jaxccl.pk2d import _natural_end_slopes
 
 SOURCE = "https://bacco.dipc.org"
+INTERMEDIATE = Path(__file__).with_name("certificates") / "sectigo_public_server_dv_r36.pem"
 VERSIONS = {
     "sigma8": "sigma8_emu_2.0.2",
     "linear_cold": "cold_matter_linear_emu_1.0.2",
@@ -120,6 +124,20 @@ class _NumbersOnly(pickle.Unpickler):
         raise pickle.UnpicklingError(f"refused {module}.{name}: baccoemu's details hold only numbers")
 
 
+def _download(url, path):
+    """url saved to path over HTTPS, the server's certificate checked.
+
+    The authorities are certifi's, together with Sectigo's intermediate "Public Server Authentication CA DV R36"
+    (shipped in `certificates/`, valid to 2036, SHA-256 8C:54:C3:34:...:EF:22:E0), which bacco.dipc.org does not send
+    with its own certificate: without it no chain reaches a root, which is why the `baccoemu` package switches the
+    check off. The intermediate is itself signed by Sectigo's root R46, one of certifi's.
+    """
+    context = ssl.create_default_context(cafile=certifi.where())
+    context.load_verify_locations(cafile=INTERMEDIATE)
+    with urllib.request.urlopen(url, context=context) as response, open(path, "wb") as out:
+        shutil.copyfileobj(response, out)
+
+
 def _folder(version, marker=None):
     """The folder of one network's weights (marker: a file it holds, relative to it): the installed baccoemu's, or
     boltzemu's cache, downloaded if missing."""
@@ -132,8 +150,8 @@ def _folder(version, marker=None):
     if not (cache / version / marker).exists():
         cache.mkdir(parents=True, exist_ok=True)
         archive = cache / f"{version}.tar"
-        urllib.request.urlretrieve(f"{SOURCE}/{version}.tar", archive)  # the default context checks the
-        with tarfile.open(archive) as tar:  # certificate
+        _download(f"{SOURCE}/{version}.tar", archive)
+        with tarfile.open(archive) as tar:
             tar.extractall(cache, filter="data")
         archive.unlink()
     return cache / version

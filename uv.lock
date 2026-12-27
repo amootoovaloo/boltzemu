@@ -224,6 +224,7 @@ name = "boltzemu"
 version = "0.0.1"
 source = { editable = "." }
 dependencies = [
+    { name = "certifi" },
     { name = "equinox" },
     { name = "jax", version = "0.10.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "jax", version = "0.12.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -270,6 +271,7 @@ gpu = [
 requires-dist = [
     { name = "baccoemu", marker = "extra == 'dev'", specifier = ">=2.3" },
     { name = "camb", marker = "extra == 'dev'", specifier = ">=2.0" },
+    { name = "certifi" },
     { name = "classy", marker = "extra == 'class'" },
     { name = "dark-emulator", marker = "extra == 'dev'", specifier = ">=1.2.3" },
     { name = "equinox" },

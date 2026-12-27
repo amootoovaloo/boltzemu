@@ -196,3 +196,16 @@ def test_lbias_templates_as_ccl():
         values, expected = calculator.get_pk2d_template(kind)(k, a), reference.get_pk2d_template(kind)(k, a, theirs)
         assert np.abs(np.asarray(values) - expected).max() < 5e-5 * np.abs(expected).max(), kind
     assert calculator.get_pk2d_template("b3nl:b1") is None
+
+
+def test_the_download_checks_certificates_with_the_intermediate():
+    # bacco.dipc.org sends no intermediate certificate: the shipped one completes the chain to certifi's root
+    import ssl  # noqa: PLC0415
+
+    import certifi  # noqa: PLC0415
+
+    context = ssl.create_default_context(cafile=certifi.where())
+    context.load_verify_locations(cafile=baccoemu.INTERMEDIATE)
+    assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname
+    subjects = [dict(x[0] for x in c["subject"]).get("commonName") for c in context.get_ca_certs()]
+    assert "Sectigo Public Server Authentication CA DV R36" in subjects
