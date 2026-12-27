@@ -2,7 +2,7 @@
 
 The same steps as the notebook 03_train_your_own.ipynb:
 
-    1. priors: the box the emulator should cover (PRIORS below, or --priors a TOML file)
+    1. priors: the box the emulator should cover (TRAIN_YOUR_OWN in boltzemu.constants, or --priors a TOML file)
     2. a design: Sobol points in the box, for training, validation and test sets
     3. spectra: CLASS's linear P(k, z) at each point (any other source works the same way)
     4. training: bp.emulator.train
@@ -30,16 +30,16 @@ from scipy.stats import qmc
 
 import boltzemu as bp
 from boltzemu.backends import class_runs
+from boltzemu.constants import TRAIN_YOUR_OWN as SETTINGS
 from boltzemu.emulator.core.config import EmulatorConfig
 from boltzemu.log import get
 
 logger = get("train_your_own")
 
-PRIORS = {"omega_cdm": (0.11, 0.13), "omega_b": (0.0215, 0.0235), "h": (0.64, 0.72), "n_s": (0.94, 0.99),
-          "ln10_10_A_s": (2.95, 3.15)}
-K = np.logspace(-4, np.log10(50), 1000)       # 1/Mpc: to 50 (sigma8, halofit); dense enough for the BAO
-Z = np.linspace(0, 3, 13)
-SEEDS = {"train": 0, "validation": 1, "test": 2}
+PRIORS = dict(SETTINGS.priors)
+K = np.logspace(np.log10(SETTINGS.k_min), np.log10(SETTINGS.k_max), SETTINGS.n_k)  # 1/Mpc
+Z = np.linspace(0, SETTINGS.z_max, SETTINGS.n_z)
+SEEDS = dict(SETTINGS.seeds)
 
 
 def design(priors, n, seed):
@@ -86,7 +86,7 @@ def test_errors(emulator, points, power):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--priors", help="a TOML file with a range per input (default: PRIORS in this script)")
+    parser.add_argument("--priors", help="a TOML file with a range per input (default: TRAIN_YOUR_OWN.priors in boltzemu.constants)")
     parser.add_argument("--n-train", type=int, default=512)
     parser.add_argument("--n-validation", type=int, default=128)
     parser.add_argument("--n-test", type=int, default=128)

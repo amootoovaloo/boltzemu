@@ -29,29 +29,18 @@ from scipy import fft
 from scipy.ndimage import gaussian_filter
 
 import boltzemu as bp
+from boltzemu.constants import COVER_SIMULATION
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "assets" / "cover"
-BOX, PARTICLES, MESH = 200.0, 256, 384
-A_START, STEPS = 1 / 50, 48
-SLAB, TAPER = 50.0, 6.0  # Mpc: the projected slab and the width of its soft edges
-SHEAR = (0.091, 0.137)  # the projection's shear: layers interleave instead of stacking
-SIZE, FPS = 960, 30
-FORM, HOLD, BLEND = 300, 60, 24  # frames: the web forms, holds, and blends back into the first frame
-A_FIRST = 1 / 13  # the first frame, z = 12
-PAN = 0.18  # of the box, over the loop
-SEED = 11
-STOPS = [
-    (0.00, "#05071c"),
-    (0.28, "#0e1450"),
-    (0.45, "#24308f"),
-    (0.60, "#4c5dc4"),
-    (0.72, "#8c9eff"),
-    (0.82, "#dfe3fb"),
-    (0.90, "#ffe0b0"),
-    (0.96, "#ffc070"),
-    (1.00, "#fff6e8"),
-]
-THREADS = -1
+C = COVER_SIMULATION
+BOX, PARTICLES, MESH = C.box, C.particles, C.mesh
+A_START, STEPS = C.a_start, C.steps
+SLAB, TAPER = C.slab, C.taper  # Mpc: the projected slab and the width of its soft edges
+SHEAR = C.shear
+SIZE, FPS = C.size, C.fps
+FORM, HOLD, BLEND = C.form, C.hold, C.blend  # frames: the web forms, holds, and blends back into the first frame
+A_FIRST, PAN, SEED = C.a_first, C.pan, C.seed
+STOPS, THREADS = C.stops, C.threads
 
 
 def palette():

@@ -27,10 +27,9 @@ heavier masses are equal at middle $= 1$. The general correction of the emulator
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.constants import PHYSICS
+from boltzemu.constants import BACKGROUND, PHYSICS
 
 SPLITS = ("normal", "inverted", "equal", "single", "sum")
-NEWTON_STEPS = 50
 
 
 def _hierarchy(lightest, split):
@@ -92,7 +91,7 @@ def nu_masses(*, Omega_nu_h2=None, mass_split, m_nu=None):
     if too_small:
         raise ValueError(f"m_nu < {smallest} incompatible with mass hierarchy")
     lightest = m_nu / 3
-    for _ in range(NEWTON_STEPS):
+    for _ in range(BACKGROUND.neutrino_newton_steps):
         masses = _hierarchy(lightest, mass_split)
         slope = jnp.sum(lightest / masses)  # d(sum) / d(lightest), each term l / m_i
         lightest = jnp.maximum(lightest - (jnp.sum(masses) - m_nu) / slope, 1e-12)

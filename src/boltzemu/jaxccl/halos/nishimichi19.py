@@ -35,31 +35,15 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from boltzemu.constants import DARK_EMULATOR
 from boltzemu.jaxccl.halos.hmfunc import MassFunc
 from boltzemu.jaxccl.halos.massdef import MassDef, _mass_def
 from boltzemu.log import get
 
 logger = get(__name__)
 
-RANGE = (
-    ("omega_b", 0.0211375, 0.0233625),
-    ("omega_c", 0.10782, 0.13178),
-    ("Omega_de", 0.54752, 0.82128),
-    ("ln(10^10 A_s)", 2.4752, 3.7128),
-    ("n_s", 0.916275, 1.012725),
-    ("w", -1.2, -0.8),
-)
-OMEGA_NU = 0.00064  # fixed by Nishimichi et al., as in CCL
-LINEAR_RANGE = (
-    ("omega_b", 0.02025, 0.02425),
-    ("omega_c", 0.0998, 0.1398),
-    ("Omega_de", 0.4594, 0.9094),
-    ("ln(10^10 A_s)", -np.inf, np.inf),
-    ("n_s", 0.8645, 1.0645),
-    ("w", -np.inf, np.inf),
-)
-RHO_CRIT = 2.77536627e11  # the Dark Emulator's, (Msun/h) / (Mpc/h)^3
-LN10 = 2.30258509299  # CCL's value
+RANGE = DARK_EMULATOR.box
+LINEAR_RANGE = DARK_EMULATOR.linear_box
 
 
 class _Arrays:
@@ -190,7 +174,7 @@ def ln_dndm(params, z):
     sigma = sigma[200:]  # 10^12 to 10^16 Msun/h
     lnm = np.log(e.masses)
     om = 1 - ode
-    f_to_num = -(om * RHO_CRIT) * jnp.gradient(jnp.log(sigma)) / np.gradient(lnm) / e.masses**2
+    f_to_num = -(om * DARK_EMULATOR.rho_crit) * jnp.gradient(jnp.log(sigma)) / np.gradient(lnm) / e.masses**2
     inside = jnp.clip(jnp.stack([ob, oc, ode, ln_as, ns, w]), *np.array([r[1:] for r in RANGE]).T)  # to the box
     x6 = (inside - e.bounds[:, 0]) / (e.bounds[:, 1] - e.bounds[:, 0])
     pca = []
@@ -223,9 +207,9 @@ class MassFuncNishimichi19(MassFunc):
         """The Dark Emulator's six parameters, as CCL builds them."""
         if cosmo.A_s is None:
             raise ValueError("A_s must be provided to use the Dark Emulator halo mass function, as in CCL")
-        ob, oc = cosmo.omega_b, cosmo.omega_cdm
+        ob, oc, omega_nu = cosmo.omega_b, cosmo.omega_cdm, DARK_EMULATOR.omega_nu
         return jnp.stack(
-            [ob, oc, 1 - (ob + oc + OMEGA_NU) / cosmo.h**2, jnp.log(cosmo.A_s * 1e10), cosmo.n_s, cosmo.w0]
+            [ob, oc, 1 - (ob + oc + omega_nu) / cosmo.h**2, jnp.log(cosmo.A_s * 1e10), cosmo.n_s, cosmo.w0]
         )
 
     def __call__(self, cosmo, M, a):
@@ -242,10 +226,10 @@ class MassFuncNishimichi19(MassFunc):
                 "Msun/h; use extrapolate=True below it (as in CCL)"
             )
         anchors = _not_a_knot(lnm, table, jnp.log(jnp.array([1e12, 10**12.1])))
-        slope = (anchors[1] - anchors[0]) / (0.1 * LN10)
+        slope = (anchors[1] - anchors[0]) / (0.1 * DARK_EMULATOR.ln10)
         inside = _not_a_knot(lnm, table, jnp.log(jnp.clip(mh, 1e12, 1e16)))
         ln_n = jnp.where(low, anchors[0] + slope * (jnp.log(mh) - np.log(1e12)), inside)
-        result = jnp.where(mh > 1e16, 0.0, jnp.exp(ln_n)) * mh * LN10 * cosmo.h**3
+        result = jnp.where(mh > 1e16, 0.0, jnp.exp(ln_n)) * mh * DARK_EMULATOR.ln10 * cosmo.h**3
         return result[0] if jnp.ndim(M) == 0 else result
 
 

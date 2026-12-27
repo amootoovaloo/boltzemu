@@ -77,7 +77,7 @@ SECOND_ORDER = (
     "d0ee2",
     "d0bb2",
 )
-_AZIMUTHS = (np.arange(8) + 0.5) * np.pi / 4  # exact for the harmonics of these tensors (up to 4)
+_AZIMUTHS = (np.arange(PERTURBATION.n_azimuths) + 0.5) * 2 * np.pi / PERTURBATION.n_azimuths
 
 
 def _f2(mu, ratio):

@@ -17,12 +17,14 @@ from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
+from boltzemu.constants import BANNER
+
 ROOT = Path(__file__).resolve().parents[1]
 FONT = sys.argv[1]
 OUT = ROOT / "docs" / "assets" / "banner.svg"
 LOGO = ROOT / "docs" / "assets" / "logo" / "mark-256.png"
-W, H, SIZE, TRACK = 1200, 340, 170, -0.03  # banner, font size (px), letter spacing (em), as on the cover
-LOGO_SIZE, GAP = 240, 30  # the logo beside the wordmark, as on the cover
+W, H, SIZE, TRACK = BANNER.width, BANNER.height, BANNER.font_size, BANNER.tracking
+LOGO_SIZE, GAP = BANNER.logo_size, BANNER.gap
 
 
 def outlines(text, weight, x, baseline):

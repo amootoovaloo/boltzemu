@@ -15,17 +15,18 @@ import numpy as np
 
 import boltzemu as bp
 from boltzemu.backends import class_runs
+from boltzemu.constants import GLANCE_FIGURE as G
 from boltzemu.plotting import SEQUENTIAL_BLUES_5, use_style
 
 ROOT = Path(__file__).resolve().parents[1]
-PARAMS = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, A_s=2.1e-9)
-REDSHIFTS = (0.0, 1.0, 2.0, 5.0)
-K = np.geomspace(1e-4, 10, 400)  # 1/Mpc
+PARAMS = dict(omega_cdm=G.omega_cdm, omega_b=G.omega_b, h=G.h, n_s=G.n_s, A_s=G.A_s)
+REDSHIFTS = G.redshifts
+K = np.geomspace(G.k_min, G.k_max, G.n_k)  # 1/Mpc
 
 cosmo = bp.Cosmology(**PARAMS)
 run = classy.Class()
-settings = class_runs.settings(0.12, 0.0224, 0.67, 0.965, A_s=2.1e-9)
-settings.update({"P_k_max_1/Mpc": 12.0, "z_max_pk": max(REDSHIFTS)})
+settings = class_runs.settings(G.omega_cdm, G.omega_b, G.h, G.n_s, A_s=G.A_s)
+settings.update({"P_k_max_1/Mpc": G.class_k_max, "z_max_pk": max(REDSHIFTS)})
 run.set(settings)
 run.compute()
 spectra = {

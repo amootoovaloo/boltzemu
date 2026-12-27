@@ -30,7 +30,7 @@ KINDS = ("transfer", "correction", "linear_power", "nonlinear_power")
 
 
 def conventions(kind):
-    """The definitions an emulator of this kind depends on, as they are now (constants.py). Emulators of
+    """The definitions an emulator of this kind depends on, as they are now (boltzemu.constants). Emulators of
     P(k) trained by others record none unless they give them."""
     background = {
         "n_massive_nu": EMULATORS.n_massive_nu,
@@ -137,5 +137,5 @@ def check_conventions(description, folder=None):
         raise ValueError(
             f"the {description['kind']} emulator '{description.get('model')}'{where} was trained with "
             f"other conventions ({listing}); rebuild its set (boltzemu-emulator set build), or restore "
-            "those values in constants.py"
+            "those values in boltzemu.constants"
         )

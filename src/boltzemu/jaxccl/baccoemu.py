@@ -47,7 +47,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.constants import PHYSICS
+from boltzemu.constants import BACCOEMU, PHYSICS
 from boltzemu.interpolation import cubic
 from boltzemu.jaxccl.baryons import _Baryons
 from boltzemu.jaxccl.pk2d import _natural_end_slopes
@@ -98,7 +98,6 @@ KEYS = {
         "expfactor",
     ),
 }
-A_S_UNIT, K_PIVOT, NO_WIGGLE_K_MAX = 1e-9, 0.05, 0.8  # baccoemu's normalisation, pivot (1/Mpc), cut (h/Mpc)
 BARYON_PARAMETERS = ("M_c", "eta", "beta", "M1_z0_cen", "theta_out", "theta_inn", "M_inn")
 
 
@@ -242,15 +241,15 @@ def parameters(cosmo):
         wa=cosmo.wa,
     )
     unit = _mlp(_emulators()["sigma8"].layers, _inputs("sigma8", p))  # sigma8 per A_s = 1e-9: (cold, total)
-    a_s = cosmo.A_s if cosmo.A_s is not None else A_S_UNIT * (cosmo.sigma8 / unit[1]) ** 2
-    return dict(p, A_s=a_s, sigma8_cold=unit[0] * jnp.sqrt(a_s / A_S_UNIT))
+    a_s = cosmo.A_s if cosmo.A_s is not None else BACCOEMU.a_s_unit * (cosmo.sigma8 / unit[1]) ** 2
+    return dict(p, A_s=a_s, sigma8_cold=unit[0] * jnp.sqrt(a_s / BACCOEMU.a_s_unit))
 
 
 def linear(p, a, cold):
     """The linear spectrum on the network's wavenumbers (h/Mpc): (n_k,), (Mpc/h)^3."""
     e = _emulators()["linear_cold" if cold else "linear_total"]
     y = _mlp(e.layers, _inputs("linear_cold", p, a)) + e.mean
-    return jnp.exp(y) * p["A_s"] / A_S_UNIT * (e.k / K_PIVOT * p["hubble"]) ** (p["ns"] - 1)
+    return jnp.exp(y) * p["A_s"] / BACCOEMU.a_s_unit * (e.k / BACCOEMU.k_pivot * p["hubble"]) ** (p["ns"] - 1)
 
 
 def _log_log(x_new, x, y):
@@ -270,7 +269,7 @@ def nonlinear(p, a):
     q = jnp.exp(_mlp(nl.layers, (x - nl.bounds[:, 0]) / (nl.bounds[:, 1] - nl.bounds[:, 0])) + nl.mean)
     cold, total = linear(p, a, True), linear(p, a, False)
     cold_nl, total_nl = _log_log(k_nl, k_lin, cold), _log_log(k_nl, k_lin, total)
-    y = (_mlp(nw.layers, _inputs("no_wiggles", p, a)) + nw.mean) * (nw.k <= NO_WIGGLE_K_MAX)
+    y = (_mlp(nw.layers, _inputs("no_wiggles", p, a)) + nw.mean) * (nw.k <= BACCOEMU.no_wiggle_k_max)
     lk = jnp.log(k_nl)
     inside = (lk >= np.log(nw.k[0])) & (lk <= np.log(nw.k[-1]))
     ratio = jnp.exp(jnp.where(inside, jnp.interp(lk, jnp.log(nw.k), y), 0.0))

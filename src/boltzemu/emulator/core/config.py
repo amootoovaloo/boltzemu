@@ -2,7 +2,7 @@
 
 Two kinds of numbers live in two places:
 
-    constants.py   physical constants and the definitions a trained network depends on (fixed)
+    constants/     physical constants and the definitions a trained network depends on (fixed)
     config.py      how a network is trained (this file); what a set is built from is its configuration,
                    core/setconfig.py, which holds one EmulatorConfig for its base emulators and one for its corrections
 

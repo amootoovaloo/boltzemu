@@ -119,7 +119,7 @@ def _series(x, terms):
     return total
 
 
-_SMALL = 1e-2  # below |K chi^2|, power series (exact to 1e-15), also at K = 0 and under grad
+_SMALL = BACKGROUND.curvature_series_max  # below |K chi^2|, power series
 
 
 def _sin_ratio(x):

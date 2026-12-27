@@ -30,22 +30,14 @@ import equinox as eqx
 import jax.numpy as jnp
 import numpy as np
 
+from boltzemu.constants import MIRA_TITAN_HMF
 from boltzemu.jaxccl.halos.hmfunc import MassFunc
 from boltzemu.jaxccl.halos.massdef import MassDef, _mass_def
 
 # the emulator's box, in the order of its design: Ommh2, Ombh2, Omnuh2, n_s, h, sigma_8, w_0, w_b
-LIMITS = (
-    ("omega_m", 0.12, 0.155),
-    ("omega_b", 0.0215, 0.0235),
-    ("omega_nu", 0.0, 0.01),
-    ("n_s", 0.85, 1.05),
-    ("h", 0.55, 0.85),
-    ("sigma8", 0.7, 0.9),
-    ("w0", -1.3, -0.7),
-    ("w_b", 0.3, 1.3),
-)
-REDSHIFTS = np.array([2.02, 1.61, 1.01, 0.656, 0.434, 0.242, 0.101, 0.0])  # the emulator's, in its order
-LOG10_M = np.linspace(13.0, 16.0, 3001)  # its grid, h^-1 Msun
+LIMITS = MIRA_TITAN_HMF.box
+REDSHIFTS = np.array(MIRA_TITAN_HMF.redshifts)  # the emulator's, in its order
+LOG10_M = np.linspace(MIRA_TITAN_HMF.log10_m_min, MIRA_TITAN_HMF.log10_m_max, MIRA_TITAN_HMF.n_log10_m)  # h^-1 Msun
 
 
 class _Arrays:
