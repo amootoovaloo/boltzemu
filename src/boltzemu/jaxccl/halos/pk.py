@@ -8,7 +8,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from boltzemu import compiled, shapes
-from boltzemu.constants import COVARIANCES
+from boltzemu.constants import COVARIANCES, HALOS
 from boltzemu.jaxccl import covariances
 from boltzemu.jaxccl.pk2d import Pk2D
 
@@ -54,7 +54,7 @@ def halomod_mean_profile_1pt(cosmo, hmc, k, a, prof):
     At $k \to 0$, for example, the mean electron pressure. Shape (n_a, n_k), or (n_k,) for a number `a`.
     """
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
-    return compiled.each_a(_mean_1pt, a, cosmo, hmc, k, prof)
+    return compiled.each_a(_mean_1pt, a, cosmo, hmc, k, prof, batch=HALOS.a_batch)
 
 
 def _mean_1pt(a, cosmo, hmc, k, prof):
@@ -73,7 +73,7 @@ def halomod_bias_1pt(cosmo, hmc, k, a, prof):
     (n_k,) for a number `a`.
     """
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
-    return compiled.each_a(_bias_1pt, a, cosmo, hmc, k, prof)
+    return compiled.each_a(_bias_1pt, a, cosmo, hmc, k, prof, batch=HALOS.a_batch)
 
 
 def _bias_1pt(a, cosmo, hmc, k, prof):
@@ -154,7 +154,20 @@ def halomod_power_spectrum(
     prof2 = prof if prof2 is None else prof2
     spectrum = _spectrum(p_of_k_a)
     return compiled.each_a(
-        _power, a, cosmo, hmc, k, prof, prof2, prof_2pt, spectrum, get_1h, get_2h, smooth_transition, suppress_1h
+        _power,
+        a,
+        cosmo,
+        hmc,
+        k,
+        prof,
+        prof2,
+        prof_2pt,
+        spectrum,
+        get_1h,
+        get_2h,
+        smooth_transition,
+        suppress_1h,
+        batch=HALOS.a_batch,
     )
 
 
@@ -191,7 +204,20 @@ def halomod_trispectrum_1h(
     prof2 = prof if prof2 is None else prof2
     prof3 = prof if prof3 is None else prof3
     prof4 = prof2 if prof4 is None else prof4
-    return compiled.each_a(_trispectrum_1h, a, cosmo, hmc, k, prof, prof2, prof3, prof4, prof12_2pt, prof34_2pt)
+    return compiled.each_a(
+        _trispectrum_1h,
+        a,
+        cosmo,
+        hmc,
+        k,
+        prof,
+        prof2,
+        prof3,
+        prof4,
+        prof12_2pt,
+        prof34_2pt,
+        batch=HALOS.a_batch,
+    )
 
 
 def _trispectrum_1h(a, cosmo, hmc, k, prof, prof2, prof3, prof4, prof12_2pt, prof34_2pt):
@@ -217,7 +243,7 @@ def halomod_ssc_response(cosmo, hmc, k, a, prof, *, prof2=None, prof_2pt=None, p
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
     prof2 = prof if prof2 is None else prof2
     spectrum = _spectrum(p_of_k_a)
-    return compiled.each_a(_ssc_response, a, cosmo, hmc, k, prof, prof2, prof_2pt, spectrum)
+    return compiled.each_a(_ssc_response, a, cosmo, hmc, k, prof, prof2, prof_2pt, spectrum, batch=HALOS.a_batch)
 
 
 def _ssc_response(a, cosmo, hmc, k, prof, prof2, prof_2pt, spectrum):

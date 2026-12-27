@@ -13,6 +13,8 @@ class HaloModel:
         n_m: Masses (Simpson's rule in $\log_{10} M$).
         sigma_n_k: Log-spaced wavenumbers of $\sigma(M)$ over the range of `SIGMA8` (200 per decade, where
             $\sigma_8$ itself takes 600): $6 \times 10^{-5}$% in the halo-model spectra, 1.5 times faster.
+        a_batch: Scale factors computed together in the loops over scale factor (`compiled.each_a`): 8 at a
+            time is twice as fast as one, the same results, and a few hundred MB more memory.
         cib_gauss_nodes: Gauss-Legendre nodes of the CIB's integral over subhalo luminosities.
         satellite_shear_gauss_nodes: Radial nodes of the satellite-shear transform ($kR$ up to several hundred).
         satellite_shear_x_max: Largest $x = kr$ of its tabulated angular kernel.
@@ -36,6 +38,7 @@ class HaloModel:
     log10_m_max: float = 16.0
     n_m: int = 128
     sigma_n_k: int = 1600
+    a_batch: int = 8
     cib_gauss_nodes: int = 96
     satellite_shear_gauss_nodes: int = 512
     satellite_shear_x_max: float = 2000.0

@@ -60,16 +60,19 @@ def _unshare(tree, pool):
 
 
 @eqx.filter_jit
-def _mapped(kernel, a, layout, pool):
+def _mapped(kernel, a, layout, pool, batch):
     operands = _unshare(layout, pool)
     if a.ndim == 0:
         return kernel(a, *operands)
-    return jax.lax.map(lambda value: kernel(value, *operands), a)
+    batch = min(batch, max(a.shape[0], 1))
+    return jax.lax.map(lambda value: kernel(value, *operands), a, batch_size=batch)
 
 
-def each_a(kernel, a, *operands):
+def each_a(kernel, a, *operands, batch=1):
     """kernel(a, *operands) for a number a, or for each a of an array (stacked along a first axis), run as a loop
-    (jax.lax.map), which keeps the memory of one scale factor at a time.
+    (jax.lax.map) over batches of `batch` scale factors, which keeps the memory of a few at a time. A light
+    kernel runs faster in batches (`HALOS.a_batch`); a heavy one, such as the 2- and 3-halo trispectra, is
+    fastest one scale factor at a time.
 
     kernel is a function of the module (not a closure) and the operands are passed to it: their arrays and Python
     floats are traced and the rest compared by value (`traced_floats`), so that a second call, with a new
@@ -78,4 +81,4 @@ def each_a(kernel, a, *operands):
     """
     pool = []
     layout = _share(operands, pool, {})
-    return _mapped(kernel, jnp.asarray(a, dtype=float), layout, traced_floats(tuple(pool)))
+    return _mapped(kernel, jnp.asarray(a, dtype=float), layout, traced_floats(tuple(pool)), batch)
