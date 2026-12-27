@@ -24,6 +24,7 @@ and `grad` apply.
 
 import jax.numpy as jnp
 import numpy as np
+from jax.typing import ArrayLike
 
 from boltzemu.background import photon_density, tabulated
 from boltzemu.constants import BACKGROUND, PHYSICS
@@ -70,7 +71,7 @@ def _interp(table, a):
     )
 
 
-def h_over_h0(cosmo, a):
+def h_over_h0(cosmo, a: ArrayLike):
     r"""The expansion rate relative to today's.
 
     Args:
@@ -88,12 +89,12 @@ def _hubble_radius(cosmo):
     return 1 / cosmo.H0
 
 
-def hubble_distance(cosmo, a):
+def hubble_distance(cosmo, a: ArrayLike):
     r"""CCL's Hubble distance, $D_H = cz/H_0$ (the distance of Hubble's law), in Mpc."""
     return (1 / jnp.asarray(a, dtype=float) - 1) * _hubble_radius(cosmo)
 
 
-def comoving_radial_distance(cosmo, a):
+def comoving_radial_distance(cosmo, a: ArrayLike):
     r"""The comoving radial distance $\chi(a)$, in Mpc (module docstring).
 
     Args:
@@ -131,7 +132,7 @@ def _sin_ratio(x):
     return jnp.where(small, _series(x, [1, -1 / 6, 1 / 120, -1 / 5040, 1 / 362880]), exact)
 
 
-def transverse_distance(cosmo, chi):
+def transverse_distance(cosmo, chi: ArrayLike):
     r"""The transverse comoving distance $r(\chi)$ at a radial comoving distance $\chi$, in Mpc.
 
     Args:
@@ -158,7 +159,7 @@ def transverse_distance(cosmo, chi):
     return chi * _sin_ratio(cosmo.curvature * chi**2)
 
 
-def comoving_angular_distance(cosmo, a):
+def comoving_angular_distance(cosmo, a: ArrayLike):
     r"""The transverse comoving distance $r(\chi(a))$, in Mpc; $\chi(a)$ in a flat universe."""
     return transverse_distance(cosmo, comoving_radial_distance(cosmo, a))
 
@@ -181,17 +182,17 @@ def angular_diameter_distance(cosmo, a1, a2=None):
     return a2 * transverse_distance(cosmo, comoving_radial_distance(cosmo, a2) - comoving_radial_distance(cosmo, a))
 
 
-def luminosity_distance(cosmo, a):
+def luminosity_distance(cosmo, a: ArrayLike):
     r"""The luminosity distance $D_L = r(\chi(a))/a$, in Mpc."""
     return comoving_angular_distance(cosmo, a) / jnp.asarray(a, dtype=float)
 
 
-def distance_modulus(cosmo, a):
+def distance_modulus(cosmo, a: ArrayLike):
     r"""The distance modulus, $5 \log_{10}(D_L / 10\,\mathrm{pc})$."""
     return 5 * jnp.log10(luminosity_distance(cosmo, a)) + 25
 
 
-def comoving_volume_element(cosmo, a):
+def comoving_volume_element(cosmo, a: ArrayLike):
     r"""The comoving volume element per unit scale factor and solid angle, in $\mathrm{Mpc}^3\,\mathrm{sr}^{-1}$.
 
     Notes:
@@ -204,7 +205,7 @@ def comoving_volume_element(cosmo, a):
     return chi**2 * _hubble_radius(cosmo) / (h_over_h0(cosmo, a) * a**2)
 
 
-def comoving_volume(cosmo, a, solid_angle=4 * np.pi):
+def comoving_volume(cosmo, a: ArrayLike, solid_angle=4 * np.pi):
     r"""The comoving volume out to $a$, in $\mathrm{Mpc}^3$.
 
     Args:
@@ -239,19 +240,19 @@ def comoving_volume(cosmo, a, solid_angle=4 * np.pi):
     return solid_angle * chi**3 * jnp.where(small, series, exact)
 
 
-def lookback_time(cosmo, a):
+def lookback_time(cosmo, a: ArrayLike):
     r"""The lookback time to $a$, in Gyr: $\int_a^1 da' / a' H(a')$."""
     return _interp(_tables(cosmo)[1], a)
 
 
-def age_of_universe(cosmo, a=1.0):
+def age_of_universe(cosmo, a: ArrayLike = 1.0):
     r"""The age of the universe at $a$, in Gyr, counted from $a$ = `BACKGROUND.distance_a_min` (about
     $10^{-10}$ Gyr)."""
     time = _tables(cosmo)[1]
     return time[0][0] - _interp(time, a)
 
 
-def scale_factor_of_chi(cosmo, chi):
+def scale_factor_of_chi(cosmo, chi: ArrayLike):
     r"""The scale factor at a comoving radial distance $\chi$ (Mpc), by inverting $\chi(a)$."""
     values = _tables(cosmo)[0][0]
     ln_a = jnp.interp(jnp.asarray(chi, dtype=float), values[::-1], _LN_A[::-1])
@@ -291,7 +292,7 @@ def _density(cosmo, a, species):
     return values[species]
 
 
-def omega_x(cosmo, a, species):
+def omega_x(cosmo, a: ArrayLike, species):
     r"""The density parameter of one species at $a$, $\Omega_x(a) = \rho_x(a) / \rho_\mathrm{crit}(a)$.
 
     Args:
@@ -306,7 +307,7 @@ def omega_x(cosmo, a, species):
     return _density(cosmo, a, species) / cosmo.expansion.hubble_ratio(jnp.asarray(a, dtype=float)) ** 2
 
 
-def rho_x(cosmo, a, species, is_comoving=False):
+def rho_x(cosmo, a: ArrayLike, species, is_comoving=False):
     r"""The density of one species at $a$, in $M_\odot\,\mathrm{Mpc}^{-3}$.
 
     Args:
@@ -323,7 +324,7 @@ def rho_x(cosmo, a, species, is_comoving=False):
     return rho * a**3 if is_comoving else rho
 
 
-def sigma_critical(cosmo, a_lens, a_source):
+def sigma_critical(cosmo, a_lens: ArrayLike, a_source: ArrayLike):
     r"""The critical surface density of lensing, in $M_\odot\,\mathrm{Mpc}^{-2}$.
 
     Args:

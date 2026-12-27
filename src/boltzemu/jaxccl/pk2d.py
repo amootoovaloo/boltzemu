@@ -27,6 +27,7 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
+from jax.typing import ArrayLike
 
 from boltzemu.cosmology import of_scale_factors  # noqa: F401 (the CCL port imports it from here)
 from boltzemu.interpolation import cubic
@@ -291,7 +292,7 @@ class Pk2D(eqx.Module):
             extrap_order_hik=self.extrap_order_hik,
         )
 
-    def eval(self, k, a, cosmo=None):
+    def eval(self, k: ArrayLike, a: ArrayLike, cosmo=None):
         r"""$P(k, a)$ in $\mathrm{Mpc}^3$, CCL's way round; shape (n_a, *k.shape) for arrays.
 
         Args:
@@ -317,6 +318,6 @@ class Pk2D(eqx.Module):
         p = self._power(jnp.log(k_in).ravel(), a_flat, cosmo).reshape(a_flat.shape + k_in.shape)
         return p[0] if a_in.ndim == 0 else p
 
-    def __call__(self, k, a, cosmo=None):
+    def __call__(self, k: ArrayLike, a: ArrayLike, cosmo=None):
         r"""$P(k, a)$ as CCL's `pk(k, a, cosmo=None)`: `eval`."""
         return self.eval(k, a, cosmo)

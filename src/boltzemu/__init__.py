@@ -10,9 +10,9 @@ built on it (distances, angular power spectra, correlation functions, covariance
     bp.set_logging          how much boltzemu reports: "INFO" (default), "DEBUG", None (also BOLTZEMU_LOG_LEVEL)
 """
 
-import jax
+import jax as _jax
 
-jax.config.update("jax_enable_x64", True)  # percent-level accuracy needs double precision
+_jax.config.update("jax_enable_x64", True)  # percent-level accuracy needs double precision
 
 from boltzemu import emulator, jaxccl  # noqa: E402
 from boltzemu.device import _from_environment, device, on_device, set_device  # noqa: E402

@@ -535,3 +535,16 @@ class EulerianPTCalculator(eqx.Module):
 
 from boltzemu.jaxccl.baccoemu import BaccoLbiasCalculator  # noqa: E402, F401 (as in CCL's nl_pt)
 from boltzemu.jaxccl.lpt import LagrangianPTCalculator  # noqa: E402, F401 (CCL keeps both calculators in nl_pt)
+
+__all__ = [  # CCL's names in pyccl.nl_pt, and the one-loop terms boltzemu computes
+    "BaccoLbiasCalculator",
+    "EulerianPTCalculator",
+    "LagrangianPTCalculator",
+    "PTIntrinsicAlignmentTracer",
+    "PTMatterTracer",
+    "PTNumberCountsTracer",
+    "PTPk2D",
+    "PTTracer",
+    "one_loop_terms",
+    "translate_IA_norm",
+]

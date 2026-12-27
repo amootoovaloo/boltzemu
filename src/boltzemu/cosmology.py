@@ -13,6 +13,7 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
+from jax.typing import ArrayLike
 
 from boltzemu import shapes
 from boltzemu.backends.growth import ode as growth_ode
@@ -35,7 +36,7 @@ from boltzemu.neutrinos import HIERARCHIES, MASS_SPLITS, from_list, massive_spec
 
 # every backend is JAX, so jit, vmap and grad apply; CLASS itself is the reference (backends.class_runs: training
 # data, tests and notebooks), never a backend
-def of_scale_factors(power, cosmo, k, a):
+def of_scale_factors(power, cosmo, k: ArrayLike, a: ArrayLike):
     """A function (k, a, cosmo) with CCL's shapes, with a leading axis of scale factors always: (n_a, *k.shape)."""
     a = jnp.atleast_1d(jnp.asarray(a, dtype=float))
     k = jnp.asarray(k, dtype=float)
@@ -392,7 +393,7 @@ class Cosmology(eqx.Module):
             return TabulatedExpansion(**arguments, table=self.background_table)
         return Expansion(**arguments)
 
-    def lensing_strength(self, a):
+    def lensing_strength(self, a: ArrayLike):
         r"""$1 + \Sigma(a)$: how much more strongly gravity bends light than in general relativity."""
         if self.mg_parametrization is None:
             return 1.0
@@ -407,7 +408,7 @@ class Cosmology(eqx.Module):
     # CCL's methods: functions of the scale factor, of CCL's names and shapes (a number a gives an array shaped
     # like k; an array of a adds a leading axis)
 
-    def linear_matter_power(self, k, a):
+    def linear_matter_power(self, k: ArrayLike, a: ArrayLike):
         r"""The linear matter power spectrum of `matter`, CCL's `linear_matter_power`.
 
         Args:
@@ -427,7 +428,7 @@ class Cosmology(eqx.Module):
         """
         return shapes.of_a(self._linear_power(k, _redshift(a)), a)
 
-    def nonlin_matter_power(self, k, a):
+    def nonlin_matter_power(self, k: ArrayLike, a: ArrayLike):
         r"""The nonlinear matter power spectrum of `matter`, from `matter_power_spectrum`, CCL's
         `nonlin_matter_power`.
 
@@ -443,7 +444,7 @@ class Cosmology(eqx.Module):
         """
         return shapes.of_a(self._nonlinear_power(k, _redshift(a)), a)
 
-    def growth_factor(self, a):
+    def growth_factor(self, a: ArrayLike):
         r"""The growth factor normalised today, $D(a)/D(1)$: CCL's `growth_factor`.
 
         boltzemu has one growth factor, CCL's: with massive neutrinos they cluster with the rest of the matter,
@@ -458,7 +459,7 @@ class Cosmology(eqx.Module):
         """
         return shapes.of_a(self._growth(_redshift(a)) / self._growth(jnp.zeros(1))[0], a)
 
-    def growth_factor_unnorm(self, a):
+    def growth_factor_unnorm(self, a: ArrayLike):
         r"""CCL's `growth_factor_unnorm`: the growth factor with CCL's normalisation, $D = a$ at $a = 10^{-6}$ with
         the initial conditions of matter domination (`backends.growth.ode.ccl_normalisation`); with a `GrowthTable`,
         the table's own.
@@ -474,7 +475,7 @@ class Cosmology(eqx.Module):
             growth = growth * growth_ode.ccl_normalisation(self)
         return shapes.of_a(growth, a)
 
-    def growth_rate(self, a):
+    def growth_rate(self, a: ArrayLike):
         r"""The growth rate $f(a) = d\ln D / d\ln a$, CCL's `growth_rate`, by automatic differentiation of the growth
         equation.
 
@@ -496,7 +497,7 @@ class Cosmology(eqx.Module):
             rate = jnp.where(a_flat < table.a[0], rate, inside)
         return shapes.of_a(rate, a)
 
-    def transfer(self, k, a=1.0):
+    def transfer(self, k: ArrayLike, a: ArrayLike = 1.0):
         r"""The transfer function of the selected backend (CCL has no counterpart).
 
         Only the emulator depends on $a$ (it includes CLASS's scale-dependent growth near the horizon); the other

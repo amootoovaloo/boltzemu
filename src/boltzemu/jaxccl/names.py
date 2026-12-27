@@ -27,6 +27,7 @@ Pk2D table, and it stores no other named spectra (p_of_k_a is a Pk2D or a functi
 import jax
 import jax.numpy as jnp
 import numpy as np
+from jax.typing import ArrayLike
 
 from boltzemu.constants import LIMBER, PHYSICS
 from boltzemu.cosmology import Cosmology
@@ -45,12 +46,12 @@ def _at_a(values, a):
     return values[0] if np.ndim(a) == 0 else values
 
 
-def linear_matter_power(cosmo, k, a):
+def linear_matter_power(cosmo, k: ArrayLike, a: ArrayLike):
     """Linear P(k, a) in Mpc^3, k in 1/Mpc."""
     return _at_a(power.linear_power(cosmo, k, a), a)
 
 
-def nonlin_matter_power(cosmo, k, a):
+def nonlin_matter_power(cosmo, k: ArrayLike, a: ArrayLike):
     """Nonlinear P(k, a) in Mpc^3 (halofit), k in 1/Mpc."""
     return _at_a(power.nonlinear_power(cosmo, k, a), a)
 
@@ -70,13 +71,13 @@ def _evaluated(p_of_k_a, cosmo, k, a, default):
     )
 
 
-def linear_power(cosmo, k, a, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):
+def linear_power(cosmo, k: ArrayLike, a: ArrayLike, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):
     """CCL's linear_power: the linear matter spectrum (Mpc^3, k in 1/Mpc), or the spectrum p_of_k_a (a Pk2D or a
     function `(k, a, cosmo) -> P(k, a)`)."""
     return _evaluated(p_of_k_a, cosmo, k, a, linear_matter_power)
 
 
-def nonlin_power(cosmo, k, a, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):
+def nonlin_power(cosmo, k: ArrayLike, a: ArrayLike, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):
     """CCL's nonlin_power: the nonlinear matter spectrum (the cosmology's matter_power_spectrum), or p_of_k_a."""
     return _evaluated(p_of_k_a, cosmo, k, a, nonlin_matter_power)
 
@@ -98,12 +99,12 @@ def _linear_or_own(p_of_k_a):
     return _power_function(p_of_k_a)
 
 
-def sigmaR(cosmo, R, a=1.0, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):
+def sigmaR(cosmo, R: ArrayLike, a: ArrayLike = 1.0, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):
     """sigma(R, a) of the linear spectrum (or p_of_k_a), top-hat radius R in Mpc."""
     return _at_a(power.sigma_r(cosmo, R, a, _linear_or_own(p_of_k_a)), a)
 
 
-def sigmaM(cosmo, M, a):
+def sigmaM(cosmo, M: ArrayLike, a: ArrayLike):
     """sigma(M, a) of the linear spectrum at the Lagrangian radius of mass M (M_sun)."""
     values = halos.sigma_m(cosmo, jnp.atleast_1d(jnp.asarray(M, dtype=float)), a)
     return values[0] if np.ndim(M) == 0 else values
@@ -114,12 +115,12 @@ def sigma8(cosmo, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):
     return power.sigma8(cosmo, 1.0, _linear_or_own(p_of_k_a))[0]
 
 
-def growth_factor(cosmo, a):
+def growth_factor(cosmo, a: ArrayLike):
     """D(a), normalised to D(1) = 1."""
     return _at_a(power.growth_factor(cosmo, a), a)
 
 
-def growth_rate(cosmo, a):
+def growth_rate(cosmo, a: ArrayLike):
     """f(a) = d ln D / d ln a."""
     return _at_a(power.growth_rate(cosmo, a), a)
 
@@ -190,7 +191,7 @@ def angular_cl(
     cosmo,
     tracer1,
     tracer2,
-    ell,
+    ell: ArrayLike,
     *,
     p_of_k_a=None,
     l_limber=-1,
@@ -245,7 +246,7 @@ def angular_cl(
     return (cl, {"l_limber": l_limber}) if return_meta else cl
 
 
-def correlation(cosmo, *, ell, C_ell, theta, type="NN", method="fftlog"):
+def correlation(cosmo, *, ell: ArrayLike, C_ell, theta: ArrayLike, type="NN", method="fftlog"):
     """Angular correlation function at theta (degrees) from C_ell at ell; type "NN", "NG", "GG+" or "GG-"; method
     "fftlog", "bessel" or "legendre", in any case, as CCL's ("fftlog" computes the integral of "bessel")."""
     methods = {"fftlog": "bessel", "bessel": "bessel", "legendre": "legendre"}
@@ -260,7 +261,7 @@ def correlation(cosmo, *, ell, C_ell, theta, type="NN", method="fftlog"):
     )
 
 
-def correlation_3d(cosmo, *, r, a, p_of_k_a=None):
+def correlation_3d(cosmo, *, r: ArrayLike, a: ArrayLike, p_of_k_a=None):
     """xi(r, a) of the nonlinear spectrum of cosmo.matter (or p_of_k_a), r in Mpc."""
     values = correlations.correlation_3d(
         cosmo, jnp.atleast_1d(jnp.asarray(r, dtype=float)), a, power=_power_function(p_of_k_a)
@@ -268,7 +269,7 @@ def correlation_3d(cosmo, *, r, a, p_of_k_a=None):
     return _like(_at_a(values, a), r)
 
 
-def correlation_multipole(cosmo, *, r, a, beta, ell, p_of_k_a=None):
+def correlation_multipole(cosmo, *, r: ArrayLike, a: ArrayLike, beta, ell: ArrayLike, p_of_k_a=None):
     """Multipole ell (0, 2 or 4) of the Kaiser redshift-space correlation function, beta = f / b."""
     values = correlations.correlation_multipole(
         cosmo, jnp.atleast_1d(jnp.asarray(r, dtype=float)), a, beta, ell, power=_power_function(p_of_k_a)
@@ -280,32 +281,32 @@ def correlation_multipole(cosmo, *, r, a, beta, ell, p_of_k_a=None):
 # small functions of CCL's background, power, tracers and correlations modules
 
 
-def sigmaV(cosmo, R, a=1.0, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):
+def sigmaV(cosmo, R: ArrayLike, a: ArrayLike = 1.0, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):
     """rms linear displacement in a top-hat sphere of radius R (Mpc), in Mpc (of p_of_k_a if given)."""
     return _at_a(power.sigma_v(cosmo, R, a, _linear_or_own(p_of_k_a)), a)
 
 
-def kNL(cosmo, a, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):
+def kNL(cosmo, a: ArrayLike, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):
     """Nonlinear scale k_NL of Lagrangian perturbation theory, 1/Mpc (of p_of_k_a if given)."""
     return _at_a(power.k_nl(cosmo, a, _linear_or_own(p_of_k_a)), a)
 
 
-def growth_factor_unnorm(cosmo, a):
+def growth_factor_unnorm(cosmo, a: ArrayLike):
     """Growth factor normalised to the scale factor at early times."""
     return _at_a(power.growth_factor_unnorm(cosmo, a), a)
 
 
-def omega_x(cosmo, a, species):
+def omega_x(cosmo, a: ArrayLike, species):
     """Density fraction of a species at a (see boltzemu.jaxccl.distances.SPECIES)."""
     return distances.omega_x(cosmo, a, species)
 
 
-def rho_x(cosmo, a, species, *, is_comoving=False):
+def rho_x(cosmo, a: ArrayLike, species, *, is_comoving=False):
     """Density of a species at a, M_sun / Mpc^3, physical or comoving."""
     return distances.rho_x(cosmo, a, species, is_comoving)
 
 
-def sigma_critical(cosmo, *, a_lens, a_source):
+def sigma_critical(cosmo, *, a_lens: ArrayLike, a_source: ArrayLike):
     """Critical surface density of lensing, M_sun / Mpc^2."""
     return distances.sigma_critical(cosmo, a_lens, a_source)
 
@@ -335,7 +336,7 @@ def get_kappa_kernel(cosmo, *, z_source, n_samples=100):
     return _resampled(*cells.kappa_kernel(cosmo, z_source), n_samples)
 
 
-def correlation_3dRsd(cosmo, *, r, a, mu, beta, p_of_k_a=None, use_spline=True):
+def correlation_3dRsd(cosmo, *, r: ArrayLike, a: ArrayLike, mu, beta, p_of_k_a=None, use_spline=True):
     """xi(r, mu) of the Kaiser model from its multipoles. use_spline (CCL's: interpolate the multipoles, or
     compute them at each r) has no effect: they are computed at each r."""
     values = correlations.correlation_3d_rsd(
@@ -344,7 +345,7 @@ def correlation_3dRsd(cosmo, *, r, a, mu, beta, p_of_k_a=None, use_spline=True):
     return _like(_at_a(values, a), r)
 
 
-def correlation_3dRsd_avgmu(cosmo, *, r, a, beta, p_of_k_a=None):
+def correlation_3dRsd_avgmu(cosmo, *, r: ArrayLike, a: ArrayLike, beta, p_of_k_a=None):
     """xi(r) of the Kaiser model averaged over mu (the monopole)."""
     values = correlations.correlation_3d_rsd_avgmu(
         cosmo, jnp.atleast_1d(jnp.asarray(r, dtype=float)), a, beta, power=_power_function(p_of_k_a)
@@ -352,7 +353,7 @@ def correlation_3dRsd_avgmu(cosmo, *, r, a, beta, p_of_k_a=None):
     return _like(_at_a(values, a), r)
 
 
-def correlation_pi_sigma(cosmo, *, pi, sigma, a, beta, use_spline=True, p_of_k_a=None):
+def correlation_pi_sigma(cosmo, *, pi, sigma, a: ArrayLike, beta, use_spline=True, p_of_k_a=None):
     """xi(pi, sigma) of the Kaiser model. use_spline has no effect (see `correlation_3dRsd`)."""
     separations = jnp.atleast_1d(jnp.asarray(sigma, dtype=float))
     values = correlations.correlation_pi_sigma(cosmo, pi, separations, a, beta, power=_power_function(p_of_k_a))

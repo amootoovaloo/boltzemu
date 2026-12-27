@@ -158,7 +158,8 @@ def CosmologyCalculator(
     }
     amplitude = dict(A_s=A_s) if A_s is not None else dict(sigma8=jnp.nan if sigma8 is None else sigma8)
     with warnings.catch_warnings():
-        # the tables sit in Cosmology's static backend fields; that works under jit and grad (tests/jaxccl/test_calculator.py)
+        # the tables sit in Cosmology's static backend fields; that works under jit and grad
+        # (tests/jaxccl/test_calculator.py)
         warnings.filterwarnings("ignore", message="A JAX array is being set as static")
         return Cosmology(
             Omega_c=Omega_c,

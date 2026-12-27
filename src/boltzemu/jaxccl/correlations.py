@@ -48,6 +48,7 @@ from functools import lru_cache
 import jax
 import jax.numpy as jnp
 import numpy as np
+from jax.typing import ArrayLike
 from scipy import special
 
 from boltzemu.constants import FFTLOG
@@ -70,7 +71,7 @@ def _weights(theta_deg, order, ell_max, method):
     return jnp.asarray(weights)
 
 
-def angular_correlation(ell, cl, theta, kind="NN", method="bessel"):
+def angular_correlation(ell: ArrayLike, cl, theta: ArrayLike, kind="NN", method="bessel"):
     r"""The angular correlation function from an angular power spectrum (module docstring).
 
     Args:
@@ -121,7 +122,7 @@ def _fftlog_kernel(order, q, n, step):
     return jnp.asarray(u)
 
 
-def hankel(p, r, order):
+def hankel(p, r: ArrayLike, order):
     r"""$\int k^2 dk / 2\pi^2\; p(k)\, j_n(kr)$ by FFTLog, for $p$ on the FFTLog grid, (n_a, n_k): (n_a, n_r)."""
     n, pad = FFTLOG.n, FFTLOG.n // 2
     step = float(np.log(_K[1] / _K[0]))
@@ -146,7 +147,7 @@ def _power(cosmo, k, a, nonlinear, power=None):
     return nonlinear_power(cosmo, k, a) if nonlinear else linear_power(cosmo, k, a)
 
 
-def correlation_3d(cosmo, r, a, nonlinear=True, power=None):
+def correlation_3d(cosmo, r: ArrayLike, a: ArrayLike, nonlinear=True, power=None):
     r"""The three-dimensional correlation function of the spectrum of `cosmo.matter`.
 
     Args:
@@ -169,7 +170,7 @@ def correlation_3d(cosmo, r, a, nonlinear=True, power=None):
     return hankel(_power(cosmo, _K, a, nonlinear, power), r, 0)
 
 
-def correlation_multipole(cosmo, r, a, beta, ell, nonlinear=True, power=None):
+def correlation_multipole(cosmo, r: ArrayLike, a: ArrayLike, beta, ell: ArrayLike, nonlinear=True, power=None):
     r"""A multipole of the Kaiser redshift-space correlation function (module docstring).
 
     Args:
@@ -191,7 +192,7 @@ def correlation_multipole(cosmo, r, a, beta, ell, nonlinear=True, power=None):
     return (-1) ** (ell // 2) * factors[ell] * hankel(_power(cosmo, _K, a, nonlinear, power), r, ell)
 
 
-def correlation_3d_rsd(cosmo, r, a, mu, beta, nonlinear=True, power=None):
+def correlation_3d_rsd(cosmo, r: ArrayLike, a: ArrayLike, mu, beta, nonlinear=True, power=None):
     r"""The redshift-space correlation function $\xi(r, \mu)$ of the Kaiser model:
 
     $$
@@ -211,12 +212,12 @@ def correlation_3d_rsd(cosmo, r, a, mu, beta, nonlinear=True, power=None):
     return total
 
 
-def correlation_3d_rsd_avgmu(cosmo, r, a, beta, nonlinear=True, power=None):
+def correlation_3d_rsd_avgmu(cosmo, r: ArrayLike, a: ArrayLike, beta, nonlinear=True, power=None):
     r"""$\xi(r)$ of the Kaiser model averaged over $\mu$, the monopole; shape (n_a, n_r)."""
     return correlation_multipole(cosmo, r, a, beta, 0, nonlinear, power)
 
 
-def correlation_pi_sigma(cosmo, pi, sigma, a, beta, nonlinear=True, power=None):
+def correlation_pi_sigma(cosmo, pi, sigma, a: ArrayLike, beta, nonlinear=True, power=None):
     r"""$\xi(\pi, \sigma)$ of the Kaiser model, along and across the line of sight:
 
     $$

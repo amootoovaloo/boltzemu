@@ -16,7 +16,7 @@ k). The modules' own functions keep boltzemu's conventions (an axis for a even w
 on Cosmology and the backends, and never imports the emulators (tests/test_architecture.py).
 """
 
-import sys
+import sys as _sys
 
 from boltzemu.backends.nonlinear import halofit
 from boltzemu.cosmology import Cosmology
@@ -145,7 +145,7 @@ from boltzemu.modified_gravity import MuSigmaMG
 
 __version__ = __import__("importlib.metadata").metadata.version("boltzemu")  # CCL's ccl.__version__: boltzemu's
 
-methods.attach(Cosmology, sys.modules[__name__], halos, nl_pt)  # CCL's methods: cosmo.angular_cl(...), cosmo["h"]
+methods.attach(Cosmology, _sys.modules[__name__], halos, nl_pt)  # CCL's methods: cosmo.angular_cl(...), cosmo["h"]
 
 __all__ = [
     "age_of_universe",

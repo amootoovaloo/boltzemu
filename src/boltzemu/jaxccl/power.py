@@ -7,6 +7,7 @@ $f\sigma_8$. As in CCL, these functions take the scale factor $a$; the spectrum 
 
 import jax
 import jax.numpy as jnp
+from jax.typing import ArrayLike
 
 from boltzemu.constants import SIGMA8
 from boltzemu.cosmology import top_hat
@@ -16,7 +17,7 @@ def _z(a):
     return 1 / jnp.atleast_1d(jnp.asarray(a, dtype=float)) - 1
 
 
-def linear_power(cosmo, k, a):
+def linear_power(cosmo, k: ArrayLike, a: ArrayLike):
     r"""The linear matter power spectrum.
 
     Args:
@@ -30,7 +31,7 @@ def linear_power(cosmo, k, a):
     return cosmo._linear_power(k, _z(a))
 
 
-def nonlinear_power(cosmo, k, a):
+def nonlinear_power(cosmo, k: ArrayLike, a: ArrayLike):
     r"""The nonlinear matter power spectrum: the cosmology's `matter_power_spectrum` (halofit or an emulator).
 
     Args:
@@ -53,7 +54,7 @@ def _spectrum(cosmo, k, a, power):
     return of_scale_factors(power, cosmo, k, a)
 
 
-def sigma_r(cosmo, radius, a=1.0, power=None):
+def sigma_r(cosmo, radius, a: ArrayLike = 1.0, power=None):
     r"""The rms of the linear density field in a top-hat sphere.
 
     Args:
@@ -80,12 +81,12 @@ def sigma_r(cosmo, radius, a=1.0, power=None):
     return jnp.sqrt(jnp.trapezoid(integrand, jnp.log(k), axis=-1))
 
 
-def sigma8(cosmo, a=1.0, power=None):
+def sigma8(cosmo, a: ArrayLike = 1.0, power=None):
     r"""$\sigma_8(a) = \sigma(8\, h^{-1}\mathrm{Mpc}, a)$ of the linear spectrum (or `power`), shaped (n_a,)."""
     return sigma_r(cosmo, SIGMA8.radius / cosmo.h, a, power)
 
 
-def sigma_v(cosmo, radius, a=1.0, power=None):
+def sigma_v(cosmo, radius, a: ArrayLike = 1.0, power=None):
     r"""The rms of the linear displacement in a top-hat sphere of radius $R$ (Mpc), in Mpc.
 
     Notes:
@@ -101,7 +102,7 @@ def sigma_v(cosmo, radius, a=1.0, power=None):
     return jnp.sqrt(jnp.trapezoid(integrand, jnp.log(k), axis=-1))
 
 
-def k_nl(cosmo, a, power=None):
+def k_nl(cosmo, a: ArrayLike, power=None):
     r"""The nonlinear scale of Lagrangian perturbation theory, the inverse rms displacement, in $\mathrm{Mpc}^{-1}$.
 
     Notes:
@@ -114,19 +115,19 @@ def k_nl(cosmo, a, power=None):
     return jnp.trapezoid(k * p / (6 * jnp.pi**2), jnp.log(k), axis=-1) ** -0.5
 
 
-def growth_factor_unnorm(cosmo, a):
+def growth_factor_unnorm(cosmo, a: ArrayLike):
     r"""The growth factor as CCL defines it (the massive neutrinos cluster), with CCL's normalisation
     (`Cosmology.growth_factor_unnorm`)."""
     return cosmo.growth_factor_unnorm(jnp.atleast_1d(jnp.asarray(a, dtype=float)))
 
 
-def growth_factor(cosmo, a):
+def growth_factor(cosmo, a: ArrayLike):
     r"""The growth factor as CCL defines it, normalised today, $D(a)/D(1)$."""
     z = _z(a)
     return cosmo._growth(z) / cosmo._growth(jnp.zeros(1))[0]
 
 
-def growth_rate(cosmo, a):
+def growth_rate(cosmo, a: ArrayLike):
     r"""The growth rate $f(a) = d\ln D/d\ln a$ as CCL defines it, by automatic differentiation of the growth
     equation (with a tabulated growth, the table's $f$, as CCL's)."""
     if getattr(cosmo, "growth_table", None) is not None:
@@ -138,6 +139,6 @@ def growth_rate(cosmo, a):
     return jax.vmap(jax.grad(log_d))(jnp.log(jnp.atleast_1d(jnp.asarray(a, dtype=float))))
 
 
-def fsigma8(cosmo, a):
+def fsigma8(cosmo, a: ArrayLike):
     r"""$f(a)\, \sigma_8(a)$, the amplitude that redshift-space distortions measure."""
     return growth_rate(cosmo, a) * sigma8(cosmo, a)

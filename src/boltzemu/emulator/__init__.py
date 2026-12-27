@@ -3,7 +3,7 @@
     core/        what every kind shares: descriptions (the contract a trained network carries), the registry
                  (names, BOLTZEMU_EMULATORS, the write guard of the default set), inputs, the table emulator
                  (PCA + MLP), training, a set's configuration (setconfig.py) and the training settings (config.py)
-    build.py     a set built as a whole: CLASS runs, training, final check, manifest
+    build/       a set built as a whole: CLASS runs, training, final check, manifest
     configs/     the shipped set's configuration, default.toml
     transfer/    loading the emulators of CLASS's transfer function and their corrections
     power/       emulators of P(k, z) itself, linear or nonlinear, trained from arrays from any source
