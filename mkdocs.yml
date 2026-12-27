@@ -25,6 +25,7 @@ markdown_extensions:
   - admonition
   - pymdownx.details
   - attr_list
+  - def_list
   - md_in_html
   - pymdownx.emoji:
       emoji_index: !!python/name:material.extensions.emoji.twemoji
@@ -87,6 +88,7 @@ nav:
       - CLASS, emulators and CCL: guide/class-and-ccl.md
       - Observables: guide/observables.md
       - Accuracy: guide/accuracy.md
+      - Glossary: guide/glossary.md
   - Tutorials:
       - tutorials/README.md
       - Start here: tutorials/00_getting_started.ipynb
