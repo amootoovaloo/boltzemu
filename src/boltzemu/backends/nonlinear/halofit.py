@@ -45,8 +45,10 @@ $$
     with $\Omega_m$ today, neutrinos included, as CCL and CAMB have it. CLASS keeps $1 + 0.977 f_\nu$, 0.26%
     higher at high $k$ for $\sum m_\nu = 0.1$ eV. For cold dark matter and baryons, $f_\nu = 0$.
 
-Below $k$ = `HALOFIT.min_k_nonlinear`, and at redshifts where $\sigma(R) < 1$ even at the smallest $R$ the grid
-resolves, $P_\mathrm{NL} = P_\mathrm{L}$, as in CLASS. Everything is JAX, so `jit` and `grad` apply.
+Below $k$ = `HALOFIT.min_k_nonlinear`, $P_\mathrm{NL} = P_\mathrm{L}$, as in CLASS. At high redshift the nonlinear scale
+lies beyond the grid of $k$: as CCL, the integrals then continue with the spectrum extrapolated as CCL extrapolates its
+tables ($\ln P$ linear in $\ln k$, with the end slope of a natural spline), for `HALOFIT.extension_decades` more
+decades, so that the scale is found at every redshift CCL finds it. Everything is JAX, so `jit` and `grad` apply.
 """
 
 import jax
@@ -54,18 +56,39 @@ import jax.numpy as jnp
 import numpy as np
 
 from boltzemu.constants import HALOFIT
+from boltzemu.jaxccl.pk2d import _natural_end_slopes
 
 K_GRID = jnp.logspace(np.log10(HALOFIT.k_min), np.log10(HALOFIT.k_max), HALOFIT.n_k)  # 1/Mpc
 _LN_K = jnp.log(K_GRID)
+# the sigma(R) integrals continue beyond K_GRID, the spectrum extrapolated (`_extended`)
+_LN_K_EXT = (
+    np.log(HALOFIT.k_max) + np.linspace(0, HALOFIT.extension_decades * np.log(10), HALOFIT.extension_n_k + 1)[1:]
+)
+_LN_K_ALL = jnp.concatenate([_LN_K, jnp.asarray(_LN_K_EXT)])
+_TAIL = 40  # the last nodes of K_GRID that fix the spline's end slope (an earlier node changes it by < 1e-20)
+
+
+def _extended(delta2):
+    r"""$\Delta^2$ on `K_GRID` continued beyond it as CCL continues its tables of $P(k)$ (`K_MAX` = `HALOFIT.k_max`):
+    $\ln P$ linear in $\ln k$ with the end slope of the natural cubic spline through the table, whose curvature
+    vanishes at its end (CCL's second-order extrapolation is then first order). A spectrum that ends at zero (a table
+    that stops short of `k_max`) stays zero."""
+    tail = delta2[-_TAIL:]
+    positive = jnp.all(tail > 0)
+    ln_tail = jnp.log(jnp.where(positive, tail, 1.0))
+    slope = _natural_end_slopes(_LN_K[-_TAIL:], ln_tail[None, :])[1, 0]
+    x = jnp.asarray(_LN_K_EXT) - _LN_K[-1]
+    beyond = jnp.where(positive, jnp.exp(ln_tail[-1] + slope * x), 0.0)
+    return jnp.concatenate([delta2, beyond])
 
 
 def _integrals(delta2, ln_r):
-    r"""$s_1 = \sigma^2(R)$, $s_2$ and $s_3$ (module docstring) for $\Delta^2$ on `K_GRID`."""
-    x2 = (K_GRID * jnp.exp(ln_r)) ** 2
-    base = delta2 * jnp.exp(-x2)
+    r"""$s_1 = \sigma^2(R)$, $s_2$ and $s_3$ (module docstring) for $\Delta^2$ on `K_GRID` and beyond (`_extended`)."""
+    x2 = (jnp.exp(_LN_K_ALL + ln_r)) ** 2
+    base = _extended(delta2) * jnp.exp(-x2)
 
     def integrate(f):
-        return jnp.trapezoid(f, _LN_K)
+        return jnp.trapezoid(f, _LN_K_ALL)
 
     return integrate(base), integrate(base * 2 * x2), integrate(base * 4 * x2 * (1 - x2))
 
@@ -76,7 +99,7 @@ def nonlinear_scale(delta2):
 
     Compiled once, so that the bisection loop is not compiled again at each call outside `jit`.
     """
-    ln_r_min = np.log(np.sqrt(-np.log(HALOFIT.sigma_precision)) / HALOFIT.k_max)
+    ln_r_min = np.log(np.sqrt(-np.log(HALOFIT.sigma_precision))) - float(_LN_K_EXT[-1])
     ln_r_max = np.log(1 / HALOFIT.min_k_nonlinear)
     computable = _integrals(delta2, ln_r_min)[0] >= 1.0
 

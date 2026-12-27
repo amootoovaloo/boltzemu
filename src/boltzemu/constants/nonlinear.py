@@ -16,6 +16,10 @@ class Halofit:
         min_k_nonlinear: Below this wavenumber ($\mathrm{Mpc}^{-1}$), $P_\mathrm{NL} = P_\mathrm{lin}$; it sets the
             largest $R$ of the bisection.
         bisection_steps: Bisection steps in $\ln R$ for $\sigma(R) = 1$, followed by one Newton step.
+        extension_decades: Decades of $k$ beyond `k_max` over which the $\sigma(R)$ integrals continue, the
+            spectrum extrapolated as CCL extrapolates its tables (`backends.nonlinear.halofit`); they reach the
+            nonlinear scale at high redshift, where it lies beyond `k_max`.
+        extension_n_k: Log-spaced wavenumbers of that extension (200 per decade).
     """
 
     k_min: float = 1e-5
@@ -24,6 +28,8 @@ class Halofit:
     sigma_precision: float = 0.05
     min_k_nonlinear: float = 1e-4
     bisection_steps: int = 60
+    extension_decades: float = 6.0
+    extension_n_k: int = 1200
 
 
 @dataclass(frozen=True)

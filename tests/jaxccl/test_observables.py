@@ -116,6 +116,21 @@ def test_halofit_with_neutrinos_against_ccl(dark_energy):
         assert np.max(np.abs(mine / ccl.nonlin_matter_power(theirs, k, a) - 1)) < 1e-4
 
 
+@pytest.mark.slow
+def test_halofit_at_high_redshift_against_ccl():
+    # past z ~ 11 the nonlinear scale lies beyond k = 10^3 Mpc^-1: the integrals continue with the spectrum
+    # extrapolated as CCL extrapolates its tables, so the two agree there as they do today
+    ccl = pytest.importorskip("pyccl")
+    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="eisenstein_hu")
+    theirs = bp.to_ccl(cosmo, transfer_function="eisenstein_hu", matter_power_spectrum="halofit")
+    k = np.geomspace(1e-2, 5, 60)
+    for a in (0.08, 0.05, 0.03, 0.02):
+        boost = np.asarray(cosmo.nonlin_matter_power(k, a))[-1] / np.asarray(cosmo.linear_matter_power(k, a))[-1]
+        assert boost > 1.01  # a nonlinear correction, where boltzemu used to give the linear spectrum
+        mine = np.asarray(cosmo.nonlin_matter_power(k, a))
+        assert np.max(np.abs(mine / ccl.nonlin_matter_power(theirs, k, a) - 1)) < 1e-3
+
+
 def test_halofit_formula_with_class_linear_input():
     # the formula alone, fed with CLASS's own linear spectrum
     c = class_run(nonlinear=True)
