@@ -438,4 +438,5 @@ class EulerianPTCalculator(eqx.Module):
         return self._pk2d(templates[name])
 
 
+from boltzemu.jaxccl.baccoemu import BaccoLbiasCalculator  # noqa: E402, F401 (as in CCL's nl_pt)
 from boltzemu.jaxccl.lpt import LagrangianPTCalculator  # noqa: E402, F401 (CCL keeps both calculators in nl_pt)

@@ -50,6 +50,7 @@ boltzemu's.
 | Analytic fits | `"eisenstein_hu"`, `"eisenstein_hu_nowiggles"`, `"bbks"`, with $\sigma_8$ or $A_s$ | the same names, with $\sigma_8$ only |
 | Emulators of others | `bp.CosmicemuMTIVPk()`, `bp.BaccoemuLinear()`, `bp.BaccoemuNonlinear()`, `bp.BaccoemuBaryons()`; `bp.halos.MassFuncBocquet20()`, `bp.halos.MassFuncNishimichi19()` | the same names under `ccl.` |
 | Lagrangian PT | `bp.nl_pt.LagrangianPTCalculator`, velocileptors' calculation in JAX | `ccl.nl_pt.LagrangianPTCalculator` (velocileptors) |
+| Hybrid Lagrangian bias | `bp.nl_pt.BaccoLbiasCalculator`, Baccoemu's networks in JAX | `ccl.nl_pt.BaccoLbiasCalculator` (baccoemu) |
 | Tables | `bp.CosmologyCalculator(pk_linear=..., ...)`, the background from the parameters | `ccl.CosmologyCalculator`, background and growth may be tables |
 | Methods | `cosmo.angular_cl(...)`, `cosmo["Omega_m"]`, `to_dict`, YAML | the same |
 

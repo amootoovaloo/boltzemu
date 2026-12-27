@@ -62,3 +62,64 @@ def test_baccoemu_refuses_and_differentiates():
         # baccoemu's networks are ReLU, piecewise linear in their inputs: the exact derivative is that of the local
         # piece, a finite difference averages across kinks (measured: 0.8% of the largest in w0)
         assert np.allclose(exact[:, i], finite, rtol=0, atol=2e-2 * np.abs(finite).max())
+
+
+BIAS = dict(b1=1.7, b2=0.4, bs=-0.3, bk2=0.5)
+BIAS_PARAMS = dict(omega_cold=0.32, omega_baryon=0.05, ns=0.96, hubble=0.67, neutrino_mass=0.1, w0=-0.95, wa=0.1,
+                   sigma8_cold=0.79)
+
+
+def test_lbias_spectra_against_baccoemu():
+    # the fifteen spectra of the bias expansion on the network's wavenumbers; where one changes sign, relative errors
+    # mean nothing, so the measure is the largest value (measured: 1.4e-6)
+    package = pytest.importorskip("baccoemu")
+    if not all((Path(spec.origin).parent / v).exists() for v in baccoemu.BIAS_VERSIONS.values()):
+        pytest.skip("baccoemu's bias weights are not on disk")
+    expansion = package.Lbias_expansion(verbose=False)
+    for a in (1.0, 0.7):
+        _, reference = expansion.get_nonlinear_pnn(expfactor=a, **BIAS_PARAMS)
+        mine = np.asarray(baccoemu.nonlinear_pnn(BIAS_PARAMS, a))
+        for n in range(baccoemu.N_TERMS):
+            assert np.abs(mine[n] - reference[n]).max() < 1e-5 * np.abs(reference[n]).max(), n
+
+
+def test_lbias_calculator_as_ccl():
+    # at the calculator's wavenumbers (between them, the two codes' splines of the table differ: 4e-4 of the largest)
+    if not all((Path(spec.origin).parent / v).exists() for v in baccoemu.BIAS_VERSIONS.values()):
+        pytest.skip("baccoemu's bias weights are not on disk")
+    params = {**PARAMS, "sigma8": 0.81}
+    mine = bp.Cosmology(**params)
+    theirs = ccl.Cosmology(**params, T_ncdm=float(mine.T_ncdm), transfer_function="eisenstein_hu")
+    a = np.linspace(0.5, 1.0, 6)
+    calculator = bp.nl_pt.BaccoLbiasCalculator(cosmo=mine, a_arr=a)
+    reference = ccl.nl_pt.BaccoLbiasCalculator(cosmo=theirs, a_arr=a)
+    galaxies, matter = bp.nl_pt.PTNumberCountsTracer(**BIAS), bp.nl_pt.PTMatterTracer()
+    galaxies_ccl, matter_ccl = ccl.nl_pt.PTNumberCountsTracer(**BIAS), ccl.nl_pt.PTMatterTracer()
+    k = calculator.k_s[calculator.k_s > 1e-3]
+    for pair, pair_ccl in (((galaxies, None), (galaxies_ccl, None)), ((galaxies, matter), (galaxies_ccl, matter_ccl)),
+                           ((matter, None), (matter_ccl, None))):
+        for x in (0.5, 1.0):
+            values = np.asarray(calculator.get_biased_pk2d(pair[0], tracer2=pair[1])(k, x))
+            expected = reference.get_biased_pk2d(pair_ccl[0], tracer2=pair_ccl[1])(k, x, theirs)
+            assert np.abs(values - expected).max() < 5e-5 * np.abs(expected).max()
+    with pytest.raises(ValueError, match="Intrinsic alignments"):
+        calculator.get_biased_pk2d(bp.nl_pt.PTIntrinsicAlignmentTracer(c1=1.0))
+
+
+def test_lbias_derivatives():
+    if not all((Path(spec.origin).parent / v).exists() for v in baccoemu.BIAS_VERSIONS.values()):
+        pytest.skip("baccoemu's bias weights are not on disk")
+    k = np.geomspace(0.02, 0.3, 5)
+
+    def ln_power(theta):
+        cosmo = bp.Cosmology(**{**PARAMS, "sigma8": theta[0]})
+        calculator = bp.nl_pt.BaccoLbiasCalculator(cosmo=cosmo, a_arr=np.array([1.0]))
+        galaxies = bp.nl_pt.PTNumberCountsTracer(**{**BIAS, "b2": theta[1]})
+        return jnp.log(calculator.get_biased_pk2d(galaxies)(k, 1.0))
+
+    point = jnp.array([0.81, 0.4])
+    exact = np.asarray(jax.jit(jax.jacfwd(ln_power))(point))
+    for i in range(2):
+        shift = jnp.zeros(2).at[i].set(1e-3)
+        finite = np.asarray(ln_power(point + shift) - ln_power(point - shift)) / 2e-3
+        assert np.allclose(exact[:, i], finite, rtol=0, atol=2e-2 * np.abs(finite).max())      # ReLU networks

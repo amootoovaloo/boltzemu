@@ -32,7 +32,8 @@ outside a network's box are refused, as baccoemu does.
 The weights are baccoemu's (MIT licence). They are read from the installed `baccoemu` package if it has them, or
 downloaded once from bacco.dipc.org into `~/.cache/boltzemu/baccoemu` over HTTPS with the certificate checked. (The
 `baccoemu` package itself switches certificate checks off for the whole Python process when it downloads them.)
-Their details files hold only numbers and are read by an unpickler that refuses any class.
+Their details files hold only numbers and are read by an unpickler that refuses any class but NumPy's arrays, scalars
+and dtypes.
 """
 
 import functools
@@ -68,21 +69,29 @@ BARYON_PARAMETERS = ("M_c", "eta", "beta", "M1_z0_cen", "theta_out", "theta_inn"
 
 
 class _NumbersOnly(pickle.Unpickler):
-    """An unpickler that refuses every class: the details files hold only lists, numbers and None."""
+    """An unpickler of numbers only: lists, numbers and None, and NumPy's arrays, scalars and dtypes (their
+    reconstructors build data, they call nothing else); any other class is refused."""
+
+    ALLOWED = {(module, name) for module in ("numpy.core.multiarray", "numpy._core.multiarray")
+               for name in ("scalar", "_reconstruct")} | {("numpy", "dtype"), ("numpy", "ndarray")}
 
     def find_class(self, module, name):
+        if (module, name) in self.ALLOWED:
+            return super().find_class(module, name)
         raise pickle.UnpicklingError(f"refused {module}.{name}: baccoemu's details hold only numbers")
 
 
-def _folder(version):
-    """The folder of one network's weights: the installed baccoemu's, or boltzemu's cache, downloaded if missing."""
+def _folder(version, marker=None):
+    """The folder of one network's weights (marker: a file it holds, relative to it): the installed baccoemu's, or
+    boltzemu's cache, downloaded if missing."""
     import importlib.util  # noqa: PLC0415
 
+    marker = marker or f"{version}.h5"
     spec = importlib.util.find_spec("baccoemu")
-    if spec is not None and (Path(spec.origin).parent / version / f"{version}.h5").exists():
+    if spec is not None and (Path(spec.origin).parent / version / marker).exists():
         return Path(spec.origin).parent / version
     cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "boltzemu" / "baccoemu"
-    if not (cache / version / f"{version}.h5").exists():
+    if not (cache / version / marker).exists():
         import urllib.request  # noqa: PLC0415
 
         cache.mkdir(parents=True, exist_ok=True)
@@ -92,6 +101,21 @@ def _folder(version):
             tar.extractall(cache, filter="data")
         archive.unlink()
     return cache / version
+
+
+def _layers(path):
+    """[(weights, biases)] of one network's h5 file, in single precision."""
+    import h5py  # noqa: PLC0415
+
+    with h5py.File(path, "r") as f:
+        group = f["model_weights"]
+        return [(np.asarray(group[name][name]["kernel:0"], dtype=np.float32),
+                 np.asarray(group[name][name]["bias:0"], dtype=np.float32)) for name in group.attrs["layer_names"]]
+
+
+def _details(path):
+    with open(path, "rb") as stream:
+        return _NumbersOnly(stream).load()
 
 
 def _network(version):
@@ -289,3 +313,196 @@ class BaccoemuBaryons(_Baryons):
 
         z = jnp.atleast_1d(z)
         return jax.vmap(one)(z).reshape(z.shape + k.shape)
+
+
+# ------------------------------------------------------------------------------------------------------------
+# the hybrid Lagrangian bias expansion (Zennaro et al. 2021), CCL's BaccoLbiasCalculator
+
+BIAS_VERSIONS = {"lpt": "lpt_emulator_v2.0.2", "smeared_bao": "smeared_bao_emu_1.0.2",
+                 "nonlinear": "lbias_real_1.0.1"}
+N_TERMS = 15                                 # 1 1, 1 d, 1 d2, 1 s2, 1 lap, d d, d d2, d s2, d lap, d2 d2, d2 s2,
+N_LOG, N_SWITCH, N_LOW = (0, 1, 5, 9, 12, 14), (10, 11), 25   # d2 lap, s2 s2, s2 lap, lap lap (baccoemu's order)
+_BIAS_KEYS = KEYS["nonlinear"]
+
+
+@functools.cache
+def _bias_emulators():
+    """The three networks of the bias expansion, loaded once."""
+    lpt_folder = _folder(BIAS_VERSIONS["lpt"], "lpt_emu_field0/lpt_emu_field0.h5")
+    lpt = []
+    for n in range(N_TERMS):
+        d = _details(lpt_folder / f"lpt_emu_field{n}" / "details.pickle")
+        lpt.append(_Arrays(layers=_layers(lpt_folder / f"lpt_emu_field{n}" / f"lpt_emu_field{n}.h5"),
+                           mean=np.asarray(d["scaler_mean"], dtype=np.float32), sub=float(d["subtract"]),
+                           k=np.asarray(d["k"], dtype=float), bounds=np.asarray(d["bounds"], dtype=float)))
+    bao_folder = _folder(BIAS_VERSIONS["smeared_bao"])
+    d = _details(bao_folder / "details.pickle")
+    bao = _Arrays(layers=_layers(bao_folder / f"{BIAS_VERSIONS['smeared_bao']}.h5"),
+                  mean=np.asarray(d["scaler_mean"], dtype=np.float32), k=np.asarray(d["k"], dtype=float),
+                  bounds=np.asarray(d["bounds"], dtype=float))
+    nl_folder = _folder(BIAS_VERSIONS["nonlinear"], "lbias_emu_field0/lbias_emu_field0.h5")
+    d = _details(nl_folder / "details.pickle")
+    nl = _Arrays(layers=[_layers(nl_folder / f"lbias_emu_field{n}" / f"lbias_emu_field{n}.h5") for n in range(N_TERMS)],
+                 mean=np.asarray(d["scaler_mean"], dtype=np.float32), k=np.asarray(d["k"], dtype=float),
+                 bounds=np.asarray(d["bounds"], dtype=float))
+    return _Arrays(lpt=tuple(lpt), bao=bao, nonlinear=nl)
+
+
+def _check_bias(bounds, values, label):
+    try:
+        concrete = [float(v) for v in values]
+    except (TypeError, jax.errors.ConcretizationTypeError, jax.errors.TracerArrayConversionError):
+        return
+    for key, value, (low, high) in zip(_BIAS_KEYS, concrete, bounds):
+        if not low <= value <= high:
+            raise ValueError(f"Baccoemu ({label}): {key} = {value:.6g} is outside the emulator's range "
+                             f"[{low}, {high}]")
+
+
+def _cubic_spline(x, y, x_new):
+    """scipy's interp1d(kind='cubic', fill_value='extrapolate'): the not-a-knot spline, its end pieces beyond."""
+    from boltzemu.jaxccl.lpt import _second_derivatives, _spline  # noqa: PLC0415
+
+    return _spline(x, y, _second_derivatives(x, y, "not-a-knot"), x_new)
+
+
+def nonlinear_pnn(p, a):
+    """baccoemu's get_nonlinear_pnn at one scale factor: the fifteen spectra of the bias expansion on the network's
+    wavenumbers (h/Mpc), (15, n_k), (Mpc/h)^3."""
+    e = _bias_emulators()
+    x = _inputs_from(p, a)
+    for label, bounds in (("l-bias", e.nonlinear.bounds), ("lpt", e.lpt[0].bounds), ("smeared BAO", e.bao.bounds)):
+        _check_bias(bounds, x, label)
+    k = e.nonlinear.k
+    lpt = []
+    for term in e.lpt:
+        y = _mlp(term.layers, x) + term.mean
+        if not np.array_equal(term.k, k):
+            y = _cubic_spline(jnp.log(term.k), y, jnp.log(k))
+        lpt.append(jnp.exp(y) - term.sub)
+    bao = jnp.exp(_cubic_spline(jnp.log(e.bao.k), _mlp(e.bao.layers, x) + e.bao.mean, jnp.log(k)))
+    lpt[0] = lpt[1] = lpt[5] = bao
+    lpt[4] = lpt[8] = -bao * k**2
+    lpt[14] = bao * k**4
+    x_std = (x - e.nonlinear.bounds[:, 0]) / (e.nonlinear.bounds[:, 1] - e.nonlinear.bounds[:, 0])
+    out = []
+    for n in range(N_TERMS):
+        prediction = _mlp(e.nonlinear.layers[n], x_std) + e.nonlinear.mean[n]
+        term = lpt[n + 2] if n in N_SWITCH else lpt[n]
+        value = (jnp.exp(prediction) if n in N_LOG else prediction) * term
+        if n in N_SWITCH:
+            low = jnp.arange(len(k)) < N_LOW
+            value = jnp.where(low, value * lpt[n] / jnp.where(low, term, 1.0), value)
+        out.append(value)
+    return jnp.stack(out)
+
+
+def _inputs_from(p, a):
+    return jnp.stack([jnp.asarray(p[key] if key != "expfactor" else a, dtype=float) for key in _BIAS_KEYS])
+
+
+class BaccoLbiasCalculator(eqx.Module):
+    r"""Baccoemu's hybrid Lagrangian bias expansion (Zennaro et al. 2021), as CCL's `BaccoLbiasCalculator`: the
+    second-order Lagrangian bias expansion, $w_g = 1 + b_1\delta + \frac{b_2}{2}\delta^2 + \frac{b_s}{2}s^2 +
+    \frac{b_{k^2}}{2}\nabla^2\delta$, advected by the displacements of N-body simulations, emulated as fifteen
+    spectra; the galaxy spectra combine them as CCL does, with $b_1^L = b_1 - 1$ (no $b_{3\mathrm{nl}}$).
+
+    Like CCL: wavenumbers up to $0.75\ h\,\mathrm{Mpc}^{-1}$ (`log10k_max=-0.47` in $\mathrm{Mpc}^{-1}$); scale factors
+    from 0.4 (the emulator's); the fifteen spectra interpolated by cubic splines in $\ln k$ of $P$ itself (baccoemu
+    means $\ln P$ for some, but its test `np.any(...) is False` is never true); with `extrap_lin`, joined to the linear
+    cold-matter spectrum below $k_t = 0.01\,h\,\mathrm{Mpc}^{-1}$ by $e^{-(k/k_t)^5}$. In JAX: compiled and
+    differentiated in the cosmology and the biases. Calculators are immutable: `update_ingredients` returns a new one.
+    """
+
+    k_s: np.ndarray
+    a_s: np.ndarray
+    k_cutoff: float
+    n_exp_cutoff: float
+    extrap_lin: bool = eqx.field(static=True)
+    table: jax.Array                    # (15, n_a, n_k), Mpc^3
+    linear: jax.Array                   # (n_a, n_k), Mpc^3: the linear cold-matter spectrum
+    transition: jax.Array               # (n_k,)
+
+    def __init__(self, *, cosmo=None, log10k_min=-4, log10k_max=-0.47, nk_per_decade=20, a_arr=None, k_cutoff=None,
+                 n_exp_cutoff=4, extrap_lin=True):
+        self.k_s = np.logspace(log10k_min, log10k_max, int((log10k_max - log10k_min) * nk_per_decade))
+        a_min = float(_bias_emulators().nonlinear.bounds[-1][0])
+        a = np.linspace(a_min, 1.0, 48) if a_arr is None else np.asarray(a_arr, dtype=float)
+        self.a_s = a[a >= a_min]
+        self.k_cutoff, self.n_exp_cutoff, self.extrap_lin = k_cutoff, n_exp_cutoff, extrap_lin
+        self.table, self.linear, self.transition = None, None, None
+        if cosmo is not None:
+            self.table, self.linear, self.transition = self._ingredients(cosmo)
+
+    def _ingredients(self, cosmo):
+        p = parameters(cosmo)
+        h = cosmo.h
+        k_h = jnp.asarray(self.k_s) / h
+        lk = jnp.log(jnp.asarray(_bias_emulators().nonlinear.k))
+        k_lin = _emulators()["linear_cold"].k
+
+        def one(a):
+            terms = nonlinear_pnn(p, a)
+            at_k = jax.vmap(lambda row: _cubic_spline(lk, row, jnp.log(k_h)))(terms)
+            return at_k / h**3, _log_log(k_h, k_lin, linear(p, a, True)) / h**3
+
+        tables, linears = zip(*(one(a) for a in self.a_s))
+        transition = (jnp.exp(-(jnp.asarray(self.k_s) / (0.01 * h)) ** 5.0) if self.extrap_lin
+                      else jnp.zeros(len(self.k_s)))
+        return jnp.stack(tables, axis=1), jnp.stack(linears), transition
+
+    def update_ingredients(self, cosmo):
+        r"""The calculator for another cosmology (a new object)."""
+        return eqx.tree_at(lambda c: (c.table, c.linear, c.transition), self, self._ingredients(cosmo),
+                           is_leaf=lambda x: x is None)
+
+    def _smooth(self, p, leading):
+        t = self.transition[None, :]
+        p = leading * self.linear * t + p * (1 - t)
+        if self.k_cutoff is not None:
+            p = p * jnp.exp(-((self.k_s / self.k_cutoff) ** self.n_exp_cutoff))
+        return p
+
+    def _pgg(self, tr1, tr2):
+        z = jnp.asarray(1 / self.a_s - 1)
+        b11, b21, bs1, bk21 = (tr1.bias(n, z) for n in ("b1", "b2", "bs", "bk2"))
+        b12, b22, bs2, bk22 = (tr2.bias(n, z) for n in ("b1", "b2", "bs", "bk2"))
+        bl11, bl12 = b11 - 1, b12 - 1
+        t = self.table
+        half, quarter = 0.5, 0.25
+        terms = ((1.0, t[0]), (bl11 + bl12, t[1]), (bl11 * bl12, t[5]), (b21 + b22, half * t[2]),
+                 (bs1 + bs2, half * t[3]), (bl11 * b22 + bl12 * b21, half * t[6]),
+                 (bl11 * bs2 + bl12 * bs1, half * t[7]), (b21 * b22, quarter * t[9]),
+                 (b21 * bs2 + b22 * bs1, quarter * t[10]), (bs1 * bs2, quarter * t[12]),
+                 (bk21 + bk22, half * t[4]), (bl12 * bk21 + bl11 * bk22, half * t[8]),
+                 (b22 * bk21 + b21 * bk22, quarter * t[11]), (bs2 * bk21 + bs1 * bk22, quarter * t[13]),
+                 (bk21 * bk22, quarter * t[14]))
+        total = sum(jnp.asarray(c)[..., None] * term if jnp.ndim(c) else c * term for c, term in terms)
+        return self._smooth(total, (b11 * b12)[:, None])
+
+    def _pgm(self, trg):
+        z = jnp.asarray(1 / self.a_s - 1)
+        b1, b2, bs, bk2 = (trg.bias(n, z) for n in ("b1", "b2", "bs", "bk2"))
+        t = self.table
+        total = (t[0] + (b1 - 1)[:, None] * t[1] + b2[:, None] * 0.5 * t[2] + bs[:, None] * 0.5 * t[3]
+                 + bk2[:, None] * 0.5 * t[4])
+        return self._smooth(total, b1[:, None])
+
+    def get_biased_pk2d(self, tracer1, *, tracer2=None, extrap_order_lok=1, extrap_order_hik=2):
+        r"""$P(k, a)$ of two tracers (`PTNumberCountsTracer` or `PTMatterTracer`) as a `Pk2D`, as CCL's."""
+        from boltzemu.jaxccl.pk2d import Pk2D  # noqa: PLC0415
+
+        if self.table is None:
+            raise ValueError("no cosmology yet: give cosmo=, or use update_ingredients(cosmo)")
+        tracer2 = tracer1 if tracer2 is None else tracer2
+        types = (tracer1.type, tracer2.type)
+        if "IA" in types:
+            raise ValueError("Intrinsic alignments not implemented in BaccoLbiasCalculator (as in CCL)")
+        if types == ("NC", "NC"):
+            p = self._pgg(tracer1, tracer2)
+        elif "NC" in types:
+            p = self._pgm(tracer1 if tracer1.type == "NC" else tracer2)
+        else:
+            p = self._smooth(self.table[0], 1.0)
+        return Pk2D(a_arr=self.a_s, lk_arr=jnp.log(self.k_s), pk_arr=p, is_logp=False,
+                    extrap_order_lok=extrap_order_lok, extrap_order_hik=extrap_order_hik)
