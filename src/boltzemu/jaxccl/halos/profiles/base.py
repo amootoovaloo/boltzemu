@@ -33,7 +33,7 @@ def ccl_shaped(method):
         # the method is given arrays, so that the shaped methods it calls keep both axes; the axes are dropped here
         bound = signature.bind(self, *args, **kwargs)
         x, mass = bound.arguments[x_name], bound.arguments["M"]
-        bound.arguments[x_name], bound.arguments["M"] = jnp.atleast_1d(x), jnp.atleast_1d(mass)
+        bound.arguments[x_name], bound.arguments["M"] = (jnp.atleast_1d(jnp.asarray(v)) for v in (x, mass))
         values = method(*bound.args, **bound.kwargs)
         if np.ndim(x) == 0:
             values = values[:, 0]
