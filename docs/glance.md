@@ -17,17 +17,80 @@ cl = bp.angular_cl(cosmo, shear, shear, ell)  # (2)!
 1. The linear $P(k, a)$ in $\mathrm{Mpc}^3$, for $k$ in $\mathrm{Mpc}^{-1}$ and the scale factor $a$, as in CCL.
 2. CCL's names and signatures: code written for CCL runs with `bp` in place of `ccl`.
 
+<div class="grid cards" markdown>
+
+-   :material-bullseye-arrow:{ .lg .middle } __0.01% to 0.1% from CLASS__
+
+    ---
+
+    The linear power spectrum, across the emulators' priors and $0 \le z \le 10$.
+
+-   :material-speedometer:{ .lg .middle } __100 to 300 times faster__
+
+    ---
+
+    than a CLASS run, once compiled; 1.5 to 50 times faster than CCL.
+
+-   :material-function-variant:{ .lg .middle } __Differentiable__
+
+    ---
+
+    Exact derivatives of every observable in every parameter, for forecasts and samplers.
+
+-   :material-check-decagram:{ .lg .middle } __CCL's code runs as written__
+
+    ---
+
+    CCL's own example notebooks run on boltzemu with only their imports changed, and agree with CCL.
+
+</div>
+
+<figure markdown>
+![boltzemu's linear power spectrum at z = 0, 1, 2 and 5, dotted, over CLASS's, solid: the curves coincide](assets/glance_pk_light.svg#only-light){ width="640" }
+![boltzemu's linear power spectrum at z = 0, 1, 2 and 5, dotted, over CLASS's, solid: the curves coincide](assets/glance_pk_dark.svg#only-dark){ width="640" }
+<figcaption>The linear power spectrum at four redshifts: boltzemu, dotted, over a fresh CLASS run.</figcaption>
+</figure>
+
 ## What is in it
 
-- **Emulators of CLASS** for ΛCDM, massive neutrinos and $w_0 w_a$ dark energy, for cold dark matter and baryons or
-  all matter, at $0 \le z \le 10$, with the growth factor from the growth equation. Corrections extend them to a
-  neutrino mass hierarchy, one massive species and $N_\mathrm{eff}$; curvature and $T_\mathrm{CMB}$ need no
-  training ([the cosmology](guide/cosmology.md)).
-- **The CCL port** (`boltzemu.jaxccl`, also at the top level as `bp.<name>`): code written for CCL runs with `bp`
-  in place of `ccl` ([observables](guide/observables.md)).
-- **Your own emulators**, on your own box, from any source of $P(k, z)$ ([emulators](guide/emulators.md)).
-- **Derivatives** of any observable with respect to any parameter, for Fisher forecasts and gradient-based
-  samplers ([tutorials](tutorials/README.md)).
+<div class="grid cards" markdown>
+
+-   :material-chart-bell-curve-cumulative:{ .lg .middle } __Emulators of CLASS__
+
+    ---
+
+    ΛCDM, massive neutrinos and $w_0 w_a$ dark energy, at $0 \le z \le 10$, with corrections for neutrino
+    hierarchies and $N_\mathrm{eff}$; curvature and $T_\mathrm{CMB}$ need no training.
+
+    [:octicons-arrow-right-24: The cosmology](guide/cosmology.md)
+
+-   :material-telescope:{ .lg .middle } __CCL in JAX__
+
+    ---
+
+    Distances, halofit and HMcode, angular spectra, correlations, the halo model, covariances: code written for
+    CCL runs with `bp` in place of `ccl`.
+
+    [:octicons-arrow-right-24: CCL's examples](tutorials/ccl_examples/01_distances.ipynb)
+
+-   :material-hammer-wrench:{ .lg .middle } __Your own emulators__
+
+    ---
+
+    On your own box, from CLASS or any source of $P(k, z)$, built and checked as a whole.
+
+    [:octicons-arrow-right-24: Emulators](guide/emulators.md)
+
+-   :material-sigma:{ .lg .middle } __Derivatives__
+
+    ---
+
+    Of any observable with respect to any parameter, in one call, for Fisher forecasts and gradient-based
+    samplers.
+
+    [:octicons-arrow-right-24: Inference](tutorials/inference/01_derivatives.ipynb)
+
+</div>
 
 Every result is checked against CLASS, CCL or a brute-force calculation, and reported as a percentage error
 ([accuracy](guide/accuracy.md)). Two pages measure it afresh, with the speed of each code: the emulators
