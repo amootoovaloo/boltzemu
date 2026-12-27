@@ -100,7 +100,7 @@ checked, and unpacks them with Python's safe archive filter.
 | [Emulation 03, 04](tutorials/emulation/03_train_your_own.ipynb) | `class` |
 | [Emulation 05](tutorials/emulation/05_neutrino_masses.ipynb) | `class`, `dev` |
 | Observables 01 to 12, inference | `dev` (some compare with CCL run with CLASS: `class`) |
-| CCL's examples (`tutorials/cclx`) | `dev` and `class` (CCL is run with CLASS) |
+| CCL's examples (`tutorials/ccl_examples`) | `dev` and `class` (CCL is run with CLASS) |
 | [Checks](tutorials/checks/01_against_class.ipynb) | `class`, `dev` |
 
 ## Devices

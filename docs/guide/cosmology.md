@@ -58,7 +58,7 @@ the dependence on scale lives in $T(k, z)$). Give either `sigma8` or `A_s`.
 - **Tables.** `bp.CosmologyCalculator` builds a cosmology on tabulated spectra, background and growth, as CCL's
   calculator, with CCL's dictionaries; or halofit or HMcode on the linear table (`nonlinear_model=`).
 
-Tutorial [CCL's other ways in](../tutorials/jaxccl/09_ccl_conveniences.ipynb) shows each against CCL.
+Tutorial [CCL's other ways in](../tutorials/observables/09_ccl_conveniences.ipynb) shows each against CCL.
 
 ## How extensions work
 
@@ -99,7 +99,7 @@ Tutorial [CCL's other ways in](../tutorials/jaxccl/09_ccl_conveniences.ipynb) sh
     The keys are CCL's; only the top key differs. CCL writes `"camb"` in both places because it runs CAMB, which
   boltzemu does not, so boltzemu refuses `"camb"` and says what to write instead. `HMCode_logT_AGN` can also be
   given directly, as a number of the cosmology, and differentiated. Tutorial
-  [HMcode-2020](../tutorials/jaxccl/08_hmcode.ipynb) compares it with CCL's (CAMB's).
+  [HMcode-2020](../tutorials/observables/08_hmcode.ipynb) compares it with CCL's (CAMB's).
 - **The $A_s$ normalisation.** $A_s$ is defined outside the horizon, where the perturbations of the radiation,
   and of the massive neutrinos at their adiabatic sound speed, source the growth too: the amplitude today is that of
   this mode, and the time dependence that of the growth backend. Against CLASS, 0.01% in ΛCDM and 0.02% with massive
