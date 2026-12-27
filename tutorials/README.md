@@ -40,10 +40,11 @@ Notebooks are numbered within each folder. Three folders: `emulation/` builds $P
 | [Inference 01 · Derivatives](inference/01_derivatives.ipynb) | exact derivatives of $P(k)$ and the shear $C_\ell$ with respect to all 8 parameters, against finite differences of CLASS and CLASS + CCL | `classy` and `pyccl` (about 1.5 minutes) |
 | [Inference 02 · Fisher forecast](inference/02_fisher_forecast.ipynb) | a 3×2pt Fisher forecast with nonlinear bias, TATT alignments and exact low multipoles, and what a simpler model would get wrong | nothing more (under a minute) |
 
-Two of CCL's own example notebooks, from its [CCLX repository](https://github.com/LSSTDESC/CCLX), run on boltzemu
-with only their import changed, each closed by a comparison with CCL: [$C_\ell$s and
-correlations](cclx/01_cells_correlations.ipynb) and [halo-model spectra](cclx/02_halo_model_pk.ipynb). They need
-`pyccl` and `classy`.
+CCL's own example notebooks, from its [CCLX repository](https://github.com/LSSTDESC/CCLX), run on boltzemu with only
+their imports changed, each step followed by the same calls with CCL and each figure drawing both codes' results
+(`cclx/`): distances, matter power spectra, angular spectra and correlations, generalized tracers, mass functions,
+halo profiles, halo-model spectra, the halo model of alignments, perturbation theory, baryonic effects, the
+calculator mode, angular spectra beyond Limber and modified gravity. They need `pyccl` and `classy`.
 
 Two pages gather the checks: [against CLASS](checks/01_against_class.ipynb), the emulators' accuracy and speed,
 and [against CCL](checks/02_against_ccl.ipynb), every function's accuracy, CCL's own tests and benchmarks run on

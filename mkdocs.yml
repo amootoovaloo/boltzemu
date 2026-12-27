@@ -111,8 +111,19 @@ nav:
           - 12 · Lagrangian perturbation theory: tutorials/jaxccl/12_lagrangian_pt.ipynb
           - 13 · Baccoemu and the Dark Emulator: tutorials/jaxccl/13_baccoemu_dark_emulator.ipynb
       - CCL's examples:
-          - Angular spectra and correlations: tutorials/cclx/01_cells_correlations.ipynb
-          - Halo-model spectra: tutorials/cclx/02_halo_model_pk.ipynb
+          - 01 · Distances: tutorials/cclx/01_distances.ipynb
+          - 02 · Matter power spectra: tutorials/cclx/02_power_spectrum.ipynb
+          - 03 · Angular spectra and correlations: tutorials/cclx/03_cells_correlations.ipynb
+          - 04 · Generalized tracers: tutorials/cclx/04_generalized_tracers.ipynb
+          - 05 · Mass functions, bias, concentrations: tutorials/cclx/05_halo_mass_function.ipynb
+          - 06 · Halo profiles: tutorials/cclx/06_halo_profiles.ipynb
+          - 07 · Halo-model spectra: tutorials/cclx/07_halo_model_pk.ipynb
+          - 08 · The halo model of alignments: tutorials/cclx/08_halo_model_ia.ipynb
+          - 09 · Perturbation theory: tutorials/cclx/09_perturbation_theory.ipynb
+          - 10 · Baryonic effects: tutorials/cclx/10_baryons.ipynb
+          - 11 · The calculator mode: tutorials/cclx/11_calculator_mode.ipynb
+          - 12 · Beyond Limber: tutorials/cclx/12_non_limber.ipynb
+          - 13 · Modified gravity: tutorials/cclx/13_modified_gravity.ipynb
       - Inference:
           - 01 · Derivatives: tutorials/inference/01_derivatives.ipynb
           - 02 · Fisher forecast: tutorials/inference/02_fisher_forecast.ipynb

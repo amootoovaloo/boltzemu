@@ -11,4 +11,4 @@ exclude = ["*.py", "cclx/*.ipynb"]
 "*.py" = ["E501"]
 "*.ipynb" = ["E402"]
 # CCL's code as CCL wrote it (its names, imports and labels); the comparison cells keep its names
-"cclx/*.ipynb" = ["E402", "E501", "F401", "I001", "N816", "W293", "W605"]
+"cclx/*.ipynb" = ["E402", "E501", "E701", "E702", "E703", "F401", "F811", "F841", "I001", "N801", "N803", "N806", "N816", "W291", "W293", "W605"]
