@@ -87,7 +87,7 @@ those of a linear $P(k)$ at 1000 values of $k$, and of a shear $C_\ell$ at 50 mu
 So keep the arrays of $k$, $\ell$ and redshifts fixed through a run, and choose the options outside the compiled
 function.
 
-## Tracers inside a compiled function
+## Tracers inside `jit`
 
 The redshift grid of the Limber integral is set from the tracers' redshifts when the function is compiled, so those
 redshifts must be known then. Keep them fixed and pass the values of $n(z)$ (and of the biases) as arguments, building

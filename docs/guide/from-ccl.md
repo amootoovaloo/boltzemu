@@ -82,7 +82,7 @@ gradient = jax.jacfwd(power, argnums=(0, 1))(0.27, 0.8)  # exact derivatives
 ```
 
 Inside a compiled function, keep the redshifts of each tracer's $n(z)$ fixed and pass the values of $n(z)$ as
-arguments ([tracers inside a compiled function](speed.md#tracers-inside-a-compiled-function)).
+arguments ([tracers inside a compiled function](speed.md#tracers-inside-jit)).
 
 ## Going further
 

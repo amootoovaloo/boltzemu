@@ -83,7 +83,7 @@ Intrinsic alignments (NLA, TATT)
 :   The alignment of galaxy shapes with the tidal field, which adds to the lensing signal. NLA is the linear
     model; TATT adds the quadratic terms.
 
-## Halos and perturbation theory
+## Halos, perturbation theory
 
 Halo model
 :   The matter, gas or galaxies seen as the sum of halos with a mass function, a bias and a profile. Its spectra

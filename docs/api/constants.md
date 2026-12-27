@@ -4,7 +4,7 @@
     options:
       members: false
 
-## Physics, background and growth
+## Physics and the background
 
 ::: boltzemu.constants.physics
 
@@ -20,7 +20,7 @@
 
 ::: boltzemu.constants.halos
 
-## Angular spectra and covariances
+## Angular spectra, covariances
 
 ::: boltzemu.constants.observables
 
