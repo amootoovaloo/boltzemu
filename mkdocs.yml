@@ -97,6 +97,7 @@ nav:
       - Coming from CCL: guide/from-ccl.md
       - Differences from CCL: guide/differences.md
       - Glossary: guide/glossary.md
+      - FAQ: guide/faq.md
   - Tutorials:
       - tutorials/README.md
       - Start here: tutorials/getting_started.ipynb
