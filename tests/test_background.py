@@ -64,7 +64,7 @@ def test_differentiable_in_new_parameters():
 
 
 def test_analytic_backend_beyond_lcdm():
-    # as in CCL, the fits take any cosmology, the massive neutrinos counted in Omega_m (tests/test_ccl_backends.py)
+    # as in CCL, the fits take any cosmology, the massive neutrinos counted in Omega_m (tests/backends/test_ccl_backends.py)
     cosmo = bp.Cosmology(**BASE, m_nu=0.06, mass_split="single", transfer_function="eisenstein_hu")
     assert np.all(np.isfinite(np.asarray(cosmo.transfer(np.array([0.1])))))
 
