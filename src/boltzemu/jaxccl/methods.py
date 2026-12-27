@@ -298,8 +298,13 @@ def _no_boltzmann_code(cosmo, *args, **kwargs):
 
 def _table(cosmo, function):
     r"""`function(k, a)` on CCL's sampling of $\ln k$ and $a$ (`get_pk_spline_lk`, `get_pk_spline_a`, from $a = 0.01$).
-    Where the model stops at `LIMBER.z_power` = 10 (the emulators), $P(k, a) = P(k, a_p)\, [D(a) / D(a_p)]^2$ above
-    it, with $a_p = 1/11$, as in `cells`."""
+    Where the model stops at `LIMBER.z_power` = 10 (the emulators), the spectrum above it follows the growth factor,
+    as in `cells`:
+
+    $$
+    P(k, a) = P(k, a_p) \left[\frac{D(a)}{D(a_p)}\right]^2, \qquad a_p = \frac{1}{11}.
+    $$
+    """
     from boltzemu.constants import LIMBER  # noqa: PLC0415
     from boltzemu.jaxccl.pk2d import Pk2D  # noqa: PLC0415
 

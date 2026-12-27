@@ -1,5 +1,8 @@
-r"""Baryonic feedback as a boost of the matter power spectrum, $P_\mathrm{bar}(k, z) = f(k, z)\, P(k, z)$ (CCL's
-baryons).
+r"""Baryonic feedback as a boost of the matter power spectrum (CCL's baryons):
+
+$$
+P_\mathrm{bar}(k, z) = f(k, z)\, P(k, z).
+$$
 
 ```python
 baryons = bp.baryons.VanDaalen19(fbar=0.7)

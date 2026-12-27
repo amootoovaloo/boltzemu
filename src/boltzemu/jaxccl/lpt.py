@@ -395,12 +395,17 @@ def _template_name(kind, templates):
 class LagrangianPTCalculator(eqx.Module):
     r"""Lagrangian one-loop spectra of galaxies and matter, as CCL's `LagrangianPTCalculator` (module docstring).
 
-    The galaxy overdensity is CCL's expansion, $\delta_g = b_1 \delta + \frac{b_2}{2}\delta^2 + \frac{b_s}{2}s^2 +
-    \frac{b_{3\mathrm{nl}}}{2} O_3 + \frac{b_{k^2}}{2}\nabla^2\delta$, the Eulerian $b_1$ turned into the Lagrangian
-    $b_1 - 1$. `b1_pk_kind` and `bk2_pk_kind` choose the spectrum of the leading terms: `"nonlinear"` (the
-    cosmology's), `"linear"` or `"pt"` (the Lagrangian one-loop spectrum itself). `k_cutoff` multiplies every spectrum
-    by $\exp[-(k/k_\mathrm{cutoff})^{n}]$, $n$ = `n_exp_cutoff`. Intrinsic alignments are not available, as in CCL.
-    Calculators are immutable: `update_ingredients` returns a new one.
+    The galaxy overdensity is CCL's expansion,
+
+    $$
+    \delta_g = b_1 \delta + \frac{b_2}{2}\delta^2 + \frac{b_s}{2}s^2 + \frac{b_{3\mathrm{nl}}}{2} O_3
+    + \frac{b_{k^2}}{2}\nabla^2\delta,
+    $$
+
+    the Eulerian $b_1$ turned into the Lagrangian $b_1 - 1$. `b1_pk_kind` and `bk2_pk_kind` choose the spectrum of the
+    leading terms: `"nonlinear"` (the cosmology's), `"linear"` or `"pt"` (the Lagrangian one-loop spectrum itself).
+    `k_cutoff` multiplies every spectrum by $\exp[-(k/k_\mathrm{cutoff})^{n}]$, $n$ = `n_exp_cutoff`. Intrinsic
+    alignments are not available, as in CCL. Calculators are immutable: `update_ingredients` returns a new one.
     """
 
     k_s: np.ndarray

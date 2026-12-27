@@ -115,7 +115,11 @@ Fisher matrix
 ## How results are reported
 
 Difference in %
-:   $100\,(x_\mathrm{boltzemu} / x_\mathrm{reference} - 1)$, the largest over the range shown.
+:   The largest, over the range shown, of
+
+    $$
+    100 \left(\frac{x_\mathrm{boltzemu}}{x_\mathrm{reference}} - 1\right).
+    $$
 
 % of the largest value
 :   The difference divided by the largest value of the spectra, for spectra that cross zero, where a

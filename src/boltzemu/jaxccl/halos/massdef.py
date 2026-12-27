@@ -259,7 +259,12 @@ def get_delta_c(cosmo, a, kind="EdS"):
         a: Scale factor (a number or an array).
         kind: `"EdS"`, spherical collapse in Einstein-de Sitter, $\delta_c = (3/20)(12\pi)^{2/3}$; `"EdS_approx"`,
             1.686; `"NakamuraSuto97"`, $\delta_c [1 + 0.012299 \log_{10}\Omega_m(a)]$ (Nakamura & Suto 1997); or
-            `"Mead16"`, $[1.59 + 0.0314 \ln\sigma_8(a)]\, [1 + 0.0123 \log_{10}\Omega_m(a)]$ (Mead et al. 2016).
+            `"Mead16"` (Mead et al. 2016),
+
+            $$
+            \delta_c = [1.59 + 0.0314 \ln\sigma_8(a)]\, [1 + 0.0123 \log_{10}\Omega_m(a)].
+            $$
+
 
     Returns:
         $\delta_c$. $\Omega_m(a)$ and $\sigma_8(a)$ are those of all matter, as in CCL.

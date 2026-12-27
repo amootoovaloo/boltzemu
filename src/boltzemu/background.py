@@ -23,7 +23,9 @@ $T_0 = (4/11)^{1/3}$, and the massless species make up the rest,
 
 $$
 N_\mathrm{rel} = N_\mathrm{eff} - n_\mathrm{massive} \left(\frac{T_\mathrm{ncdm}}{T_0}\right)^4 \ge 0.
-$$ With $m_\nu = 0$, $w_0 = -1$ and $w_a = 0$
+$$
+
+With $m_\nu = 0$, $w_0 = -1$ and $w_a = 0$
 everything reduces to flat ΛCDM with radiation. $d\ln H / d\ln a$ comes from automatic differentiation, so it is
 right for any combination. All functions are JAX functions, so `jit` and `grad` apply.
 """
@@ -81,7 +83,12 @@ def massive_weight(t_ncdm=PHYSICS.neutrino_temperature_ratio):
 
 
 def massless_species(n_eff=PHYSICS.n_eff, n_massive=0, t_ncdm=PHYSICS.neutrino_temperature_ratio):
-    r"""$N_\mathrm{rel} = N_\mathrm{eff} - n_\mathrm{massive}\, (T_\mathrm{ncdm}/T_0)^4$, the massless species."""
+    r"""The massless species,
+
+    $$
+    N_\mathrm{rel} = N_\mathrm{eff} - n_\mathrm{massive} \left(\frac{T_\mathrm{ncdm}}{T_0}\right)^4.
+    $$
+    """
     return n_eff - n_massive * massive_weight(t_ncdm)
 
 

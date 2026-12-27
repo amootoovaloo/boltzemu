@@ -11,7 +11,12 @@ removed:
 
 - `transfer/<model>/<split>.npz`: for each cosmology of a scrambled Sobol design over the model's training box,
   $\ln T$ of each species (cold dark matter and baryons, and all matter with massive neutrinos) on the set's
-  $(z, k)$ grid, $T = \sqrt{[P(k, z)/k^{n_s}] / [P(k_\mathrm{norm}, 0)/k_\mathrm{norm}^{n_s}]}$;
+  $(z, k)$ grid, with
+
+    $$
+    T = \sqrt{\frac{P(k, z)/k^{n_s}}{P(k_\mathrm{norm}, 0)/k_\mathrm{norm}^{n_s}}};
+    $$
+
 - `corrections/<name>/<split>.npz`: for each point of a correction's box, $\ln T_\mathrm{extended} -
   \ln T_\mathrm{reference}$ of a pair of CLASS runs, the reference being three equal masses, $N_\mathrm{eff} = 3.044$
   and the default neutrino temperature (`pair_options`).

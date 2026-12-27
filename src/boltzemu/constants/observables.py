@@ -46,7 +46,12 @@ class Limber:
         edge_shift: Relative offset of the grid points either side of a kernel's edge, so that the trapezoid rule
             keeps the edge sharp: a step of a tracer's kernel, or the last redshift of a galaxy sample (as CCL, its
             $n(z)$ is zero beyond).
-        z_power: Above this redshift $P(k, z) = P(k, z_p)\, [D(z) / D(z_p)]^2$, $z_p$ = `z_power`.
+        z_power: $z_p$, above which the spectrum follows the growth factor,
+
+            $$
+            P(k, z) = P(k, z_p) \left[\frac{D(z)}{D(z_p)}\right]^2.
+            $$
+
         k_min: Smallest wavenumber of the $P(k, z)$ table, $\mathrm{Mpc}^{-1}$.
         k_max: Largest wavenumber, $\mathrm{Mpc}^{-1}$.
         n_k: Log-spaced wavenumbers.

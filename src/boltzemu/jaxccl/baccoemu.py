@@ -19,8 +19,12 @@ evaluates its networks:
 - the nonlinear spectrum: a network gives $Q = P_\mathrm{NL} / P_\mathrm{smeared}$ for cold matter, where the smeared
   spectrum damps the BAO of the linear one, $G P_\mathrm{L} + (1 - G) P_\mathrm{nw}$, $G = e^{-k^2\sigma_*^2/2}$,
   $\sigma_*^2 = \int k P_\mathrm{L}\, d\ln k / 3\pi^2$, with the no-wiggle spectrum from a fourth network; the
-  massive neutrinos are added linearly, $P_\mathrm{NL} = (1 - f_\nu)^2 Q P_\mathrm{smeared} + P_\mathrm{L,tot} - (1 -
-  f_\nu)^2 P_\mathrm{L,cold}$;
+  massive neutrinos are added linearly,
+
+    $$
+    P_\mathrm{NL} = (1 - f_\nu)^2 Q P_\mathrm{smeared} + P_\mathrm{L,tot} - (1 - f_\nu)^2 P_\mathrm{L,cold};
+    $$
+
 - the baryonic boost, a network of the cosmology and of seven baryonic parameters.
 
 Between the networks' wavenumbers, $\ln P$ is interpolated as CCL's splines do, and beyond them it is extrapolated
@@ -591,8 +595,13 @@ _BACCO_TEMPLATES = {
 
 class BaccoLbiasCalculator(eqx.Module):
     r"""Baccoemu's hybrid Lagrangian bias expansion (Zennaro et al. 2021), as CCL's `BaccoLbiasCalculator`: the
-    second-order Lagrangian bias expansion, $w_g = 1 + b_1\delta + \frac{b_2}{2}\delta^2 + \frac{b_s}{2}s^2 +
-    \frac{b_{k^2}}{2}\nabla^2\delta$, advected by the displacements of N-body simulations, emulated as fifteen
+    second-order Lagrangian bias expansion
+
+    $$
+    w_g = 1 + b_1\delta + \frac{b_2}{2}\delta^2 + \frac{b_s}{2}s^2 + \frac{b_{k^2}}{2}\nabla^2\delta,
+    $$
+
+    advected by the displacements of N-body simulations, emulated as fifteen
     spectra; the galaxy spectra combine them as CCL does, with $b_1^L = b_1 - 1$ (no $b_{3\mathrm{nl}}$).
 
     Like CCL: wavenumbers up to $0.75\ h\,\mathrm{Mpc}^{-1}$ (`log10k_max=-0.47` in $\mathrm{Mpc}^{-1}$); CCL's

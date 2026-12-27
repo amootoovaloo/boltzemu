@@ -7,10 +7,21 @@ M_\odot$, from six parameters, $(\omega_b, \omega_c, \Omega_\mathrm{de}, \ln(10^
    components), scaled by $\sqrt{A_s}$ and, for $w \neq -1$, by the ratio of the wCDM and ΛCDM growth since
    $z = 1000$;
 2. the two coefficients $A(z)$ and $a(z)$ of a Tinker-like multiplicity function,
-   $f(\sigma) = A[(\sigma/b)^{-a} + 1]\, e^{-c/\sigma^2}$, $b = 2.57 (1 + z)^{-\alpha}$, $c = 1.19$, from a second
-   Gaussian process over the six parameters, at 21 redshifts, splined in $z$;
-3. $dn/dM = -\Omega_m \rho_\mathrm{crit}\, f(D\sigma)\, (d\ln\sigma / d\ln M)/M^2$, with $D(z)$ the wCDM growth
-   factor (an integral, here by double-exponential quadrature), splined in $\ln M$.
+
+    $$
+    f(\sigma) = A\left[\left(\frac{\sigma}{b}\right)^{-a} + 1\right] e^{-c/\sigma^2},
+    $$
+
+    $b = 2.57 (1 + z)^{-\alpha}$, $c = 1.19$, from a second Gaussian process over the six parameters, at 21 redshifts,
+    splined in $z$;
+
+3. the mass function,
+
+    $$
+    \frac{dn}{dM} = -\frac{\Omega_m \rho_\mathrm{crit}}{M^2}\, f(D\sigma)\, \frac{d\ln\sigma}{d\ln M},
+    $$
+
+    with $D(z)$ the wCDM growth factor (an integral, here by double-exponential quadrature), splined in $\ln M$.
 
 CCL adds the rest, kept here: $\omega_\nu = 0.00064$ fixed in $\Omega_\mathrm{de}$ (as Nishimichi et al.), $A_s$
 required, zero above $10^{16}\,h^{-1}M_\odot$, below $10^{12}$ either refused or (with `extrapolate=True`) a power
@@ -136,8 +147,13 @@ def _double_exponential(f, n=241, edge=3.5):
 
 
 def linear_growth(omega_de, w, z):
-    r"""The Dark Emulator's unnormalised wCDM growth, $a \int_0^1 t^{\beta - 1}(1 - t)^{\gamma - \beta - 1}
-    (1 - tx)^{-\alpha} dt$, $x = -\Omega_\mathrm{de} a^{-3w}/\Omega_m$."""
+    r"""The Dark Emulator's unnormalised wCDM growth,
+
+    $$
+    D(a) = a \int_0^1 t^{\beta - 1}(1 - t)^{\gamma - \beta - 1} (1 - tx)^{-\alpha}\, dt,
+    \qquad x = -\frac{\Omega_\mathrm{de}\, a^{-3w}}{\Omega_m}.
+    $$
+    """
     a = 1 / (1 + z)
     alpha, beta, gamma = -1 / (3 * w), (w - 1) / (2 * w), 1 - 5 / (6 * w)
     x = -omega_de / (1 - omega_de) * a ** (-3 * w)

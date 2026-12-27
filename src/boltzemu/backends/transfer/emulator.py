@@ -141,7 +141,13 @@ class TransferEmulators:
         return _load(str(self.models[name]))
 
     def correction(self, cosmo, k, z):
-        r"""The emulated $y(k, z) = \ln[T(k, z) / T_\mathrm{EH}(k)] - \ln[D(z)/D(0)]$ of a `Cosmology` and its spectrum
+        r"""The emulated
+
+        $$
+        y(k, z) = \ln\frac{T(k, z)}{T_\mathrm{EH}(k)} - \ln\frac{D(z)}{D(0)}
+        $$
+
+        of a `Cosmology` and its spectrum
         (`cosmo.matter`), at the wavenumbers and redshifts of the reference temperature (module docstring), the
         corrections included: shape (n_z, *k.shape)."""
         name = available_model(cosmo, self.models)

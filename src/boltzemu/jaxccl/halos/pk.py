@@ -59,7 +59,11 @@ def _mean_1pt(a, cosmo, hmc, k, prof):
 
 @shapes.of_k(1)
 def halomod_bias_1pt(cosmo, hmc, k, a, prof):
-    r"""$\int n(M)\, b(M)\, u(k|M)\, d\log_{10} M$ over the profile's normalisation.
+    r"""The biased mean of the field, over the profile's normalisation:
+
+    $$
+    \int n(M)\, b(M)\, u(k|M)\, d\log_{10} M.
+    $$
 
     At $k \to 0$ the linear bias of a galaxy sample (`HaloProfileHOD`), and one for matter. Shape (n_a, n_k), or
     (n_k,) for a number `a`.
@@ -155,8 +159,12 @@ def _power(a, cosmo, hmc, k, prof, prof2, prof_2pt, spectrum, get_1h, get_2h, sm
 def halomod_trispectrum_1h(
     cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, prof4=None, prof12_2pt=None, prof34_2pt=None
 ):
-    r"""The one-halo trispectrum, $T(k_1, k_2) = I_{0,22}(k_1, k_2) / \rho_1 \rho_2 \rho_3 \rho_4$: shape (n_a, n_k,
-    n_k)."""
+    r"""The one-halo trispectrum, shape (n_a, n_k, n_k):
+
+    $$
+    T(k_1, k_2) = \frac{I_{0,22}(k_1, k_2)}{\rho_1 \rho_2 \rho_3 \rho_4}.
+    $$
+    """
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
     prof2 = prof if prof2 is None else prof2
     prof3 = prof if prof3 is None else prof3

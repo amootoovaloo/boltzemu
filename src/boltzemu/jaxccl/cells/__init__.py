@@ -61,7 +61,13 @@ cluster with the rest of the matter.
 **The redshift grid** has `LIMBER.n_z` redshifts from `LIMBER.z_min` to the largest redshift of the tracers' $n(z)$
 (concrete arrays, so that the grid is known when the function is compiled). For CMB lensing and the ISW it continues
 past the galaxies with `LIMBER.n_z_high` redshifts uniform in $\ln(1 + z)$. Above `LIMBER.z_power` $= 10$, where
-the emulator ends, $P(k, z) = P(k, 10)\, [D(z)/D(10)]^2$: structure there is linear, and a power function of one's
+the emulator ends, the spectrum follows the growth factor,
+
+$$
+P(k, z) = P(k, 10) \left[\frac{D(z)}{D(10)}\right]^2,
+$$
+
+since structure there is linear; and a power function of one's
 own is only ever called at $z \le 10$. $D$ is CCL's growth factor, the only one boltzemu has, as CCL extrapolates.
 """
 
