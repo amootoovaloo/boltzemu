@@ -92,32 +92,32 @@ nav:
           - Against CCL: tutorials/checks/02_against_ccl.ipynb
       - Emulation:
           - 01 · The ΛCDM emulator: tutorials/emulation/01_emulator.ipynb
-          - 02 · Neutrinos and dark energy: tutorials/emulation/02_emulator_extensions.ipynb
+          - 02 · Neutrinos, dark energy: tutorials/emulation/02_emulator_extensions.ipynb
           - 03 · Build your own set: tutorials/emulation/03_train_your_own.ipynb
           - 04 · Beyond the training set: tutorials/emulation/04_beyond_the_training_set.ipynb
           - 05 · Neutrino masses: tutorials/emulation/05_neutrino_masses.ipynb
       - Observables:
-          - 02 · CMB lensing, ISW, covariances: tutorials/jaxccl/02_ccl_comparison.ipynb
-          - 03 · Hot gas and dust: tutorials/jaxccl/03_gas_dust_alignments.ipynb
-          - 04 · Modified gravity: tutorials/jaxccl/04_modified_gravity.ipynb
-          - 05 · Beyond Limber: tutorials/jaxccl/05_beyond_limber.ipynb
-          - 06 · Perturbation theory: tutorials/jaxccl/06_perturbation_theory.ipynb
-          - 07 · Clusters: tutorials/jaxccl/07_clusters.ipynb
-          - 08 · The emulators in CCL: tutorials/jaxccl/08_emulators_in_ccl.ipynb
-          - 09 · HMcode-2020: tutorials/jaxccl/09_hmcode.ipynb
-          - 10 · CCL's other ways in: tutorials/jaxccl/10_ccl_conveniences.ipynb
-          - 11 · The Mira-Titan emulators: tutorials/jaxccl/11_mira_titan.ipynb
-          - 12 · Lagrangian perturbation theory: tutorials/jaxccl/12_lagrangian_pt.ipynb
-          - 13 · Baccoemu and the Dark Emulator: tutorials/jaxccl/13_baccoemu_dark_emulator.ipynb
+          - 01 · Lensing and covariances: tutorials/jaxccl/01_ccl_comparison.ipynb
+          - 02 · Hot gas and dust: tutorials/jaxccl/02_gas_dust_alignments.ipynb
+          - 03 · Modified gravity: tutorials/jaxccl/03_modified_gravity.ipynb
+          - 04 · Beyond Limber: tutorials/jaxccl/04_beyond_limber.ipynb
+          - 05 · Perturbation theory: tutorials/jaxccl/05_perturbation_theory.ipynb
+          - 06 · Clusters: tutorials/jaxccl/06_clusters.ipynb
+          - 07 · The emulators in CCL: tutorials/jaxccl/07_emulators_in_ccl.ipynb
+          - 08 · HMcode-2020: tutorials/jaxccl/08_hmcode.ipynb
+          - 09 · CCL's other ways in: tutorials/jaxccl/09_ccl_conveniences.ipynb
+          - 10 · Mira-Titan emulators: tutorials/jaxccl/10_mira_titan.ipynb
+          - 11 · Lagrangian PT: tutorials/jaxccl/11_lagrangian_pt.ipynb
+          - 12 · Baccoemu, Dark Emulator: tutorials/jaxccl/12_baccoemu_dark_emulator.ipynb
       - CCL's examples:
           - 01 · Distances: tutorials/cclx/01_distances.ipynb
           - 02 · Matter power spectra: tutorials/cclx/02_power_spectrum.ipynb
-          - 03 · Angular spectra and correlations: tutorials/cclx/03_cells_correlations.ipynb
+          - 03 · Angular spectra: tutorials/cclx/03_cells_correlations.ipynb
           - 04 · Generalized tracers: tutorials/cclx/04_generalized_tracers.ipynb
-          - 05 · Mass functions, bias, concentrations: tutorials/cclx/05_halo_mass_function.ipynb
+          - 05 · Mass functions: tutorials/cclx/05_halo_mass_function.ipynb
           - 06 · Halo profiles: tutorials/cclx/06_halo_profiles.ipynb
           - 07 · Halo-model spectra: tutorials/cclx/07_halo_model_pk.ipynb
-          - 08 · The halo model of alignments: tutorials/cclx/08_halo_model_ia.ipynb
+          - 08 · Halo-model alignments: tutorials/cclx/08_halo_model_ia.ipynb
           - 09 · Perturbation theory: tutorials/cclx/09_perturbation_theory.ipynb
           - 10 · Baryonic effects: tutorials/cclx/10_baryons.ipynb
           - 11 · The calculator mode: tutorials/cclx/11_calculator_mode.ipynb
