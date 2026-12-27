@@ -48,7 +48,10 @@ $$
 Below $k$ = `HALOFIT.min_k_nonlinear`, $P_\mathrm{NL} = P_\mathrm{L}$, as in CLASS. At high redshift the nonlinear scale
 lies beyond the grid of $k$: as CCL, the integrals then continue with the spectrum extrapolated as CCL extrapolates its
 tables ($\ln P$ linear in $\ln k$, with the end slope of a natural spline), for `HALOFIT.extension_decades` more
-decades, so that the scale is found at every redshift CCL finds it. Everything is JAX, so `jit` and `grad` apply.
+decades, so that the scale is found at every redshift CCL finds it. For many redshifts (an angular spectrum asks for
+hundreds), the nonlinear scale, $n_\mathrm{eff}$ and $C$ are found at `HALOFIT.redshift_nodes` of them and interpolated,
+the fit then evaluated at every redshift: within $10^{-3}$% of finding them at each. Everything is JAX, so `jit` and
+`grad` apply.
 """
 
 import jax
@@ -56,7 +59,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from boltzemu.constants import HALOFIT
-from boltzemu.interpolation import natural_end_slopes
+from boltzemu.interpolation import cubic, natural_end_slopes
 
 K_GRID = jnp.logspace(np.log10(HALOFIT.k_min), np.log10(HALOFIT.k_max), HALOFIT.n_k)  # 1/Mpc
 _LN_K = jnp.log(K_GRID)
@@ -116,14 +119,26 @@ def nonlinear_scale(delta2):
     return ln_r0 + jnp.log(s1) * s1 / s2, computable
 
 
+def scales(delta2_grid):
+    r"""What halofit takes from the linear spectrum of one redshift ($\Delta^2_\mathrm{L}$ on `K_GRID`): $\ln R$ of the
+    nonlinear scale, the effective index $n_\mathrm{eff}$, the curvature $C$, and whether the scale was found."""
+    ln_r, computable = nonlinear_scale(delta2_grid)
+    s1, s2, s3 = _integrals(delta2_grid, ln_r)
+    return ln_r, -3 + s2 / s1, s2**2 / s1**2 + s3 / s1, computable
+
+
 def halofit_delta2(delta2_grid, delta2, k, h, omega_m, omega_de, w, f_nu, omega_m_today=0.3):
     r"""$\Delta^2_\mathrm{NL}$ at the wavenumbers `k` ($\mathrm{Mpc}^{-1}$) of one redshift, from $\Delta^2_\mathrm{L}$
     on `K_GRID` and at `k`. `omega_m_today`, $\Omega_m$ with the neutrinos, enters only the neutrinos' halo term.
     """
-    ln_r, computable = nonlinear_scale(delta2_grid)
-    s1, s2, s3 = _integrals(delta2_grid, ln_r)
-    n = -3 + s2 / s1  # rneff
-    c = s2**2 / s1**2 + s3 / s1  # rncur
+    return fit(delta2, k, h, omega_m, omega_de, w, f_nu, omega_m_today, *scales(delta2_grid))
+
+
+def fit(delta2, k, h, omega_m, omega_de, w, f_nu, omega_m_today, ln_r, n, c, computable):
+    r"""Takahashi's fit at the wavenumbers `k` of one redshift, given its nonlinear scale (`scales`).
+
+    $\Delta^2_\mathrm{NL}$ from $\Delta^2_\mathrm{L}$ at `k`.
+    """
     gam = 0.1971 - 0.0843 * n + 0.8460 * c
     a = 10 ** (
         1.5222 + 2.8553 * n + 2.3706 * n**2 + 0.9903 * n**3 + 0.2250 * n**4 - 0.6038 * c + 0.1749 * omega_de * (1 + w)
@@ -189,14 +204,23 @@ def nonlinear_power(cosmo, k, z):
     def to_delta2(kk, p):
         return kk**3 * p / (2 * jnp.pi**2)
 
-    grid = to_delta2(K_GRID, cosmo._power(K_GRID, z, amplitude))  # (n_z, n_grid)
     at_k = to_delta2(k, cosmo._power(k, z, amplitude))  # (n_z, *k.shape)
     omega_m, omega_de, w = background_at(cosmo, z)
     f_nu = neutrino_fraction(cosmo)
     omega_m_today = matter_today(cosmo)
+    if len(z) <= HALOFIT.direct_redshifts:
+        at = jax.vmap(scales)(to_delta2(K_GRID, cosmo._power(K_GRID, z, amplitude)))
+    else:  # the nonlinear scale at a few redshifts, interpolated: smooth in ln(1 + z)
+        x = jnp.log1p(z)
+        nodes = jnp.linspace(jnp.min(x), jnp.max(x), HALOFIT.redshift_nodes)
+        z_nodes = jnp.clip(jnp.expm1(nodes), jnp.min(z), jnp.max(z))  # the ends exactly those asked for
+        ln_r, n, c, found = jax.vmap(scales)(to_delta2(K_GRID, cosmo._power(K_GRID, z_nodes, amplitude)))
+        smooth = cubic(x, nodes, jnp.stack([ln_r, n, c], axis=1))  # (n_z, 3)
+        found = jnp.interp(x, nodes, found.astype(float)) > 1 - 1e-12  # found at both neighbouring nodes
+        at = (smooth[:, 0], smooth[:, 1], smooth[:, 2], found)
 
-    def one(g, d, om, ode, ww):
-        return halofit_delta2(g, d, k, cosmo.h, om, ode, ww, f_nu, omega_m_today)
+    def one(d, om, ode, ww, ln_r, n, c, found):
+        return fit(d, k, cosmo.h, om, ode, ww, f_nu, omega_m_today, ln_r, n, c, found)
 
-    delta2_nl = jax.vmap(one)(grid, at_k, omega_m, omega_de, w)
+    delta2_nl = jax.vmap(one)(at_k, omega_m, omega_de, w, *at)
     return delta2_nl * 2 * jnp.pi**2 / k**3

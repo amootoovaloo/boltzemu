@@ -333,3 +333,20 @@ def test_derivatives():
         down[i] -= step
         fd = (np.asarray(f(*up)) - np.asarray(f(*down))) / (2 * step)
         assert np.max(np.abs(np.asarray(jacobian[i]) - fd)) < 1e-5 * np.max(np.abs(fd))
+
+
+@pytest.mark.slow
+def test_halofit_at_many_redshifts_interpolates_its_scale():
+    # an angular spectrum asks for hundreds of redshifts: the nonlinear scale is found at HALOFIT.redshift_nodes of
+    # them and interpolated, within 1e-3 % of finding it at each
+    from boltzemu.constants import HALOFIT, LIMBER  # noqa: PLC0415
+
+    k = jnp.logspace(-4, 1, 200)
+    for extra in ({}, {"m_nu": 0.15, "w0": -0.9, "wa": -0.4}):
+        cosmo = cosmology(**extra)
+        z = jnp.linspace(LIMBER.z_min, 3.0, 4 * HALOFIT.direct_redshifts)
+        many = np.asarray(halofit.nonlinear_power(cosmo, k, z))
+        step = HALOFIT.direct_redshifts
+        parts = [halofit.nonlinear_power(cosmo, k, z[i : i + step]) for i in range(0, len(z), step)]
+        each = np.concatenate([np.asarray(p) for p in parts])
+        assert np.max(np.abs(many / each - 1)) < 1e-5

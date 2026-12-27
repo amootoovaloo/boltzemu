@@ -20,6 +20,10 @@ class Halofit:
             spectrum extrapolated as CCL extrapolates its tables (`backends.nonlinear.halofit`); they reach the
             nonlinear scale at high redshift, where it lies beyond `k_max`.
         extension_n_k: Log-spaced wavenumbers of that extension (200 per decade).
+        direct_redshifts: Up to this many redshifts, the nonlinear scale is found at each.
+        redshift_nodes: For more (an angular spectrum asks for hundreds), the nonlinear scale, the effective index and
+            the curvature are found at this many redshifts, uniform in $\ln(1 + z)$, and interpolated (cubic) between
+            them; the fit is then evaluated at every redshift with its own linear spectrum and background.
     """
 
     k_min: float = 1e-5
@@ -30,6 +34,8 @@ class Halofit:
     bisection_steps: int = 60
     extension_decades: float = 6.0
     extension_n_k: int = 1200
+    direct_redshifts: int = 48
+    redshift_nodes: int = 64
 
 
 @dataclass(frozen=True)
