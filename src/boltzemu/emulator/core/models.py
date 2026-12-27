@@ -32,17 +32,18 @@ def choose_model(cosmo):
     if cosmo.n_massive_nu == 0:
         w_unknown = not (concrete(cosmo.w0) and concrete(cosmo.wa))
         if not w_unknown and not (w_is_lambda and wa_is_zero):
-            raise NotImplementedError("dark energy other than a cosmological constant is emulated only with "
-                                      f"massive neutrinos (n_massive_nu = {EMULATORS.n_massive_nu})")
+            raise NotImplementedError(
+                "dark energy other than a cosmological constant is emulated only with "
+                f"massive neutrinos (n_massive_nu = {EMULATORS.n_massive_nu})"
+            )
         return "lcdm"
     split = getattr(cosmo, "mass_split", "equal")
-    single = split == "single" and cosmo.n_massive_nu == 1                  # the "single" correction
-    if cosmo.n_massive_nu != EMULATORS.n_massive_nu and not single and split != "list":   # a list: "masses"
+    single = split == "single" and cosmo.n_massive_nu == 1  # the "single" correction
+    if cosmo.n_massive_nu != EMULATORS.n_massive_nu and not single and split != "list":  # a list: "masses"
         raise NotImplementedError(f"the networks assume {EMULATORS.n_massive_nu} degenerate massive neutrinos")
     if not wa_is_zero:
         return "nu_w0wa"
     return "nu" if w_is_lambda else "nu_w"
-
 
 
 def check_lambda(cosmo, model, result):
@@ -50,14 +51,21 @@ def check_lambda(cosmo, model, result):
     for a cosmology that is not LCDM."""
     if model != "lcdm" or (concrete(cosmo.w0) and concrete(cosmo.wa)):
         return result
-    return eqx.error_if(result, (cosmo.w0 != -1.0) | (cosmo.wa != 0.0),
-                        "dark energy other than a cosmological constant is emulated only with massive neutrinos "
-                        f"(n_massive_nu = {EMULATORS.n_massive_nu})")
+    return eqx.error_if(
+        result,
+        (cosmo.w0 != -1.0) | (cosmo.wa != 0.0),
+        "dark energy other than a cosmological constant is emulated only with massive neutrinos "
+        f"(n_massive_nu = {EMULATORS.n_massive_nu})",
+    )
 
 
 # from each model to the more general ones that also cover its cosmologies (with w0 = -1 or wa = 0 in their box)
-_MORE_GENERAL = {"lcdm": ("lcdm",), "nu": ("nu", "nu_w", "nu_w0wa"), "nu_w": ("nu_w", "nu_w0wa"),
-                 "nu_w0wa": ("nu_w0wa",)}
+_MORE_GENERAL = {
+    "lcdm": ("lcdm",),
+    "nu": ("nu", "nu_w", "nu_w0wa"),
+    "nu_w": ("nu_w", "nu_w0wa"),
+    "nu_w0wa": ("nu_w0wa",),
+}
 
 
 def available_model(cosmo, models):
@@ -69,13 +77,16 @@ def available_model(cosmo, models):
     for name in _MORE_GENERAL[wanted]:
         if name in models:
             return name
-    raise NotImplementedError(f"this cosmology needs the '{wanted}' model (or a more general one), and the family "
-                              f"has only {sorted(models)}")
+    raise NotImplementedError(
+        f"this cosmology needs the '{wanted}' model (or a more general one), and the family has only {sorted(models)}"
+    )
 
 
 OUTSIDE_BOX = ("error", "nan")
-_TRACED_MESSAGE = ("a parameter or redshift is outside the training box of this emulator (bp.emulator.describe shows "
-                   "it); train one on a wider box, or load it with outside_box='nan' to get NaN there instead")
+_TRACED_MESSAGE = (
+    "a parameter or redshift is outside the training box of this emulator (bp.emulator.describe shows "
+    "it); train one on a wider box, or load it with outside_box='nan' to get NaN there instead"
+)
 
 
 def guard_box(result, checks, outside_box="error"):
@@ -87,15 +98,17 @@ def guard_box(result, checks, outside_box="error"):
         raise ValueError(f"outside_box must be one of {OUTSIDE_BOX}")
     outside, traced = jnp.asarray(False), False
     for label, value, lower, upper in checks:
-        value = np.asarray(value) if concrete(value) else value      # not jnp: inside jit it traces known values too
+        value = np.asarray(value) if concrete(value) else value  # not jnp: inside jit it traces known values too
         bad = ((value < lower) | (value > upper)).any()
         if concrete(value):
             if outside_box == "error" and bool(bad):
                 offending = np.unique(value[(value < lower) | (value > upper)])
                 shown = ", ".join(f"{v:.4g}" for v in offending[:3]) + (", ..." if len(offending) > 3 else "")
-                raise ValueError(f"{label} = {shown} is outside the training range [{lower:g}, {upper:g}] of this "
-                                 "emulator; train one on a wider box and pass it to Cosmology (tutorials/emulation/"
-                                 "03_train_your_own.ipynb shows how)")
+                raise ValueError(
+                    f"{label} = {shown} is outside the training range [{lower:g}, {upper:g}] of this "
+                    "emulator; train one on a wider box and pass it to Cosmology (tutorials/emulation/"
+                    "03_train_your_own.ipynb shows how)"
+                )
         else:
             traced = True
         outside = outside | bad

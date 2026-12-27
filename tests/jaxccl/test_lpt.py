@@ -11,8 +11,8 @@ from boltzemu.jaxccl import lpt
 
 velocileptors = pytest.importorskip("velocileptors")
 PARAMS = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81)
-TABLE_RTOL = 1e-6        # the same steps (measured: 3e-8 of each spectrum's scale, with BAO)
-CCL_RTOL = 1e-5          # with CCL, the two codes' linear spectra (BBKS: 1e-6) and growth (measured: 2e-6)
+TABLE_RTOL = 1e-6  # the same steps (measured: 3e-8 of each spectrum's scale, with BAO)
+CCL_RTOL = 1e-5  # with CCL, the two codes' linear spectra (BBKS: 1e-6) and growth (measured: 2e-6)
 
 
 @pytest.fixture(scope="module")
@@ -49,15 +49,17 @@ def test_biased_spectra_against_ccl(kinds):
     ccl = pytest.importorskip("pyccl")
     mine = bp.Cosmology(**PARAMS, transfer_function="bbks")
     theirs = bp.to_ccl(mine)
-    a = np.linspace(0.5, 1.0, 6)                    # CCL's 2D splines need several scale factors
+    a = np.linspace(0.5, 1.0, 6)  # CCL's 2D splines need several scale factors
     options = dict(a_arr=a, b1_pk_kind=kinds[0], bk2_pk_kind=kinds[1])
     calculator = bp.nl_pt.LagrangianPTCalculator(cosmo=mine, **options)
     reference = ccl.nl_pt.LagrangianPTCalculator(cosmo=theirs, **options)
     biases = dict(b1=1.7, b2=0.4, bs=-0.3, b3nl=0.2, bk2=0.5)
     galaxies, matter = bp.nl_pt.PTNumberCountsTracer(**biases), bp.nl_pt.PTMatterTracer()
     other = bp.nl_pt.PTNumberCountsTracer(b1=1.2, b2=-0.1, bs=0.1, b3nl=-0.2, bk2=0.3)
-    ccl_tracers = {id(t): ccl.nl_pt.PTNumberCountsTracer(**t.biases) if t.type == "NC" else ccl.nl_pt.PTMatterTracer()
-                   for t in (galaxies, matter, other)}
+    ccl_tracers = {
+        id(t): ccl.nl_pt.PTNumberCountsTracer(**t.biases) if t.type == "NC" else ccl.nl_pt.PTMatterTracer()
+        for t in (galaxies, matter, other)
+    }
     k = np.geomspace(2e-3, 0.8, 60)
     for one, two in ((galaxies, galaxies), (galaxies, other), (galaxies, matter), (matter, matter)):
         p_mine = calculator.get_biased_pk2d(one, tracer2=two)
@@ -74,8 +76,9 @@ def test_lpt_derivatives():
 
     def ln_power(theta):
         cosmo = bp.Cosmology(**{**PARAMS, "omega_cdm": theta[0], "sigma8": theta[1]})
-        calculator = bp.nl_pt.LagrangianPTCalculator(cosmo=cosmo, a_arr=np.array([1.0]), b1_pk_kind="pt",
-                                                     bk2_pk_kind="pt")
+        calculator = bp.nl_pt.LagrangianPTCalculator(
+            cosmo=cosmo, a_arr=np.array([1.0]), b1_pk_kind="pt", bk2_pk_kind="pt"
+        )
         galaxies = bp.nl_pt.PTNumberCountsTracer(b1=1.7, b2=0.4, bs=-0.3)
         return jnp.log(calculator.get_biased_pk2d(galaxies)(k, 1.0))
 

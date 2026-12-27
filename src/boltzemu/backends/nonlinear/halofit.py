@@ -27,7 +27,7 @@ import numpy as np
 
 from boltzemu.constants import HALOFIT
 
-K_GRID = jnp.logspace(np.log10(HALOFIT.k_min), np.log10(HALOFIT.k_max), HALOFIT.n_k)     # 1/Mpc
+K_GRID = jnp.logspace(np.log10(HALOFIT.k_min), np.log10(HALOFIT.k_max), HALOFIT.n_k)  # 1/Mpc
 _LN_K = jnp.log(K_GRID)
 
 
@@ -53,7 +53,7 @@ def nonlinear_scale(delta2):
     def step(_, bounds):
         lo, hi = bounds
         mid = 0.5 * (lo + hi)
-        above = _integrals(delta2, mid)[0] > 1.0           # sigma decreases with R: the root lies above mid
+        above = _integrals(delta2, mid)[0] > 1.0  # sigma decreases with R: the root lies above mid
         return jnp.where(above, mid, lo), jnp.where(above, hi, mid)
 
     lo, hi = jax.lax.fori_loop(0, HALOFIT.bisection_steps, step, (jnp.asarray(ln_r_min), jnp.asarray(ln_r_max)))
@@ -68,25 +68,27 @@ def halofit_delta2(delta2_grid, delta2, k, h, omega_m, omega_de, w, f_nu, omega_
     (neutrinos included) enters only the halo term of the neutrinos."""
     ln_r, computable = nonlinear_scale(delta2_grid)
     s1, s2, s3 = _integrals(delta2_grid, ln_r)
-    n = -3 + s2 / s1                                        # rneff
-    c = s2**2 / s1**2 + s3 / s1                             # rncur
+    n = -3 + s2 / s1  # rneff
+    c = s2**2 / s1**2 + s3 / s1  # rncur
     gam = 0.1971 - 0.0843 * n + 0.8460 * c
-    a = 10 ** (1.5222 + 2.8553 * n + 2.3706 * n**2 + 0.9903 * n**3 + 0.2250 * n**4 - 0.6038 * c
-               + 0.1749 * omega_de * (1 + w))
+    a = 10 ** (
+        1.5222 + 2.8553 * n + 2.3706 * n**2 + 0.9903 * n**3 + 0.2250 * n**4 - 0.6038 * c + 0.1749 * omega_de * (1 + w)
+    )
     b = 10 ** (-0.5642 + 0.5864 * n + 0.5716 * n**2 - 1.5474 * c + 0.2279 * omega_de * (1 + w))
     cc = 10 ** (0.3698 + 2.0404 * n + 0.8161 * n**2 + 0.5869 * c)
     nu = 10 ** (5.2105 + 3.6902 * n)
     alpha = jnp.abs(6.0835 + 1.3373 * n - 0.1959 * n**2 - 5.5274 * c)
-    beta = (2.0379 - 0.7354 * n + 0.3157 * n**2 + 1.2490 * n**3 + 0.3980 * n**4 - 0.1682 * c
-            + f_nu * (1.081 + 0.395 * n**2))
+    beta = (
+        2.0379 - 0.7354 * n + 0.3157 * n**2 + 1.2490 * n**3 + 0.3980 * n**4 - 0.1682 * c + f_nu * (1.081 + 0.395 * n**2)
+    )
     frac = omega_de / (1 - omega_m)
     evolving = jnp.abs(1 - omega_m) > 0.01
     f1 = jnp.where(evolving, frac * omega_m**-0.0307 + (1 - frac) * omega_m**-0.0732, 1.0)
     f2 = jnp.where(evolving, frac * omega_m**-0.0585 + (1 - frac) * omega_m**-0.1423, 1.0)
     f3 = jnp.where(evolving, frac * omega_m**0.0743 + (1 - frac) * omega_m**0.0725, 1.0)
-    y = k * jnp.exp(ln_r)                                   # k / k_sigma
+    y = k * jnp.exp(ln_r)  # k / k_sigma
     halo = a * y ** (3 * f1) / (1 + b * y**f2 + (f3 * cc * y) ** (3 - gam))
-    halo = halo / (1 + nu / y**2) * (1 + f_nu * (0.977 - 18.015 * (omega_m_today - 0.3)))   # CCL's, CAMB's
+    halo = halo / (1 + nu / y**2) * (1 + f_nu * (0.977 - 18.015 * (omega_m_today - 0.3)))  # CCL's, CAMB's
     kh2 = (k / h) ** 2
     boosted = delta2 * (1 + f_nu * 47.48 * kh2 / (1 + 1.5 * kh2))
     quasi = delta2 * (1 + boosted) ** beta / (1 + alpha * boosted) * jnp.exp(-y / 4 - y**2 / 8)
@@ -103,7 +105,7 @@ def background_at(cosmo, z):
     e2 = expansion.hubble_ratio(a) ** 2
     omega_m = (expansion.omega_cb * a**-3 + expansion.omega_nu_matter(a)) / e2
     omega_de = expansion.omega_de(a) / e2 if cosmo.is_flat() else 1 - omega_m
-    return omega_m, omega_de, jnp.full_like(omega_m, cosmo.w0)                      # CCL's: w0, not w(a)
+    return omega_m, omega_de, jnp.full_like(omega_m, cosmo.w0)  # CCL's: w0, not w(a)
 
 
 def neutrino_fraction(cosmo):
@@ -128,8 +130,8 @@ def nonlinear_power(cosmo, k, z):
     def to_delta2(kk, p):
         return kk**3 * p / (2 * jnp.pi**2)
 
-    grid = to_delta2(K_GRID, cosmo._power(K_GRID, z, amplitude))          # (n_z, n_grid)
-    at_k = to_delta2(k, cosmo._power(k, z, amplitude))                    # (n_z, *k.shape)
+    grid = to_delta2(K_GRID, cosmo._power(K_GRID, z, amplitude))  # (n_z, n_grid)
+    at_k = to_delta2(k, cosmo._power(k, z, amplitude))  # (n_z, *k.shape)
     omega_m, omega_de, w = background_at(cosmo, z)
     f_nu = neutrino_fraction(cosmo)
     omega_m_today = matter_today(cosmo)

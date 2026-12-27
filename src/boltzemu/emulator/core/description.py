@@ -32,8 +32,12 @@ KINDS = ("transfer", "correction", "linear_power", "nonlinear_power")
 def conventions(kind):
     """The definitions an emulator of this kind depends on, as they are now (constants.py). Emulators of
     P(k) trained by others record none unless they give them."""
-    background = {"n_massive_nu": EMULATORS.n_massive_nu, "N_eff": PHYSICS.n_eff, "T_CMB": PHYSICS.t_cmb,
-                  "neutrino_temperature_ratio": PHYSICS.neutrino_temperature_ratio}
+    background = {
+        "n_massive_nu": EMULATORS.n_massive_nu,
+        "N_eff": PHYSICS.n_eff,
+        "T_CMB": PHYSICS.t_cmb,
+        "neutrino_temperature_ratio": PHYSICS.neutrino_temperature_ratio,
+    }
     if kind in ("transfer", "correction"):
         return {**background, "class_k_norm": CLASS.k_norm}
     return {}
@@ -48,8 +52,13 @@ def _version(package):
 
 def _commit():
     try:
-        out = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True,
-                             cwd=Path(__file__).resolve().parent)
+        out = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+            cwd=Path(__file__).resolve().parent,
+        )
         return out.stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return None
@@ -57,8 +66,12 @@ def _commit():
 
 def provenance(note=None, uses_class=False):
     """When and from what an emulator is made."""
-    record = {"created": datetime.date.today().isoformat(), "commit": _commit(), "boltzemu": _version("boltzemu"),
-              "jax": _version("jax")}
+    record = {
+        "created": datetime.date.today().isoformat(),
+        "commit": _commit(),
+        "boltzemu": _version("boltzemu"),
+        "jax": _version("jax"),
+    }
     if uses_class:
         record["classy"] = _version("classy")
     if note:
@@ -87,8 +100,11 @@ def write(folder, description):
 def _same(recorded, expected):
     """Numbers to 1e-12, strings exactly, dictionaries entry by entry."""
     if isinstance(expected, dict):
-        return isinstance(recorded, dict) and recorded.keys() == expected.keys() and all(
-            _same(recorded[key], value) for key, value in expected.items())
+        return (
+            isinstance(recorded, dict)
+            and recorded.keys() == expected.keys()
+            and all(_same(recorded[key], value) for key, value in expected.items())
+        )
     if isinstance(expected, str) or isinstance(recorded, str):
         return recorded == expected
     return math.isclose(float(recorded), float(expected), rel_tol=1e-12)
@@ -110,11 +126,16 @@ def check_conventions(description, folder=None):
     growth equation) differ from boltzemu's now."""
     recorded = description.get("conventions", {})
     expected = current_conventions(description["kind"], recorded)
-    different = {name: (recorded[name], value) for name, value in expected.items()
-                 if name in recorded and not _same(recorded[name], value)}
+    different = {
+        name: (recorded[name], value)
+        for name, value in expected.items()
+        if name in recorded and not _same(recorded[name], value)
+    }
     if different:
         listing = ", ".join(f"{name}: trained with {old}, now {new}" for name, (old, new) in different.items())
         where = f" in {folder}" if folder is not None else ""
-        raise ValueError(f"the {description['kind']} emulator '{description.get('model')}'{where} was trained with "
-                         f"other conventions ({listing}); rebuild its set (boltzemu-emulator set build), or restore "
-                         "those values in constants.py")
+        raise ValueError(
+            f"the {description['kind']} emulator '{description.get('model')}'{where} was trained with "
+            f"other conventions ({listing}); rebuild its set (boltzemu-emulator set build), or restore "
+            "those values in constants.py"
+        )

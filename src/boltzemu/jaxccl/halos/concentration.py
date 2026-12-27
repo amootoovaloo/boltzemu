@@ -1,7 +1,6 @@
 r"""Concentration-mass relations, and the conversion between mass definitions (NFW). See the `halos` package
 docstring."""
 
-
 import equinox as eqx
 import jax
 import jax.numpy as jnp
@@ -42,11 +41,12 @@ class Concentration(HMIngredients):
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def, kw_only=True)
 
-    def _concentration(self, cosmo, M, a):  # noqa: N803 (CCL's names)
+    def _concentration(self, cosmo, M, a):
         raise NotImplementedError(f"{type(self).__name__} defines no _concentration")
 
-    def __call__(self, cosmo, M, a):  # noqa: N803 (CCL's names)
+    def __call__(self, cosmo, M, a):
         return self._concentration(cosmo, jnp.asarray(M, dtype=float), a)
+
 
 _DUFFY_08 = {"vir": (7.85, -0.081, -0.71), "200m": (10.14, -0.081, -1.01), "200c": (5.71, -0.084, -0.47)}
 
@@ -98,7 +98,7 @@ def _solve_increasing(function, target, ln_low, ln_high, steps=60):
     return x - (value - target) / slope
 
 
-def convert_concentration(cosmo, *, c_old, Delta_old, Delta_new):  # noqa: N803 (CCL's names)
+def convert_concentration(cosmo, *, c_old, Delta_old, Delta_new):
     r"""The NFW concentration at overdensity $\Delta_\mathrm{new}$ of a halo of concentration $c_\mathrm{old}$ at
     $\Delta_\mathrm{old}$, both with respect to the same density.
 
@@ -237,16 +237,18 @@ class ConcentrationDiemer15(Concentration):
         return 0.5 * floor * ((nu0 / nu) ** 1.08 + (nu / nu0) ** 1.77)
 
 
-_ISHIYAMA_21 = {(True, True, 200): (1.79, 2.15, 2.06, 0.88, 9.24, 0.51),
-                (True, False, 200): (1.1, 2.3, 1.64, 1.72, 3.6, 0.32),
-                (False, True, 200): (0.6, 2.14, 2.63, 1.69, 6.36, 0.37),
-                (False, False, 200): (1.19, 2.54, 1.33, 4.04, 1.21, 0.22),
-                (True, True, "vir"): (2.4, 2.27, 1.8, 0.56, 13.24, 0.079),
-                (True, False, "vir"): (0.76, 2.34, 1.82, 1.83, 3.52, -0.18),
-                (False, True, "vir"): (1.22, 2.52, 1.87, 2.13, 4.19, -0.017),
-                (False, False, "vir"): (1.64, 2.67, 1.23, 3.92, 1.3, -0.19),
-                (False, True, 500): (0.38, 1.44, 3.41, 2.86, 2.99, 0.42),
-                (False, False, 500): (1.83, 1.95, 1.17, 3.57, 0.91, 0.26)}
+_ISHIYAMA_21 = {
+    (True, True, 200): (1.79, 2.15, 2.06, 0.88, 9.24, 0.51),
+    (True, False, 200): (1.1, 2.3, 1.64, 1.72, 3.6, 0.32),
+    (False, True, 200): (0.6, 2.14, 2.63, 1.69, 6.36, 0.37),
+    (False, False, 200): (1.19, 2.54, 1.33, 4.04, 1.21, 0.22),
+    (True, True, "vir"): (2.4, 2.27, 1.8, 0.56, 13.24, 0.079),
+    (True, False, "vir"): (0.76, 2.34, 1.82, 1.83, 3.52, -0.18),
+    (False, True, "vir"): (1.22, 2.52, 1.87, 2.13, 4.19, -0.017),
+    (False, False, "vir"): (1.64, 2.67, 1.23, 3.92, 1.3, -0.19),
+    (False, True, 500): (0.38, 1.44, 3.41, 2.86, 2.99, 0.42),
+    (False, False, 500): (1.83, 1.95, 1.17, 3.57, 0.91, 0.26),
+}
 
 
 class ConcentrationIshiyama21(Concentration):
@@ -257,7 +259,7 @@ class ConcentrationIshiyama21(Concentration):
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef500c, converter=_mass_def, kw_only=True)
     relaxed: bool = eqx.field(static=True, default=False)
-    Vmax: bool = eqx.field(static=True, default=False)  # noqa: N815 (CCL's name)
+    Vmax: bool = eqx.field(static=True, default=False)
 
     def _key(self):
         delta = self.mass_def.delta if isinstance(self.mass_def.delta, str) else int(self.mass_def.delta)
@@ -271,8 +273,8 @@ class ConcentrationIshiyama21(Concentration):
         kappa, a0, a1, b0, b1, c_alpha = _ISHIYAMA_21[self._key()]
         m = jnp.asarray(m, dtype=float)
         nu = 1.686 / sigma_m(cosmo, m, a)
-        _, slope = _sigma_and_slope(cosmo, kappa**3 * m, a)                  # d ln sigma / d log10 M
-        n_eff = -2 * 3 * slope / np.log(10) - 3                                # -2 d ln sigma / d ln R - 3
+        _, slope = _sigma_and_slope(cosmo, kappa**3 * m, a)  # d ln sigma / d log10 M
+        n_eff = -2 * 3 * slope / np.log(10) - 3  # -2 d ln sigma / d ln R - 3
         alpha_eff = power.growth_rate(cosmo, a)[0]
         big_a, big_b = a0 * (1 + a1 * (n_eff + 3)), b0 * (1 + b1 * (n_eff + 3))
         target = big_a / nu * (1 + nu**2 / big_b)

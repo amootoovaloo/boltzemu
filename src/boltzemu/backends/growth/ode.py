@@ -33,7 +33,7 @@ CLUSTERING = ("cb", "matter")
 
 def _rhs(x, y, expansion, clustering="matter"):
     a = jnp.exp(x)
-    growth, growth_prime = y                                  # D and dD/dln a
+    growth, growth_prime = y  # D and dD/dln a
     omega = expansion.omega_cb_of_a(a) if clustering == "cb" else expansion.omega_matter_of_a(a)
     source = 1.5 * omega * expansion.growth_source(a)
     return jnp.stack([growth_prime, -(2 + expansion.dlnh_dlna(a)) * growth_prime + source * growth])
@@ -74,10 +74,14 @@ def growth_of_a(a, omega_m, omega_r, expansion=None, clustering="matter"):
     step = _X[1] - _X[0]
     i = jnp.clip(((x - _X[0]) / step).astype(int), 0, GROWTH.ode_steps - 1)
     t = (x - _X[i]) / step
-    left, right = ys[i, 0], ys[i + 1, 0]                      # D at the grid points around x
+    left, right = ys[i, 0], ys[i + 1, 0]  # D at the grid points around x
     slope_left, slope_right = ys[i, 1] * step, ys[i + 1, 1] * step
-    return ((2 * t**3 - 3 * t**2 + 1) * left + (t**3 - 2 * t**2 + t) * slope_left
-            + (-2 * t**3 + 3 * t**2) * right + (t**3 - t**2) * slope_right)
+    return (
+        (2 * t**3 - 3 * t**2 + 1) * left
+        + (t**3 - 2 * t**2 + t) * slope_left
+        + (-2 * t**3 + 3 * t**2) * right
+        + (t**3 - t**2) * slope_right
+    )
 
 
 def growth_rate(a, omega_m, omega_r, expansion=None):
@@ -111,9 +115,9 @@ def _superhorizon_rhs(x, y, expansion):
     a = jnp.exp(x)
     growth, growth_prime = y
     e2 = expansion.hubble_ratio(a) ** 2
-    radiation = expansion.omega_r * a**-4 / e2                                # photons and massless neutrinos
+    radiation = expansion.omega_r * a**-4 / e2  # photons and massless neutrinos
     rho = expansion.omega_nu(a)
-    w, w_prime = jax.jvp(lambda t: _neutrino_w(t, expansion), (x,), (jnp.ones_like(x),))   # massive neutrinos
+    w, w_prime = jax.jvp(lambda t: _neutrino_w(t, expansion), (x,), (jnp.ones_like(x),))  # massive neutrinos
     sound_speed = w - w_prime / (3 * (1 + w))
     neutrinos = rho / e2 * (1 + 3 * sound_speed) * (1 + w)
     source = 1.5 * (expansion.omega_cb_of_a(a) * expansion.growth_source(a) + 8 / 3 * radiation + neutrinos)
@@ -145,7 +149,7 @@ def superhorizon_growth_today(expansion):
     a0 = jnp.exp(x[0])
     relativistic = expansion.omega_r + expansion.omega_nu(a0) * a0**4
     a_eq = relativistic / expansion.omega_cb
-    y = a0 / a_eq                                       # the mode to next order: f = y^2 (1 - 0.7 y), D = 5/8 a_eq f
+    y = a0 / a_eq  # the mode to next order: f = y^2 (1 - 0.7 y), D = 5/8 a_eq f
     y0 = 5 / 8 * a_eq * jnp.stack([y**2 * (1 - 0.7 * y), 2 * y**2 - 2.1 * y**3])
     step = x[1] - x[0]
 

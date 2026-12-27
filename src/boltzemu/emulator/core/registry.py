@@ -39,8 +39,9 @@ def resolve(name):
         if (root / name).exists():
             return (root / name).resolve()
     searched = ", ".join(str(root) for root in roots())
-    raise FileNotFoundError(f"no emulator named '{name}' (searched {searched}; set {ENVIRONMENT_VARIABLE} to add "
-                            "folders, or give a path)")
+    raise FileNotFoundError(
+        f"no emulator named '{name}' (searched {searched}; set {ENVIRONMENT_VARIABLE} to add folders, or give a path)"
+    )
 
 
 def destination(name, overwrite_default=False):
@@ -59,6 +60,8 @@ def guard(folder, overwrite_default=False):
     folder = Path(folder).resolve()
     default = DEFAULT_SET.resolve()
     if not overwrite_default and (folder == default or default in folder.parents):
-        raise PermissionError(f"{folder} is in the shipped default set; write the new networks to another set "
-                              "(a name or a path), or pass overwrite_default=True (--overwrite-default) to replace "
-                              "the published ones")
+        raise PermissionError(
+            f"{folder} is in the shipped default set; write the new networks to another set "
+            "(a name or a path), or pass overwrite_default=True (--overwrite-default) to replace "
+            "the published ones"
+        )

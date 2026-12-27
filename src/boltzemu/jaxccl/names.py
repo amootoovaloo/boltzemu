@@ -53,7 +53,7 @@ def nonlin_matter_power(cosmo, k, a):
     return _at_a(power.nonlinear_power(cosmo, k, a), a)
 
 
-DEFAULT_POWER_SPECTRUM = "delta_matter:delta_matter"   # CCL's name of the matter spectrum
+DEFAULT_POWER_SPECTRUM = "delta_matter:delta_matter"  # CCL's name of the matter spectrum
 
 
 def _evaluated(p_of_k_a, cosmo, k, a, default):
@@ -62,8 +62,10 @@ def _evaluated(p_of_k_a, cosmo, k, a, default):
         return default(cosmo, k, a)
     if callable(p_of_k_a):
         return p_of_k_a(jnp.asarray(k, dtype=float), a, cosmo)
-    raise ValueError(f"p_of_k_a must be {DEFAULT_POWER_SPECTRUM!r}, a Pk2D or a function `(k, a, cosmo) -> P(k, a)`;"
-                     " boltzemu's Cosmology stores no other named spectra")
+    raise ValueError(
+        f"p_of_k_a must be {DEFAULT_POWER_SPECTRUM!r}, a Pk2D or a function `(k, a, cosmo) -> P(k, a)`;"
+        " boltzemu's Cosmology stores no other named spectra"
+    )
 
 
 def linear_power(cosmo, k, a, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):
@@ -80,7 +82,7 @@ def nonlin_power(cosmo, k, a, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):
 _VANILLA = dict(Omega_c=0.25, Omega_b=0.05, h=0.67, n_s=0.96, sigma8=0.81)
 
 
-def CosmologyVanillaLCDM(**kwargs):  # noqa: N802 (CCL's name)
+def CosmologyVanillaLCDM(**kwargs):
     """CCL's flat LambdaCDM of typical parameters (Omega_c = 0.25, Omega_b = 0.05, h = 0.67, n_s = 0.96,
     sigma8 = 0.81, no massive neutrinos); kwargs (transfer_function=, matter=, ...) go to Cosmology."""
     fixed = set(_VANILLA) | {"omega_cdm", "omega_b", "A_s"}
@@ -94,12 +96,12 @@ def _linear_or_own(p_of_k_a):
     return _power_function(p_of_k_a)
 
 
-def sigmaR(cosmo, R, a=1.0, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):  # noqa: N802, N803 (CCL's names)
+def sigmaR(cosmo, R, a=1.0, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):
     """sigma(R, a) of the linear spectrum (or p_of_k_a), top-hat radius R in Mpc."""
     return _at_a(power.sigma_r(cosmo, R, a, _linear_or_own(p_of_k_a)), a)
 
 
-def sigmaM(cosmo, M, a):  # noqa: N802 (CCL's names)
+def sigmaM(cosmo, M, a):
     """sigma(M, a) of the linear spectrum at the Lagrangian radius of mass M (M_sun)."""
     values = halos.sigma_m(cosmo, jnp.atleast_1d(jnp.asarray(M, dtype=float)), a)
     return values[0] if np.ndim(M) == 0 else values
@@ -132,14 +134,14 @@ def ISWTracer(cosmo, *, z_max=LIMBER.isw_z_max, n_chi=1024):  # CCL's name
     return cells.ISW(z_max=float(z_max))
 
 
-def tSZTracer(cosmo, *, z_max=6.0, n_chi=1024):  # noqa: N802 (CCL's name)
+def tSZTracer(cosmo, *, z_max=6.0, n_chi=1024):
     """The thermal Sunyaev-Zel'dovich Compton-y parameter: W = sigma_T / (m_e c^2) / (1 + z) for z <= z_max; use
     it with an electron-pressure spectrum in physical eV / cm^3 (bp.halos.HaloProfilePressureGNFW). n_chi is
     CCL's sampling, not needed here (boltzemu integrates on its own redshift grid)."""
     return cells.ZPower(amplitude=PHYSICS.sigma_t_over_me_c2, alpha=1.0, z_min=0.0, z_max=float(z_max))
 
 
-def CIBTracer(cosmo, *, z_min=0.0, z_max=6.0, n_chi=1024):  # noqa: N802 (CCL's name)
+def CIBTracer(cosmo, *, z_min=0.0, z_max=6.0, n_chi=1024):
     """The cosmic infrared background: W = 1 / (1 + z) for z_min <= z <= z_max; use it with a CIB emissivity
     spectrum (bp.halos.HaloProfileCIBShang12)."""
     return cells.ZPower(amplitude=1.0, alpha=1.0, z_min=float(z_min), z_max=float(z_max))
@@ -191,9 +193,23 @@ def _power_function(p_of_k_a):
     raise ValueError("p_of_k_a must be 'delta_matter:delta_matter', a Pk2D or a function `(k, a, cosmo) -> P(k, a)`")
 
 
-def angular_cl(cosmo, tracer1, tracer2, ell, *, p_of_k_a=None, l_limber=-1, limber_max_error=0.01,
-               limber_integration_method="qag_quad", non_limber_integration_method="FKEM", fkem_chi_min=None,
-               fkem_Nchi=None, p_of_k_a_lin=None, return_meta=False, nonlinear=True):  # noqa: N803 (CCL's names)
+def angular_cl(
+    cosmo,
+    tracer1,
+    tracer2,
+    ell,
+    *,
+    p_of_k_a=None,
+    l_limber=-1,
+    limber_max_error=0.01,
+    limber_integration_method="qag_quad",
+    non_limber_integration_method="FKEM",
+    fkem_chi_min=None,
+    fkem_Nchi=None,
+    p_of_k_a_lin=None,
+    return_meta=False,
+    nonlinear=True,
+):
     """C_ell of two tracers; p_of_k_a replaces halofit (see the module docstring), and nonlinear=False (boltzemu's own
     option) gives the linear spectrum instead. Limber, except at ell <= l_limber, where the linear part of the
     spectrum is integrated exactly (jaxccl.nonlimber; CCL's FKEM); a p_of_k_a of one's own then needs its linear
@@ -213,15 +229,16 @@ def angular_cl(cosmo, tracer1, tracer2, ell, *, p_of_k_a=None, l_limber=-1, limb
     power = _power_function(p_of_k_a)
 
     def computed(last):
-        return cells.angular_cl(cosmo, tracer1, tracer2, ell, nonlinear, power=power, l_limber=last,
-                                power_linear=linear)
+        return cells.angular_cl(
+            cosmo, tracer1, tracer2, ell, nonlinear, power=power, l_limber=last, power_linear=linear
+        )
 
     try:
         ells = np.atleast_1d(np.asarray(ell, dtype=float))
     except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError):
         if l_limber == "auto":
             raise ValueError("l_limber='auto' needs the multipoles as numbers (not traced under jit)") from None
-        return computed(l_limber)                   # cells refuses traced multipoles with the exact integral
+        return computed(l_limber)  # cells refuses traced multipoles with the exact integral
     if l_limber == "auto":
         limber, exact = computed(-1), computed(float(ells[-1]))
         close = np.flatnonzero(np.abs(np.asarray(exact) / np.asarray(limber) - 1) < limber_max_error)
@@ -230,7 +247,7 @@ def angular_cl(cosmo, tracer1, tracer2, ell, *, p_of_k_a=None, l_limber=-1, limb
     else:
         if l_limber >= 0:
             above = ells[ells >= l_limber]
-            l_limber = float(above[0]) if above.size else l_limber          # CCL's: the first at or above it
+            l_limber = float(above[0]) if above.size else l_limber  # CCL's: the first at or above it
         cl = computed(l_limber)
     return (cl, {"l_limber": l_limber}) if return_meta else cl
 
@@ -245,7 +262,7 @@ def BaryonsSchneider15(log10Mc=baryons.LOG10_MC, eta_b=baryons.ETA_B, k_s=baryon
     return baryons.Schneider15(log10_mc=log10Mc, eta_b=eta_b, k_s=k_s)
 
 
-BaryonsvanDaalen19.name, BaryonsSchneider15.name = "vanDaalen19", "Schneider15"     # CCL's class attributes
+BaryonsvanDaalen19.name, BaryonsSchneider15.name = "vanDaalen19", "Schneider15"  # CCL's class attributes
 
 
 def correlation(cosmo, *, ell, C_ell, theta, type="NN", method="fftlog"):
@@ -255,21 +272,27 @@ def correlation(cosmo, *, ell, C_ell, theta, type="NN", method="fftlog"):
     method = str(method).lower()
     if method not in methods:
         raise ValueError(f"Invalid correlation method {method!r}: 'fftlog', 'bessel' or 'legendre'")
-    return _like(correlations.angular_correlation(ell, C_ell, jnp.atleast_1d(jnp.asarray(theta, dtype=float)), type,
-                                                  methods[method]), theta)
+    return _like(
+        correlations.angular_correlation(
+            ell, C_ell, jnp.atleast_1d(jnp.asarray(theta, dtype=float)), type, methods[method]
+        ),
+        theta,
+    )
 
 
 def correlation_3d(cosmo, *, r, a, p_of_k_a=None):
     """xi(r, a) of the nonlinear spectrum of cosmo.matter (or p_of_k_a), r in Mpc."""
-    values = correlations.correlation_3d(cosmo, jnp.atleast_1d(jnp.asarray(r, dtype=float)), a,
-                                         power=_power_function(p_of_k_a))
+    values = correlations.correlation_3d(
+        cosmo, jnp.atleast_1d(jnp.asarray(r, dtype=float)), a, power=_power_function(p_of_k_a)
+    )
     return _like(_at_a(values, a), r)
 
 
 def correlation_multipole(cosmo, *, r, a, beta, ell, p_of_k_a=None):
     """Multipole ell (0, 2 or 4) of the Kaiser redshift-space correlation function, beta = f / b."""
-    values = correlations.correlation_multipole(cosmo, jnp.atleast_1d(jnp.asarray(r, dtype=float)), a, beta, ell,
-                                                power=_power_function(p_of_k_a))
+    values = correlations.correlation_multipole(
+        cosmo, jnp.atleast_1d(jnp.asarray(r, dtype=float)), a, beta, ell, power=_power_function(p_of_k_a)
+    )
     return _like(_at_a(values, a), r)
 
 
@@ -277,12 +300,12 @@ def correlation_multipole(cosmo, *, r, a, beta, ell, p_of_k_a=None):
 # small functions of CCL's background, power, tracers and correlations modules
 
 
-def sigmaV(cosmo, R, a=1.0, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):  # noqa: N802, N803
+def sigmaV(cosmo, R, a=1.0, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):
     """rms linear displacement in a top-hat sphere of radius R (Mpc), in Mpc (of p_of_k_a if given)."""
     return _at_a(power.sigma_v(cosmo, R, a, _linear_or_own(p_of_k_a)), a)
 
 
-def kNL(cosmo, a, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):  # noqa: N802
+def kNL(cosmo, a, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):
     """Nonlinear scale k_NL of Lagrangian perturbation theory, 1/Mpc (of p_of_k_a if given)."""
     return _at_a(power.k_nl(cosmo, a, _linear_or_own(p_of_k_a)), a)
 
@@ -332,18 +355,20 @@ def get_kappa_kernel(cosmo, *, z_source, n_samples=100):
     return _resampled(*cells.kappa_kernel(cosmo, z_source), n_samples)
 
 
-def correlation_3dRsd(cosmo, *, r, a, mu, beta, p_of_k_a=None, use_spline=True):  # noqa: N802
+def correlation_3dRsd(cosmo, *, r, a, mu, beta, p_of_k_a=None, use_spline=True):
     """xi(r, mu) of the Kaiser model from its multipoles. use_spline (CCL's: interpolate the multipoles, or
     compute them at each r) has no effect: they are computed at each r."""
-    values = correlations.correlation_3d_rsd(cosmo, jnp.atleast_1d(jnp.asarray(r, dtype=float)), a, mu, beta,
-                                             power=_power_function(p_of_k_a))
+    values = correlations.correlation_3d_rsd(
+        cosmo, jnp.atleast_1d(jnp.asarray(r, dtype=float)), a, mu, beta, power=_power_function(p_of_k_a)
+    )
     return _like(_at_a(values, a), r)
 
 
-def correlation_3dRsd_avgmu(cosmo, *, r, a, beta, p_of_k_a=None):  # noqa: N802
+def correlation_3dRsd_avgmu(cosmo, *, r, a, beta, p_of_k_a=None):
     """xi(r) of the Kaiser model averaged over mu (the monopole)."""
-    values = correlations.correlation_3d_rsd_avgmu(cosmo, jnp.atleast_1d(jnp.asarray(r, dtype=float)), a, beta,
-                                                   power=_power_function(p_of_k_a))
+    values = correlations.correlation_3d_rsd_avgmu(
+        cosmo, jnp.atleast_1d(jnp.asarray(r, dtype=float)), a, beta, power=_power_function(p_of_k_a)
+    )
     return _like(_at_a(values, a), r)
 
 

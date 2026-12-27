@@ -21,15 +21,22 @@ def physical():
 
 
 def ccl_cosmology(ccl):
-    return ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, T_CMB=PHYSICS.t_cmb, Neff=PHYSICS.n_eff,
-                         transfer_function="eisenstein_hu", **PARAMS)
+    return ccl.Cosmology(
+        Omega_c=0.12 / H**2,
+        Omega_b=0.0224 / H**2,
+        T_CMB=PHYSICS.t_cmb,
+        Neff=PHYSICS.n_eff,
+        transfer_function="eisenstein_hu",
+        **PARAMS,
+    )
 
 
 def test_density_parameters_as_in_ccl():
     ours = bp.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, transfer_function="emulator", **PARAMS)
     k = np.logspace(-3, 0, 50)
-    assert np.allclose(bp.linear_matter_power(ours, k, 1.0), bp.linear_matter_power(physical(), k, 1.0),
-                       rtol=1e-12, atol=0)
+    assert np.allclose(
+        bp.linear_matter_power(ours, k, 1.0), bp.linear_matter_power(physical(), k, 1.0), rtol=1e-12, atol=0
+    )
     with pytest.raises(TypeError, match="omega_cdm"):
         bp.Cosmology(omega_cdm=0.12, Omega_c=0.27, omega_b=0.0224, **PARAMS)
     with pytest.raises(TypeError, match="omega_b"):
@@ -38,10 +45,15 @@ def test_density_parameters_as_in_ccl():
 
 def background(lib, cosmo, a):
     """Written for CCL; run with lib = pyccl or lib = boltzemu."""
-    return {"chi": lib.comoving_radial_distance(cosmo, a), "d_l": lib.luminosity_distance(cosmo, a),
-            "d_a": lib.angular_diameter_distance(cosmo, a), "mu": lib.distance_modulus(cosmo, a[1:]),
-            "e": lib.h_over_h0(cosmo, a), "t": lib.lookback_time(cosmo, a),
-            "a(chi)": lib.scale_factor_of_chi(cosmo, lib.comoving_radial_distance(cosmo, a))}
+    return {
+        "chi": lib.comoving_radial_distance(cosmo, a),
+        "d_l": lib.luminosity_distance(cosmo, a),
+        "d_a": lib.angular_diameter_distance(cosmo, a),
+        "mu": lib.distance_modulus(cosmo, a[1:]),
+        "e": lib.h_over_h0(cosmo, a),
+        "t": lib.lookback_time(cosmo, a),
+        "a(chi)": lib.scale_factor_of_chi(cosmo, lib.comoving_radial_distance(cosmo, a)),
+    }
 
 
 def test_ccl_code_runs_unchanged():
@@ -63,15 +75,21 @@ def test_ccl_code_runs_unchanged():
 def test_tracers_as_in_ccl():
     cosmo, ell = physical(), np.geomspace(10, 2000, 12)
     ones = np.ones_like(Z)
-    coarse = np.linspace(0, 3, 31)                                      # bias given on its own z grid
-    pairs = [(bp.WeakLensingTracer(cosmo, dndz=(Z, NZ), ia_bias=(Z, 0.5 * ones)), bp.WeakLensing(Z, NZ, 0.5 * ones)),
-             (bp.NumberCountsTracer(cosmo, has_rsd=False, dndz=(Z, NZ), bias=(coarse, 1.5 + 0 * coarse),
-                                    mag_bias=(Z, 0.3 * ones)),
-              bp.NumberCounts(Z, NZ, 1.5 * ones, 0.3 * ones))]
+    coarse = np.linspace(0, 3, 31)  # bias given on its own z grid
+    pairs = [
+        (bp.WeakLensingTracer(cosmo, dndz=(Z, NZ), ia_bias=(Z, 0.5 * ones)), bp.WeakLensing(Z, NZ, 0.5 * ones)),
+        (
+            bp.NumberCountsTracer(
+                cosmo, has_rsd=False, dndz=(Z, NZ), bias=(coarse, 1.5 + 0 * coarse), mag_bias=(Z, 0.3 * ones)
+            ),
+            bp.NumberCounts(Z, NZ, 1.5 * ones, 0.3 * ones),
+        ),
+    ]
     for ccl_style, own in pairs:
-        assert np.allclose(bp.angular_cl(cosmo, ccl_style, ccl_style, ell), bp.angular_cl(cosmo, own, own, ell),
-                           rtol=1e-10, atol=0)
-    with pytest.raises(ValueError, match="at least one"):                # no term at all
+        assert np.allclose(
+            bp.angular_cl(cosmo, ccl_style, ccl_style, ell), bp.angular_cl(cosmo, own, own, ell), rtol=1e-10, atol=0
+        )
+    with pytest.raises(ValueError, match="at least one"):  # no term at all
         bp.NumberCountsTracer(cosmo, has_rsd=False, dndz=(Z, NZ))
 
 
@@ -81,8 +99,12 @@ def test_correlations_as_in_ccl():
     shear = bp.WeakLensingTracer(cosmo, dndz=(Z, NZ))
     cl = bp.angular_cl(cosmo, shear, shear, ell)
     theta = np.geomspace(0.05, 2, 10)
-    assert np.allclose(bp.correlation(cosmo, ell=ell, C_ell=cl, theta=theta, type="GG+"),
-                       correlations.angular_correlation(ell, cl, theta, "GG+"), rtol=1e-12, atol=0)
+    assert np.allclose(
+        bp.correlation(cosmo, ell=ell, C_ell=cl, theta=theta, type="GG+"),
+        correlations.angular_correlation(ell, cl, theta, "GG+"),
+        rtol=1e-12,
+        atol=0,
+    )
     r = np.linspace(10, 150, 15)
     assert np.allclose(bp.correlation_3d(cosmo, r=r, a=1.0), correlations.correlation_3d(cosmo, r, 1.0)[0])
     assert bp.correlation_multipole(cosmo, r=r, a=1.0, beta=0.5, ell=2).shape == r.shape

@@ -23,8 +23,11 @@ def cosmology(sigma8=0.81):
 
 
 def calculator(module, mass_def="200c"):
-    return module.HMCalculator(mass_function=module.MassFuncTinker08(mass_def=mass_def),
-                               halo_bias=module.HaloBiasTinker10(mass_def=mass_def), mass_def=mass_def)
+    return module.HMCalculator(
+        mass_function=module.MassFuncTinker08(mass_def=mass_def),
+        halo_bias=module.HaloBiasTinker10(mass_def=mass_def),
+        mass_def=mass_def,
+    )
 
 
 def selection(m, a):
@@ -37,10 +40,16 @@ def setup():
     ccl = pytest.importorskip("pyccl")
     cosmo = cosmology()
     a, k = np.linspace(1 / 11, 1, 60), np.logspace(-4.5, 2.5, 800)
-    cc = ccl.CosmologyCalculator(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81,
-                                 T_CMB=PHYSICS.t_cmb, Neff=PHYSICS.n_eff,
-                                 pk_linear={"a": a, "k": k, "delta_matter:delta_matter":
-                                                        np.asarray(cosmo.linear_matter_power(k, a))})
+    cc = ccl.CosmologyCalculator(
+        Omega_c=0.12 / H**2,
+        Omega_b=0.0224 / H**2,
+        h=H,
+        n_s=0.965,
+        sigma8=0.81,
+        T_CMB=PHYSICS.t_cmb,
+        Neff=PHYSICS.n_eff,
+        pk_linear={"a": a, "k": k, "delta_matter:delta_matter": np.asarray(cosmo.linear_matter_power(k, a))},
+    )
     return ccl, cosmo, cc
 
 
@@ -49,23 +58,36 @@ def test_lensing_against_ccl(setup, name):
     ccl, cosmo, cc = setup
     ours = getattr(halos, "HaloProfile" + name)(mass_def="200c", concentration=DUFFY, truncated=False)
     theirs = getattr(ccl.halos, "HaloProfile" + name)(
-        mass_def="200c", concentration=ccl.halos.ConcentrationDuffy08(mass_def="200c"), truncated=False,
-        projected_analytic=True, cumul2d_analytic=True)
+        mass_def="200c",
+        concentration=ccl.halos.ConcentrationDuffy08(mass_def="200c"),
+        truncated=False,
+        projected_analytic=True,
+        cumul2d_analytic=True,
+    )
     for function in ("real", "projected", "cumul2d"):
-        assert np.allclose(getattr(ours, function)(cosmo, R, M, A_LENS), getattr(theirs, function)(cc, R, M, A_LENS),
-                           rtol=1e-5, atol=0), function
+        assert np.allclose(
+            getattr(ours, function)(cosmo, R, M, A_LENS), getattr(theirs, function)(cc, R, M, A_LENS), rtol=1e-5, atol=0
+        ), function
     for function in ("convergence", "shear", "reduced_shear", "magnification"):
-        assert np.allclose(getattr(ours, function)(cosmo, R, M, a_lens=A_LENS, a_source=A_SOURCE),
-                           getattr(theirs, function)(cc, R, M, a_lens=A_LENS, a_source=A_SOURCE),
-                           rtol=1e-4, atol=0), function
+        assert np.allclose(
+            getattr(ours, function)(cosmo, R, M, a_lens=A_LENS, a_source=A_SOURCE),
+            getattr(theirs, function)(cc, R, M, a_lens=A_LENS, a_source=A_SOURCE),
+            rtol=1e-4,
+            atol=0,
+        ), function
 
 
-@pytest.mark.parametrize("profile", [
-    halos.HaloProfileNFW(mass_def="200c", concentration=DUFFY),
-    halos.HaloProfileHernquist(mass_def="200c", concentration=DUFFY),
-    halos.HaloProfileEinasto(mass_def="200c", concentration=DUFFY),
-    halos.HaloProfileEinasto(mass_def="200c", concentration=DUFFY, truncated=True),
-    halos.HaloProfilePressureGNFW(mass_def="500c")], ids=["nfw", "hernquist", "einasto", "einasto-cut", "gnfw"])
+@pytest.mark.parametrize(
+    "profile",
+    [
+        halos.HaloProfileNFW(mass_def="200c", concentration=DUFFY),
+        halos.HaloProfileHernquist(mass_def="200c", concentration=DUFFY),
+        halos.HaloProfileEinasto(mass_def="200c", concentration=DUFFY),
+        halos.HaloProfileEinasto(mass_def="200c", concentration=DUFFY, truncated=True),
+        halos.HaloProfilePressureGNFW(mass_def="500c"),
+    ],
+    ids=["nfw", "hernquist", "einasto", "einasto-cut", "gnfw"],
+)
 def test_projection_by_direct_integration(profile):
     cosmo, m, radii = cosmology(), 1e14, np.array([0.02, 0.1, 0.5])
     x, w = np.polynomial.legendre.leggauss(40)
@@ -76,7 +98,7 @@ def test_projection_by_direct_integration(profile):
         return (low + 0.5 * (high - low) * (x + 1)).ravel(), (0.5 * (high - low) * w).ravel()
 
     surface = []
-    for r_t in radii:                                                   # along the line of sight, l = sqrt(r^2 - R^2)
+    for r_t in radii:  # along the line of sight, l = sqrt(r^2 - R^2)
         reach = np.sqrt(edge**2 - r_t**2)
         depth, dl = panels(np.concatenate([[0], np.geomspace(1e-4 * r_t, reach, 60)]))
         r = np.minimum(np.sqrt(depth**2 + r_t**2), edge * (1 - 1e-12))
@@ -84,7 +106,7 @@ def test_projection_by_direct_integration(profile):
     assert np.allclose(profile.projected(cosmo, radii, m, A_LENS), surface, rtol=1e-8, atol=0)
 
     mean = []
-    for r_t in radii:                                                   # the mean over the disc, R' = R t^2
+    for r_t in radii:  # the mean over the disc, R' = R t^2
         t, dt = panels(np.linspace(0, 1, 6))
         inner = np.asarray(profile.projected(cosmo, r_t * t**2, m, A_LENS))
         mean.append(np.sum(dt * 4 * t**3 * inner))
@@ -103,10 +125,12 @@ def test_number_counts_against_ccl(setup):
     ccl, cosmo, cc = setup
     ours, theirs = calculator(halos), calculator(ccl.halos)
     for a_min, a_max in ((0.5, 1.0), (0.7, 0.8), (0.1, 1.0)):
-        reference = theirs.number_counts(cc, selection=lambda m, a: np.asarray(selection(m, a))[:, None], a_min=a_min,
-                                         a_max=a_max, na=512)
-        assert np.allclose(ours.number_counts(cosmo, selection=selection, a_min=a_min, a_max=a_max), reference,
-                           rtol=1e-4, atol=0)
+        reference = theirs.number_counts(
+            cc, selection=lambda m, a: np.asarray(selection(m, a))[:, None], a_min=a_min, a_max=a_max, na=512
+        )
+        assert np.allclose(
+            ours.number_counts(cosmo, selection=selection, a_min=a_min, a_max=a_max), reference, rtol=1e-4, atol=0
+        )
 
 
 def test_number_counts_are_differentiable_and_add_up():
@@ -130,8 +154,12 @@ def test_one_point_functions(setup):
         profile = getattr(halos, "HaloProfile" + name)(mass_def="200c", concentration=DUFFY)
         reference = getattr(ccl.halos, "HaloProfile" + name)(mass_def="200c", concentration=concentration)
         for function in ("halomod_mean_profile_1pt", "halomod_bias_1pt"):
-            assert np.allclose(getattr(halos, function)(cosmo, ours, k, a, profile),
-                               getattr(ccl.halos, function)(cc, theirs, k, a, reference), rtol=1e-4, atol=0), function
+            assert np.allclose(
+                getattr(halos, function)(cosmo, ours, k, a, profile),
+                getattr(ccl.halos, function)(cc, theirs, k, a, reference),
+                rtol=1e-4,
+                atol=0,
+            ), function
     matter = halos.HaloProfileNFW(mass_def="200c", concentration=DUFFY)
     assert np.allclose(halos.halomod_bias_1pt(cosmo, ours, 1e-4, 1.0, matter), 1.0, rtol=1e-6, atol=0)
 

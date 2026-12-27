@@ -19,9 +19,10 @@ class PCA:
     @classmethod
     def truncate(cls, decomposition, n_components):
         mean, singular, vt, u = decomposition
-        coefficients = u[:, :n_components] * singular[:n_components]       # of the rows the PCA was fitted on
-        return cls(mean, vt[:n_components], coefficients.std(axis=0),
-                   singular[:n_components] ** 2 / np.sum(singular**2))
+        coefficients = u[:, :n_components] * singular[:n_components]  # of the rows the PCA was fitted on
+        return cls(
+            mean, vt[:n_components], coefficients.std(axis=0), singular[:n_components] ** 2 / np.sum(singular**2)
+        )
 
     @classmethod
     def fit(cls, y_train, n_components, max_samples=None):
@@ -29,8 +30,9 @@ class PCA:
 
     def encode(self, y, chunk=1024):
         """Standardised coefficients of each row of y (in chunks, for large tables)."""
-        return np.concatenate([(y[i:i + chunk] - self.mean) @ self.components.T / self.scale
-                               for i in range(0, len(y), chunk)])
+        return np.concatenate(
+            [(y[i : i + chunk] - self.mean) @ self.components.T / self.scale for i in range(0, len(y), chunk)]
+        )
 
     def decode(self, coefficients):
         """y from standardised coefficients (numpy or jax arrays)."""
@@ -46,11 +48,11 @@ def decompose(y_train, n_max, max_samples=None):
     rows = y_train if max_samples is None else y_train[:max_samples]
     mean = rows.mean(axis=0)
     centred = rows - mean
-    gram = centred @ centred.T                                      # (n_rows, n_rows)
+    gram = centred @ centred.T  # (n_rows, n_rows)
     values, vectors = np.linalg.eigh(gram)
     order = np.argsort(values)[::-1][:n_max]
     singular = np.sqrt(np.maximum(values[order], 0.0))
-    kept = singular > 1e-10 * singular.max()                         # fewer rows than components: no empty ones
+    kept = singular > 1e-10 * singular.max()  # fewer rows than components: no empty ones
     order, singular = order[kept], singular[kept]
     u = vectors[:, order]
     vt = (u.T @ centred) / singular[:, None]

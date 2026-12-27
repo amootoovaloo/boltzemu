@@ -132,8 +132,24 @@ class Tk3D(eqx.Module):
     pk2: jax.Array = None
     is_log: bool = eqx.field(static=True, default=False)
 
-    def __init__(self, *, a=None, ln_k=None, table=None, pk1=None, pk2=None, is_log=False, a_arr=None, lk_arr=None,
-                 tkk_arr=None, pk1_arr=None, pk2_arr=None, is_logt=None, extrap_order_lok=1, extrap_order_hik=1):
+    def __init__(
+        self,
+        *,
+        a=None,
+        ln_k=None,
+        table=None,
+        pk1=None,
+        pk2=None,
+        is_log=False,
+        a_arr=None,
+        lk_arr=None,
+        tkk_arr=None,
+        pk1_arr=None,
+        pk2_arr=None,
+        is_logt=None,
+        extrap_order_lok=1,
+        extrap_order_hik=1,
+    ):
         r"""Build the trispectrum, with boltzemu's arguments or CCL's.
 
         Args:
@@ -156,8 +172,11 @@ class Tk3D(eqx.Module):
         ccl_style = a_arr is not None or lk_arr is not None
         self.a = jnp.asarray(a_arr if a is None else a, dtype=float)
         self.ln_k = jnp.asarray(lk_arr if ln_k is None else ln_k, dtype=float)
-        self.table = table if table is not None else (None if tkk_arr is None else jnp.swapaxes(
-            jnp.asarray(tkk_arr, dtype=float), 1, 2))
+        self.table = (
+            table
+            if table is not None
+            else (None if tkk_arr is None else jnp.swapaxes(jnp.asarray(tkk_arr, dtype=float), 1, 2))
+        )
         self.pk1 = pk1_arr if pk1 is None else pk1
         self.pk2 = pk2_arr if pk2 is None else pk2
         self.is_log = bool(is_logt if is_logt is not None else (True if ccl_style else is_log))
@@ -165,19 +184,25 @@ class Tk3D(eqx.Module):
     def get_spline_arrays(self):
         r"""CCL's: (a, $\ln k$, $\ln k$, the arrays), the arrays [T] (CCL's layout, (n_a, n_k2, n_k1)) or [$p_1$,
         $p_2$], not logarithms."""
-        out = ([jnp.swapaxes(self.table, 1, 2)] if self.table is not None
-               else [self.pk1, self.pk2 if self.pk2 is not None else self.pk1])
+        out = (
+            [jnp.swapaxes(self.table, 1, 2)]
+            if self.table is not None
+            else [self.pk1, self.pk2 if self.pk2 is not None else self.pk1]
+        )
         out = [jnp.exp(x) if self.is_log else x for x in out]
         return self.a, self.ln_k, self.ln_k, out
 
     def __call__(self, k1, k2=None, a=None):
         r"""$T$ at k1 (n_a', n1), k2 (n_a', n2) and a (n_a',): shape (n_a', n1, n2). Or CCL's call, `tk(k, a)`: at
         k (n_k,) on both sides, in CCL's layout, [k2, k1]: (n_k, n_k) for a number a, (n_a, n_k, n_k) for an array."""
-        if a is None:                                                  # CCL's tk(k, a)
+        if a is None:  # CCL's tk(k, a)
             k, a_ccl = jnp.atleast_1d(jnp.asarray(k1, dtype=float)), jnp.asarray(k2, dtype=float)
             a_flat = jnp.atleast_1d(a_ccl)
-            values = jnp.swapaxes(self(jnp.broadcast_to(k, a_flat.shape + k.shape),
-                                       jnp.broadcast_to(k, a_flat.shape + k.shape), a_flat), -1, -2)
+            values = jnp.swapaxes(
+                self(jnp.broadcast_to(k, a_flat.shape + k.shape), jnp.broadcast_to(k, a_flat.shape + k.shape), a_flat),
+                -1,
+                -2,
+            )
             return values[0] if a_ccl.ndim == 0 else values
         a = jnp.atleast_1d(jnp.asarray(a, dtype=float))
         if self.table is None:
@@ -185,14 +210,17 @@ class Tk3D(eqx.Module):
             second = self._factor(self.pk2 if self.pk2 is not None else self.pk1, k2, a)
             product = first[:, :, None] + second[:, None, :] if self.is_log else first[:, :, None] * second[:, None, :]
             return jnp.exp(product) if self.is_log else product
-        at_a = self._in_a(self.table, a)                                       # (n_a', n_k, n_k)
+        at_a = self._in_a(self.table, a)  # (n_a', n_k, n_k)
 
         def one(table, x1, x2):
             (i, s), (j, t) = self._cell(x1), self._cell(x2)
             i, s, j, t = i[:, None], s[:, None], j[None, :], t[None, :]
             corner = jnp.where(s > t, table[i + 1, j], table[i, j + 1])
-            return (1 - jnp.maximum(s, t)) * table[i, j] + jnp.abs(s - t) * corner + jnp.minimum(s, t) * table[
-                i + 1, j + 1]
+            return (
+                (1 - jnp.maximum(s, t)) * table[i, j]
+                + jnp.abs(s - t) * corner
+                + jnp.minimum(s, t) * table[i + 1, j + 1]
+            )
 
         values = jax.vmap(one)(at_a, jnp.asarray(k1), jnp.asarray(k2))
         return jnp.exp(values) if self.is_log else values
@@ -211,7 +239,7 @@ class Tk3D(eqx.Module):
         return out.reshape((len(a),) + values.shape[1:])
 
     def _factor(self, values, k, a):
-        at_a = self._in_a(values, a)                                            # (n_a', n_k)
+        at_a = self._in_a(values, a)  # (n_a', n_k)
         return jax.vmap(lambda row, x: jnp.interp(jnp.log(x), self.ln_k, row))(at_a, jnp.asarray(k))
 
 
@@ -221,7 +249,7 @@ class Tk3D(eqx.Module):
 # x = k R
 _DISC_LN_X = np.linspace(np.log(COVARIANCES.disc_x_min), np.log(COVARIANCES.disc_x_max), COVARIANCES.disc_n_x)
 _DISC_X = np.exp(_DISC_LN_X)
-_DISC_WINDOW2 = (2 * special.j1(_DISC_X) / _DISC_X) ** 2          # independent of cosmology: computed once
+_DISC_WINDOW2 = (2 * special.j1(_DISC_X) / _DISC_X) ** 2  # independent of cosmology: computed once
 
 
 def _scale_factors(a_arr):
@@ -244,7 +272,7 @@ def _matter_power(cosmo, k, a, p_of_k_a):
     return of_scale_factors(own, cosmo, k, a)
 
 
-def sigma2_B_disc(cosmo, a_arr=None, *, fsky=1.0, p_of_k_a="delta_matter:delta_matter"):  # noqa: N802 (CCL's name)
+def sigma2_B_disc(cosmo, a_arr=None, *, fsky=1.0, p_of_k_a="delta_matter:delta_matter"):
     r"""The variance of the linear density in a disc of the survey's area, seen at distance $\chi(a)$.
 
     Args:
@@ -269,13 +297,13 @@ def sigma2_B_disc(cosmo, a_arr=None, *, fsky=1.0, p_of_k_a="delta_matter:delta_m
     a = _scale_factors(a_arr)
     radius = distances.comoving_angular_distance(cosmo, a) * np.arccos(1 - 2 * fsky)
     k = cells.K_LIMBER
-    p = _matter_power(cosmo, k, a, p_of_k_a)                                   # (n_a, n_K)
+    p = _matter_power(cosmo, k, a, p_of_k_a)  # (n_a, n_K)
     ln_x = jnp.log(k)[None, :] + jnp.log(jnp.maximum(radius, 1e-30))[:, None]
     window2 = jnp.interp(ln_x, jnp.asarray(_DISC_LN_X), jnp.asarray(_DISC_WINDOW2), left=1.0, right=0.0)
     return jnp.trapezoid(k**2 * p * window2, jnp.log(k), axis=1) / (2 * np.pi)
 
 
-def sigma2_B_from_mask(cosmo, a_arr=None, *, mask_wl=None, p_of_k_a="delta_matter:delta_matter"):  # noqa: N802
+def sigma2_B_from_mask(cosmo, a_arr=None, *, mask_wl=None, p_of_k_a="delta_matter:delta_matter"):
     r"""The variance of the projected linear density over a survey footprint, from the power spectrum of its mask.
 
     Args:
@@ -301,7 +329,7 @@ def sigma2_B_from_mask(cosmo, a_arr=None, *, mask_wl=None, p_of_k_a="delta_matte
     mask_wl = jnp.asarray(mask_wl, dtype=float)
     ell = jnp.arange(mask_wl.size, dtype=float)
     today = 1 - a < 1e-6
-    chi = jnp.where(today, 1.0, distances.comoving_angular_distance(cosmo, a))       # 1: any value, unused
+    chi = jnp.where(today, 1.0, distances.comoving_angular_distance(cosmo, a))  # 1: any value, unused
     power = jax.vmap(lambda chi_i, a_i: _matter_power(cosmo, (ell + 0.5) / chi_i, a_i, p_of_k_a)[0])(chi, a)
     projected = jnp.sum(power * mask_wl, axis=1) / chi**2
     return jnp.where(today, sigma2_B_disc(cosmo, a, p_of_k_a=p_of_k_a), projected)
@@ -323,21 +351,36 @@ def _projected(cosmo, tracers, ell, ell2, chi_power, weight_of_a, t_of_kk_a):
     tracer1, tracer2, tracer3, tracer4 = tracers
     ell = jnp.atleast_1d(jnp.asarray(ell, dtype=float))
     ell2 = ell if ell2 is None else jnp.atleast_1d(jnp.asarray(ell2, dtype=float))
-    z = cells.grid_redshifts(list(tracers), nearby=True)             # the 1-halo term at low ell: z < 0.01
+    z = cells.grid_redshifts(list(tracers), nearby=True)  # the 1-halo term at low ell: z < 0.01
     grid = cells.limber_grid(cosmo, z)
     a = 1 / (1 + grid.z)
-    k1 = (ell[None, :] + 0.5) / grid.distance[:, None]                          # (n_z, n_ell)
+    k1 = (ell[None, :] + 0.5) / grid.distance[:, None]  # (n_z, n_ell)
     k2 = (ell2[None, :] + 0.5) / grid.distance[:, None]
-    first = (_kernels(cosmo, tracer1, ell, grid) * _kernels(cosmo, tracer2, ell, grid)).T       # (n_z, n_ell)
+    first = (_kernels(cosmo, tracer1, ell, grid) * _kernels(cosmo, tracer2, ell, grid)).T  # (n_z, n_ell)
     second = (_kernels(cosmo, tracer3, ell2, grid) * _kernels(cosmo, tracer4, ell2, grid)).T
-    trispectrum = t_of_kk_a(k1, k2, a)                                                       # (n_z, n_ell, n_ell2)
-    integrand = (first[:, :, None] * second[:, None, :] * trispectrum
-                 * (weight_of_a(a) / (grid.hubble * grid.distance**chi_power))[:, None, None])
-    return jnp.trapezoid(integrand, grid.z, axis=0).T                                        # (n_ell2, n_ell)
+    trispectrum = t_of_kk_a(k1, k2, a)  # (n_z, n_ell, n_ell2)
+    integrand = (
+        first[:, :, None]
+        * second[:, None, :]
+        * trispectrum
+        * (weight_of_a(a) / (grid.hubble * grid.distance**chi_power))[:, None, None]
+    )
+    return jnp.trapezoid(integrand, grid.z, axis=0).T  # (n_ell2, n_ell)
 
 
-def angular_cl_cov_cNG(cosmo, tracer1, tracer2, *, ell, t_of_kk_a, tracer3=None, tracer4=None, ell2=None,  # noqa: N802
-                       fsky=1.0, integration_method="qag_quad"):
+def angular_cl_cov_cNG(
+    cosmo,
+    tracer1,
+    tracer2,
+    *,
+    ell,
+    t_of_kk_a,
+    tracer3=None,
+    tracer4=None,
+    ell2=None,
+    fsky=1.0,
+    integration_method="qag_quad",
+):
     r"""The connected non-Gaussian covariance of $C_\ell^{12}$ and $C_{\ell'}^{34}$ (module docstring).
 
     `integration_method` is CCL's choice of quadrature; boltzemu integrates on its own grid, so it has no effect.
@@ -364,8 +407,20 @@ def angular_cl_cov_cNG(cosmo, tracer1, tracer2, *, ell, t_of_kk_a, tracer3=None,
     return _projected(cosmo, tracers, ell, ell2, 6, survey_area, t_of_kk_a)
 
 
-def angular_cl_cov_SSC(cosmo, tracer1, tracer2, *, ell, t_of_kk_a, tracer3=None, tracer4=None, ell2=None,  # noqa: N802
-                       sigma2_B=None, fsky=1.0, integration_method="qag_quad"):  # noqa: N803
+def angular_cl_cov_SSC(
+    cosmo,
+    tracer1,
+    tracer2,
+    *,
+    ell,
+    t_of_kk_a,
+    tracer3=None,
+    tracer4=None,
+    ell2=None,
+    sigma2_B=None,
+    fsky=1.0,
+    integration_method="qag_quad",
+):
     r"""The super-sample covariance of $C_\ell^{12}$ and $C_{\ell'}^{34}$ (module docstring).
 
     `integration_method` is CCL's choice of quadrature; no effect, as in `angular_cl_cov_cNG`.
@@ -386,6 +441,7 @@ def angular_cl_cov_SSC(cosmo, tracer1, tracer2, *, ell, t_of_kk_a, tracer3=None,
         The covariance, (n_ell2, n_ell).
     """
     tracers = (tracer1, tracer2, tracer1 if tracer3 is None else tracer3, tracer2 if tracer4 is None else tracer4)
+
     def variance(a):
         if sigma2_B is None:
             return sigma2_B_disc(cosmo, a, fsky=fsky)

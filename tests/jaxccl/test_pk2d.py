@@ -12,15 +12,20 @@ COSMO = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0
 A = np.linspace(0.2, 1, 60)
 K = np.logspace(-4, 1, 300)
 P = np.asarray(COSMO.nonlin_matter_power(K, A))
-WHERE = {"inside": np.logspace(-3.9, 0.95, 100), "below": np.logspace(-6, -4.05, 20),
-         "above": np.logspace(1.05, 2, 20)}
+WHERE = {"inside": np.logspace(-3.9, 0.95, 100), "below": np.logspace(-6, -4.05, 20), "above": np.logspace(1.05, 2, 20)}
 
 
 @pytest.mark.parametrize("is_logp", [True, False])
 @pytest.mark.parametrize("orders", [(1, 2), (0, 0), (2, 1)])
 def test_against_ccl(is_logp, orders):
-    arguments = dict(a_arr=A, lk_arr=np.log(K), pk_arr=np.log(P) if is_logp else P, is_logp=is_logp,
-                     extrap_order_lok=orders[0], extrap_order_hik=orders[1])
+    arguments = dict(
+        a_arr=A,
+        lk_arr=np.log(K),
+        pk_arr=np.log(P) if is_logp else P,
+        is_logp=is_logp,
+        extrap_order_lok=orders[0],
+        extrap_order_hik=orders[1],
+    )
     ours, theirs = bp.Pk2D(**arguments), ccl.Pk2D(**arguments)
     a = np.array([0.3, 0.55, 0.9])
     for region, k in WHERE.items():
@@ -59,10 +64,11 @@ def test_in_angular_cl_and_differentiable():
     a, k = np.linspace(0.1, 1, 60), np.logspace(-5, 3, 600)
     table = np.asarray(COSMO.nonlin_matter_power(k, a))
     pk = bp.Pk2D(a_arr=a, lk_arr=np.log(k), pk_arr=np.log(table))
-    assert np.allclose(bp.angular_cl(COSMO, shear, shear, ell, p_of_k_a=pk), bp.angular_cl(COSMO, shear, shear, ell),
-                       rtol=2e-3, atol=0)
+    assert np.allclose(
+        bp.angular_cl(COSMO, shear, shear, ell, p_of_k_a=pk), bp.angular_cl(COSMO, shear, shear, ell), rtol=2e-3, atol=0
+    )
 
-    def total(scale):                                                     # C_ell is linear in the table
+    def total(scale):  # C_ell is linear in the table
         scaled = bp.Pk2D(a_arr=a, lk_arr=np.log(k), pk_arr=jnp.log(scale * table))
         return jnp.sum(bp.angular_cl(COSMO, shear, shear, ell, p_of_k_a=scaled))
 
@@ -77,8 +83,9 @@ def test_arithmetic_against_ccl():
     for name, module in (("ours", bp), ("ccl", ccl)):
         p = module.Pk2D(a_arr=A, lk_arr=np.log(K), pk_arr=np.log(P), is_logp=True)
         same = module.Pk2D(a_arr=A, lk_arr=np.log(K), pk_arr=np.log(0.5 * P), is_logp=True)
-        other = module.Pk2D(a_arr=a2, lk_arr=np.log(k2), is_logp=True,
-                            pk_arr=np.log(np.asarray(COSMO.linear_matter_power(k2, a2))))
+        other = module.Pk2D(
+            a_arr=a2, lk_arr=np.log(k2), is_logp=True, pk_arr=np.log(np.asarray(COSMO.linear_matter_power(k2, a2)))
+        )
         tables[name] = (p, same, other)
     for q_index, tolerance in ((1, 1e-10), (2, 1e-10)):
         results = {}

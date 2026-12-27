@@ -1,6 +1,5 @@
 """The electron pressure of the generalised NFW profile (the thermal SZ effect). See the `halos` package docstring."""
 
-
 import equinox as eqx
 import jax.numpy as jnp
 import numpy as np
@@ -16,14 +15,13 @@ from boltzemu.jaxccl.halos.profiles.base import HaloProfilePressure, _trailing, 
 def _gnfw_fourier_table(c500, alpha, beta, gamma, q_min, q_max, n_q, x_out):
     """F(q) = int x^2 f(x) sin(q x) / (q x) dx of the GNFW shape f(x), from x = 1e-4 to x_out, on n_q log-spaced q
     (scipy's Fourier quadrature, as CCL; computed once per shape)."""
+
     def shape(x):
         return (c500 * x) ** (-gamma) * (1 + (c500 * x) ** alpha) ** (-(beta - gamma) / alpha)
 
     q = np.geomspace(q_min, q_max, n_q)
     table = np.array([integrate.quad(lambda x: shape(x) * x, 1e-4, x_out, weight="sin", wvar=qq)[0] / qq for qq in q])
     return np.log(q), table
-
-
 
 
 class HaloProfilePressureGNFW(HaloProfilePressure):
@@ -51,20 +49,21 @@ class HaloProfilePressureGNFW(HaloProfilePressure):
 
     mass_def: MassDef = eqx.field(static=True, converter=_mass_def)
     mass_bias: float = 0.8
-    P0: float = 6.41  # noqa: N815 (CCL's names)
+    P0: float = 6.41
     c500: float = eqx.field(static=True, default=1.81)
     alpha: float = eqx.field(static=True, default=1.33)
     alpha_P: float = 0.12  # noqa: N815
     beta: float = eqx.field(static=True, default=4.13)
     gamma: float = eqx.field(static=True, default=0.31)
-    P0_hexp: float = -1.0  # noqa: N815
+    P0_hexp: float = -1.0
     qrange: tuple = eqx.field(static=True, default=(1e-3, 1e3))
     nq: int = eqx.field(static=True, default=128)
     x_out: float = eqx.field(static=True, default=np.inf)
 
     def form_factor(self, x):
         return (self.c500 * x) ** (-self.gamma) * (1 + (self.c500 * x) ** self.alpha) ** (
-            -(self.beta - self.gamma) / self.alpha)
+            -(self.beta - self.gamma) / self.alpha
+        )
 
     def _norm(self, cosmo, m, a):
         h70 = cosmo.h / 0.7
@@ -72,7 +71,7 @@ class HaloProfilePressureGNFW(HaloProfilePressure):
         return self.P0 * h70**self.P0_hexp * 1.65 * h70**2 * mass_term * distances.h_over_h0(cosmo, a) ** (8 / 3)
 
     def _radius(self, cosmo, m, a):
-        return self.mass_def.get_radius(cosmo, m * self.mass_bias, a) / a                 # comoving
+        return self.mass_def.get_radius(cosmo, m * self.mass_bias, a) / a  # comoving
 
     def _edge(self, cosmo, m, a):
         return min(self.x_out, HALOS.projection_reach) * self._radius(cosmo, m, a)
@@ -81,12 +80,13 @@ class HaloProfilePressureGNFW(HaloProfilePressure):
         return _trailing(self._norm(cosmo, m, a), r) * self.form_factor(r / _trailing(self._radius(cosmo, m, a), r))
 
     @ccl_shaped
-    def fourier(self, cosmo, k, M, a):  # noqa: N803 (CCL's names)
+    def fourier(self, cosmo, k, M, a):
         m = M
         m = jnp.atleast_1d(jnp.asarray(m, dtype=float))
         k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
-        ln_q, table = _gnfw_fourier_table(self.c500, self.alpha, self.beta, self.gamma, *self.qrange, self.nq,
-                                          self.x_out)
+        ln_q, table = _gnfw_fourier_table(
+            self.c500, self.alpha, self.beta, self.gamma, *self.qrange, self.nq, self.x_out
+        )
         radius = self._radius(cosmo, m, a)
         f = linear_extrapolated(jnp.log(k[None, :] * radius[:, None]), jnp.asarray(ln_q), jnp.asarray(table))
         return (4 * np.pi * radius**3 * self._norm(cosmo, m, a))[:, None] * f

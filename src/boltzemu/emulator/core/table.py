@@ -34,8 +34,9 @@ def scale(names, ranges, params):
 
 
 def make_network(n_inputs, n_components, width, depth, key):
-    return eqx.nn.MLP(in_size=n_inputs, out_size=n_components, width_size=width, depth=depth,
-                      activation=jax.nn.tanh, key=key)
+    return eqx.nn.MLP(
+        in_size=n_inputs, out_size=n_components, width_size=width, depth=depth, activation=jax.nn.tanh, key=key
+    )
 
 
 def predict(names, ranges, network, pca_arrays, params):
@@ -48,8 +49,11 @@ class _Monitor:
     """Validation every `every` steps, the history, early stopping and the log of a fit."""
 
     def __init__(self, validation, config):
-        self.validation, self.every, self.log_every = validation, config.early_stopping.validation_every, \
-            config.log_every
+        self.validation, self.every, self.log_every = (
+            validation,
+            config.early_stopping.validation_every,
+            config.log_every,
+        )
         self.history, self.stopper = [], EarlyStopping(config.early_stopping)
 
     def check(self, i, value, weights, stage):
@@ -60,12 +64,22 @@ class _Monitor:
         self.history.append((stage, i, float(value), v))
         self.stopper.update(v, weights)
         if self.log_every and i % self.log_every == 0:
-            logger.info("%-5s step %6d   train rms error %.2g %%   validation max error %.2g %%", stage, i,
-                        100 * np.sqrt(float(value)), 100 * v)
+            logger.info(
+                "%-5s step %6d   train rms error %.2g %%   validation max error %.2g %%",
+                stage,
+                i,
+                100 * np.sqrt(float(value)),
+                100 * v,
+            )
         if self.stopper.should_stop():
-            logger.info("%-5s step %6d   early stop: no %g%% improvement in %d checks (best validation max "
-                        "error %.2g %%)", stage, i, 100 * self.stopper.min_improvement, self.stopper.patience,
-                        100 * self.stopper.best_error)
+            logger.info(
+                "%-5s step %6d   early stop: no %g%% improvement in %d checks (best validation max error %.2g %%)",
+                stage,
+                i,
+                100 * self.stopper.min_improvement,
+                self.stopper.patience,
+                100 * self.stopper.best_error,
+            )
             return True
         return False
 
@@ -76,8 +90,9 @@ class _Monitor:
 def _adam_stage(weights, batch_loss, full_loss, params, y, monitor, config):
     """Adam with a cosine-decaying learning rate, full-batch or on random batches; returns the last weights."""
     steps = config.adam_steps
-    adam = optax.adam(optax.cosine_decay_schedule(config.learning_rate, max(steps, 1),
-                                                  alpha=config.final_learning_rate_fraction))
+    adam = optax.adam(
+        optax.cosine_decay_schedule(config.learning_rate, max(steps, 1), alpha=config.final_learning_rate_fraction)
+    )
     state = adam.init(weights)
     n_train = params.shape[0]
     batch = n_train if config.batch_size is None else min(config.batch_size, n_train)
@@ -93,7 +108,7 @@ def _adam_stage(weights, batch_loss, full_loss, params, y, monitor, config):
     for i in range(steps):
         weights, state, value = step(weights, state, keys[i])
         if i % monitor.every == 0 and batch < n_train:
-            value = full_loss(weights)                  # report the full-batch loss, not the batch's
+            value = full_loss(weights)  # report the full-batch loss, not the batch's
         if monitor.check(i, value, weights, "adam"):
             break
     return weights
@@ -129,10 +144,11 @@ def fit(names, ranges, params, coefficients, pca_arrays, params_val, y_val, conf
     config.early_stopping.validation_every steps."""
     pca = {name: jnp.asarray(v) for name, v in pca_arrays.items()}
     params, y, params_val, y_val = (jnp.asarray(v) for v in (params, coefficients, params_val, y_val))
-    network = make_network(len(names), pca["components"].shape[0], config.width, config.depth,
-                           jax.random.PRNGKey(config.seed))
+    network = make_network(
+        len(names), pca["components"].shape[0], config.width, config.depth, jax.random.PRNGKey(config.seed)
+    )
     weights, static = eqx.partition(network, eqx.is_array)
-    weight = pca["scale"] ** 2 / pca["components"].shape[1]         # coefficient error -> table error
+    weight = pca["scale"] ** 2 / pca["components"].shape[1]  # coefficient error -> table error
 
     def batch_loss(weights, batch_params, batch_coefficients):
         predicted = jax.vmap(eqx.combine(weights, static))(scale(names, ranges, batch_params))
@@ -147,7 +163,7 @@ def fit(names, ranges, params, coefficients, pca_arrays, params_val, y_val, conf
 
     monitor = _Monitor(validation, config)
     weights = _adam_stage(weights, batch_loss, jax.jit(loss), params, y, monitor, config)
-    weights = monitor.best(weights)                     # L-BFGS starts from the best weights so far
+    weights = monitor.best(weights)  # L-BFGS starts from the best weights so far
     monitor.stopper.reset()
     weights = _lbfgs_stage(weights, loss, monitor, config)
     return eqx.combine(monitor.best(weights), static), monitor.history

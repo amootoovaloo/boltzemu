@@ -12,10 +12,10 @@ ccl = pytest.importorskip("pyccl")
 pytest.importorskip("MiraTitanHMFemulator")
 
 PARAMS = dict(Omega_c=0.26, Omega_b=0.049, h=0.67, n_s=0.965, sigma8=0.81, m_nu=0.06, w0=-0.9, wa=-0.3)
-MASSES = np.geomspace(1e12, 3e16, 200)               # below, inside and above the emulator's masses (Msun)
-RTOL = 1e-8                                          # the same sums and interpolation (measured: 6e-10)
-TINY = 1e-300                                        # below this, the reference's padding: subnormal numbers that
-                                                     # JAX flushes to zero
+MASSES = np.geomspace(1e12, 3e16, 200)  # below, inside and above the emulator's masses (Msun)
+RTOL = 1e-8  # the same sums and interpolation (measured: 6e-10)
+TINY = 1e-300  # below this, the reference's padding: subnormal numbers that
+# JAX flushes to zero
 
 
 @pytest.mark.parametrize("a", [1.0, 1 / 1.101, 1 / 1.3, 0.5, 1 / 2.02])

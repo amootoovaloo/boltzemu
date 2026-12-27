@@ -37,6 +37,11 @@ def test_gpu_without_one_is_an_error():
 
 def test_environment_variable():
     code = "import boltzemu as bp; print(bp.device().platform)"
-    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
-                            env={**os.environ, "BOLTZEMU_DEVICE": "cpu"}, check=True)
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "BOLTZEMU_DEVICE": "cpu"},
+        check=True,
+    )
     assert result.stdout.strip() == "cpu"

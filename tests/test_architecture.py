@@ -1,10 +1,10 @@
 """Which parts of boltzemu may import which (read from the source with ast), so that the structure holds:
 
-    the CCL port (jaxccl) never imports the emulators: it builds on Cosmology and the backends
-    Cosmology and the backends never import the CCL port (it sits on top of them)
-    emulator.core imports no kind of emulator, nor the public api or the command line
-    a kind of emulator imports no other kind (each is self-contained; the backends it needs are allowed)
-    the backends use an emulator kind only through its storage and evaluation module (network.py)
+the CCL port (jaxccl) never imports the emulators: it builds on Cosmology and the backends
+Cosmology and the backends never import the CCL port (it sits on top of them)
+emulator.core imports no kind of emulator, nor the public api or the command line
+a kind of emulator imports no other kind (each is self-contained; the backends it needs are allowed)
+the backends use an emulator kind only through its storage and evaluation module (network.py)
 """
 
 import ast
@@ -32,8 +32,11 @@ def modules(folder):
 
 def offending(folder, forbidden):
     """{file: imports} of the files in folder that import a module starting with any of forbidden."""
-    return {str(path.relative_to(PACKAGE)): sorted(name for name in names if name.startswith(forbidden))
-            for path, names in modules(folder).items() if any(name.startswith(forbidden) for name in names)}
+    return {
+        str(path.relative_to(PACKAGE)): sorted(name for name in names if name.startswith(forbidden))
+        for path, names in modules(folder).items()
+        if any(name.startswith(forbidden) for name in names)
+    }
 
 
 def test_the_ccl_port_does_not_import_the_emulators():
@@ -46,8 +49,10 @@ def test_cosmology_and_backends_do_not_import_the_ccl_port():
 
 
 def test_emulator_core_imports_no_kind():
-    forbidden = tuple(f"boltzemu.emulator.{kind}" for kind in KINDS) + ("boltzemu.emulator.api",
-                                                                        "boltzemu.emulator.cli")
+    forbidden = tuple(f"boltzemu.emulator.{kind}" for kind in KINDS) + (
+        "boltzemu.emulator.api",
+        "boltzemu.emulator.cli",
+    )
     assert offending("emulator/core", forbidden) == {}
 
 
@@ -61,6 +66,9 @@ def test_backends_use_emulators_through_their_network_modules():
     allowed = ("boltzemu.emulator.core",) + tuple(f"boltzemu.emulator.{kind}.network" for kind in KINDS)
     for path, names in modules("backends").items():
         emulator_imports = {name for name in names if name.startswith("boltzemu.emulator")}
-        unexpected = {name for name in emulator_imports if not name.startswith(allowed)
-                      and name not in ("boltzemu.emulator.transfer")}
+        unexpected = {
+            name
+            for name in emulator_imports
+            if not name.startswith(allowed) and name not in ("boltzemu.emulator.transfer")
+        }
         assert not unexpected, (str(path.relative_to(PACKAGE)), sorted(unexpected))

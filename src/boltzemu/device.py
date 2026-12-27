@@ -33,8 +33,10 @@ def _resolve(choice):
             return jax.devices("gpu")[0]
         except RuntimeError:
             if choice == "gpu":
-                raise RuntimeError("no GPU found: install a CUDA build of JAX (uv sync --extra gpu) on a machine "
-                                   "with an NVIDIA GPU, or use set_device('cpu')") from None
+                raise RuntimeError(
+                    "no GPU found: install a CUDA build of JAX (uv sync --extra gpu) on a machine "
+                    "with an NVIDIA GPU, or use set_device('cpu')"
+                ) from None
     return jax.devices("cpu")[0]
 
 

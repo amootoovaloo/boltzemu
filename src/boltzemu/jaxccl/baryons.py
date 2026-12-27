@@ -52,8 +52,12 @@ class _Baryons(eqx.Module):
         takes CCL's arguments."""
         from boltzemu.jaxccl import baccoemu, names  # noqa: PLC0415 (they import this module)
 
-        models = {"Schneider15": names.BaryonsSchneider15, "vanDaalen19": names.BaryonsvanDaalen19,
-                  "BaccoemuBaryons": baccoemu.BaccoemuBaryons, "BaryonsBaccoemu": baccoemu.BaryonsBaccoemu}
+        models = {
+            "Schneider15": names.BaryonsSchneider15,
+            "vanDaalen19": names.BaryonsvanDaalen19,
+            "BaccoemuBaryons": baccoemu.BaccoemuBaryons,
+            "BaryonsBaccoemu": baccoemu.BaryonsBaccoemu,
+        }
         if name not in models:
             raise KeyError(f"no baryonic model called {name!r}; known: {sorted(models)}")
         return models[name]
@@ -81,8 +85,14 @@ class _Baryons(eqx.Module):
             return dataclasses.replace(self, base=pk)
         a, ln_k, p = pk.get_spline_arrays()
         p = p * self.boost_factor(cosmo, jnp.exp(ln_k), a)
-        return Pk2D(a_arr=a, lk_arr=ln_k, pk_arr=jnp.log(p) if pk.is_logp else p, is_logp=pk.is_logp,
-                    extrap_order_lok=pk.extrap_order_lok, extrap_order_hik=pk.extrap_order_hik)
+        return Pk2D(
+            a_arr=a,
+            lk_arr=ln_k,
+            pk_arr=jnp.log(p) if pk.is_logp else p,
+            is_logp=pk.is_logp,
+            extrap_order_lok=pk.extrap_order_lok,
+            extrap_order_hik=pk.extrap_order_hik,
+        )
 
     def __call__(self, k, a, cosmo):
         k = jnp.asarray(k, dtype=float)
@@ -106,7 +116,7 @@ class VanDaalen19(_Baryons):
     with $f_\mathrm{bar}$ the baryon fraction of halos in units of $\Omega_b / \Omega_m$.
     """
 
-    name = "vanDaalen19"                                  # CCL's
+    name = "vanDaalen19"  # CCL's
 
     fbar: float = FBAR
     mass_def: str = eqx.field(static=True, default="500c")
@@ -151,17 +161,17 @@ class Schneider15(_Baryons):
     """
 
     @property
-    def log10Mc(self):  # noqa: N802 (CCL's name)
+    def log10Mc(self):
         """CCL's name for `log10_mc`."""
         return self.log10_mc
 
-    def update_parameters(self, log10Mc=None, eta_b=None, k_s=None):  # noqa: N803 (CCL's names)
+    def update_parameters(self, log10Mc=None, eta_b=None, k_s=None):
         """CCL's: change the parameters in place (None leaves one as it is)."""
         from boltzemu.jaxccl.compat import update_parameters  # noqa: PLC0415
 
         update_parameters(self, log10_mc=log10Mc, eta_b=eta_b, k_s=k_s)
 
-    name = "Schneider15"                                  # CCL's
+    name = "Schneider15"  # CCL's
 
     log10_mc: float = LOG10_MC
     eta_b: float = ETA_B
@@ -177,7 +187,7 @@ class Schneider15(_Baryons):
         return gas * (1 + (kh / self.k_s) ** 2)
 
 
-Baryons = _Baryons                                    # CCL's name of the base class
+Baryons = _Baryons  # CCL's name of the base class
 
 
 def __getattr__(name):

@@ -45,7 +45,7 @@ from boltzemu.interpolation import second_derivatives, spline
 from boltzemu.jaxccl import power
 from boltzemu.jaxccl.pk2d import Pk2D
 
-N_COLUMNS = 12                  # velocileptors' order: 1, b1, b1^2, b2, b1 b2, b2^2, bs, b1 bs, b2 bs, bs^2, b3, b1 b3
+N_COLUMNS = 12  # velocileptors' order: 1, b1, b1^2, b2, b1 b2, b2^2, bs, b1 bs, b2 bs, bs^2, b3, b1 b3
 _KINDS = ("linear", "nonlinear", "pt")
 
 
@@ -121,10 +121,13 @@ class _Transform:
     def __call__(self, ell, f):
         """(y, transform) of f (..., n_x) at order ell."""
         tilt, y, u = self.kernels[ell]
-        padded = jnp.zeros(f.shape[:-1] + (self.n,)).at[..., self.left:self.left + len(self.q)].set(
-            f * self.q ** (3 - tilt))
+        padded = (
+            jnp.zeros(f.shape[:-1] + (self.n,))
+            .at[..., self.left : self.left + len(self.q)]
+            .set(f * self.q ** (3 - tilt))
+        )
         g = jnp.fft.irfft(jnp.conj(jnp.fft.rfft(padded) * u), n=self.n)
-        return y, g[..., self.left:self.left + len(self.q)] * y ** (-tilt)
+        return y, g[..., self.left : self.left + len(self.q)] * y ** (-tilt)
 
 
 @functools.cache
@@ -166,8 +169,9 @@ def _bump_edges_host(even, odd):
 
 @jax.custom_jvp
 def _bump_edges(even, odd):
-    return jax.pure_callback(_bump_edges_host, jax.ShapeDtypeStruct((4,), jnp.int32), even, odd,
-                             vmap_method="sequential")
+    return jax.pure_callback(
+        _bump_edges_host, jax.ShapeDtypeStruct((4,), jnp.int32), even, odd, vmap_method="sequential"
+    )
 
 
 @_bump_edges.defjvp
@@ -184,12 +188,14 @@ def _bridge(values, first, last):
     left = jax.lax.dynamic_slice(index, (first - w,), (w,))
     right = jax.lax.dynamic_slice(index, (last + 1,), (w,))
     x = jnp.concatenate([left, right])
-    y = jnp.concatenate([jax.lax.dynamic_slice(values, (first - w,), (w,)),
-                         jax.lax.dynamic_slice(values, (last + 1,), (w,))])
+    y = jnp.concatenate(
+        [jax.lax.dynamic_slice(values, (first - w,), (w,)), jax.lax.dynamic_slice(values, (last + 1,), (w,))]
+    )
     m = _second_derivatives(x, y, "not-a-knot")
     region = first + jnp.arange(gap)
-    filled = jnp.where(region <= last, _spline(x, y, m, region.astype(float)),
-                       values[jnp.clip(region, 0, len(values) - 1)])
+    filled = jnp.where(
+        region <= last, _spline(x, y, m, region.astype(float)), values[jnp.clip(region, 0, len(values) - 1)]
+    )
     return jax.lax.dynamic_update_slice(values, filled, (first,))
 
 
@@ -215,8 +221,12 @@ def no_wiggle(k, p):
     step = ks[1] - ks[0]
     j = jnp.clip(jnp.floor((k - ks[0]) / step).astype(int) - 1, 0, n - 4)
     t = (k - ks[j]) / step
-    weights = [-(t - 1) * (t - 2) * (t - 3) / 6, t * (t - 2) * (t - 3) / 2, -t * (t - 1) * (t - 3) / 2,
-               t * (t - 1) * (t - 2) / 6]
+    weights = [
+        -(t - 1) * (t - 2) * (t - 3) / 6,
+        t * (t - 2) * (t - 3) / 2,
+        -t * (t - 1) * (t - 3) / 2,
+        t * (t - 1) * (t - 2) / 6,
+    ]
     value = sum(w * pnw_grid[j + i] for i, w in enumerate(weights))
     return jnp.where((k >= LPT.nowiggle_k_min) & (k <= LPT.nowiggle_k_max), value, 0.0)
 
@@ -252,8 +262,9 @@ def _tables(k_in, p_in):
     chi = 4 * xi20**2 / 3
     f = 4 * np.pi
     q1 = template(0, f * (8 / 15 * xi00**2 - 16 / 21 * xi20**2 + 8 / 35 * xi40**2))
-    q2 = template(0, f * (4 / 5 * xi00**2 - 4 / 7 * xi20**2 - 8 / 35 * xi40**2 - 4 / 5 * xi11 * xi1m1
-                          + 4 / 5 * xi31 * xi3m1))
+    q2 = template(
+        0, f * (4 / 5 * xi00**2 - 4 / 7 * xi20**2 - 8 / 35 * xi40**2 - 4 / 5 * xi11 * xi1m1 + 4 / 5 * xi31 * xi3m1)
+    )
     q5 = template(0, f * (2 / 3 * xi00**2 - 2 / 3 * xi20**2 - 2 / 5 * xi11 * xi1m1 + 2 / 5 * xi31 * xi3m1))
     q8 = template(0, f * (2 / 3 * xi00**2 - 2 / 3 * xi20**2))
     qs2 = template(0, f * (-4 / 15 * xi00**2 + 20 / 21 * xi20**2 - 24 / 35 * xi40**2))
@@ -261,9 +272,14 @@ def _tables(k_in, p_in):
     r2_1, r2_3 = template(1, xi1m1 / qint), template(3, xi3m1 / qint)
     r1 = kint**2 * p * (8 / 15 * r1_0 - 16 / 21 * r1_2 + 8 / 35 * r1_4)
     r2 = kint**2 * p * (-2 / 15 * r1_0 - 2 / 21 * r1_2 + 8 / 35 * r1_4 + kint * 2 / 5 * r2_1 - kint * 2 / 5 * r2_3)
-    p3 = (kint**2 * template(0, 24 / 5 * xi00 / qint) + kint * template(1, -16 / 5 * xi11 / qint)
-          + kint**2 * template(2, -20 / 7 * xi20 / qint) + template(2, 4 * xi22 / qint)
-          + kint * template(3, -24 / 5 * xi31 / qint) + kint**2 * template(4, 72 / 35 * xi40 / qint))
+    p3 = (
+        kint**2 * template(0, 24 / 5 * xi00 / qint)
+        + kint * template(1, -16 / 5 * xi11 / qint)
+        + kint**2 * template(2, -20 / 7 * xi20 / qint)
+        + template(2, 4 * xi22 / qint)
+        + kint * template(3, -24 / 5 * xi31 / qint)
+        + kint**2 * template(4, 72 / 35 * xi40 / qint)
+    )
     rb3 = 2 * 2 / 63 * p3
 
     lin = jnp.zeros((N_COLUMNS, LPT.n_grid)).at[0].set(p).at[1].set(2 * p).at[2].set(p)
@@ -274,9 +290,13 @@ def _tables(k_in, p_in):
     connected = connected.at[10].set(2 * rb3 * p).at[11].set(2 * rb3 * p)
 
     def mu(power_of_mu, ell):
-        return {0: float(ell == 0), 1: float(ell == 1), 2: 1 / 3 * (ell == 0) - 2 / 3 * (ell == 2),
-                3: 0.6 * (ell == 1) - 0.4 * (ell == 3),
-                4: 0.2 * (ell == 0) - 4 / 7 * (ell == 2) + 8 / 35 * (ell == 4)}[power_of_mu]
+        return {
+            0: float(ell == 0),
+            1: float(ell == 1),
+            2: 1 / 3 * (ell == 0) - 2 / 3 * (ell == 2),
+            3: 0.6 * (ell == 1) - 0.4 * (ell == 3),
+            4: 0.2 * (ell == 0) - 4 / 7 * (ell == 2) + 8 / 35 * (ell == 4),
+        }[power_of_mu]
 
     def transform(rows_of, orders):
         """sum over ell of 4 pi times the transform of the integrands (minus their last value) at kint."""
@@ -294,13 +314,19 @@ def _tables(k_in, p_in):
 
     p_k0 = transform(lambda ell: {5: mu(0, ell) * 0.5 * cor**2, 8: mu(0, ell) * chi, 9: mu(0, ell) * zeta}, [0])
     p_k1 = transform(lambda ell: {4: mu(1, ell) * (-2 * u_lin * cor), 7: mu(1, ell) * (-2 * v)}, [1])
-    p_k2 = transform(lambda ell: {2: mu(0, ell) * (-0.5 * x_lin * cor) + mu(2, ell) * (-0.5 * y_lin * cor
-                                                                                       - u_lin**2),
-                                  3: mu(2, ell) * (-u_lin**2), 6: mu(0, ell) * (-xs2) + mu(2, ell) * (-ys2)},
-                     range(3))
+    p_k2 = transform(
+        lambda ell: {
+            2: mu(0, ell) * (-0.5 * x_lin * cor) + mu(2, ell) * (-0.5 * y_lin * cor - u_lin**2),
+            3: mu(2, ell) * (-(u_lin**2)),
+            6: mu(0, ell) * (-xs2) + mu(2, ell) * (-ys2),
+        },
+        range(3),
+    )
     p_k3 = transform(lambda ell: {1: mu(1, ell) * u_lin * x_lin + mu(3, ell) * u_lin * y_lin}, range(LPT.n_bessel))
-    p_k4 = transform(lambda ell: {0: mu(0, ell) * x_lin**2 / 8 + mu(2, ell) * x_lin * y_lin / 4
-                                  + mu(4, ell) * y_lin**2 / 8}, range(LPT.n_bessel))
+    p_k4 = transform(
+        lambda ell: {0: mu(0, ell) * x_lin**2 / 8 + mu(2, ell) * x_lin * y_lin / 4 + mu(4, ell) * y_lin**2 / 8},
+        range(LPT.n_bessel),
+    )
     loop = connected + p_k0 + kint * p_k1 + kint**2 * p_k2 + kint**3 * p_k3 + kint**4 * p_k4
     sigma2 = jnp.interp(LPT.r_bao, jnp.asarray(qint), x_lin + y_lin)
     return lin, loop, sigma2
@@ -314,7 +340,7 @@ def lpt_table(k, p, growth):
     lin_nw, loop_nw, _ = _tables(k, no_wiggle(k, p))
 
     def at_k(values):
-        return jax.vmap(lambda row: jnp.interp(k, kint, row))(values).T              # (n_k, 12)
+        return jax.vmap(lambda row: jnp.interp(k, kint, row))(values).T  # (n_k, 12)
 
     lin_w, loop_w, lin_nw, loop_nw = (at_k(v) for v in (lin_w, loop_w, lin_nw, loop_nw))
 
@@ -333,11 +359,28 @@ def lpt_table(k, p, growth):
 
 # CCL's templates: name -> (column of lpt_table, factor, power of k^2); None: zero
 _LPT_TEMPLATES = {
-    "m:m": (1, 1.0, 0), "m:b1": (2, 0.5, 0), "m:b2": (4, 0.5, 0), "m:b3nl": (11, 0.25, 0), "m:bs": (7, 0.25, 0),
-    "m:bk2": (1, 0.5, 1), "b1:b1": (3, 1.0, 0), "b1:b2": (5, 0.5, 0), "b1:b3nl": (12, 0.25, 0),
-    "b1:bs": (8, 0.25, 0), "b1:bk2": (2, 0.25, 1), "b2:b2": (6, 1.0, 0), "b2:b3nl": None, "b2:bs": (9, 0.25, 0),
-    "b2:bk2": (4, 0.25, 1), "b3nl:b3nl": None, "b3nl:bs": None, "b3nl:bk2": None, "bs:bs": (10, 0.25, 0),
-    "bs:bk2": (7, 0.25, 1), "bk2:bk2": (1, 0.25, 2)}
+    "m:m": (1, 1.0, 0),
+    "m:b1": (2, 0.5, 0),
+    "m:b2": (4, 0.5, 0),
+    "m:b3nl": (11, 0.25, 0),
+    "m:bs": (7, 0.25, 0),
+    "m:bk2": (1, 0.5, 1),
+    "b1:b1": (3, 1.0, 0),
+    "b1:b2": (5, 0.5, 0),
+    "b1:b3nl": (12, 0.25, 0),
+    "b1:bs": (8, 0.25, 0),
+    "b1:bk2": (2, 0.25, 1),
+    "b2:b2": (6, 1.0, 0),
+    "b2:b3nl": None,
+    "b2:bs": (9, 0.25, 0),
+    "b2:bk2": (4, 0.25, 1),
+    "b3nl:b3nl": None,
+    "b3nl:bs": None,
+    "b3nl:bk2": None,
+    "bs:bs": (10, 0.25, 0),
+    "bs:bk2": (7, 0.25, 1),
+    "bk2:bk2": (1, 0.25, 2),
+}
 
 
 def _template_name(kind, templates):
@@ -366,19 +409,31 @@ class LagrangianPTCalculator(eqx.Module):
     n_exp_cutoff: float
     b1_pk_kind: str = eqx.field(static=True)
     bk2_pk_kind: str = eqx.field(static=True)
-    table: jax.Array                    # (n_a, n_k, 12), Mpc^3: velocileptors' twelve spectra, CCL's columns 1-12
+    table: jax.Array  # (n_a, n_k, 12), Mpc^3: velocileptors' twelve spectra, CCL's columns 1-12
     leading: dict
 
-    def __init__(self, *, cosmo=None, log10k_min=-4, log10k_max=2, nk_per_decade=LPT.k_per_decade, a_arr=None,
-                 k_cutoff=None, n_exp_cutoff=4, b1_pk_kind="nonlinear", bk2_pk_kind="nonlinear"):
+    def __init__(
+        self,
+        *,
+        cosmo=None,
+        log10k_min=-4,
+        log10k_max=2,
+        nk_per_decade=LPT.k_per_decade,
+        a_arr=None,
+        k_cutoff=None,
+        n_exp_cutoff=4,
+        b1_pk_kind="nonlinear",
+        bk2_pk_kind="nonlinear",
+    ):
         for kind in (b1_pk_kind, bk2_pk_kind):
             if kind not in _KINDS:
                 raise ValueError(f"Unknown P(k) prescription {kind}: one of {_KINDS}")
         self.k_s = np.logspace(log10k_min, log10k_max, int((log10k_max - log10k_min) * nk_per_decade))
         from boltzemu.constants import PERTURBATION  # noqa: PLC0415
 
-        self.a_s = (np.linspace(PERTURBATION.a_min, 1.0, PERTURBATION.n_a) if a_arr is None
-                    else np.asarray(a_arr, dtype=float))
+        self.a_s = (
+            np.linspace(PERTURBATION.a_min, 1.0, PERTURBATION.n_a) if a_arr is None else np.asarray(a_arr, dtype=float)
+        )
         self.k_cutoff, self.n_exp_cutoff = k_cutoff, n_exp_cutoff
         self.b1_pk_kind, self.bk2_pk_kind = b1_pk_kind, bk2_pk_kind
         self.table, self.leading = None, {}
@@ -426,19 +481,28 @@ class LagrangianPTCalculator(eqx.Module):
         pdmd2, pd1d2, pd2d2 = 0.5 * c(4), 0.5 * c(5), c(6)
         pdms2, pd1s2, pd2s2, ps2s2 = 0.25 * c(7), 0.25 * c(8), 0.25 * c(9), 0.25 * c(10)
         pdmo3, pd1o3 = 0.25 * c(11), 0.25 * c(12)
-        pgg = pgg + ((b21 + b22)[:, None] * pdmd2 + (bs1 + bs2)[:, None] * pdms2
-                     + (bl11 * b22 + bl12 * b21)[:, None] * pd1d2 + (bl11 * bs2 + bl12 * bs1)[:, None] * pd1s2
-                     + (b21 * b22)[:, None] * pd2d2 + (b21 * bs2 + b22 * bs1)[:, None] * pd2s2
-                     + (bs1 * bs2)[:, None] * ps2s2 + (b3nl1 + b3nl2)[:, None] * pdmo3
-                     + (bl11 * b3nl2 + bl12 * b3nl1)[:, None] * pd1o3)
+        pgg = pgg + (
+            (b21 + b22)[:, None] * pdmd2
+            + (bs1 + bs2)[:, None] * pdms2
+            + (bl11 * b22 + bl12 * b21)[:, None] * pd1d2
+            + (bl11 * bs2 + bl12 * bs1)[:, None] * pd1s2
+            + (b21 * b22)[:, None] * pd2d2
+            + (b21 * bs2 + b22 * bs1)[:, None] * pd2s2
+            + (bs1 * bs2)[:, None] * ps2s2
+            + (b3nl1 + b3nl2)[:, None] * pdmo3
+            + (bl11 * b3nl2 + bl12 * b3nl1)[:, None] * pd1o3
+        )
         if self.bk2_pk_kind != "pt":
             pgg = pgg + (b12 * bk21 + b11 * bk22)[:, None] * 0.5 * self.leading[self.bk2_pk_kind] * k2
         else:
             pdmdm, pdmd1 = c(1), 0.5 * c(2)
-            pgg = pgg + ((bk21 + bk22)[:, None] * 0.5 * pdmdm * k2 + (bl12 * bk21 + bl11 * bk22)[:, None] * 0.5
-                         * pdmd1 * k2 + (b22 * bk21 + b21 * bk22)[:, None] * pdmd2 * k2
-                         + (bs2 * bk21 + bs1 * bk22)[:, None] * pdms2 * k2
-                         + (bk21 * bk22)[:, None] * 0.25 * pdmdm * k2**2)
+            pgg = pgg + (
+                (bk21 + bk22)[:, None] * 0.5 * pdmdm * k2
+                + (bl12 * bk21 + bl11 * bk22)[:, None] * 0.5 * pdmd1 * k2
+                + (b22 * bk21 + b21 * bk22)[:, None] * pdmd2 * k2
+                + (bs2 * bk21 + bs1 * bk22)[:, None] * pdms2 * k2
+                + (bk21 * bk22)[:, None] * 0.25 * pdmdm * k2**2
+            )
         return pgg
 
     def _pgm(self, trg):
@@ -450,8 +514,9 @@ class LagrangianPTCalculator(eqx.Module):
         else:
             pgm = b1[:, None] * self.leading[self.b1_pk_kind]
         pdmk2 = 0.5 * (c(1) if self.bk2_pk_kind == "pt" else self.leading[self.bk2_pk_kind]) * self.k_s**2
-        return pgm + (b2[:, None] * 0.5 * c(4) + bs[:, None] * 0.25 * c(7) + b3nl[:, None] * 0.25 * c(11)
-                      + bk2[:, None] * pdmk2)
+        return pgm + (
+            b2[:, None] * 0.5 * c(4) + bs[:, None] * 0.25 * c(7) + b3nl[:, None] * 0.25 * c(11) + bk2[:, None] * pdmk2
+        )
 
     def get_pk2d_template(self, kind, *, extrap_order_lok=1, extrap_order_hik=2):
         r"""The spectrum multiplying a pair of biases, such as "b1:b2", as a `Pk2D` of $P$ (CCL's templates, from
@@ -467,8 +532,14 @@ class LagrangianPTCalculator(eqx.Module):
         else:
             column, factor, power_k2 = _LPT_TEMPLATES[name]
             p = factor * c(column) * k2**power_k2
-        return Pk2D(a_arr=self.a_s, lk_arr=jnp.log(self.k_s), pk_arr=p, is_logp=False,
-                    extrap_order_lok=extrap_order_lok, extrap_order_hik=extrap_order_hik)
+        return Pk2D(
+            a_arr=self.a_s,
+            lk_arr=jnp.log(self.k_s),
+            pk_arr=p,
+            is_logp=False,
+            extrap_order_lok=extrap_order_lok,
+            extrap_order_hik=extrap_order_hik,
+        )
 
     def get_biased_pk2d(self, tracer1, *, tracer2=None, extrap_order_lok=1, extrap_order_hik=2):
         r"""$P(k, a)$ of two tracers (`PTNumberCountsTracer` or `PTMatterTracer`) as a `Pk2D`, as CCL's."""
@@ -485,5 +556,11 @@ class LagrangianPTCalculator(eqx.Module):
             p = self._column(1)
         if self.k_cutoff is not None:
             p = p * jnp.exp(-((self.k_s / self.k_cutoff) ** self.n_exp_cutoff))
-        return Pk2D(a_arr=self.a_s, lk_arr=jnp.log(self.k_s), pk_arr=p, is_logp=False,
-                    extrap_order_lok=extrap_order_lok, extrap_order_hik=extrap_order_hik)
+        return Pk2D(
+            a_arr=self.a_s,
+            lk_arr=jnp.log(self.k_s),
+            pk_arr=p,
+            is_logp=False,
+            extrap_order_lok=extrap_order_lok,
+            extrap_order_hik=extrap_order_hik,
+        )

@@ -17,8 +17,8 @@ from boltzemu.neutrinos import mass_shares, masses_from_shares
 warnings.filterwarnings("ignore")
 BASE = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965)
 K = np.geomspace(1e-3, 10, 120)
-LIST_RTOL = 1e-3       # a list of masses on the emulator against CLASS (measured: 0.016-0.05%)
-GENERAL_RTOL = 1e-4    # the general correction against a dedicated one (measured: 0.0014%)
+LIST_RTOL = 1e-3  # a list of masses on the emulator against CLASS (measured: 0.016-0.05%)
+GENERAL_RTOL = 1e-4  # the general correction against a dedicated one (measured: 0.0014%)
 LIST_DERIVATIVE_ATOL = 1.5e-2  # d ln P / d m_i of a list against CLASS, of the largest (measured: 0.6-0.8%)
 Z = np.array([0.0, 1.0, 3.0])
 
@@ -39,9 +39,18 @@ def against_class(cosmo):
     return ratios
 
 
-@pytest.mark.parametrize("extension", [dict(Omega_k=0.05), dict(Omega_k=-0.05), dict(Neff=3.6), dict(T_CMB=2.8),
-                                       dict(m_nu=0.12, mass_split="normal"), dict(m_nu=0.12, mass_split="inverted"),
-                                       dict(m_nu=0.1, mass_split="single", Omega_k=0.03, Neff=2.8, T_CMB=2.7)])
+@pytest.mark.parametrize(
+    "extension",
+    [
+        dict(Omega_k=0.05),
+        dict(Omega_k=-0.05),
+        dict(Neff=3.6),
+        dict(T_CMB=2.8),
+        dict(m_nu=0.12, mass_split="normal"),
+        dict(m_nu=0.12, mass_split="inverted"),
+        dict(m_nu=0.1, mass_split="single", Omega_k=0.03, Neff=2.8, T_CMB=2.7),
+    ],
+)
 def test_background_against_class(extension):
     pytest.importorskip("classy")
     cosmo = cosmology(**extension)
@@ -66,9 +75,17 @@ def test_curved_volumes_and_derivatives():
     assert np.isclose(jax.grad(distance)(0.0), finite, rtol=1e-6, atol=0)
 
 
-@pytest.mark.parametrize("extension", [dict(Omega_k=0.05), dict(Omega_k=-0.05), dict(T_CMB=2.65), dict(T_CMB=2.8),
-                                       dict(Omega_k=0.08, m_nu=0.2, w0=-0.9, wa=-0.3),
-                                       dict(T_CMB=2.8, Omega_k=-0.03, m_nu=0.1, w0=-0.8)])
+@pytest.mark.parametrize(
+    "extension",
+    [
+        dict(Omega_k=0.05),
+        dict(Omega_k=-0.05),
+        dict(T_CMB=2.65),
+        dict(T_CMB=2.8),
+        dict(Omega_k=0.08, m_nu=0.2, w0=-0.9, wa=-0.3),
+        dict(T_CMB=2.8, Omega_k=-0.03, m_nu=0.1, w0=-0.8),
+    ],
+)
 @pytest.mark.slow
 def test_power_spectrum_against_class(extension):
     # the extension alone: boltzemu over CLASS, divided by the same for the cosmology without it; shapes only (each
@@ -92,8 +109,9 @@ def test_the_curvature_scale():
     for omega_k in (0.05, -0.05):
         cosmo, flat = cosmology(Omega_k=omega_k), cosmology()
         ours = np.asarray(cosmo.linear_matter_power(k, 1.0) / flat.linear_matter_power(k, 1.0))
-        theirs = (class_runs.linear_power(class_runs.for_cosmology(cosmo, A_s=2.1e-9), k, 0.0)
-                  / class_runs.linear_power(class_runs.for_cosmology(flat, A_s=2.1e-9), k, 0.0))
+        theirs = class_runs.linear_power(class_runs.for_cosmology(cosmo, A_s=2.1e-9), k, 0.0) / class_runs.linear_power(
+            class_runs.for_cosmology(flat, A_s=2.1e-9), k, 0.0
+        )
         assert np.allclose(ours, theirs, rtol=1e-3, atol=0)
 
 
@@ -144,12 +162,20 @@ def test_inside_jit():
     direct = cosmo.linear_matter_power(K, 1 / (1 + Z))
     assert np.allclose(jax.jit(lambda c: c.linear_matter_power(K, 1 / (1 + Z)))(cosmo), direct, rtol=1e-10, atol=0)
     flat = cosmology()
-    assert np.allclose(jax.jit(lambda c: c.linear_matter_power(K, 1 / (1 + Z)))(flat),
-                       flat.linear_matter_power(K, 1 / (1 + Z)), rtol=1e-10, atol=0)
-    tracer = bp.WeakLensing(np.linspace(0, 2, 100), np.exp(-((np.linspace(0, 2, 100) - 1) / 0.2) ** 2))
+    assert np.allclose(
+        jax.jit(lambda c: c.linear_matter_power(K, 1 / (1 + Z)))(flat),
+        flat.linear_matter_power(K, 1 / (1 + Z)),
+        rtol=1e-10,
+        atol=0,
+    )
+    tracer = bp.WeakLensing(np.linspace(0, 2, 100), np.exp(-(((np.linspace(0, 2, 100) - 1) / 0.2) ** 2)))
     ell = np.geomspace(10, 1000, 5)
-    assert np.allclose(jax.jit(lambda c: bp.angular_cl(c, tracer, tracer, ell))(cosmo),
-                       bp.angular_cl(cosmo, tracer, tracer, ell), rtol=1e-10, atol=0)
+    assert np.allclose(
+        jax.jit(lambda c: bp.angular_cl(c, tracer, tracer, ell))(cosmo),
+        bp.angular_cl(cosmo, tracer, tracer, ell),
+        rtol=1e-10,
+        atol=0,
+    )
 
 
 def test_what_is_refused():
@@ -182,11 +208,14 @@ def test_neutrino_masses_as_ccl_takes_them():
     theirs = ccl.Cosmology(Omega_c=0.12 / 0.67**2, Omega_b=0.0224 / 0.67**2, h=0.67, n_s=0.965, sigma8=0.8, m_nu=0.1)
     assert np.allclose(np.sort(np.asarray(c.expansion.masses)), np.sort(theirs["m_nu"]), rtol=1e-8, atol=0)
     with pytest.raises(ValueError, match="smallest sum"):
-        bp.Cosmology(**base, m_nu=0.03)                                 # as CCL refuses it
+        bp.Cosmology(**base, m_nu=0.03)  # as CCL refuses it
     assert bp.Cosmology(**base, m_nu=0.03, mass_split="equal").n_massive_nu == 3
-    assert bp.Cosmology(**base).n_massive_nu == 0                        # no mass: no species, whatever the split
-    named = {"single": [0.0, 0.0, 0.06], "equal": [0.04] * 3,
-             "normal": list(np.asarray(bp.nu_masses(m_nu=0.1, mass_split="normal")))}
+    assert bp.Cosmology(**base).n_massive_nu == 0  # no mass: no species, whatever the split
+    named = {
+        "single": [0.0, 0.0, 0.06],
+        "equal": [0.04] * 3,
+        "normal": list(np.asarray(bp.nu_masses(m_nu=0.1, mass_split="normal"))),
+    }
     for split, masses in named.items():
         listed = bp.Cosmology(**base, m_nu=masses)
         assert listed.mass_split == split and listed.masses is None and np.isclose(listed.m_nu, sum(masses))
@@ -201,8 +230,9 @@ def test_neutrino_masses_as_ccl_takes_them():
     # two masses; and the general correction where a dedicated one exists (masses moved by one part in 10^4)
     k = np.geomspace(1e-4, 5, 60)
     for masses in ([0.02, 0.03, 0.05], [0.05, 0.1]):
-        emulated = bp.Cosmology(**{**base, "sigma8": None}, A_s=2.1e-9, m_nu=masses, transfer_function="emulator",
-                                matter="total")
+        emulated = bp.Cosmology(
+            **{**base, "sigma8": None}, A_s=2.1e-9, m_nu=masses, transfer_function="emulator", matter="total"
+        )
         reference = class_runs.linear_power(class_runs.for_cosmology(emulated, A_s=2.1e-9), k, 0.0)
         assert np.allclose(emulated.linear_matter_power(k, 1.0), reference, rtol=LIST_RTOL, atol=0)
     normal = np.asarray(bp.nu_masses(m_nu=0.1, mass_split="normal"))
@@ -212,19 +242,27 @@ def test_neutrino_masses_as_ccl_takes_them():
     assert np.allclose(general.transfer(k), dedicated.transfer(k), rtol=GENERAL_RTOL, atol=0)
     ours = np.asarray(bp.comoving_radial_distance(listed, 1 / (1 + z)))
     assert np.allclose(ours, [run.angular_distance(zi) * (1 + zi) for zi in z], rtol=2e-5, atol=0)
-    assert np.allclose(ours, ccl.comoving_radial_distance(bp.to_ccl(listed, transfer_function="eisenstein_hu"),
-                                                          1 / (1 + z)), rtol=2e-5, atol=0)
+    assert np.allclose(
+        ours,
+        ccl.comoving_radial_distance(bp.to_ccl(listed, transfer_function="eisenstein_hu"), 1 / (1 + z)),
+        rtol=2e-5,
+        atol=0,
+    )
     a = np.linspace(0.1, 1, 10)
-    assert np.allclose(listed.growth_factor(a), ccl.growth_factor(bp.to_ccl(listed, transfer_function="eisenstein_hu"),
-                                                                  a), rtol=2e-5, atol=0)
+    assert np.allclose(
+        listed.growth_factor(a),
+        ccl.growth_factor(bp.to_ccl(listed, transfer_function="eisenstein_hu"), a),
+        rtol=2e-5,
+        atol=0,
+    )
     traced = jax.jit(lambda m: bp.Cosmology(**base, m_nu=m).n_massive_nu * jnp.ones(()))(jnp.array([0.02, 0.03, 0.05]))
     assert float(traced) == 3
 
 
 def test_mass_shares():
     """The two shares of the general correction: their limits, and the masses back from them."""
-    assert np.allclose(mass_shares(jnp.full(3, 0.05)), (1.0, 0.0), rtol=0, atol=1e-12)        # three equal masses
-    assert np.allclose(mass_shares(jnp.array([0.1])), (0.0, 0.0), rtol=0, atol=1e-12)         # one massive species
+    assert np.allclose(mass_shares(jnp.full(3, 0.05)), (1.0, 0.0), rtol=0, atol=1e-12)  # three equal masses
+    assert np.allclose(mass_shares(jnp.array([0.1])), (0.0, 0.0), rtol=0, atol=1e-12)  # one massive species
     assert np.allclose(mass_shares(jnp.array([0.05, 0.05])), (0.0, 1.0), rtol=0, atol=1e-12)  # two equal masses
     for masses in ([0.02, 0.03, 0.05], [0.001, 0.01, 0.3], [0.04, 0.1]):
         padded = np.sort(np.concatenate([np.zeros(3 - len(masses)), masses]))
@@ -243,11 +281,13 @@ def test_derivatives_in_the_masses_of_a_list():
     def ln_power(m):
         return jnp.log(bp.Cosmology(**base, m_nu=m).linear_matter_power(k, 1.0))
 
-    exact = np.asarray(jax.jacfwd(ln_power)(jnp.asarray(masses)))                      # (n_k, 3)
+    exact = np.asarray(jax.jacfwd(ln_power)(jnp.asarray(masses)))  # (n_k, 3)
     step = 0.002
     for i in range(3):
         shifted = [masses + s * step * np.eye(3)[i] for s in (1, -1)]
-        up, down = (class_runs.linear_power(class_runs.for_cosmology(bp.Cosmology(**base, m_nu=list(m)),
-                                                                     A_s=2.1e-9), k, 0.0) for m in shifted)
+        up, down = (
+            class_runs.linear_power(class_runs.for_cosmology(bp.Cosmology(**base, m_nu=list(m)), A_s=2.1e-9), k, 0.0)
+            for m in shifted
+        )
         finite = np.log(up / down) / (2 * step)
         assert np.allclose(exact[:, i], finite, rtol=0, atol=LIST_DERIVATIVE_ATOL * np.abs(finite).max())

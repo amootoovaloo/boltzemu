@@ -15,8 +15,8 @@ CCL_PARAMS = dict(Omega_c=0.12 / 0.67**2, Omega_b=0.0224 / 0.67**2, h=0.67, n_s=
 A_TABLE = np.linspace(0.2, 1.0, 30)
 K_TABLE = np.geomspace(1e-4, 30, 300)
 K = np.geomspace(1e-3, 10, 100)
-TABLE_RTOL = 1e-3        # the two codes' interpolation of the same tables (measured: 0.06%)
-SHEAR_RTOL = 5e-4        # cosmic shear on them (measured: 0.016%)
+TABLE_RTOL = 1e-3  # the two codes' interpolation of the same tables (measured: 0.06%)
+SHEAR_RTOL = 5e-4  # cosmic shear on them (measured: 0.016%)
 
 
 @pytest.fixture(scope="module")
@@ -25,8 +25,10 @@ def tables():
     linear = np.asarray(source.linear_matter_power(K_TABLE, A_TABLE))
     nonlinear = np.asarray(source.nonlin_matter_power(K_TABLE, A_TABLE))
     pair = "delta_matter:delta_matter"
-    return float(source.T_ncdm), ({"a": A_TABLE, "k": K_TABLE, pair: linear},
-                                  {"a": A_TABLE, "k": K_TABLE, pair: nonlinear})
+    return float(source.T_ncdm), (
+        {"a": A_TABLE, "k": K_TABLE, pair: linear},
+        {"a": A_TABLE, "k": K_TABLE, pair: nonlinear},
+    )
 
 
 def test_calculator_as_ccl(tables):
@@ -35,17 +37,20 @@ def test_calculator_as_ccl(tables):
     mine = bp.CosmologyCalculator(**CCL_PARAMS, T_ncdm=t_ncdm, pk_linear=linear, pk_nonlin=nonlinear)
     theirs = ccl.CosmologyCalculator(**CCL_PARAMS, T_ncdm=t_ncdm, pk_linear=linear, pk_nonlin=nonlinear)
     for a in (1.0, 0.5, 0.25):
-        assert np.allclose(mine.linear_matter_power(K, a), ccl.linear_matter_power(theirs, K, a), rtol=TABLE_RTOL,
-                           atol=0)
-        assert np.allclose(mine.nonlin_matter_power(K, a), ccl.nonlin_matter_power(theirs, K, a), rtol=TABLE_RTOL,
-                           atol=0)
+        assert np.allclose(
+            mine.linear_matter_power(K, a), ccl.linear_matter_power(theirs, K, a), rtol=TABLE_RTOL, atol=0
+        )
+        assert np.allclose(
+            mine.nonlin_matter_power(K, a), ccl.nonlin_matter_power(theirs, K, a), rtol=TABLE_RTOL, atol=0
+        )
     z = np.linspace(0.0, 3.0, 400)
     n_z = np.exp(-0.5 * ((z - 1.0) / 0.2) ** 2)
     ell = np.geomspace(10, 3000, 20)
     shear = mine.WeakLensingTracer(dndz=(z, n_z))
     reference = ccl.WeakLensingTracer(theirs, dndz=(z, n_z))
-    assert np.allclose(mine.angular_cl(shear, shear, ell), ccl.angular_cl(theirs, reference, reference, ell),
-                       rtol=SHEAR_RTOL, atol=0)
+    assert np.allclose(
+        mine.angular_cl(shear, shear, ell), ccl.angular_cl(theirs, reference, reference, ell), rtol=SHEAR_RTOL, atol=0
+    )
 
 
 def test_calculator_halofit_and_refusals(tables):
@@ -53,8 +58,9 @@ def test_calculator_halofit_and_refusals(tables):
     t_ncdm, (linear, _) = tables
     mine = bp.CosmologyCalculator(**CCL_PARAMS, T_ncdm=t_ncdm, pk_linear=linear, nonlinear_model="halofit")
     theirs = ccl.CosmologyCalculator(**CCL_PARAMS, T_ncdm=t_ncdm, pk_linear=linear, nonlinear_model="halofit")
-    assert np.allclose(mine.nonlin_matter_power(K, 1.0), ccl.nonlin_matter_power(theirs, K, 1.0), rtol=TABLE_RTOL,
-                       atol=0)
+    assert np.allclose(
+        mine.nonlin_matter_power(K, 1.0), ccl.nonlin_matter_power(theirs, K, 1.0), rtol=TABLE_RTOL, atol=0
+    )
     with pytest.raises(ValueError, match="no nonlinear spectrum"):
         bp.CosmologyCalculator(**CCL_PARAMS, pk_linear=linear).nonlin_matter_power(K, 1.0)
     with pytest.raises(ValueError, match="background must contain"):
@@ -71,25 +77,40 @@ def test_tabulated_background_and_growth_as_ccl(tables):
     t_ncdm, (linear, _) = tables
     reference = ccl.Cosmology(**CCL_PARAMS, T_ncdm=t_ncdm, transfer_function="eisenstein_hu")
     a = linear["a"]
-    background = {"a": a, "chi": ccl.comoving_radial_distance(reference, a),
-                  "h_over_h0": 1.01 * ccl.h_over_h0(reference, a)}
-    growth = {"a": a, "growth_factor": 2 * ccl.growth_factor(reference, a) * (1 + 0.05 * (1 - a)),
-              "growth_rate": ccl.growth_rate(reference, a)}
+    background = {
+        "a": a,
+        "chi": ccl.comoving_radial_distance(reference, a),
+        "h_over_h0": 1.01 * ccl.h_over_h0(reference, a),
+    }
+    growth = {
+        "a": a,
+        "growth_factor": 2 * ccl.growth_factor(reference, a) * (1 + 0.05 * (1 - a)),
+        "growth_rate": ccl.growth_rate(reference, a),
+    }
     mine = bp.CosmologyCalculator(**CCL_PARAMS, T_ncdm=t_ncdm, pk_linear=linear, background=background, growth=growth)
-    theirs = ccl.CosmologyCalculator(**CCL_PARAMS, T_ncdm=t_ncdm, pk_linear=linear, background=background,
-                                     growth=growth)
+    theirs = ccl.CosmologyCalculator(
+        **CCL_PARAMS, T_ncdm=t_ncdm, pk_linear=linear, background=background, growth=growth
+    )
     x = np.array([0.2, 0.237, 0.41, 0.66, 0.93, 0.995])
-    for name in ("h_over_h0", "comoving_radial_distance", "luminosity_distance", "growth_factor",
-                 "growth_factor_unnorm", "growth_rate"):
+    for name in (
+        "h_over_h0",
+        "comoving_radial_distance",
+        "luminosity_distance",
+        "growth_factor",
+        "growth_factor_unnorm",
+        "growth_rate",
+    ):
         assert np.allclose(getattr(bp, name)(mine, x), getattr(ccl, name)(theirs, x), rtol=1e-12, atol=0), name
     chi = ccl.comoving_radial_distance(theirs, x)
     assert np.allclose(bp.scale_factor_of_chi(mine, chi), ccl.scale_factor_of_chi(theirs, chi), rtol=1e-12, atol=0)
     assert np.isfinite(float(bp.age_of_universe(mine, 1.0)))
-    early = np.array([0.05, 0.1])                                                   # before the tables: joined
+    early = np.array([0.05, 0.1])  # before the tables: joined
     assert np.all(np.isfinite(np.asarray(bp.growth_factor(mine, early))))
-    for broken, message in (({**background, "a": a[::-1]}, "monotonically"),
-                            ({**background, "a": a * 0.9}, "end at 1"),
-                            ({**background, "chi": background["chi"][:-1]}, "Shape mismatch")):
+    for broken, message in (
+        ({**background, "a": a[::-1]}, "monotonically"),
+        ({**background, "a": a * 0.9}, "end at 1"),
+        ({**background, "chi": background["chi"][:-1]}, "Shape mismatch"),
+    ):
         with pytest.raises(ValueError, match=message):
             bp.CosmologyCalculator(**CCL_PARAMS, pk_linear=linear, background=broken)
 
@@ -99,8 +120,9 @@ def test_calculator_under_jit_and_grad(tables):
     pair = "delta_matter:delta_matter"
 
     def nonlinear_at_one(scale, h):
-        cosmo = bp.CosmologyCalculator(**{**CCL_PARAMS, "h": h}, pk_linear={**linear, pair: linear[pair] * scale},
-                                       nonlinear_model="halofit")
+        cosmo = bp.CosmologyCalculator(
+            **{**CCL_PARAMS, "h": h}, pk_linear={**linear, pair: linear[pair] * scale}, nonlinear_model="halofit"
+        )
         return jnp.log(cosmo.nonlin_matter_power(1.0, 1.0))
 
     value = nonlinear_at_one(1.0, 0.67)
@@ -117,10 +139,24 @@ def test_methods_as_ccl():
     a = np.array([0.5, 0.9])
     assert np.array_equal(mine.comoving_radial_distance(a), bp.comoving_radial_distance(mine, a))
     assert np.array_equal(mine.sigmaR(8.0, 1.0), bp.sigmaR(mine, 8.0, 1.0))
-    for name in ("Omega_c", "Omega_b", "Omega_m", "Omega_l", "Omega_g", "Omega_nu_mass", "H0", "m_nu",
-                 "sum_nu_masses", "N_nu_mass", "Neff", "T_ncdm", "sigma8"):
-        assert np.allclose(np.asarray(mine[name], dtype=float), np.asarray(theirs[name], dtype=float), rtol=2e-7,
-                           atol=0), name
+    for name in (
+        "Omega_c",
+        "Omega_b",
+        "Omega_m",
+        "Omega_l",
+        "Omega_g",
+        "Omega_nu_mass",
+        "H0",
+        "m_nu",
+        "sum_nu_masses",
+        "N_nu_mass",
+        "Neff",
+        "T_ncdm",
+        "sigma8",
+    ):
+        assert np.allclose(
+            np.asarray(mine[name], dtype=float), np.asarray(theirs[name], dtype=float), rtol=2e-7, atol=0
+        ), name
     assert np.isnan(mine["A_s"]) and np.isnan(theirs["A_s"])
     with pytest.raises(KeyError, match="not one of CCL's parameters"):
         mine["Omega_x"]
@@ -130,9 +166,12 @@ def test_methods_as_ccl():
 
 def test_to_dict_and_yaml():
     ccl = pytest.importorskip("pyccl")
-    cosmo = bp.Cosmology(**PARAMS, w0=-0.9, matter_power_spectrum="hmcode2020",
-                         extra_parameters={"hmcode2020": {"halofit_version": "mead2020_feedback",
-                                                          "HMCode_logT_AGN": 7.9}})
+    cosmo = bp.Cosmology(
+        **PARAMS,
+        w0=-0.9,
+        matter_power_spectrum="hmcode2020",
+        extra_parameters={"hmcode2020": {"halofit_version": "mead2020_feedback", "HMCode_logT_AGN": 7.9}},
+    )
     same = bp.Cosmology(**cosmo.to_dict())
     k = np.geomspace(1e-2, 5, 20)
     assert np.array_equal(same.nonlin_matter_power(k, 1.0), cosmo.nonlin_matter_power(k, 1.0))

@@ -23,24 +23,29 @@ ELL = np.array([30.0, 300.0, 2000.0])
 
 
 def cosmology(omega_cdm=0.12, sigma8=0.81):
-    return bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=H, n_s=0.965, sigma8=sigma8,
-                        transfer_function="emulator")
+    return bp.Cosmology(
+        omega_cdm=omega_cdm, omega_b=0.0224, h=H, n_s=0.965, sigma8=sigma8, transfer_function="emulator"
+    )
 
 
 def pt_tracers(module, cosmo):
     z = np.linspace(0, 3, 50)
     c1, cdelta, c2 = module.translate_IA_norm(cosmo, z=z, a1=1.0, a1delta=0.8, a2=0.6)
-    return dict(galaxies=module.PTNumberCountsTracer(b1=1.8, b2=0.6, bs=-0.4, b3nl=0.3, bk2=0.1),
-                others=module.PTNumberCountsTracer(b1=(z, 1 + 0.5 * z), b2=0.2), matter=module.PTMatterTracer(),
-                shapes=module.PTIntrinsicAlignmentTracer(c1=(z, c1), c2=(z, c2), cdelta=(z, cdelta)))
+    return dict(
+        galaxies=module.PTNumberCountsTracer(b1=1.8, b2=0.6, bs=-0.4, b3nl=0.3, bk2=0.1),
+        others=module.PTNumberCountsTracer(b1=(z, 1 + 0.5 * z), b2=0.2),
+        matter=module.PTMatterTracer(),
+        shapes=module.PTIntrinsicAlignmentTracer(c1=(z, c1), c2=(z, c2), cdelta=(z, cdelta)),
+    )
 
 
 def projections(module, cosmo):
     """Tracers with unit bias: the biases are in the spectra."""
-    return dict(galaxies=module.NumberCountsTracer(cosmo, has_rsd=False, dndz=(Z, N_LENS), bias=(Z, ONES)),
-                matter=module.WeakLensingTracer(cosmo, dndz=(Z, N_SOURCE)),
-                shapes=module.WeakLensingTracer(cosmo, dndz=(Z, N_SOURCE), has_shear=False, ia_bias=(Z, ONES),
-                                                use_A_ia=False))
+    return dict(
+        galaxies=module.NumberCountsTracer(cosmo, has_rsd=False, dndz=(Z, N_LENS), bias=(Z, ONES)),
+        matter=module.WeakLensingTracer(cosmo, dndz=(Z, N_SOURCE)),
+        shapes=module.WeakLensingTracer(cosmo, dndz=(Z, N_SOURCE), has_shear=False, ia_bias=(Z, ONES), use_A_ia=False),
+    )
 
 
 @pytest.fixture(scope="module")
@@ -49,13 +54,23 @@ def setup():
     pytest.importorskip("fastpt")
     cosmo = cosmology()
     a, k = np.linspace(1 / 11, 1, 60), np.logspace(-5, 3, 1600)
-    spectra = {name: {"a": a, "k": k, "delta_matter:delta_matter": np.asarray(p(k, a))}
-               for name, p in (("pk_linear", cosmo.linear_matter_power), ("pk_nonlin", cosmo.nonlin_matter_power))}
-    cc = ccl.CosmologyCalculator(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81,
-                                 T_CMB=PHYSICS.t_cmb, Neff=PHYSICS.n_eff,
-                                 **spectra)
-    reference = ccl.nl_pt.EulerianPTCalculator(with_NC=True, with_IA=True, cosmo=cc, nk_per_decade=80,
-                                               a_arr=np.linspace(0.25, 1, 12))
+    spectra = {
+        name: {"a": a, "k": k, "delta_matter:delta_matter": np.asarray(p(k, a))}
+        for name, p in (("pk_linear", cosmo.linear_matter_power), ("pk_nonlin", cosmo.nonlin_matter_power))
+    }
+    cc = ccl.CosmologyCalculator(
+        Omega_c=0.12 / H**2,
+        Omega_b=0.0224 / H**2,
+        h=H,
+        n_s=0.965,
+        sigma8=0.81,
+        T_CMB=PHYSICS.t_cmb,
+        Neff=PHYSICS.n_eff,
+        **spectra,
+    )
+    reference = ccl.nl_pt.EulerianPTCalculator(
+        with_NC=True, with_IA=True, cosmo=cc, nk_per_decade=80, a_arr=np.linspace(0.25, 1, 12)
+    )
     return ccl, cosmo, cc, reference, nl_pt.EulerianPTCalculator(with_NC=True, with_IA=True, cosmo=cosmo)
 
 
@@ -79,21 +94,33 @@ def test_terms_against_fast_pt():
     assert np.isclose(ours["sig4"], theirs["sig4"], rtol=1e-3, atol=0)
     for name in set(theirs) - {"", "sig4"}:
         expected = np.interp(np.log(k), np.log(grid), theirs[name] * grid**1.5) / k**1.5
-        size = np.array([np.abs(expected[(k > x / 2) & (k < 2 * x)]).max() for x in k])      # terms change sign
+        size = np.array([np.abs(expected[(k > x / 2) & (k < 2 * x)]).max() for x in k])  # terms change sign
         assert np.max(np.abs(ours[name] - expected) / size) < 2e-3, name
 
 
 def test_convergence():
     cosmo, k = cosmology(), np.logspace(-3, 1, 12)
-    coarse, fine = (nl_pt.one_loop_terms(k, lambda q: cosmo.linear_matter_power(q, 1.0), **nodes)
-                    for nodes in ({}, dict(n_mu=128, per_octave=44)))
+    coarse, fine = (
+        nl_pt.one_loop_terms(k, lambda q: cosmo.linear_matter_power(q, 1.0), **nodes)
+        for nodes in ({}, dict(n_mu=128, per_octave=44))
+    )
     for name, value in fine.items():
         assert np.max(np.abs(coarse[name] - value)) < 1e-3 * np.max(np.abs(value)), name
 
 
-@pytest.mark.parametrize("pair", [("galaxies", "galaxies"), ("galaxies", "others"), ("galaxies", "matter"),
-                                  ("galaxies", "shapes"), ("matter", "shapes"), ("shapes", "shapes"),
-                                  ("matter", "matter"), ("shapes", "shapes", "bb")])
+@pytest.mark.parametrize(
+    "pair",
+    [
+        ("galaxies", "galaxies"),
+        ("galaxies", "others"),
+        ("galaxies", "matter"),
+        ("galaxies", "shapes"),
+        ("matter", "shapes"),
+        ("shapes", "shapes"),
+        ("matter", "matter"),
+        ("shapes", "shapes", "bb"),
+    ],
+)
 @pytest.mark.slow
 def test_spectra_against_ccl(setup, pair):
     ccl, cosmo, cc, reference, calculator = setup
@@ -114,10 +141,13 @@ def test_spectra_against_ccl(setup, pair):
 def test_linear_alignments_against_ccl(setup):
     # NLA alignments on their own (with the lensing they are too small a part to test their amplitude)
     ccl, cosmo, cc, _, _ = setup
-    ours, theirs = (m.WeakLensingTracer(c, dndz=(Z, N_SOURCE), has_shear=False, ia_bias=(Z, ONES))
-                    for m, c in ((bp, cosmo), (ccl, cc)))
-    assert np.allclose(bp.angular_cl(cosmo, ours, ours, ELL), ccl.angular_cl(cc, theirs, theirs, ELL), rtol=1e-3,
-                       atol=0)
+    ours, theirs = (
+        m.WeakLensingTracer(c, dndz=(Z, N_SOURCE), has_shear=False, ia_bias=(Z, ONES))
+        for m, c in ((bp, cosmo), (ccl, cc))
+    )
+    assert np.allclose(
+        bp.angular_cl(cosmo, ours, ours, ELL), ccl.angular_cl(cc, theirs, theirs, ELL), rtol=1e-3, atol=0
+    )
 
 
 @pytest.mark.slow
@@ -125,8 +155,12 @@ def test_templates_and_options(setup):
     ccl, cosmo, cc, reference, calculator = setup
     k = np.logspace(-3, 0.5, 20)
     for kind in ("b1:b2", "bs:m", "b2:bs", "bk2:b1", "c1:cdelta", "c2:c2", "m:m"):
-        assert np.allclose(calculator.get_pk2d_template(kind)(k, 0.5, cosmo),
-                           reference.get_pk2d_template(kind)(k, 0.5, cc), rtol=3e-3, atol=1e-3), kind
+        assert np.allclose(
+            calculator.get_pk2d_template(kind)(k, 0.5, cosmo),
+            reference.get_pk2d_template(kind)(k, 0.5, cc),
+            rtol=3e-3,
+            atol=1e-3,
+        ), kind
     assert calculator.get_pk2d_template("b2:c1") is None
     with pytest.raises(ValueError, match="not valid"):
         calculator.get_pk2d_template("b1:b7")
@@ -149,11 +183,16 @@ def test_templates_and_options(setup):
     # linear leading spectrum, one loop, white noise removed on large scales, cutoff
     options = dict(b1_pk_kind="pt", bk2_pk_kind="linear", sub_lowk=True, k_cutoff=3.0)
     mine = nl_pt.EulerianPTCalculator(with_NC=True, cosmo=cosmo, **options)
-    theirs = ccl.nl_pt.EulerianPTCalculator(with_NC=True, cosmo=cc, nk_per_decade=80, a_arr=np.linspace(0.25, 1, 12),
-                                            **options)
+    theirs = ccl.nl_pt.EulerianPTCalculator(
+        with_NC=True, cosmo=cc, nk_per_decade=80, a_arr=np.linspace(0.25, 1, 12), **options
+    )
     ours, reference_tracers = pt_tracers(nl_pt, cosmo), pt_tracers(ccl.nl_pt, cc)
-    assert np.allclose(mine.get_biased_pk2d(ours["galaxies"])(k, 0.5, cosmo),
-                       theirs.get_biased_pk2d(reference_tracers["galaxies"])(k, 0.5, cc), rtol=3e-3, atol=0)
+    assert np.allclose(
+        mine.get_biased_pk2d(ours["galaxies"])(k, 0.5, cosmo),
+        theirs.get_biased_pk2d(reference_tracers["galaxies"])(k, 0.5, cc),
+        rtol=3e-3,
+        atol=0,
+    )
 
 
 @pytest.mark.slow

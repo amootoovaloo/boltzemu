@@ -168,13 +168,13 @@ class ZPower(_Averaged):
 class _Term(eqx.Module):
     """One term of a generic `Tracer`: a radial kernel and a transfer function (CCL's `add_tracer`)."""
 
-    chi: Optional[jax.Array]           # kernel W(chi), zero outside chi; None: W = 1
+    chi: Optional[jax.Array]  # kernel W(chi), zero outside chi; None: W = 1
     kernel: Optional[jax.Array]
-    a_t: Optional[jax.Array]           # T_a(a), constant outside a
+    a_t: Optional[jax.Array]  # T_a(a), constant outside a
     t_a: Optional[jax.Array]
-    lk_t: Optional[jax.Array]          # T_k(ln k), extrapolated by polynomials in ln k
+    lk_t: Optional[jax.Array]  # T_k(ln k), extrapolated by polynomials in ln k
     t_k: Optional[jax.Array]
-    a_ka: Optional[jax.Array]          # T(a, ln k), not factorisable; T_a and T_k are then ignored
+    a_ka: Optional[jax.Array]  # T(a, ln k), not factorisable; T_a and T_k are then ignored
     lk_ka: Optional[jax.Array]
     t_ka: Optional[jax.Array]
     der_bessel: int = eqx.field(static=True, default=0)
@@ -208,10 +208,12 @@ class _Term(eqx.Module):
         ln_k, a = jnp.broadcast_arrays(jnp.asarray(ln_k, dtype=float), jnp.asarray(a, dtype=float))
         if self.t_ka is not None:
             flat_k, flat_a = ln_k.ravel(), a.ravel()
-            values = jax.vmap(lambda row: _extrapolated(flat_k, self.lk_ka, row, self.extrap_order_lok,
-                                                        self.extrap_order_hik))(self.t_ka)        # (n_a, n)
+            values = jax.vmap(
+                lambda row: _extrapolated(flat_k, self.lk_ka, row, self.extrap_order_lok, self.extrap_order_hik)
+            )(self.t_ka)  # (n_a, n)
             log_t = jax.vmap(lambda column, at: jnp.interp(at, self.a_ka, column), in_axes=(1, 0))(
-                values, flat_a).reshape(ln_k.shape)
+                values, flat_a
+            ).reshape(ln_k.shape)
         else:
             log_t = jnp.zeros_like(ln_k) if self.is_logt else jnp.ones_like(ln_k)
             if self.t_a is not None:
@@ -240,7 +242,7 @@ def _extrapolated(x, xp, fp, order_low, order_high):
             if order >= 2 and len(ends) > 2:
                 slope_far = (values[2] - values[1]) / (ends[2] - ends[1])
                 curvature = 2 * (slope_far - slope) / (ends[2] - ends[0])
-                slope = slope - curvature * (ends[1] - ends[0]) / 2     # the slope at the end itself
+                slope = slope - curvature * (ends[1] - ends[0]) / 2  # the slope at the end itself
                 result = result + 0.5 * curvature * step**2
             result = result + slope * step
         return result
@@ -289,8 +291,21 @@ class Tracer:
     def tree_unflatten(cls, _, children):
         return cls(children[0])
 
-    def add_tracer(self, cosmo, *, kernel=None, transfer_ka=None, transfer_k=None, transfer_a=None, der_bessel=0,
-                   der_angles=0, is_logt=False, extrap_order_lok=0, extrap_order_hik=2, matter="total"):
+    def add_tracer(
+        self,
+        cosmo,
+        *,
+        kernel=None,
+        transfer_ka=None,
+        transfer_k=None,
+        transfer_a=None,
+        der_bessel=0,
+        der_angles=0,
+        is_logt=False,
+        extrap_order_lok=0,
+        extrap_order_hik=2,
+        matter="total",
+    ):
         r"""Add one term, in place (CCL's signature).
 
         Args:
@@ -323,14 +338,33 @@ class Tracer:
         chi, w = arrays(kernel)
         a_t, t_a = arrays(transfer_a if transfer_ka is None else None)
         lk_t, t_k = arrays(transfer_k if transfer_ka is None else None)
-        a_ka, lk_ka, t_ka = (None,) * 3 if transfer_ka is None else tuple(jnp.asarray(v, dtype=float)
-                                                                          for v in transfer_ka)
-        self.terms.append(_Term(chi, w, a_t, t_a, lk_t, t_k, a_ka, lk_ka, t_ka, der_bessel, der_angles, is_logt,
-                                extrap_order_lok, extrap_order_hik, matter, _kernel_range(cosmo, kernel)))
+        a_ka, lk_ka, t_ka = (
+            (None,) * 3 if transfer_ka is None else tuple(jnp.asarray(v, dtype=float) for v in transfer_ka)
+        )
+        self.terms.append(
+            _Term(
+                chi,
+                w,
+                a_t,
+                t_a,
+                lk_t,
+                t_k,
+                a_ka,
+                lk_ka,
+                t_ka,
+                der_bessel,
+                der_angles,
+                is_logt,
+                extrap_order_lok,
+                extrap_order_hik,
+                matter,
+                _kernel_range(cosmo, kernel),
+            )
+        )
         return self
 
     @classmethod
-    def from_z_power(cls, cosmo, *, A, alpha, z_min=0.0, z_max=6.0, n_chi=1024):  # noqa: N803 (CCL's names)
+    def from_z_power(cls, cosmo, *, A, alpha, z_min=0.0, z_max=6.0, n_chi=1024):
         r"""CCL's `Tracer.from_z_power`: the kernel $A (1 + z)^{-\alpha}$ for $z_\mathrm{min} \le z \le
         z_\mathrm{max}$, as a `ZPower` (n_chi is CCL's sampling, not needed here)."""
         return ZPower(amplitude=A, alpha=float(alpha), z_min=float(z_min), z_max=float(z_max))
@@ -347,8 +381,9 @@ class Tracer:
     def get_f_ell(self, ell):
         r"""The angular prefactor of every term (without the $1/\nu^2$ of `der_bessel` $= -1$): (n_terms, n_ell)."""
         ell = jnp.asarray(ell, dtype=float)
-        return jnp.stack([term.angular_factor(ell) * ((ell + 0.5) ** 2 if term.der_bessel == -1 else 1.0)
-                          for term in self.terms])
+        return jnp.stack(
+            [term.angular_factor(ell) * ((ell + 0.5) ** 2 if term.der_bessel == -1 else 1.0) for term in self.terms]
+        )
 
     def get_bessel_derivative(self):
         return np.array([term.der_bessel for term in self.terms])
@@ -372,8 +407,11 @@ def _kernel_range(cosmo, kernel):
         chi = np.asarray(jax.lax.stop_gradient(jnp.asarray(kernel[0], dtype=float)))
         w = np.asarray(jax.lax.stop_gradient(jnp.asarray(kernel[1], dtype=float)))
         steps = np.flatnonzero(np.abs(np.diff(w)) > LIMBER.kernel_jump * np.max(np.abs(w)))
-        nodes = np.unique(np.r_[0, len(chi) - 1, steps, steps + 1]) if len(steps) <= LIMBER.kernel_jumps_max else (
-            np.array([0, len(chi) - 1]))
+        nodes = (
+            np.unique(np.r_[0, len(chi) - 1, steps, steps + 1])
+            if len(steps) <= LIMBER.kernel_jumps_max
+            else (np.array([0, len(chi) - 1]))
+        )
         a = np.asarray(jax.lax.stop_gradient(distances.scale_factor_of_chi(cosmo, jnp.asarray(chi[nodes]))))
     except (jax.errors.ConcretizationTypeError, jax.errors.TracerArrayConversionError):
         return (0.0, LIMBER.z_cmb_source)
@@ -426,11 +464,11 @@ class _Grid(eqx.Module):
 
     z: jax.Array
     chi: jax.Array
-    hubble: jax.Array           # H(z) in 1/Mpc
-    growth: jax.Array           # D(z) / D(0)
-    rate: jax.Array             # f(z) = d ln D / d ln a
-    omega_m: jax.Array          # Omega_m today, with the massive neutrinos
-    h0: jax.Array               # H0 in 1/Mpc
+    hubble: jax.Array  # H(z) in 1/Mpc
+    growth: jax.Array  # D(z) / D(0)
+    rate: jax.Array  # f(z) = d ln D / d ln a
+    omega_m: jax.Array  # Omega_m today, with the massive neutrinos
+    h0: jax.Array  # H0 in 1/Mpc
     distance: jax.Array = None  # r(chi), the transverse comoving distance (chi if flat)
     curvature: jax.Array = None  # K = -Omega_k H0^2 in 1/Mpc^2; None if flat
 
@@ -444,15 +482,22 @@ class _Grid(eqx.Module):
 def limber_grid(cosmo, z):
     z = jnp.asarray(z)
     a = 1 / (1 + z)
-    d = cosmo._growth(jnp.concatenate([jnp.zeros(1), z]))      # CCL's (intrinsic alignments, RSD)
+    d = cosmo._growth(jnp.concatenate([jnp.zeros(1), z]))  # CCL's (intrinsic alignments, RSD)
     growth = d[1:] / d[0]
     omega_m = cosmo.omega_m + (cosmo.expansion.omega_nu(1.0) if cosmo.n_massive_nu else 0.0)
     chi = distances.comoving_radial_distance(cosmo, a)
     curvature = None if cosmo.is_flat() else jnp.asarray(cosmo.curvature)
-    return _Grid(z=z, chi=chi, hubble=cosmo.H0 * distances.h_over_h0(cosmo, a), growth=growth,
-                 rate=jnp.gradient(jnp.log(growth), -jnp.log(1 + z)),     # d ln D / d ln a
-                 omega_m=jnp.asarray(omega_m), h0=jnp.asarray(cosmo.H0),
-                 distance=distances.transverse_distance(cosmo, chi), curvature=curvature)
+    return _Grid(
+        z=z,
+        chi=chi,
+        hubble=cosmo.H0 * distances.h_over_h0(cosmo, a),
+        growth=growth,
+        rate=jnp.gradient(jnp.log(growth), -jnp.log(1 + z)),  # d ln D / d ln a
+        omega_m=jnp.asarray(omega_m),
+        h0=jnp.asarray(cosmo.H0),
+        distance=distances.transverse_distance(cosmo, chi),
+        curvature=curvature,
+    )
 
 
 def _on_grid(z, values, grid):
@@ -504,12 +549,12 @@ def tracer_terms(tracer, grid, cosmo):
     """(kind, W on the grid, ell prefactor function, spectrum) for each term of a tracer. Galaxies (their density, their
     redshift-space distortions, a `ZPower` tracer) follow `cosmo.matter`, all matter by default as in CCL; lensing,
     intrinsic alignments, CMB lensing and the ISW effect use all matter, what light responds to."""
-    lensing = cosmo.lensing_strength(1 / (1 + grid.z))                          # 1 + Sigma(a); 1 in general relativity
+    lensing = cosmo.lensing_strength(1 / (1 + grid.z))  # 1 + Sigma(a); 1 in general relativity
     if isinstance(tracer, CMBLensing):
         return [("cmb_lensing", lensing * _plane_kernel(tracer, grid, cosmo), _magnification_prefactor, "total")]
     if isinstance(tracer, ISW):
         e = grid.hubble / grid.h0
-        rate = ode.rate_of_a(1 / (1 + grid.z), cosmo.expansion, clustering="matter")    # neutrinos cluster too
+        rate = ode.rate_of_a(1 / (1 + grid.z), cosmo.expansion, clustering="matter")  # neutrinos cluster too
         kernel = 3 * cosmo.T_CMB * grid.h0**3 * cosmo.omega_m * e * grid.distance**2 * (1 - rate)
         return [("isw", jnp.where(grid.z <= tracer.z_max, kernel, 0.0), _isw_prefactor, "total")]
     if isinstance(tracer, ZPower):
@@ -542,7 +587,7 @@ def tracer_terms(tracer, grid, cosmo):
     raise TypeError(f"unknown tracer {type(tracer).__name__}")
 
 
-_CCL_KERNEL_IS_NZ_H = ("ia", "density", "rsd")      # CCL keeps their amplitudes in the transfer function
+_CCL_KERNEL_IS_NZ_H = ("ia", "density", "rsd")  # CCL keeps their amplitudes in the transfer function
 
 
 def _mean_a(a, kernel):
@@ -573,8 +618,12 @@ def avg_weighted_a(cosmo, tracer):
     grid = limber_grid(cosmo, jnp.asarray(grid_redshifts([tracer])))
     a = 1 / (1 + grid.z)
     nz_h = _normalised(tracer, grid) * grid.hubble if isinstance(tracer, (WeakLensing, NumberCounts)) else None
-    return jnp.stack([_mean_a(a, nz_h if kind in _CCL_KERNEL_IS_NZ_H else kernel)
-                      for kind, kernel, _, _ in tracer_terms(tracer, grid, cosmo)])
+    return jnp.stack(
+        [
+            _mean_a(a, nz_h if kind in _CCL_KERNEL_IS_NZ_H else kernel)
+            for kind, kernel, _, _ in tracer_terms(tracer, grid, cosmo)
+        ]
+    )
 
 
 def _second_derivative(at, ell):
@@ -582,11 +631,21 @@ def _second_derivative(at, ell):
     recurrence), at(factor) giving it at chi * factor, shape (n_ell, n_z)."""
     nu = ell[:, None] + 0.5
     ell_col = ell[:, None]
-    lower = (ell_col * (ell_col - 1) / ((2 * ell_col - 1) * (2 * ell_col + 1))
-             * jnp.sqrt(nu / jnp.clip(nu - 2, 0.5)) * at((nu - 2) / nu))
+    lower = (
+        ell_col
+        * (ell_col - 1)
+        / ((2 * ell_col - 1) * (2 * ell_col + 1))
+        * jnp.sqrt(nu / jnp.clip(nu - 2, 0.5))
+        * at((nu - 2) / nu)
+    )
     centre = (2 * ell_col**2 + 2 * ell_col - 1) / ((2 * ell_col - 1) * (2 * ell_col + 3)) * at(1.0)
-    upper = ((ell_col + 1) * (ell_col + 2) / ((2 * ell_col + 1) * (2 * ell_col + 3))
-             * jnp.sqrt(nu / (nu + 2)) * at((nu + 2) / nu))
+    upper = (
+        (ell_col + 1)
+        * (ell_col + 2)
+        / ((2 * ell_col + 1) * (2 * ell_col + 3))
+        * jnp.sqrt(nu / (nu + 2))
+        * at((nu + 2) / nu)
+    )
     lower = jnp.where(ell_col >= 2, lower, 0.0)
     return lower - centre + upper
 
@@ -670,7 +729,7 @@ def _power_tables(cosmo, grid, power, z, species):
         last = _at_redshifts(power, species, K_LIMBER, jnp.array([LIMBER.z_power]))
         low, edge = jnp.log(jnp.abs(values)), jnp.log(jnp.abs(last))[0]
         z_high = jnp.concatenate([jnp.array([LIMBER.z_power]), grid.z[n_low:]])
-        d = species._growth(z_high)                                         # CCL's growth, as CCL extrapolates
+        d = species._growth(z_high)  # CCL's growth, as CCL extrapolates
         high = edge[None, :] + 2 * jnp.log(d[1:] / d[0])[:, None]
         signs = jnp.concatenate([jnp.sign(values), jnp.broadcast_to(jnp.sign(last), high.shape)])
         tables[matter] = jnp.concatenate([low, high]), signs
@@ -685,7 +744,8 @@ def _power_at(tables, ell, grid):
 
     def at(table):
         return jax.vmap(lambda column, row: jnp.interp(column, jnp.log(K_LIMBER), row), in_axes=(1, 0), out_axes=1)(
-            ln_k, table)
+            ln_k, table
+        )
 
     return jnp.exp(at(tables[0])), at(tables[1])
 
@@ -707,19 +767,26 @@ def _limber(terms, tables, ell, grid):
     each tracer; tables: _power_tables. All the terms at once: each kernel carries sqrt|P| of its spectrum."""
     at = {species: _power_at(table, ell, grid) for species, table in tables.items()}
     root = {species: jnp.sqrt(at[species][0]) for species in at}
-    sign = at["cb" if "cb" in at else "total"][1]                          # the same for both spectra
-    kernels = jnp.stack([prefactor(ell)[:, None] * effective_kernel(kind, kernel, ell, grid) * root[species]
-                         * _poisson(kind, ell, grid)
-                         for tracer in terms for kind, kernel, prefactor, species in tracer])    # (n_terms, n_ell, n_z)
+    sign = at["cb" if "cb" in at else "total"][1]  # the same for both spectra
+    kernels = jnp.stack(
+        [
+            prefactor(ell)[:, None]
+            * effective_kernel(kind, kernel, ell, grid)
+            * root[species]
+            * _poisson(kind, ell, grid)
+            for tracer in terms
+            for kind, kernel, prefactor, species in tracer
+        ]
+    )  # (n_terms, n_ell, n_z)
     steps = jnp.diff(grid.z)
     trapezoid = 0.5 * (jnp.pad(steps, (0, 1)) + jnp.pad(steps, (1, 0)))
-    weight = trapezoid / (grid.hubble * grid.distance**2) * sign           # dchi / r^2 = dz / (H r^2), sign of P
+    weight = trapezoid / (grid.hubble * grid.distance**2) * sign  # dchi / r^2 = dz / (H r^2), sign of P
     pairs = jnp.einsum("alz,blz,lz->abl", kernels, kernels, weight)
     owner = jnp.asarray(np.repeat(np.eye(len(terms)), [len(tracer) for tracer in terms], axis=1))
     return jnp.einsum("ia,jb,abl->ijl", owner, owner, pairs)
 
 
-_BESSEL = {"density": nonlimber.DENSITY, "z_power": nonlimber.DENSITY, "rsd": nonlimber.RSD}   # others: LENSING
+_BESSEL = {"density": nonlimber.DENSITY, "z_power": nonlimber.DENSITY, "rsd": nonlimber.RSD}  # others: LENSING
 
 
 def _exact(cosmo, terms, tables, ell, grid, power):
@@ -736,9 +803,9 @@ def _exact(cosmo, terms, tables, ell, grid, power):
         if kind == "custom":
             return custom_term(*kernel, prefactor, matter)
         bessel = _BESSEL.get(kind, nonlimber.LENSING)
-        if bessel == nonlimber.LENSING:                      # Limber's prefactors carry 1 / nu^2, from 1 / (k chi)^2
+        if bessel == nonlimber.LENSING:  # Limber's prefactors carry 1 / nu^2, from 1 / (k chi)^2
             return bessel, kernel, prefactor(jnp.asarray(ell)) * (ell + 0.5) ** 2, matter
-        if bessel == nonlimber.RSD:                          # the kernel carries f D: W = -f n H
+        if bessel == nonlimber.RSD:  # the kernel carries f D: W = -f n H
             return bessel, -kernel / grid.growth, prefactor(jnp.asarray(ell)), matter
         return bessel, kernel, prefactor(jnp.asarray(ell)), matter
 
@@ -791,8 +858,10 @@ def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True, power=None, l_limber=
     if l_limber < 0:
         return limber
     if power is not None and power_linear is None:
-        raise ValueError("without Limber, a spectrum of one's own needs its linear part too (p_of_k_a_lin): what it "
-                         "tends to on large scales, for example its two-halo term")
+        raise ValueError(
+            "without Limber, a spectrum of one's own needs its linear part too (p_of_k_a_lin): what it "
+            "tends to on large scales, for example its two-halo term"
+        )
     if not cosmo.is_flat():
         raise NotImplementedError("angular spectra without the Limber approximation need a flat universe")
     if isinstance(ell, jax.core.Tracer):
@@ -804,8 +873,9 @@ def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True, power=None, l_limber=
     linear = default_power(False) if power_linear is None else power_linear
     same = power is None and not nonlinear
     linear_tables = tables if same else _power_tables(cosmo, grid, linear, z, species)
-    correction = (_exact(cosmo, terms, linear_tables, ell[low], grid, linear)
-                  - _limber(terms, linear_tables, jnp.asarray(ell[low]), grid))
+    correction = _exact(cosmo, terms, linear_tables, ell[low], grid, linear) - _limber(
+        terms, linear_tables, jnp.asarray(ell[low]), grid
+    )
     return limber.at[..., low].add(correction)
 
 

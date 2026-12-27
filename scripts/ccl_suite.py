@@ -28,9 +28,17 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 REPOSITORY = "https://github.com/LSSTDESC/CCL.git"
-EMULATED = ("test_power_nu.py", "test_power_mg.py", "test_sz.py", "test_timing.py", "test_correlation_3drsd.py",
-            "test_correlation_MG.py", "test_camb_class_consistent.py", "test_ptpk_lpt.py",
-            "test_cosmicemu.py")
+EMULATED = (
+    "test_power_nu.py",
+    "test_power_mg.py",
+    "test_sz.py",
+    "test_timing.py",
+    "test_correlation_3drsd.py",
+    "test_correlation_MG.py",
+    "test_camb_class_consistent.py",
+    "test_ptpk_lpt.py",
+    "test_cosmicemu.py",
+)
 
 SHIM = '''"""Runs CCL's tests with boltzemu in pyccl's place: `pyccl` and its submodules resolve to boltzemu's."""
 import sys
@@ -61,14 +69,18 @@ boltzmann.get_isitgr_pk_lin = methods.get_isitgr_pk_lin
 sys.modules["pyccl.boltzmann"] = boltzmann
 '''
 
-OPTION_ONLY = '''def pytest_addoption(parser):
+OPTION_ONLY = """def pytest_addoption(parser):
     parser.addoption("--use-cache", action="store_true", help="CCL's option (no effect).")
-'''
+"""
 
 
 def pyccl_folder_and_version():
-    found = subprocess.run([sys.executable, "-c", "import pyccl, os; print(os.path.dirname(pyccl.__file__)); "
-                            "print(pyccl.__version__)"], capture_output=True, text=True, check=True)
+    found = subprocess.run(
+        [sys.executable, "-c", "import pyccl, os; print(os.path.dirname(pyccl.__file__)); print(pyccl.__version__)"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     folder, version = found.stdout.split()
     return Path(folder), version
 
@@ -86,8 +98,22 @@ def prepare_benchmarks(work, version):
     clone = work / "ccl_repository"
     if not (clone / "benchmarks").exists():
         shutil.rmtree(clone, ignore_errors=True)
-        subprocess.run(["git", "clone", "--quiet", "--depth", "1", "--branch", f"v{version}", "--filter=blob:none",
-                        "--sparse", REPOSITORY, str(clone)], check=True)
+        subprocess.run(
+            [
+                "git",
+                "clone",
+                "--quiet",
+                "--depth",
+                "1",
+                "--branch",
+                f"v{version}",
+                "--filter=blob:none",
+                "--sparse",
+                REPOSITORY,
+                str(clone),
+            ],
+            check=True,
+        )
         subprocess.run(["git", "sparse-checkout", "set", "benchmarks"], cwd=clone, check=True)
     root = work / "benchmarks"
     shutil.rmtree(root, ignore_errors=True)
@@ -109,16 +135,28 @@ def prepare_benchmarks(work, version):
 
 
 def run(root, target, report, workers):
-    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--rootdir={root}", target,
-               "-o", "addopts=", f"--junitxml={report}"]
+    command = [
+        sys.executable,
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        f"--rootdir={root}",
+        target,
+        "-o",
+        "addopts=",
+        f"--junitxml={report}",
+    ]
     if workers > 1:
         command[3:3] = ["-n", str(workers)]
     subprocess.run(command, cwd=root, check=False)
 
 
 def summary(report):
-    files = collections.defaultdict(lambda: {"passed": 0, "failed": 0, "error": 0, "skipped": 0,
-                                             "reasons": collections.Counter()})
+    files = collections.defaultdict(
+        lambda: {"passed": 0, "failed": 0, "error": 0, "skipped": 0, "reasons": collections.Counter()}
+    )
     for case in ET.parse(report).getroot().iter("testcase"):
         entry = files[case.get("classname", "").split(".")[-1] or "collection"]
         outcome = "passed"
@@ -130,8 +168,10 @@ def summary(report):
                     lines = (node.get("message") or "").strip().splitlines()
                     entry["reasons"][lines[0][:160] if lines else ""] += 1
         entry[outcome] += 1
-    return {name: {**{k: v for k, v in entry.items() if k != "reasons"},
-                   "reasons": entry["reasons"].most_common(5)} for name, entry in sorted(files.items())}
+    return {
+        name: {**{k: v for k, v in entry.items() if k != "reasons"}, "reasons": entry["reasons"].most_common(5)}
+        for name, entry in sorted(files.items())
+    }
 
 
 def main():
@@ -145,7 +185,7 @@ def main():
     folder, version = pyccl_folder_and_version()
     previous = work / "summary.json"
     results = json.loads(previous.read_text()) if arguments.only and previous.exists() else {}
-    results["pyccl"] = version                    # with --only, the other part's results are kept
+    results["pyccl"] = version  # with --only, the other part's results are kept
     for kind in ("tests", "benchmarks"):
         if arguments.only not in (None, kind):
             continue

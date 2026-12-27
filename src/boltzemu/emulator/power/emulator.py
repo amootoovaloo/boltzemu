@@ -27,8 +27,12 @@ def default_physics():
     the normal hierarchy, Neff = 3.044, T_ncdm = 0.71637, T_CMB = 2.7255 K."""
     from boltzemu.constants import PHYSICS  # noqa: PLC0415
 
-    return {"mass_split": "normal", "Neff": PHYSICS.n_eff, "T_ncdm": PHYSICS.neutrino_temperature_ratio,
-            "T_CMB": PHYSICS.t_cmb}
+    return {
+        "mass_split": "normal",
+        "Neff": PHYSICS.n_eff,
+        "T_ncdm": PHYSICS.neutrino_temperature_ratio,
+        "T_CMB": PHYSICS.t_cmb,
+    }
 
 
 def check_physics(description, cosmo):
@@ -37,8 +41,10 @@ def check_physics(description, cosmo):
     massive neutrinos) and T_CMB. A traced value (under jit or grad) is refused too: the emulator cannot follow it."""
     physics = description.get("physics")
     if physics is None:
-        raise ValueError(f"the emulator '{description.get('model')}' does not record the physics of the runs it learnt "
-                         "(trained before boltzemu recorded it): train it again with bp.emulator.train(..., physics=)")
+        raise ValueError(
+            f"the emulator '{description.get('model')}' does not record the physics of the runs it learnt "
+            "(trained before boltzemu recorded it): train it again with bp.emulator.train(..., physics=)"
+        )
     inputs = set(description["parameters"])
     different = []
     for name, value in physics.items():
@@ -55,10 +61,11 @@ def check_physics(description, cosmo):
             shown = "a traced value" if isinstance(mine, jax.core.Tracer) else f"{float(mine):g}"
             different.append(f"{name} {shown}, its runs {float(value):g}")
     if different:
-        raise ValueError(f"the emulator '{description.get('model')}' learnt other physics than this cosmology's ("
-                         + "; ".join(different) + "): train one on runs with this physics, or make it an input")
-
-
+        raise ValueError(
+            f"the emulator '{description.get('model')}' learnt other physics than this cosmology's ("
+            + "; ".join(different)
+            + "): train one on runs with this physics, or make it an input"
+        )
 
 
 class PowerEmulator:
@@ -66,7 +73,6 @@ class PowerEmulator:
 
     Called as CCL's spectra, `emulator(k, a, cosmo)`, it gives $P(k, a)$ with CCL's shapes, as a backend
     (`transfer_function=`, `matter_power_spectrum=`) or as a spectrum of one's own (`p_of_k_a=`)."""
-
 
     def __init__(self, network, arrays, description, folder=None, outside_box="error"):
         if description.get("kind") not in KINDS:
@@ -111,16 +117,17 @@ class PowerEmulator:
         grid_k, grid_z = self.arrays["k"], self.arrays["z"]
         z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
         checks = [(name, value, *ranges[name]) for name, value in zip(names, values)]
-        lower, upper = np.asarray(grid_z)[[0, -1]].tolist()                     # concrete, also under jit
+        lower, upper = np.asarray(grid_z)[[0, -1]].tolist()  # concrete, also under jit
         checks.append(("z", z, lower - 1e-12, upper + 1e-12))
-        flat = table.predict(names, ranges, self.network, self.arrays,
-                             jnp.stack([jnp.asarray(v, dtype=float) for v in values]))[0]
+        flat = table.predict(
+            names, ranges, self.network, self.arrays, jnp.stack([jnp.asarray(v, dtype=float) for v in values])
+        )[0]
         species = self.description.get("species", ["total"])
         ln_p = flat.reshape(len(species), len(grid_z), len(grid_k))
         ln_p = ln_p[species.index(cosmo.matter) if cosmo.matter in species else 0]
         k = jnp.asarray(k, dtype=float)
         ln_grid_k = jnp.log(grid_k)
-        in_k = jax.vmap(lambda row: linear_extrapolated(jnp.log(k.ravel()), ln_grid_k, row))(ln_p)   # (n_grid_z, n_k)
+        in_k = jax.vmap(lambda row: linear_extrapolated(jnp.log(k.ravel()), ln_grid_k, row))(ln_p)  # (n_grid_z, n_k)
         if len(grid_z) == 1:
             in_kz = jnp.broadcast_to(in_k, (len(z), in_k.shape[1]))
         else:
@@ -150,16 +157,34 @@ def _load(folder):
     folder = Path(folder)
     description = descriptions.read(folder)
     descriptions.check_conventions(description, folder)
-    with jax.ensure_compile_time_eval():          # concrete weights in the cache, even if first called under jit
+    with jax.ensure_compile_time_eval():  # concrete weights in the cache, even if first called under jit
         arrays = {name: jnp.asarray(v) for name, v in np.load(folder / "pca.npz").items()}
-        skeleton = table.make_network(len(description["parameters"]), description["n_components"],
-                                      description["width"], description["depth"], jax.random.PRNGKey(0))
+        skeleton = table.make_network(
+            len(description["parameters"]),
+            description["n_components"],
+            description["width"],
+            description["depth"],
+            jax.random.PRNGKey(0),
+        )
         network = eqx.tree_deserialise_leaves(folder / "network.eqx", skeleton)
     return PowerEmulator(network, arrays, description, folder)
 
 
-def train(kind, inputs, k, values, z=None, *, validation=0.15, ranges=None, config=EmulatorConfig(), seed=0,
-          conventions=None, note=None, physics=None):
+def train(
+    kind,
+    inputs,
+    k,
+    values,
+    z=None,
+    *,
+    validation=0.15,
+    ranges=None,
+    config=EmulatorConfig(),
+    seed=0,
+    conventions=None,
+    note=None,
+    physics=None,
+):
     r"""Train an emulator of $P(k, z)$ from arrays.
 
     Args:
@@ -208,23 +233,42 @@ def train(kind, inputs, k, values, z=None, *, validation=0.15, ranges=None, conf
     if ranges is None:
         ranges = {name: (float(params[:, i].min()), float(params[:, i].max())) for i, name in enumerate(names)}
     ranges = {name: [float(ranges[name][0]), float(ranges[name][1])] for name in names}
-    logger.info("%s emulator: %d training and %d validation samples, inputs %s, %d k x %d z", kind,
-                len(params_train), len(params_val), ", ".join(names), len(k), len(z))
-    pca, compression = choose_components(y_train, y_val, config.pca_tolerance, config.max_components,
-                                         config.pca_max_samples)
-    logger.info("PCA: %d components, validation compression error %.2g %%", pca.components.shape[0],
-                100 * compression)
-    network, history = table.fit(names, ranges, params_train, pca.encode(y_train), pca.arrays(), params_val, y_val,
-                                 config)
+    logger.info(
+        "%s emulator: %d training and %d validation samples, inputs %s, %d k x %d z",
+        kind,
+        len(params_train),
+        len(params_val),
+        ", ".join(names),
+        len(k),
+        len(z),
+    )
+    pca, compression = choose_components(
+        y_train, y_val, config.pca_tolerance, config.max_components, config.pca_max_samples
+    )
+    logger.info("PCA: %d components, validation compression error %.2g %%", pca.components.shape[0], 100 * compression)
+    network, history = table.fit(
+        names, ranges, params_train, pca.encode(y_train), pca.arrays(), params_val, y_val, config
+    )
     arrays = {**{name: jnp.asarray(v) for name, v in pca.arrays().items()}, "k": jnp.asarray(k), "z": jnp.asarray(z)}
     error = float(np.max(np.abs(np.asarray(table.predict(names, ranges, network, arrays, params_val)) - y_val)))
     logger.info("validation: max |error| in P over all (k, z) %.2g %%", 100 * np.expm1(error))
-    description = dict(kind=kind, model=kind, parameters=names, ranges=ranges, species=["total"], target="ln P",
-                       n_components=int(pca.components.shape[0]), width=config.width, depth=config.depth,
-                       n_train=int(len(params_train)), n_validation=int(len(params_val)),
-                       compression_error=float(compression), validation_max_error_ln_p=error,
-                       conventions=dict(conventions or {}), provenance=descriptions.provenance(note=note),
-                       physics={**default_physics(), **dict(physics or {})},
-                       config=config.model_dump(mode="json"))
+    description = dict(
+        kind=kind,
+        model=kind,
+        parameters=names,
+        ranges=ranges,
+        species=["total"],
+        target="ln P",
+        n_components=int(pca.components.shape[0]),
+        width=config.width,
+        depth=config.depth,
+        n_train=int(len(params_train)),
+        n_validation=int(len(params_val)),
+        compression_error=float(compression),
+        validation_max_error_ln_p=error,
+        conventions=dict(conventions or {}),
+        provenance=descriptions.provenance(note=note),
+        physics={**default_physics(), **dict(physics or {})},
+        config=config.model_dump(mode="json"),
+    )
     return PowerEmulator(network, arrays, description)
-

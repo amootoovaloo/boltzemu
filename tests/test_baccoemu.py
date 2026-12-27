@@ -20,38 +20,54 @@ if spec is None or not all((Path(spec.origin).parent / v / f"{v}.h5").exists() f
 
 PARAMS = dict(Omega_c=0.27, Omega_b=0.05, h=0.67, n_s=0.96, m_nu=0.1, w0=-0.95, wa=0.1)
 K = np.geomspace(1e-3, 3, 100)
-RTOL = 5e-4              # the same networks; CCL splines them in the scale factor (measured: 2e-4)
+RTOL = 5e-4  # the same networks; CCL splines them in the scale factor (measured: 2e-4)
 
 
 @pytest.fixture(autouse=True)
 def no_downloads(monkeypatch):
     def refuse(*args, **kwargs):
         raise RuntimeError("a test tried to download")
+
     monkeypatch.setattr(urllib.request, "urlretrieve", refuse)
 
 
 @pytest.mark.parametrize("amplitude", [dict(sigma8=0.81), dict(A_s=2.1e-9)])
 def test_baccoemu_as_ccl(amplitude):
-    mine = bp.Cosmology(**PARAMS, **amplitude, transfer_function=bp.BaccoemuLinear(),
-                        matter_power_spectrum=bp.BaccoemuNonlinear())
-    theirs = ccl.Cosmology(**PARAMS, **amplitude, T_ncdm=float(mine.T_ncdm), transfer_function=ccl.BaccoemuLinear(),
-                           matter_power_spectrum=ccl.BaccoemuNonlinear())
+    mine = bp.Cosmology(
+        **PARAMS, **amplitude, transfer_function=bp.BaccoemuLinear(), matter_power_spectrum=bp.BaccoemuNonlinear()
+    )
+    theirs = ccl.Cosmology(
+        **PARAMS,
+        **amplitude,
+        T_ncdm=float(mine.T_ncdm),
+        transfer_function=ccl.BaccoemuLinear(),
+        matter_power_spectrum=ccl.BaccoemuNonlinear(),
+    )
     for a in (1.0, 0.7, 0.5):
         assert np.allclose(mine.linear_matter_power(K, a), ccl.linear_matter_power(theirs, K, a), rtol=RTOL, atol=0)
         assert np.allclose(mine.nonlin_matter_power(K, a), ccl.nonlin_matter_power(theirs, K, a), rtol=RTOL, atol=0)
     for a in (1.0, 0.6):
-        assert np.allclose(bp.BaccoemuBaryons(log10_M_c=13.8).boost_factor(mine, K, a),
-                           ccl.BaccoemuBaryons(log10_M_c=13.8).boost_factor(theirs, K, a), rtol=1e-7, atol=0)
+        assert np.allclose(
+            bp.BaccoemuBaryons(log10_M_c=13.8).boost_factor(mine, K, a),
+            ccl.BaccoemuBaryons(log10_M_c=13.8).boost_factor(theirs, K, a),
+            rtol=1e-7,
+            atol=0,
+        )
 
 
 def test_baccoemu_refuses_and_differentiates():
     with pytest.raises(ValueError, match="outside the emulator's range"):
-        bp.Cosmology(**{**PARAMS, "h": 0.95}, sigma8=0.81,
-                     matter_power_spectrum=bp.BaccoemuNonlinear()).nonlin_matter_power(1.0, 1.0)
+        bp.Cosmology(
+            **{**PARAMS, "h": 0.95}, sigma8=0.81, matter_power_spectrum=bp.BaccoemuNonlinear()
+        ).nonlin_matter_power(1.0, 1.0)
 
     def ln_power(theta):
-        cosmo = bp.Cosmology(**{**PARAMS, "w0": theta[1]}, sigma8=theta[0], transfer_function=bp.BaccoemuLinear(),
-                             matter_power_spectrum=bp.BaccoemuNonlinear())
+        cosmo = bp.Cosmology(
+            **{**PARAMS, "w0": theta[1]},
+            sigma8=theta[0],
+            transfer_function=bp.BaccoemuLinear(),
+            matter_power_spectrum=bp.BaccoemuNonlinear(),
+        )
         return jnp.log(cosmo.nonlin_matter_power(np.geomspace(0.05, 2, 5), 0.8))
 
     point = jnp.array([0.81, -0.95])
@@ -65,8 +81,9 @@ def test_baccoemu_refuses_and_differentiates():
 
 
 BIAS = dict(b1=1.7, b2=0.4, bs=-0.3, bk2=0.5)
-BIAS_PARAMS = dict(omega_cold=0.32, omega_baryon=0.05, ns=0.96, hubble=0.67, neutrino_mass=0.1, w0=-0.95, wa=0.1,
-                   sigma8_cold=0.79)
+BIAS_PARAMS = dict(
+    omega_cold=0.32, omega_baryon=0.05, ns=0.96, hubble=0.67, neutrino_mass=0.1, w0=-0.95, wa=0.1, sigma8_cold=0.79
+)
 
 
 def test_lbias_spectra_against_baccoemu():
@@ -96,8 +113,11 @@ def test_lbias_calculator_as_ccl():
     galaxies, matter = bp.nl_pt.PTNumberCountsTracer(**BIAS), bp.nl_pt.PTMatterTracer()
     galaxies_ccl, matter_ccl = ccl.nl_pt.PTNumberCountsTracer(**BIAS), ccl.nl_pt.PTMatterTracer()
     k = calculator.k_s[calculator.k_s > 1e-3]
-    for pair, pair_ccl in (((galaxies, None), (galaxies_ccl, None)), ((galaxies, matter), (galaxies_ccl, matter_ccl)),
-                           ((matter, None), (matter_ccl, None))):
+    for pair, pair_ccl in (
+        ((galaxies, None), (galaxies_ccl, None)),
+        ((galaxies, matter), (galaxies_ccl, matter_ccl)),
+        ((matter, None), (matter_ccl, None)),
+    ):
         for x in (0.5, 1.0):
             values = np.asarray(calculator.get_biased_pk2d(pair[0], tracer2=pair[1])(k, x))
             expected = reference.get_biased_pk2d(pair_ccl[0], tracer2=pair_ccl[1])(k, x, theirs)
@@ -122,7 +142,7 @@ def test_lbias_derivatives():
     for i in range(2):
         shift = jnp.zeros(2).at[i].set(1e-3)
         finite = np.asarray(ln_power(point + shift) - ln_power(point - shift)) / 2e-3
-        assert np.allclose(exact[:, i], finite, rtol=0, atol=2e-2 * np.abs(finite).max())      # ReLU networks
+        assert np.allclose(exact[:, i], finite, rtol=0, atol=2e-2 * np.abs(finite).max())  # ReLU networks
 
 
 def test_emulator_methods_as_ccl():
@@ -136,8 +156,9 @@ def test_emulator_methods_as_ccl():
             assert np.allclose(k, k_ccl, rtol=1e-12, atol=0)
             assert np.allclose(p, p_ccl, rtol=RTOL, atol=0)
         k = K[(K > 1e-2) & (K < 1.0)]
-        assert np.allclose(emulator.get_pk2d(mine)(k, 0.7), reference.get_pk2d(theirs)(k, 0.7, theirs), rtol=RTOL,
-                           atol=0)
+        assert np.allclose(
+            emulator.get_pk2d(mine)(k, 0.7), reference.get_pk2d(theirs)(k, 0.7, theirs), rtol=RTOL, atol=0
+        )
     with pytest.raises(NotImplementedError):
         bp.BaccoemuNonlinear(nonlinear_emu_path="elsewhere")
 
@@ -155,8 +176,23 @@ def test_lbias_templates_as_ccl():
     reference = ccl.nl_pt.BaccoLbiasCalculator(cosmo=theirs)
     assert np.allclose(calculator.a_s, reference.a_s, rtol=1e-14, atol=0)
     k, a = calculator.k_s[calculator.k_s > 0.01 * params["h"]], float(calculator.a_s[3])
-    for kind in ("m:m", "m:b1", "m:b2", "m:bs", "m:bk2", "b1:b1", "b1:b2", "b1:bs", "b1:bk2", "b2:b2", "b2:bs",
-                 "b2:bk2", "bs:bs", "bs:bk2", "bk2:bk2"):
+    for kind in (
+        "m:m",
+        "m:b1",
+        "m:b2",
+        "m:bs",
+        "m:bk2",
+        "b1:b1",
+        "b1:b2",
+        "b1:bs",
+        "b1:bk2",
+        "b2:b2",
+        "b2:bs",
+        "b2:bk2",
+        "bs:bs",
+        "bs:bk2",
+        "bk2:bk2",
+    ):
         values, expected = calculator.get_pk2d_template(kind)(k, a), reference.get_pk2d_template(kind)(k, a, theirs)
         assert np.abs(np.asarray(values) - expected).max() < 5e-5 * np.abs(expected).max(), kind
     assert calculator.get_pk2d_template("b3nl:b1") is None

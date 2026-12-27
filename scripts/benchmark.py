@@ -19,7 +19,7 @@ import numpy as np
 import boltzemu as bp
 from boltzemu.emulator.core.setconfig import MODEL_INPUTS, load_set_config
 
-CONFIG = load_set_config()                    # the shipped set: its training boxes
+CONFIG = load_set_config()  # the shipped set: its training boxes
 
 CASES = {"lcdm": {}, "nu": {}, "nu_w": {}, "nu_w0wa": {}}
 
@@ -36,8 +36,9 @@ def cosmology(model, row):
     """The Cosmology of one row. Batched over rows (not over Cosmology objects), parameters the model does
     not vary (w0 = -1 for "nu") stay fixed numbers, so the model's own networks are used."""
     values = dict(zip(MODEL_INPUTS[model], row))
-    return bp.Cosmology(n_s=0.965, sigma8=0.81, transfer_function="emulator", mass_split="equal", **values,
-                        **CASES[model])
+    return bp.Cosmology(
+        n_s=0.965, sigma8=0.81, transfer_function="emulator", mass_split="equal", **values, **CASES[model]
+    )
 
 
 def timed(function, *args, repeats):
@@ -77,11 +78,21 @@ def angular_benchmark(repeats):
     ell = jnp.geomspace(20, 2000, 20)
 
     def data(p):
-        cosmo = bp.Cosmology(omega_cdm=p[0], omega_b=0.0224, h=0.67, n_s=0.965, sigma8=p[1], m_nu=0.1, w0=p[2],
-                             wa=p[3], transfer_function="emulator",
-                             matter="total")
-        tracers = ([bp.NumberCounts(z, n, 1.4 * jnp.ones_like(z), rsd=True) for n in lens]
-                   + [bp.WeakLensing(z, n, 0.5 * jnp.ones_like(z)) for n in sources])
+        cosmo = bp.Cosmology(
+            omega_cdm=p[0],
+            omega_b=0.0224,
+            h=0.67,
+            n_s=0.965,
+            sigma8=p[1],
+            m_nu=0.1,
+            w0=p[2],
+            wa=p[3],
+            transfer_function="emulator",
+            matter="total",
+        )
+        tracers = [bp.NumberCounts(z, n, 1.4 * jnp.ones_like(z), rsd=True) for n in lens] + [
+            bp.WeakLensing(z, n, 0.5 * jnp.ones_like(z)) for n in sources
+        ]
         return bp.covariances.data_vector(bp.angular_cl_matrix(cosmo, tracers, ell))
 
     fiducial = jnp.array([0.12, 0.81, -0.9, -0.5])

@@ -11,10 +11,12 @@ from boltzemu.emulator.core.paths import EMULATOR_WEIGHTS
 from boltzemu.emulator.core.setconfig import MODEL_INPUTS
 
 K, Z = jnp.logspace(-3, 0, 60), jnp.array([0.0, 1.0])
-ROWS = {"lcdm": [[0.11, 0.022, 0.65], [0.13, 0.023, 0.70]],
-        "nu": [[0.11, 0.022, 0.65, 0.1], [0.13, 0.023, 0.70, 0.2]],
-        "nu_w": [[0.11, 0.022, 0.65, 0.1, -0.95], [0.13, 0.023, 0.70, 0.2, -0.85]],
-        "nu_w0wa": [[0.11, 0.022, 0.65, 0.1, -0.95, -0.2], [0.13, 0.023, 0.70, 0.2, -0.85, 0.1]]}
+ROWS = {
+    "lcdm": [[0.11, 0.022, 0.65], [0.13, 0.023, 0.70]],
+    "nu": [[0.11, 0.022, 0.65, 0.1], [0.13, 0.023, 0.70, 0.2]],
+    "nu_w": [[0.11, 0.022, 0.65, 0.1, -0.95], [0.13, 0.023, 0.70, 0.2, -0.85]],
+    "nu_w0wa": [[0.11, 0.022, 0.65, 0.1, -0.95, -0.2], [0.13, 0.023, 0.70, 0.2, -0.85, 0.1]],
+}
 
 
 def trained(model):
@@ -32,8 +34,9 @@ def test_vmap_over_parameters(model):
         pytest.skip(f"'{model}' networks not trained")
     rows = jnp.array(ROWS[model])
     batched = jax.jit(jax.vmap(lambda row: cosmology(model, row).linear_matter_power(K, 1 / (1 + Z))))(rows)
-    one_by_one = np.array([cosmology(model, [float(v) for v in row]).linear_matter_power(K,
-                                                                                         1 / (1 + Z)) for row in rows])
+    one_by_one = np.array(
+        [cosmology(model, [float(v) for v in row]).linear_matter_power(K, 1 / (1 + Z)) for row in rows]
+    )
     assert np.allclose(batched, one_by_one, rtol=1e-10, atol=0)
 
 
@@ -47,8 +50,9 @@ def test_vmap_over_lcdm_cosmologies():
 
 def test_lcdm_networks_refuse_dark_energy_inside_jit():
     def power(w0):
-        return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81, w0=w0,
-                            transfer_function="emulator").linear_matter_power(K, 1.0)
+        return bp.Cosmology(
+            omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81, w0=w0, transfer_function="emulator"
+        ).linear_matter_power(K, 1.0)
 
     assert np.all(np.isfinite(jax.jit(power)(-1.0)))
     with pytest.raises(Exception, match="cosmological constant"):

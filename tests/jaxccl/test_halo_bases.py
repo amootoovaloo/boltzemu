@@ -54,8 +54,9 @@ def test_profile_from_real_space(truncated):
     assert percent(u, exact)[kept].max() < 0.1
     r = np.array([0.01, 0.1, 1.0])
     assert np.allclose(mine.real(cosmo, r, M[:3], 0.7), reference.real(cosmo, r, M[:3], 0.7), rtol=1e-12, atol=0)
-    assert np.allclose(mine.projected(cosmo, r, M[:3], 0.7), reference.projected(cosmo, r, M[:3], 0.7), rtol=1e-6,
-                       atol=0)
+    assert np.allclose(
+        mine.projected(cosmo, r, M[:3], 0.7), reference.projected(cosmo, r, M[:3], 0.7), rtol=1e-6, atol=0
+    )
     assert isinstance(reference, bp.halos.HaloProfileMatter) and isinstance(reference, bp.halos.HaloProfile)
 
 
@@ -110,9 +111,11 @@ def test_profile_derivatives_and_halo_model():
 
     hmc = bp.halos.HMCalculator(mass_function=PressSchechter(), halo_bias=ShethTormen(), mass_def="200m")
     k = np.geomspace(1e-3, 10, 20)
-    shipped = bp.halos.HMCalculator(mass_function=bp.halos.MassFuncPress74(mass_def="200m", mass_def_strict=False),
-                                    halo_bias=bp.halos.HaloBiasSheth99(mass_def="200m", mass_def_strict=False),
-                                    mass_def="200m")
+    shipped = bp.halos.HMCalculator(
+        mass_function=bp.halos.MassFuncPress74(mass_def="200m", mass_def_strict=False),
+        halo_bias=bp.halos.HaloBiasSheth99(mass_def="200m", mass_def_strict=False),
+        mass_def="200m",
+    )
     p_mine = bp.halos.halomod_power_spectrum(cosmo, hmc, k, 0.7, mine)
     p_ref = bp.halos.halomod_power_spectrum(cosmo, shipped, k, 0.7, reference)
     assert percent(p_mine, p_ref).max() < 0.1
@@ -146,8 +149,9 @@ def test_helpers_against_ccl():
         assert percent(mine, theirs).max() < 0.02, kind
     with pytest.raises(ValueError):
         bp.halos.get_delta_c(cosmo, a, "unknown")
-    assert np.allclose(bp.halos.mass2radius_lagrangian(cosmo, M), ccl.halos.mass2radius_lagrangian(c, M),
-                       rtol=1e-6, atol=0)
+    assert np.allclose(
+        bp.halos.mass2radius_lagrangian(cosmo, M), ccl.halos.mass2radius_lagrangian(c, M), rtol=1e-6, atol=0
+    )
     k = np.geomspace(1e-3, 10, 30)
     assert percent(bp.linear_power(cosmo, k, 0.5), ccl.linear_power(c, k, 0.5)).max() < 0.1
     assert percent(bp.nonlin_power(cosmo, k, 0.5), ccl.nonlin_power(c, k, 0.5)).max() < 0.3
@@ -158,16 +162,19 @@ def test_named_spectra():
     cosmo = cosmology()
     k = np.geomspace(1e-3, 10, 30)
     assert np.allclose(bp.linear_power(cosmo, k, 0.5), bp.linear_matter_power(cosmo, k, 0.5), rtol=1e-12, atol=0)
-    assert np.allclose(bp.nonlin_power(cosmo, k, [0.5, 1.0]), bp.nonlin_matter_power(cosmo, k, [0.5, 1.0]),
-                       rtol=1e-12, atol=0)
+    assert np.allclose(
+        bp.nonlin_power(cosmo, k, [0.5, 1.0]), bp.nonlin_matter_power(cosmo, k, [0.5, 1.0]), rtol=1e-12, atol=0
+    )
     a_grid, lk = np.linspace(0.1, 1, 30), np.log(np.geomspace(1e-4, 50, 300))
-    table = bp.Pk2D(a_arr=a_grid, lk_arr=lk, pk_arr=np.log(2 * np.asarray(bp.linear_matter_power(cosmo, np.exp(lk),
-                                                                                                    a_grid))))
+    table = bp.Pk2D(
+        a_arr=a_grid, lk_arr=lk, pk_arr=np.log(2 * np.asarray(bp.linear_matter_power(cosmo, np.exp(lk), a_grid)))
+    )
     expected = 2 * bp.linear_matter_power(cosmo, k, 0.5)
-    assert percent(bp.linear_power(cosmo, k, 0.5, p_of_k_a=table), expected).max() < 0.1     # the table's interpolation
-    tripled = lambda k, a, c: 3 * c.linear_matter_power(k, a)                                    # noqa: E731
-    assert np.allclose(bp.nonlin_power(cosmo, k, 0.5, p_of_k_a=tripled), 3 * bp.linear_matter_power(cosmo, k, 0.5),
-                       rtol=1e-12, atol=0)
+    assert percent(bp.linear_power(cosmo, k, 0.5, p_of_k_a=table), expected).max() < 0.1  # the table's interpolation
+    tripled = lambda k, a, c: 3 * c.linear_matter_power(k, a)  # noqa: E731
+    assert np.allclose(
+        bp.nonlin_power(cosmo, k, 0.5, p_of_k_a=tripled), 3 * bp.linear_matter_power(cosmo, k, 0.5), rtol=1e-12, atol=0
+    )
     with pytest.raises(ValueError):
         bp.linear_power(cosmo, k, 0.5, p_of_k_a="galaxy:galaxy")
     assert bp.DEFAULT_POWER_SPECTRUM == "delta_matter:delta_matter"

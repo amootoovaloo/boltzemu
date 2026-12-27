@@ -20,9 +20,19 @@ def trained(model):
 
 def cosmology(model, params, **kw):
     values = dict(zip(MODEL_INPUTS[model], params))
-    return be.Cosmology(omega_cdm=values["omega_cdm"], omega_b=values["omega_b"], h=values["h"], n_s=0.965,
-                        sigma8=0.8, m_nu=values["m_nu"], w0=values.get("w0", -1.0),
-                        wa=values.get("wa", 0.0), transfer_function="emulator", mass_split="equal", **kw)
+    return be.Cosmology(
+        omega_cdm=values["omega_cdm"],
+        omega_b=values["omega_b"],
+        h=values["h"],
+        n_s=0.965,
+        sigma8=0.8,
+        m_nu=values["m_nu"],
+        w0=values.get("w0", -1.0),
+        wa=values.get("wa", 0.0),
+        transfer_function="emulator",
+        mass_split="equal",
+        **kw,
+    )
 
 
 @pytest.mark.parametrize("model", MODELS)
@@ -38,7 +48,7 @@ def test_held_out_cosmologies(model, index, matter):
     assert list(test["species"]) == ["cb", "total"]
     for params, t_class in zip(test["params"], test["transfer"][:, index]):
         cosmo = cosmology(model, params, matter=matter)
-        d = np.asarray(cosmo.growth_factor_unnorm(1 / (1 + (test["z"]))))            # CCL's growth, as the emulators' y
+        d = np.asarray(cosmo.growth_factor_unnorm(1 / (1 + (test["z"]))))  # CCL's growth, as the emulators' y
         t = np.asarray(cosmo.transfer(test["k"], 1 / (1 + (test["z"])))) * (d / d[0])[:, None]
         assert np.max(np.abs(t / t_class - 1)) < 5e-3
 
@@ -51,8 +61,18 @@ def test_power_against_class(matter):
 
     c = class_runs.run(0.12, 0.0224, 0.67, 0.965, m_nu=0.15, n_massive=3, w0=-0.9, wa=-0.5)
     sigma8 = c.sigma8_cb() if matter == "cb" else c.sigma8()
-    cosmo = be.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=sigma8, m_nu=0.15, w0=-0.9, wa=-0.5,
-                         transfer_function="emulator", matter=matter)
+    cosmo = be.Cosmology(
+        omega_cdm=0.12,
+        omega_b=0.0224,
+        h=0.67,
+        n_s=0.965,
+        sigma8=sigma8,
+        m_nu=0.15,
+        w0=-0.9,
+        wa=-0.5,
+        transfer_function="emulator",
+        matter=matter,
+    )
     k = np.logspace(-4, 0, 60)
     for z in (0.0, 2.0, 8.0):
         pk = np.asarray(cosmo.linear_matter_power(k, 1 / (1 + z)))
@@ -63,8 +83,7 @@ def test_total_matter_is_lower():
     # massive neutrinos do not cluster on small scales: the total-matter spectrum lies below P_cb there
     if not trained("nu"):
         pytest.skip("'nu' emulator not trained")
-    base = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, A_s=2.1e-9, m_nu=0.3,
-                transfer_function="emulator")
+    base = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, A_s=2.1e-9, m_nu=0.3, transfer_function="emulator")
     k = np.array([1e-4, 1.0])
     cb = np.asarray(be.Cosmology(**base, matter="cb").linear_matter_power(k, 1.0))
     total = np.asarray(be.Cosmology(**base, matter="total").linear_matter_power(k, 1.0))
@@ -78,5 +97,5 @@ def test_model_choice():
     assert choose_model(be.Cosmology(**base, m_nu=0.1, w0=-0.9)) == "nu_w"
     assert choose_model(be.Cosmology(**base, m_nu=0.1, wa=0.1)) == "nu_w0wa"
     with pytest.raises(NotImplementedError):
-        choose_model(be.Cosmology(**base, w0=-0.9))                       # w without neutrinos
-    assert choose_model(be.Cosmology(**base, m_nu=0.1, mass_split="single")) == "nu"      # with its correction
+        choose_model(be.Cosmology(**base, w0=-0.9))  # w without neutrinos
+    assert choose_model(be.Cosmology(**base, m_nu=0.1, mass_split="single")) == "nu"  # with its correction

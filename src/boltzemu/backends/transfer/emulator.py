@@ -40,7 +40,7 @@ from boltzemu.neutrinos import mass_shares
 
 @cache
 def _load(folder):
-    with jax.ensure_compile_time_eval():          # concrete weights in the cache, even if first called under jit
+    with jax.ensure_compile_time_eval():  # concrete weights in the cache, even if first called under jit
         return load(Path(folder))
 
 
@@ -48,8 +48,9 @@ def _load(folder):
 def emulator(model="lcdm"):
     """The default set's emulator of a model: (network, PCA arrays with the grids, description)."""
     if not (EMULATOR_WEIGHTS / model / "description.json").exists():
-        raise FileNotFoundError(f"the default set has no '{model}' transfer emulator: build the set "
-                                "(boltzemu-emulator set build)")
+        raise FileNotFoundError(
+            f"the default set has no '{model}' transfer emulator: build the set (boltzemu-emulator set build)"
+        )
     return _load(str(EMULATOR_WEIGHTS / model))
 
 
@@ -58,8 +59,10 @@ def _correction(set_folder, name):
     """A correction of a set, from that set's own folder: a set is used as a whole, never mixed with another."""
     folder = Path(set_folder) / "corrections" / name
     if not (folder / "description.json").exists():
-        raise FileNotFoundError(f"the set in {set_folder} has no '{name}' correction, which this cosmology needs: "
-                                "build the set with boltzemu-emulator set build, which makes every correction")
+        raise FileNotFoundError(
+            f"the set in {set_folder} has no '{name}' correction, which this cosmology needs: "
+            "build the set with boltzemu-emulator set build, which makes every correction"
+        )
     with jax.ensure_compile_time_eval():
         return load_correction(folder)
 
@@ -108,19 +111,23 @@ class TransferEmulators:
             or `"nan"`, for samplers (`core.models.guard_box`).
     """
 
-
     def __init__(self, folder, outside_box="error"):
         self.folder = Path(folder).resolve()
         self.outside_box = outside_box
         self.models = _models(self.folder) if self.folder.exists() else {}
-        self.set_folder = self.folder.parent                # the set the family belongs to: its corrections too
+        self.set_folder = self.folder.parent  # the set the family belongs to: its corrections too
         if self.folder.exists() and not (self.set_folder / "set.json").exists():
-            raise FileNotFoundError(f"{self.folder} is not part of an emulator set ({self.set_folder / 'set.json'} is "
-                                    "missing): sets are built as a whole, boltzemu-emulator set build --config <file>")
+            raise FileNotFoundError(
+                f"{self.folder} is not part of an emulator set ({self.set_folder / 'set.json'} is "
+                "missing): sets are built as a whole, boltzemu-emulator set build --config <file>"
+            )
 
     def __eq__(self, other):
-        return (isinstance(other, TransferEmulators) and other.folder == self.folder
-                and other.outside_box == self.outside_box)
+        return (
+            isinstance(other, TransferEmulators)
+            and other.folder == self.folder
+            and other.outside_box == self.outside_box
+        )
 
     def __hash__(self):
         return hash(("transfer", self.folder, self.outside_box))
@@ -130,7 +137,7 @@ class TransferEmulators:
 
     def model(self, name):
         if self.folder == EMULATOR_WEIGHTS.resolve():
-            return emulator(name)                     # one cache for the default set
+            return emulator(name)  # one cache for the default set
         return _load(str(self.models[name]))
 
     def correction(self, cosmo, k, z):
@@ -140,16 +147,24 @@ class TransferEmulators:
         name = available_model(cosmo, self.models)
         network, arrays, description = self.model(name)
         t, omega_cdm, omega_b, h = reference(cosmo)
-        fields = {"omega_cdm": omega_cdm, "omega_b": omega_b, "h": h, "m_nu": cosmo.m_nu, "w0": cosmo.w0,
-                  "wa": cosmo.wa, "Neff": cosmo.Neff, "T_ncdm": cosmo.T_ncdm}
-        if cosmo.mass_split == "list":                                   # the inputs of the general correction
+        fields = {
+            "omega_cdm": omega_cdm,
+            "omega_b": omega_b,
+            "h": h,
+            "m_nu": cosmo.m_nu,
+            "w0": cosmo.w0,
+            "wa": cosmo.wa,
+            "Neff": cosmo.Neff,
+            "T_ncdm": cosmo.T_ncdm,
+        }
+        if cosmo.mass_split == "list":  # the inputs of the general correction
             fields["lightest_share"], fields["middle_share"] = mass_shares(cosmo.masses)
         k = jnp.asarray(k, dtype=float) / t
         z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
         if not (isinstance(t, float) and t == 1.0):
-            z = jnp.maximum(t * (1 + z) - 1, 0.0)                      # at z = 0 a colder universe is not yet "today"
+            z = jnp.maximum(t * (1 + z) - 1, 0.0)  # at z = 0 a colder universe is not yet "today"
         grid_z, grid_k = arrays["z"], arrays["k"]
-        checks = [("z", z, *np.asarray(grid_z)[[0, -1]].tolist())]       # concrete bounds, also under jit
+        checks = [("z", z, *np.asarray(grid_z)[[0, -1]].tolist())]  # concrete bounds, also under jit
         y = self._table(description, network, arrays, fields, cosmo.matter, checks)
         result = _on_grid(y, grid_k, grid_z, k, z)
         for correction in self.corrections(cosmo):
@@ -158,9 +173,13 @@ class TransferEmulators:
             # whatever the split: the correction is learnt with three equal masses)
             own = dict(fields, N_rel=massless_species(cosmo.Neff, MASSIVE_SPECIES.get(correction, 3), cosmo.T_ncdm))
             delta = self._table(info, net, grids, own, cosmo.matter, checks)
-            if correction in ("neff", "neff_nu"):                       # exactly zero at the reference values
-                standard = dict(fields, Neff=PHYSICS.n_eff, T_ncdm=PHYSICS.neutrino_temperature_ratio,
-                                N_rel=massless_species(PHYSICS.n_eff, 3, PHYSICS.neutrino_temperature_ratio))
+            if correction in ("neff", "neff_nu"):  # exactly zero at the reference values
+                standard = dict(
+                    fields,
+                    Neff=PHYSICS.n_eff,
+                    T_ncdm=PHYSICS.neutrino_temperature_ratio,
+                    N_rel=massless_species(PHYSICS.n_eff, 3, PHYSICS.neutrino_temperature_ratio),
+                )
                 delta = delta - self._table(info, net, grids, standard, cosmo.matter, [])
             result = result + _on_grid(delta, grids["k"], grids["z"], k, z)
         result = check_lambda(cosmo, name, result.reshape((len(z),) + k.shape))
@@ -171,7 +190,7 @@ class TransferEmulators:
         neutrinos' temperature, in a set built by `emulator.build`)."""
         split = cosmo.mass_split in ("normal", "inverted", "single") and cosmo.n_massive_nu
         needed = [cosmo.mass_split] if split else []
-        if cosmo.mass_split == "list":                                   # any list: a general correction
+        if cosmo.mass_split == "list":  # any list: a general correction
             needed = ["two_masses" if cosmo.n_massive_nu == 2 else "masses"]
         standard_neff = _known(cosmo.Neff, PHYSICS.n_eff)
         if cosmo.n_massive_nu:
@@ -195,7 +214,7 @@ class TransferEmulators:
         checks.extend((p, value, *ranges[p]) for p, value in zip(names, values))
         flat = predict(description, network, arrays, jnp.stack([jnp.asarray(v, dtype=float) for v in values]))[0]
         species = description.get("species", ["cb"])
-        index = species.index(matter) if matter in species else 0               # without neutrinos: one spectrum
+        index = species.index(matter) if matter in species else 0  # without neutrinos: one spectrum
         return flat.reshape(len(species), len(arrays["z"]), len(arrays["k"]))[index]
 
     def __call__(self, k, a, cosmo):
@@ -207,7 +226,8 @@ class TransferEmulators:
         """T(k, z) of shape (n_z, *k.shape)."""
         t, omega_cdm, omega_b, _ = reference(cosmo)
         return transfer_of_k(jnp.asarray(k, dtype=float) / t, omega_cdm, omega_b) * jnp.exp(
-            self.correction(cosmo, k, z))
+            self.correction(cosmo, k, z)
+        )
 
 
 DEFAULT = TransferEmulators(EMULATOR_WEIGHTS)

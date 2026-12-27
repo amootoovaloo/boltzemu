@@ -25,7 +25,7 @@ ENVIRONMENT_VARIABLE = "BOLTZEMU_LOG_LEVEL"
 # plain text on stderr, also in Jupyter (whose HTML rendering would otherwise put the log into a notebook's outputs)
 console = Console(stderr=True, force_jupyter=False)
 if not console.is_terminal and not console.is_jupyter:
-    console.width = 120                    # files and pipes: wrap less than rich's default 80 columns
+    console.width = 120  # files and pipes: wrap less than rich's default 80 columns
 _handler = None
 
 
@@ -49,8 +49,9 @@ def set_logging(level="INFO", *, rich=True):
     logger.setLevel(level.upper() if isinstance(level, str) else level)
     logger.propagate = not rich
     if rich:
-        _handler = RichHandler(console=console, show_path=False, markup=False, log_time_format="[%H:%M:%S]",
-                               rich_tracebacks=False)
+        _handler = RichHandler(
+            console=console, show_path=False, markup=False, log_time_format="[%H:%M:%S]", rich_tracebacks=False
+        )
         logger.addHandler(_handler)
 
 
@@ -59,18 +60,23 @@ def progress(items, description, total=None, logger=None):
     (notebooks, files, or a level above INFO)."""
     logger = logger or get()
     total = len(items) if total is None else total
-    live = _handler is not None and logger.isEnabledFor(logging.INFO) and console.is_terminal \
-        and not console.is_jupyter
+    live = _handler is not None and logger.isEnabledFor(logging.INFO) and console.is_terminal and not console.is_jupyter
     if live:
-        columns = (TextColumn("{task.description}"), BarColumn(), MofNCompleteColumn(), TimeElapsedColumn(),
-                   TextColumn("left"), TimeRemainingColumn())
+        columns = (
+            TextColumn("{task.description}"),
+            BarColumn(),
+            MofNCompleteColumn(),
+            TimeElapsedColumn(),
+            TextColumn("left"),
+            TimeRemainingColumn(),
+        )
         with Progress(*columns, console=console, transient=False) as bar:
             task = bar.add_task(description, total=total)
             for item in items:
                 yield item
                 bar.advance(task)
         return
-    step = max(1, -(-total // 10))                  # ceil: at most ten lines
+    step = max(1, -(-total // 10))  # ceil: at most ten lines
     for done, item in enumerate(items, start=1):
         yield item
         if done % step == 0 or done == total:

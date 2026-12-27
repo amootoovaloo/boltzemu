@@ -50,8 +50,9 @@ class EmulatorSet:
 
 
 def _holds_emulators(folder):
-    return (folder / descriptions.FILE).exists() or any((child / descriptions.FILE).exists()
-                                                        for child in folder.iterdir() if child.is_dir())
+    return (folder / descriptions.FILE).exists() or any(
+        (child / descriptions.FILE).exists() for child in folder.iterdir() if child.is_dir()
+    )
 
 
 def _load(folder, outside_box="error"):
@@ -104,12 +105,16 @@ def describe(name):
     for folder in folders:
         description = descriptions.read(folder)
         key = "." if folder == root else str(folder.relative_to(root))
-        summary[key] = {field: description.get(field) for field in
-                        ("kind", "model", "parameters", "ranges", "conventions", "provenance")}
+        summary[key] = {
+            field: description.get(field)
+            for field in ("kind", "model", "parameters", "ranges", "conventions", "provenance")
+        }
         if description["kind"] == "correction":
-            summary[key].update(test_max_error=description.get("test_max_error"),
-                                largest_correction=description.get("largest_correction"),
-                                sizes=description.get("config", {}).get("sizes"))
+            summary[key].update(
+                test_max_error=description.get("test_max_error"),
+                largest_correction=description.get("largest_correction"),
+                sizes=description.get("config", {}).get("sizes"),
+            )
     return summary
 
 

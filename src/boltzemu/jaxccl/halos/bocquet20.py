@@ -34,10 +34,18 @@ from boltzemu.jaxccl.halos.hmfunc import MassFunc
 from boltzemu.jaxccl.halos.massdef import MassDef, _mass_def
 
 # the emulator's box, in the order of its design: Ommh2, Ombh2, Omnuh2, n_s, h, sigma_8, w_0, w_b
-LIMITS = (("omega_m", 0.12, 0.155), ("omega_b", 0.0215, 0.0235), ("omega_nu", 0.0, 0.01), ("n_s", 0.85, 1.05),
-          ("h", 0.55, 0.85), ("sigma8", 0.7, 0.9), ("w0", -1.3, -0.7), ("w_b", 0.3, 1.3))
-REDSHIFTS = np.array([2.02, 1.61, 1.01, 0.656, 0.434, 0.242, 0.101, 0.0])     # the emulator's, in its order
-LOG10_M = np.linspace(13.0, 16.0, 3001)                                        # its grid, h^-1 Msun
+LIMITS = (
+    ("omega_m", 0.12, 0.155),
+    ("omega_b", 0.0215, 0.0235),
+    ("omega_nu", 0.0, 0.01),
+    ("n_s", 0.85, 1.05),
+    ("h", 0.55, 0.85),
+    ("sigma8", 0.7, 0.9),
+    ("w0", -1.3, -0.7),
+    ("w_b", 0.3, 1.3),
+)
+REDSHIFTS = np.array([2.02, 1.61, 1.01, 0.656, 0.434, 0.242, 0.101, 0.0])  # the emulator's, in its order
+LOG10_M = np.linspace(13.0, 16.0, 3001)  # its grid, h^-1 Msun
 
 
 class _Arrays:
@@ -54,8 +62,9 @@ def _load():
 
     spec = importlib.util.find_spec("MiraTitanHMFemulator")
     if spec is None:
-        raise ImportError("MassFuncBocquet20 needs the Mira-Titan emulator's data: pip install MiraTitanHMFemulator "
-                          "(as CCL's)")
+        raise ImportError(
+            "MassFuncBocquet20 needs the Mira-Titan emulator's data: pip install MiraTitanHMFemulator (as CCL's)"
+        )
     data = Path(spec.origin).parent / "data"
     design = np.load(data / "params_design_w0wb.npy")
     hyper, means, cov_n = (np.load(data / name) for name in ("hyperparams.npy", "means.npy", "cov_n.npy"))
@@ -67,11 +76,20 @@ def _load():
         corr = np.zeros((n_pc * n_data, n_pc * n_data))
         for j in range(n_pc):
             log_corr = 4 * np.sum((design[:, None, :] - design[None, :, :]) ** 2 * np.log(rho[j]), axis=-1)
-            corr[j * n_data:(j + 1) * n_data, j * n_data:(j + 1) * n_data] = np.exp(log_corr) / prec[j]
+            corr[j * n_data : (j + 1) * n_data, j * n_data : (j + 1) * n_data] = np.exp(log_corr) / prec[j]
         basis = linalg.cho_solve(linalg.cho_factor(corr + cov_n[i]), means[i].flatten(order="F"))
         pca = np.load(data / f"PCA_mean_std_transform_{i}.npy")
-        blocks.append(_Arrays(log_rho=np.log(rho), prec=prec, basis=basis.reshape(n_pc, n_data), gp_mean=gp_means[i],
-                              gp_std=gp_std[i], pca_mean=pca[0], pca_transform=pca[1:]))
+        blocks.append(
+            _Arrays(
+                log_rho=np.log(rho),
+                prec=prec,
+                basis=basis.reshape(n_pc, n_data),
+                gp_mean=gp_means[i],
+                gp_std=gp_std[i],
+                pca_mean=pca[0],
+                pca_transform=pca[1:],
+            )
+        )
     return _Arrays(design=design, blocks=tuple(blocks))
 
 
@@ -104,19 +122,27 @@ class MassFuncBocquet20(MassFunc):
         if cosmo.sigma8 is None:
             raise ValueError("sigma8 must be provided to use the MiraTitan mass function emulator, as in CCL")
         h2 = cosmo.h**2
-        return jnp.stack([omega_x(cosmo, 1.0, "matter") * h2, cosmo.omega_b,
-                          omega_x(cosmo, 1.0, "neutrinos_massive") * h2, cosmo.n_s, cosmo.h, cosmo.sigma8,
-                          cosmo.w0, (-cosmo.w0 - cosmo.wa) ** 0.25])
+        return jnp.stack(
+            [
+                omega_x(cosmo, 1.0, "matter") * h2,
+                cosmo.omega_b,
+                omega_x(cosmo, 1.0, "neutrinos_massive") * h2,
+                cosmo.n_s,
+                cosmo.h,
+                cosmo.sigma8,
+                cosmo.w0,
+                (-cosmo.w0 - cosmo.wa) ** 0.25,
+            ]
+        )
 
     def _check(self, x, z):
         try:
             values, z = np.asarray(x, dtype=float), float(z)
-        except Exception:                                      # traced: nothing to check
+        except Exception:  # traced: nothing to check
             return
         for (name, low, high), value in zip(LIMITS, values):
             if not low <= value <= high:
-                raise ValueError(f"{name} is {value:.4g} but must be between {low} and {high} for "
-                                 "MassFuncBocquet20")
+                raise ValueError(f"{name} is {value:.4g} but must be between {low} and {high} for MassFuncBocquet20")
         if not 0.0 <= z <= REDSHIFTS[0] * (1 + 1e-12):
             raise ValueError(f"MassFuncBocquet20 is defined for 0 <= z <= 2.02, not z = {z:.4g}")
 
@@ -127,13 +153,14 @@ class MassFuncBocquet20(MassFunc):
         x_std = (x - lows) / (np.array([high for _, _, high in LIMITS]) - lows)
         rows = []
         for block in self.emulator.blocks:
-            log_corr = 4 * jnp.sum((x_std[None, None, :] - self.emulator.design[None, :, :]) ** 2
-                                   * block.log_rho[:, None, :], axis=-1)            # (n_pc, n_data)
+            log_corr = 4 * jnp.sum(
+                (x_std[None, None, :] - self.emulator.design[None, :, :]) ** 2 * block.log_rho[:, None, :], axis=-1
+            )  # (n_pc, n_data)
             weights = jnp.sum(jnp.exp(log_corr) / block.prec[:, None] * block.basis, axis=-1)
             ln_hmf = (weights * block.gp_std + block.gp_mean) @ block.pca_transform + block.pca_mean
             pad = np.full(len(LOG10_M) - len(block.pca_mean), np.log(np.nextafter(0, 1)))
             rows.append(jnp.concatenate([ln_hmf, pad]))
-        return jnp.stack(rows[::-1])                                                  # z increasing
+        return jnp.stack(rows[::-1])  # z increasing
 
     def _ln_hmf(self, grid, z, log10_m):
         """Bilinear interpolation of the grid at one z and at log10 M (masses inside the grid)."""
@@ -144,7 +171,7 @@ class MassFuncBocquet20(MassFunc):
         row = grid[low] * (1 - t) + grid[low + 1] * t
         return jnp.interp(log10_m, LOG10_M, row)
 
-    def __call__(self, cosmo, M, a):  # noqa: N803 (CCL's names)
+    def __call__(self, cosmo, M, a):
         x = self.parameters(cosmo)
         z = 1 / jnp.asarray(a, dtype=float) - 1
         self._check(x, z)
@@ -152,7 +179,7 @@ class MassFuncBocquet20(MassFunc):
         m = jnp.atleast_1d(jnp.asarray(M, dtype=float))
         log10_mh = jnp.log10(m * cosmo.h)
         anchors = self._ln_hmf(grid, z, jnp.array([13.0, 13.1]))
-        slope = (anchors[1] - anchors[0]) / 0.1                                   # d ln n / d log10 M
+        slope = (anchors[1] - anchors[0]) / 0.1  # d ln n / d log10 M
         inside = self._ln_hmf(grid, z, jnp.clip(log10_mh, 13.0, 16.0))
         below = anchors[0] + slope * (log10_mh - 13.0)
         ln_n = jnp.where(log10_mh < 13.0, below, inside)

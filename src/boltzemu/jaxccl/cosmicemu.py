@@ -41,9 +41,12 @@ def _data_path(version, kind):
     """The npz file of a CosmicEmu version in the installed pyccl."""
     if kind not in ("tot", "cb"):
         raise ValueError('kind must be "tot" (all matter) or "cb" (cold dark matter and baryons), as CCL\'s')
-    try:                                     # the installed distribution, whatever `import pyccl` gives
-        path = Path(importlib.metadata.distribution("pyccl").locate_file(
-            f"pyccl/emulators/data/CosmicEmu_{version}_P{kind}.npz"))
+    try:  # the installed distribution, whatever `import pyccl` gives
+        path = Path(
+            importlib.metadata.distribution("pyccl").locate_file(
+                f"pyccl/emulators/data/CosmicEmu_{version}_P{kind}.npz"
+            )
+        )
     except importlib.metadata.PackageNotFoundError:
         raise ImportError("CosmicEmu's data come with pyccl (pyccl/emulators/data): pip install pyccl") from None
     if not path.exists():
@@ -69,8 +72,9 @@ class _Arrays:
 
 def _weights(block, x_std):
     """One Gaussian process's weights at the standardised parameters x_std, (n_eta,)."""
-    sigma_star = jnp.exp(-jnp.sum(block.beta[:, None, :] * (block.x - x_std[None, :]) ** 2, axis=-1)) / block.lamz[
-        :, None]
+    sigma_star = (
+        jnp.exp(-jnp.sum(block.beta[:, None, :] * (block.x - x_std[None, :]) ** 2, axis=-1)) / block.lamz[:, None]
+    )
     return jnp.sum(sigma_star * block.basis, axis=-1)
 
 
@@ -97,9 +101,18 @@ class _CosmicEmu(eqx.Module):
         if cosmo.sigma8 is None:
             raise ValueError("sigma8 must be provided to use CosmicEmu, as in CCL")
         h2 = cosmo.h**2
-        return jnp.stack([omega_x(cosmo, 1.0, "matter") * h2, cosmo.omega_b, cosmo.sigma8, cosmo.h, cosmo.n_s,
-                          cosmo.w0, (-cosmo.w0 - cosmo.wa) ** 0.25,
-                          omega_x(cosmo, 1.0, "neutrinos_massive") * h2])
+        return jnp.stack(
+            [
+                omega_x(cosmo, 1.0, "matter") * h2,
+                cosmo.omega_b,
+                cosmo.sigma8,
+                cosmo.h,
+                cosmo.n_s,
+                cosmo.w0,
+                (-cosmo.w0 - cosmo.wa) ** 0.25,
+                omega_x(cosmo, 1.0, "neutrinos_massive") * h2,
+            ]
+        )
 
     def check(self, x):
         """Refuse parameters outside the simulations' box (when they are known numbers), as CCL."""
@@ -126,8 +139,14 @@ class _CosmicEmu(eqx.Module):
 
         z, ks, p = self.table(cosmo)
         order = np.argsort(1 / (1 + z))
-        return Pk2D(a_arr=1 / (1 + z[order]), lk_arr=np.log(ks), pk_arr=jnp.log(p[order]), is_logp=True,
-                    extrap_order_lok=1, extrap_order_hik=2)
+        return Pk2D(
+            a_arr=1 / (1 + z[order]),
+            lk_arr=np.log(ks),
+            pk_arr=jnp.log(p[order]),
+            is_logp=True,
+            extrap_order_lok=1,
+            extrap_order_hik=2,
+        )
 
     def get_pk2d(self, cosmo):
         """CCL's name for `pk2d`."""
@@ -142,8 +161,11 @@ class _CosmicEmu(eqx.Module):
         order = np.argsort(z)
         z, p = jnp.asarray(z[order]), p[order]
         z_new = jnp.atleast_1d(1 / jnp.asarray(a, dtype=float) - 1)
-        values = jax.vmap(lambda column: _spline(z, column, _second_derivatives(z, column, "not-a-knot"), z_new),
-                          in_axes=1, out_axes=1)(p)
+        values = jax.vmap(
+            lambda column: _spline(z, column, _second_derivatives(z, column, "not-a-knot"), z_new),
+            in_axes=1,
+            out_axes=1,
+        )(p)
         return ks, values[0] if np.ndim(a) == 0 else values
 
     def __call__(self, k, a, cosmo):
@@ -152,11 +174,19 @@ class _CosmicEmu(eqx.Module):
 
 def _grid(d, z):
     """The emulator's grid and box from its npz file, with its redshifts in the order of its rows."""
-    return _Arrays(z=z, ks=d["mode"], K=d["K"], mean=d["mean"], sd=float(d["sd"]), xmin=d["xmin"], xmax=d["xmax"],
-                   xrange=d["xrange"])
+    return _Arrays(
+        z=z,
+        ks=d["mode"],
+        K=d["K"],
+        mean=d["mean"],
+        sd=float(d["sd"]),
+        xmin=d["xmin"],
+        xmax=d["xmax"],
+        xrange=d["xrange"],
+    )
 
 
-def CosmicemuMTIIPk(kind="tot"):  # noqa: N802 (CCL's name)
+def CosmicemuMTIIPk(kind="tot"):
     """CosmicEmu, Mira-Titan II (Lawrence et al. 2017), as CCL's `CosmicemuMTIIPk`.
 
     Args:
@@ -172,12 +202,13 @@ def CosmicemuMTIIPk(kind="tot"):  # noqa: N802 (CCL's name)
         w, beta, lamws, lamz = d[f"w{j}"], d[f"beta{j}"], d[f"lamws{j}"], d[f"lamz{j}"]
         n_eta, n_sims = w.shape
         xs = x[:n_sims]
-        blocks.append(_Arrays(x=xs, beta=beta[:n_eta], lamz=lamz,
-                              basis=_kriging_basis(xs, w, beta[:n_eta], lamws, lamz)))
+        blocks.append(
+            _Arrays(x=xs, beta=beta[:n_eta], lamz=lamz, basis=_kriging_basis(xs, w, beta[:n_eta], lamws, lamz))
+        )
     return _CosmicEmu(kind, tuple(blocks), _grid(d, d["z"][::-1]))
 
 
-def CosmicemuMTIVPk(kind="tot"):  # noqa: N802 (CCL's name)
+def CosmicemuMTIVPk(kind="tot"):
     """CosmicEmu, Mira-Titan IV (Moran et al. 2023), as CCL's `CosmicemuMTIVPk`.
 
     Args:

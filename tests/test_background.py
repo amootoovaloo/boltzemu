@@ -11,13 +11,18 @@ from boltzemu.backends.growth import ode as growth_ode
 from boltzemu.background import Expansion, fermi_dirac_ratio, hubble_ratio, radiation_density
 
 BASE = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.8)
-CASES = [{}, dict(m_nu=0.06, mass_split="single"), dict(m_nu=0.3), dict(w0=-0.9, wa=0.1),
-         dict(m_nu=0.1, mass_split="single", w0=-0.95, wa=-0.2)]
+CASES = [
+    {},
+    dict(m_nu=0.06, mass_split="single"),
+    dict(m_nu=0.3),
+    dict(w0=-0.9, wa=0.1),
+    dict(m_nu=0.1, mass_split="single", w0=-0.95, wa=-0.2),
+]
 
 
 def test_fermi_dirac_limits():
     assert float(fermi_dirac_ratio(0.0)) == pytest.approx(1.0, rel=1e-12)
-    y = 1e4                                   # non-relativistic: F -> y * 3 zeta(3) / 2
+    y = 1e4  # non-relativistic: F -> y * 3 zeta(3) / 2
     assert float(fermi_dirac_ratio(y)) == pytest.approx(y * 1.5 * 1.2020569031595942 / (7 * np.pi**4 / 120), rel=1e-6)
 
 
@@ -53,6 +58,7 @@ def test_growth_against_class(extra):
 def test_differentiable_in_new_parameters():
     def e_half(m_nu, w0):
         return bp.Cosmology(**BASE, m_nu=m_nu, mass_split="single", w0=w0).expansion.hubble_ratio(0.5)
+
     grads = jax.grad(e_half, argnums=(0, 1))(0.06, -1.0)
     assert all(np.isfinite(float(g)) and float(g) != 0 for g in grads)
 

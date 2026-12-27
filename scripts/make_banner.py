@@ -21,8 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 FONT = sys.argv[1]
 OUT = ROOT / "docs" / "assets" / "banner.svg"
 LOGO = ROOT / "docs" / "assets" / "logo" / "mark-256.png"
-W, H, SIZE, TRACK = 1200, 340, 170, -0.03       # banner, font size (px), letter spacing (em), as on the cover
-LOGO_SIZE, GAP = 240, 30                        # the logo beside the wordmark, as on the cover
+W, H, SIZE, TRACK = 1200, 340, 170, -0.03  # banner, font size (px), letter spacing (em), as on the cover
+LOGO_SIZE, GAP = 240, 30  # the logo beside the wordmark, as on the cover
 
 
 def outlines(text, weight, x, baseline):
@@ -46,7 +46,7 @@ left = (W - (LOGO_SIZE + GAP + text_width)) / 2
 baseline = H / 2 + SIZE * 0.26
 boltz, x = outlines("boltz", 700, left + LOGO_SIZE + GAP, baseline)
 emu, _ = outlines("emu", 500, x, baseline)
-logo_y = baseline - SIZE * 0.36 - LOGO_SIZE / 2                  # centred on the letters' x-height
+logo_y = baseline - SIZE * 0.36 - LOGO_SIZE / 2  # centred on the letters' x-height
 logo = base64.b64encode(LOGO.read_bytes()).decode()
 
 random.seed(4)
@@ -54,8 +54,10 @@ stars = []
 for _ in range(110):
     depth = 0.2 + 0.8 * random.random() ** 2
     colour = "#ffd180" if random.random() < 0.12 else "#e8eaf6"
-    stars.append(f'<circle cx="{random.uniform(0, W):.1f}" cy="{random.uniform(0, H):.1f}" '
-                 f'r="{0.5 + 1.4 * depth:.2f}" fill="{colour}" opacity="{0.25 + 0.65 * depth:.2f}"/>')
+    stars.append(
+        f'<circle cx="{random.uniform(0, W):.1f}" cy="{random.uniform(0, H):.1f}" '
+        f'r="{0.5 + 1.4 * depth:.2f}" fill="{colour}" opacity="{0.25 + 0.65 * depth:.2f}"/>'
+    )
 
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img"
      aria-label="boltzemu">

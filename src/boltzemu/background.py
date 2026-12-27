@@ -38,7 +38,7 @@ import numpy as np
 from boltzemu.constants import BACKGROUND, PHYSICS
 
 _X, _W = (jnp.asarray(v) for v in np.polynomial.laguerre.laggauss(BACKGROUND.neutrino_quadrature_nodes))
-_F0 = 7 * np.pi**4 / 120                                  # Fermi-Dirac integral for a massless species
+_F0 = 7 * np.pi**4 / 120  # Fermi-Dirac integral for a massless species
 
 
 def photon_density(t_cmb=PHYSICS.t_cmb):
@@ -85,8 +85,9 @@ def massless_species(n_eff=PHYSICS.n_eff, n_massive=0, t_ncdm=PHYSICS.neutrino_t
     return n_eff - n_massive * massive_weight(t_ncdm)
 
 
-def radiation_density(h, n_massive=0, n_eff=PHYSICS.n_eff, t_cmb=PHYSICS.t_cmb,
-                      t_ncdm=PHYSICS.neutrino_temperature_ratio):
+def radiation_density(
+    h, n_massive=0, n_eff=PHYSICS.n_eff, t_cmb=PHYSICS.t_cmb, t_ncdm=PHYSICS.neutrino_temperature_ratio
+):
     r"""The radiation density parameter today, $\Omega_r$: photons and the massless neutrinos.
 
     Args:
@@ -126,7 +127,7 @@ def fermi_dirac_ratio(y):
 
         computed by Gauss-Laguerre quadrature.
     """
-    integrand = _X**2 * jnp.sqrt(_X**2 + y**2) / (1 + jnp.exp(-_X))       # Gauss-Laguerre: weight e^-x
+    integrand = _X**2 * jnp.sqrt(_X**2 + y**2) / (1 + jnp.exp(-_X))  # Gauss-Laguerre: weight e^-x
     return jnp.sum(_W * integrand) / _F0
 
 
@@ -252,8 +253,9 @@ class Expansion(eqx.Module):
 
     def hubble_ratio(self, a):
         r"""The expansion rate relative to today's, $E(a) = H(a)/H_0$ (module docstring)."""
-        return jnp.sqrt(self.omega_cb * a**-3 + self.omega_r * a**-4 + self.omega_nu(a) + self.omega_k * a**-2
-                        + self.omega_de(a))
+        return jnp.sqrt(
+            self.omega_cb * a**-3 + self.omega_r * a**-4 + self.omega_nu(a) + self.omega_k * a**-2 + self.omega_de(a)
+        )
 
     def dlnh_dlna(self, a):
         r"""$d\ln H / d\ln a$, by automatic differentiation."""

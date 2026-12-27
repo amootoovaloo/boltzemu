@@ -53,7 +53,7 @@ def _table(spectrum, name):
     if others:
         raise ValueError(f"{name}: boltzemu reads only {PAIR!r}, not {others}")
     a, k, p = (jnp.asarray(spectrum[key], dtype=float) for key in ("a", "k", PAIR))
-    if not isinstance(a, jax.core.Tracer) and np.all(np.diff(np.asarray(a)) < 0):    # CCL accepts either order
+    if not isinstance(a, jax.core.Tracer) and np.all(np.diff(np.asarray(a)) < 0):  # CCL accepts either order
         a, p = a[::-1], p[::-1]
     return Pk2D(a_arr=a, lk_arr=jnp.log(k), pk_arr=jnp.log(p), is_logp=True)
 
@@ -62,8 +62,10 @@ class _NoNonlinear(eqx.Module):
     """The nonlinear spectrum of a calculator given none: refused when asked for, as in CCL."""
 
     def __call__(self, k, a, cosmo=None):
-        raise ValueError("this CosmologyCalculator has no nonlinear spectrum: pass pk_nonlin, or nonlinear_model "
-                         '("halofit" or "hmcode2020"), as in CCL; or nonlinear=False where it is used')
+        raise ValueError(
+            "this CosmologyCalculator has no nonlinear spectrum: pass pk_nonlin, or nonlinear_model "
+            '("halofit" or "hmcode2020"), as in CCL; or nonlinear=False where it is used'
+        )
 
 
 def _arrays(table, name, keys):
@@ -81,10 +83,30 @@ def _arrays(table, name, keys):
     return (a, *values)
 
 
-def CosmologyCalculator(*, Omega_c=None, Omega_b=None, h=None, n_s=None, sigma8=None, A_s=None,  # noqa: N802, N803
-                        Omega_k=0.0, Omega_g=None, Neff=None, m_nu=0.0, mass_split="normal", w0=-1.0,  # noqa: N803
-                        wa=0.0, T_CMB=None, T_ncdm=None, mg_parametrization=None, background=None,  # noqa: N803
-                        growth=None, pk_linear=None, pk_nonlin=None, nonlinear_model=None):
+def CosmologyCalculator(
+    *,
+    Omega_c=None,
+    Omega_b=None,
+    h=None,
+    n_s=None,
+    sigma8=None,
+    A_s=None,
+    Omega_k=0.0,
+    Omega_g=None,
+    Neff=None,
+    m_nu=0.0,
+    mass_split="normal",
+    w0=-1.0,
+    wa=0.0,
+    T_CMB=None,
+    T_ncdm=None,
+    mg_parametrization=None,
+    background=None,
+    growth=None,
+    pk_linear=None,
+    pk_nonlin=None,
+    nonlinear_model=None,
+):
     r"""A cosmology on tabulated power spectra, with CCL's arguments.
 
     The cosmological parameters (`Omega_c`, `Omega_b`, `h`, `n_s`, `sigma8`, `A_s`, `Omega_k`, `Omega_g`, `Neff`,
@@ -122,17 +144,37 @@ def CosmologyCalculator(*, Omega_c=None, Omega_b=None, h=None, n_s=None, sigma8=
         raise ValueError('nonlinear_model must be "halofit", "hmcode2020" or None')
     if nonlinear_model == "hmcode2020" and n_s is None:
         raise ValueError("HMcode-2020 needs n_s (its no-wiggle spectrum)")
-    nonlinear = (_table(pk_nonlin, "pk_nonlin") if pk_nonlin is not None
-                 else nonlinear_model if nonlinear_model is not None else _NoNonlinear())
-    optional = {name: value for name, value in dict(Omega_g=Omega_g, Neff=Neff, T_CMB=T_CMB, T_ncdm=T_ncdm).items()
-                if value is not None}
+    nonlinear = (
+        _table(pk_nonlin, "pk_nonlin")
+        if pk_nonlin is not None
+        else nonlinear_model
+        if nonlinear_model is not None
+        else _NoNonlinear()
+    )
+    optional = {
+        name: value
+        for name, value in dict(Omega_g=Omega_g, Neff=Neff, T_CMB=T_CMB, T_ncdm=T_ncdm).items()
+        if value is not None
+    }
     amplitude = dict(A_s=A_s) if A_s is not None else dict(sigma8=jnp.nan if sigma8 is None else sigma8)
     with warnings.catch_warnings():
         # the tables sit in Cosmology's static backend fields; that works under jit and grad (tests/test_calculator.py)
         warnings.filterwarnings("ignore", message="A JAX array is being set as static")
-        return Cosmology(Omega_c=Omega_c, Omega_b=Omega_b, h=h, n_s=jnp.nan if n_s is None else n_s, **amplitude,
-                         Omega_k=Omega_k, m_nu=m_nu, mass_split=mass_split, w0=w0, wa=wa,
-                         mg_parametrization=mg_parametrization, matter="total",
-                         transfer_function=TabulatedPower(_table(pk_linear, "pk_linear")),
-                         matter_power_spectrum=nonlinear, **optional, **tables)
-
+        return Cosmology(
+            Omega_c=Omega_c,
+            Omega_b=Omega_b,
+            h=h,
+            n_s=jnp.nan if n_s is None else n_s,
+            **amplitude,
+            Omega_k=Omega_k,
+            m_nu=m_nu,
+            mass_split=mass_split,
+            w0=w0,
+            wa=wa,
+            mg_parametrization=mg_parametrization,
+            matter="total",
+            transfer_function=TabulatedPower(_table(pk_linear, "pk_linear")),
+            matter_power_spectrum=nonlinear,
+            **optional,
+            **tables,
+        )

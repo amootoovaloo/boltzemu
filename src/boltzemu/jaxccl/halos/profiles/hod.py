@@ -89,7 +89,7 @@ class HaloProfileHOD(HaloProfile):
         m = jnp.atleast_1d(jnp.asarray(m, dtype=float))
         return self.n_centrals(m, a)[:, None], self.n_satellites(m, a)[:, None], self._at("fc", a)
 
-    def _usat_real(self, cosmo, r, M, a):  # noqa: N803 (CCL's names)
+    def _usat_real(self, cosmo, r, M, a):
         r"""CCL's: the satellites' normalised NFW profile at comoving radii $r$, truncated at $b_\mathrm{max} R$, shape
         (n_M, n_r) (CCL's shapes for numbers)."""
         m, radius, c, r_s = self._scale(cosmo, M, a)
@@ -100,26 +100,26 @@ class HaloProfileHOD(HaloProfile):
         prof = jnp.where(r_use[None, :] > (radius * bmax)[:, None], 0.0, norm[:, None] / (x * (1 + x) ** 2))
         return _ccl_shape(prof, r, M)
 
-    def _real(self, cosmo, r, M, a):  # noqa: N803 (CCL's names)
+    def _real(self, cosmo, r, M, a):
         r"""CCL's: the galaxy profile in real space, the centrals' fraction a constant term as in CCL."""
         n_c, n_s, fc = self._occupation(M, a)
         u = self._usat_real(cosmo, jnp.atleast_1d(jnp.asarray(r, dtype=float)), jnp.atleast_1d(M), a)
         prof = n_c * fc + n_s * u if self.ns_independent else n_c * (fc + n_s * u)
         return _ccl_shape(prof, r, M)
 
-    def _usat_fourier(self, cosmo, k, M, a):  # noqa: N803 (CCL's names)
+    def _usat_fourier(self, cosmo, k, M, a):
         r"""CCL's: the Fourier transform of the satellites' profile, shape (n_M, n_k) (CCL's shapes for numbers)."""
         return _ccl_shape(self._satellite_fourier(cosmo, k, M, a), k, M)
 
     @ccl_shaped
-    def fourier(self, cosmo, k, M, a):  # noqa: N803 (CCL's names)
+    def fourier(self, cosmo, k, M, a):
         m = M
         n_c, n_s, fc = self._occupation(m, a)
         u = self._satellite_fourier(cosmo, k, m, a)
         return n_c * fc + n_s * u if self.ns_independent else n_c * (fc + n_s * u)
 
     @ccl_shaped
-    def fourier_variance(self, cosmo, k, M, a):  # noqa: N803 (CCL's names)
+    def fourier_variance(self, cosmo, k, M, a):
         r"""$\langle N_g (N_g - 1)\rangle u^2$: the galaxy pairs of one halo (CCL's `Profile2ptHOD`), shape (n_m,
         n_k)."""
         m = M
@@ -141,7 +141,6 @@ class HaloProfileHOD(HaloProfile):
         return hmc.integrate_over_massfunc(mean_number, cosmo, a)
 
 
-
 def _ccl_shape(values, x, m):
     """CCL's shapes: the axis of a number (mass or radius) dropped."""
     if np.ndim(x) == 0:
@@ -155,11 +154,26 @@ def _ccl_shape(values, x, m):
 def _shear_angular_coefficient(ell, b):
     """f_l of the satellites' projected shear for a radial slope b (Fortuna et al. 2021, their eq. C8, with the wave
     vector perpendicular to the line of sight), as CCL's SatelliteShearHOD."""
-    g = np.array([0, 0, np.pi / 2, 0, np.pi / 2, 0, 15 * np.pi / 32, 0, 7 * np.pi / 16, 0, 105 * np.pi / 256, 0,
-                  99 * np.pi / 256])
+    g = np.array(
+        [
+            0,
+            0,
+            np.pi / 2,
+            0,
+            np.pi / 2,
+            0,
+            15 * np.pi / 32,
+            0,
+            7 * np.pi / 16,
+            0,
+            105 * np.pi / 256,
+            0,
+            99 * np.pi / 256,
+        ]
+    )
     power = 1 if b == 0 else b
     total = 0.0
-    for m in range(ell + 1):                        # at theta_k = pi / 2 only j = m survives
+    for m in range(ell + 1):  # at theta_k = pi / 2 only j = m survives
         x = m + power
         angular = 2 * special.gamma(x / 2 + 1) * special.gamma(0.5) / (2 * special.gamma(x / 2 + 1.5)) if g[m] else 0.0
         total += special.binom(ell, m) * special.binom((ell + m - 1) / 2, ell) * g[m] * angular
@@ -171,9 +185,14 @@ def _shear_kernel(b, lmax):
     """K(x) / x^2, K = sum over even l from 2 to lmax of (-1)^(l / 2) (2 l + 1) f_l j_l(x), on a uniform grid of x
     (K ~ x^2 at small x: divided out, it is interpolated accurately there too)."""
     x = np.linspace(0.0, HALOS.satellite_shear_x_max, HALOS.satellite_shear_n_x)
-    x[0] = 1e-3 * x[1]                                  # the limit x -> 0
-    return sum((-1) ** (ell // 2) * (2 * ell + 1) * _shear_angular_coefficient(ell, b) * special.spherical_jn(ell, x)
-               for ell in range(2, lmax + 1, 2)) / x**2
+    x[0] = 1e-3 * x[1]  # the limit x -> 0
+    return (
+        sum(
+            (-1) ** (ell // 2) * (2 * ell + 1) * _shear_angular_coefficient(ell, b) * special.spherical_jn(ell, x)
+            for ell in range(2, lmax + 1, 2)
+        )
+        / x**2
+    )
 
 
 class SatelliteShearHOD(HaloProfileHOD):
@@ -202,20 +221,20 @@ class SatelliteShearHOD(HaloProfileHOD):
     lmax: int = eqx.field(static=True, default=6)
     integration_method: str = eqx.field(static=True, default="FFTLog", kw_only=True)
     rmin: float = eqx.field(static=True, default=0.001, kw_only=True)
-    N_r: int = eqx.field(static=True, default=512, kw_only=True)  # noqa: N815 (CCL's names)
-    N_jn: int = eqx.field(static=True, default=10000, kw_only=True)  # noqa: N815
+    N_r: int = eqx.field(static=True, default=512, kw_only=True)
+    N_jn: int = eqx.field(static=True, default=10000, kw_only=True)
 
     def __check_init__(self):
         if not 2 <= self.lmax <= 12:
             raise ValueError("lmax must be between 2 and 12")
 
-    def gamma_I(self, r, r_vir):  # noqa: N802 (CCL's name)
+    def gamma_I(self, r, r_vir):
         r"""$\gamma(r)$ at radii r (Mpc) of halos of radius `r_vir` (class docstring)."""
         if self.b == 0:
             return self.a1h * jnp.ones_like(r)
         return jnp.minimum(self.a1h * (jnp.maximum(r, 0.06) / r_vir) ** self.b, 0.3)
 
-    def _real(self, cosmo, r, M, a):  # noqa: N803 (CCL's names)
+    def _real(self, cosmo, r, M, a):
         r"""CCL's: the satellites' intrinsic shear in real space, $\gamma(r)\, u(r|M)$, shape (n_M, n_r)."""
         m, radius, _, _ = self._scale(cosmo, M, a)
         r_use = jnp.atleast_1d(jnp.asarray(r, dtype=float))
@@ -227,7 +246,7 @@ class SatelliteShearHOD(HaloProfileHOD):
         k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
         bg, bmax = self._at("bg", a), self._at("bmax", a)
         r_g, r_max, c_g = r_s * bg, radius * bmax, c * bmax / bg
-        r = 0.5 * r_max[:, None] * (_SHEAR_X + 1)                                          # (n_m, n_r)
+        r = 0.5 * r_max[:, None] * (_SHEAR_X + 1)  # (n_m, n_r)
         y = r / r_g[:, None]
         u = 1 / (y * (1 + y) ** 2) / (4 * np.pi * r_g**3 * _nfw_mass(c_g))[:, None]
         weighted = 0.5 * r_max[:, None] * _SHEAR_W * r**2 * u * self.gamma_I(r, radius[:, None])
@@ -245,6 +264,7 @@ class SatelliteShearHOD(HaloProfileHOD):
 
     def get_normalization(self, cosmo, a, hmc=None):
         r"""The mean density of all galaxies, centrals included."""
+
         def mean_number(m):
             n_c, n_s = self.n_centrals(m, a), self.n_satellites(m, a)
             return n_c + n_s if self.ns_independent else n_c * (1 + n_s)

@@ -25,16 +25,22 @@ DUFFY = halos.ConcentrationDuffy08(mass_def="200c")
 MATTER = halos.HaloProfileNFW(mass_def="200c", concentration=DUFFY)
 GALAXIES = halos.HaloProfileHOD(mass_def="200c", concentration=DUFFY)
 DUST = halos.HaloProfileCIBShang12(mass_def="200c", concentration=DUFFY, nu_GHz=217.0)
-HMC = halos.HMCalculator(mass_function=halos.MassFuncTinker08(mass_def="200c"),
-                         halo_bias=halos.HaloBiasTinker10(mass_def="200c"), mass_def="200c")
+HMC = halos.HMCalculator(
+    mass_function=halos.MassFuncTinker08(mass_def="200c"),
+    halo_bias=halos.HaloBiasTinker10(mass_def="200c"),
+    mass_def="200c",
+)
 TERMS = ("2h_22", "2h_13", "3h", "4h")
 
 
 def smooth(k, a):
     """The spectrum of Bardeen et al. (1986): no features, analytic."""
     q = k / 0.12
-    transfer = jnp.log(1 + 2.34 * q) / (2.34 * q) * (
-        1 + 3.89 * q + (16.1 * q) ** 2 + (5.46 * q) ** 3 + (6.71 * q) ** 4) ** -0.25
+    transfer = (
+        jnp.log(1 + 2.34 * q)
+        / (2.34 * q)
+        * (1 + 3.89 * q + (16.1 * q) ** 2 + (5.46 * q) ** 3 + (6.71 * q) ** 4) ** -0.25
+    )
     return 4e6 * a**2 * k**0.965 * transfer**2
 
 
@@ -81,12 +87,15 @@ def perturbation_theory(k1, k2):
     w = (0.5 * np.diff(edges)[:, None] * w).ravel() / np.pi
     v1 = np.stack([np.full_like(phi, k1), 0 * phi], -1)
     v2 = -k2 * np.stack([np.cos(phi), np.sin(phi)], -1)
-    p1, p2, p = (np.asarray(smooth(jnp.asarray(v), A))
-                 for v in (k1, k2, np.sqrt((k1 - k2) ** 2 + 4 * k1 * k2 * np.sin(phi / 2) ** 2)))
+    p1, p2, p = (
+        np.asarray(smooth(jnp.asarray(v), A))
+        for v in (k1, k2, np.sqrt((k1 - k2) ** 2 + 4 * k1 * k2 * np.sin(phi / 2) ** 2))
+    )
     f_1, f_2 = f2(v1 + v2, -v1), f2(v1 + v2, -v2)
     bispectrum = 2 * np.sum(w * (p1 * p2 * f2(v1, v2) + p * p1 * f_1 + p * p2 * f_2))
-    trispectrum = np.sum(w * (12 * (p1**2 * p2 * f3(v1, -v1, v2) + p2**2 * p1 * f3(v2, -v2, v1))
-                              + 8 * p * (f_1 * p1 + f_2 * p2) ** 2))
+    trispectrum = np.sum(
+        w * (12 * (p1**2 * p2 * f3(v1, -v1, v2) + p2**2 * p1 * f3(v2, -v2, v1)) + 8 * p * (f_1 * p1 + f_2 * p2) ** 2)
+    )
     return np.sum(w * p), bispectrum, trispectrum
 
 
@@ -115,15 +124,20 @@ def test_against_an_independent_calculation(tree_level, names):
         a, b, c, d = u[0][:, j], u[1][:, j], u[2][:, i], u[3][:, i]
         i1, i2, i3, i4 = (over_mass(v) for v in (a, b, c, d))
         expected["2h_22"][i, j] = p_sum * (over_mass(a, c) * over_mass(b, d) + over_mass(a, d) * over_mass(b, c))
-        expected["2h_13"][i, j] = (p[j] * (i1 * over_mass(b, u34[:, i]) + i2 * over_mass(a, u34[:, i]))
-                                   + p[i] * (i3 * over_mass(d, a, b) + i4 * over_mass(c, a, b)))
-        expected["3h"][i, j] = bispectrum * (i1 * i3 * over_mass(b, d) + i1 * i4 * over_mass(b, c)
-                                             + i2 * i3 * over_mass(a, d) + i2 * i4 * over_mass(a, c))
+        expected["2h_13"][i, j] = p[j] * (i1 * over_mass(b, u34[:, i]) + i2 * over_mass(a, u34[:, i])) + p[i] * (
+            i3 * over_mass(d, a, b) + i4 * over_mass(c, a, b)
+        )
+        expected["3h"][i, j] = bispectrum * (
+            i1 * i3 * over_mass(b, d)
+            + i1 * i4 * over_mass(b, c)
+            + i2 * i3 * over_mass(a, d)
+            + i2 * i4 * over_mass(a, c)
+        )
         expected["4h"][i, j] = trispectrum * i1 * i2 * i3 * i4
     for term in TERMS:
         ours = getattr(halos, "halomod_trispectrum_" + term)(
-            COSMO, HMC, K, A, profiles[0], prof2=profiles[1], prof3=profiles[2], prof4=profiles[3],
-            p_of_k_a=smooth_of_a)
+            COSMO, HMC, K, A, profiles[0], prof2=profiles[1], prof3=profiles[2], prof4=profiles[3], p_of_k_a=smooth_of_a
+        )
         assert np.allclose(ours, expected[term] / norm, rtol=1e-4, atol=0), term
 
 
@@ -131,17 +145,27 @@ def test_against_an_independent_calculation(tree_level, names):
 def ccl_setup():
     ccl = pytest.importorskip("pyccl")
     a, k = np.linspace(1 / 11, 1, 60), np.logspace(-4.5, 2.5, 800)
-    cc = ccl.CosmologyCalculator(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81,
-                                 T_CMB=PHYSICS.t_cmb, Neff=PHYSICS.n_eff,
-                                 pk_linear={"a": a, "k": k, "delta_matter:delta_matter":
-                                                        np.asarray(COSMO.linear_matter_power(k, a))})
+    cc = ccl.CosmologyCalculator(
+        Omega_c=0.12 / H**2,
+        Omega_b=0.0224 / H**2,
+        h=H,
+        n_s=0.965,
+        sigma8=0.81,
+        T_CMB=PHYSICS.t_cmb,
+        Neff=PHYSICS.n_eff,
+        pk_linear={"a": a, "k": k, "delta_matter:delta_matter": np.asarray(COSMO.linear_matter_power(k, a))},
+    )
     h = ccl.halos
-    hmc = h.HMCalculator(mass_function=h.MassFuncTinker08(mass_def="200c"),
-                         halo_bias=h.HaloBiasTinker10(mass_def="200c"), mass_def="200c")
+    hmc = h.HMCalculator(
+        mass_function=h.MassFuncTinker08(mass_def="200c"),
+        halo_bias=h.HaloBiasTinker10(mass_def="200c"),
+        mass_def="200c",
+    )
     matter = h.HaloProfileNFW(mass_def="200c", concentration=h.ConcentrationDuffy08(mass_def="200c"))
     k, a = np.geomspace(1e-6, 1e3, 4000), np.linspace(0.3, 1, 15)
-    spectrum = ccl.Pk2D(a_arr=a, lk_arr=np.log(k), is_logp=True,
-                        pk_arr=np.log([np.asarray(smooth(jnp.asarray(k), x)) for x in a]))
+    spectrum = ccl.Pk2D(
+        a_arr=a, lk_arr=np.log(k), is_logp=True, pk_arr=np.log([np.asarray(smooth(jnp.asarray(k), x)) for x in a])
+    )
     return ccl, cc, hmc, matter, spectrum
 
 
@@ -170,8 +194,10 @@ def test_the_whole_table_is_the_sum_of_its_terms(profiles):
     a, ln_k = np.array([0.5, 1.0]), np.log(np.geomspace(1e-3, 10, 12))
     kinds = dict(prof2=profiles[1], a_arr=a, lk_arr=ln_k)
     table = halos.halomod_Tk3D_cNG(COSMO, HMC, profiles[0], use_log=False, **kinds).table
-    total = sum(getattr(halos, "halomod_trispectrum_" + term)(COSMO, HMC, np.exp(ln_k), a, profiles[0],
-                                                              prof2=profiles[1]) for term in ("1h",) + TERMS)
+    total = sum(
+        getattr(halos, "halomod_trispectrum_" + term)(COSMO, HMC, np.exp(ln_k), a, profiles[0], prof2=profiles[1])
+        for term in ("1h",) + TERMS
+    )
     assert np.allclose(table, jnp.swapaxes(total, 1, 2), rtol=1e-10, atol=0)
     logged = halos.halomod_Tk3D_cNG(COSMO, HMC, profiles[0], **kinds)
     assert logged.is_log and np.allclose(jnp.exp(logged.table), table, rtol=1e-10, atol=0)
@@ -179,8 +205,9 @@ def test_the_whole_table_is_the_sum_of_its_terms(profiles):
 
 def test_four_halos_scale_as_the_sixth_power_of_sigma8():
     def total(sigma8):
-        cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=sigma8,
-                             transfer_function="emulator")
+        cosmo = bp.Cosmology(
+            omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=sigma8, transfer_function="emulator"
+        )
         return jnp.sum(halos.halomod_trispectrum_4h(cosmo, HMC, np.array([0.005, 0.02]), 1.0, MATTER))
 
     value, slope = jax.value_and_grad(total)(0.81)
@@ -219,8 +246,10 @@ def test_covariance_with_tables_against_the_exact_trispectrum(shear_covariance):
     def exact(k1, k2, a):
         def one(point):
             k, a = jnp.clip(point[0], 1e-4, 1e2), jnp.clip(point[1], 0.1, 1.0)
-            return sum(getattr(halos, "halomod_trispectrum_" + term)(COSMO, HMC, k, a, MATTER)
-                       for term in ("1h",) + TERMS)
+            return sum(
+                getattr(halos, "halomod_trispectrum_" + term)(COSMO, HMC, k, a, MATTER) for term in ("1h",) + TERMS
+            )
+
         return jax.lax.map(one, (k1, a))
 
     ours, expected = covariance(halos.halomod_Tk3D_cNG(COSMO, HMC, MATTER)), covariance(exact)
@@ -233,9 +262,14 @@ def test_low_multipoles_of_the_covariance_against_ccl(shear_covariance, ccl_setu
     covariance, dndz, ell = shear_covariance
     ccl, cc, _, _, _ = ccl_setup
     table = halos.halomod_Tk3D_1h(COSMO, HMC, MATTER)
-    same = ccl.Tk3D(a_arr=np.array(table.a), lk_arr=np.array(table.ln_k),
-                    tkk_arr=np.swapaxes(np.array(table.table), 1, 2), is_logt=True)        # CCL's layout, [a, k2, k1]
+    same = ccl.Tk3D(
+        a_arr=np.array(table.a),
+        lk_arr=np.array(table.ln_k),
+        tkk_arr=np.swapaxes(np.array(table.table), 1, 2),
+        is_logt=True,
+    )  # CCL's layout, [a, k2, k1]
     shear = ccl.WeakLensingTracer(cc, dndz=dndz)
-    expected = ccl.covariances.angular_cl_cov_cNG(cc, shear, shear, ell=ell, t_of_kk_a=same, fsky=0.3,
-                                                  integration_method="spline")
+    expected = ccl.covariances.angular_cl_cov_cNG(
+        cc, shear, shear, ell=ell, t_of_kk_a=same, fsky=0.3, integration_method="spline"
+    )
     assert np.allclose(covariance(table), expected, rtol=5e-3, atol=0)

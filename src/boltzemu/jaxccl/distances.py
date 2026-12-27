@@ -43,12 +43,12 @@ def _tables(cosmo):
     the derivatives are those of the integrals from ln a to 0, i.e. minus the integrands)."""
     a = jnp.exp(_LN_A)
     e = cosmo.expansion.hubble_ratio(a)
-    hubble_radius = 1 / cosmo.H0                           # c / H0, Mpc
-    chi_rate = hubble_radius / (a * e)                               # d chi = c da / (a^2 H) = c dlna / (a H)
-    time_rate = PHYSICS.hubble_time_gyr / cosmo.h / e                          # dt = da / (a H) = dlna / H
+    hubble_radius = 1 / cosmo.H0  # c / H0, Mpc
+    chi_rate = hubble_radius / (a * e)  # d chi = c da / (a^2 H) = c dlna / (a H)
+    time_rate = PHYSICS.hubble_time_gyr / cosmo.h / e  # dt = da / (a H) = dlna / H
     chi = _cumulative_from_today(chi_rate)
     table = getattr(cosmo, "background_table", None)
-    if table is not None:                     # CCL's: the table's chi; before it, the integral, joined
+    if table is not None:  # CCL's: the table's chi; before it, the integral, joined
         inside = tabulated(table.a, table.chi, a)
         start = jnp.interp(jnp.log(table.a[0]), _LN_A, chi)
         chi = jnp.where(a < table.a[0], chi - start + table.chi[0], inside)
@@ -60,10 +60,14 @@ def _interp(table, a):
     values, slopes = table
     x = jnp.log(jnp.asarray(a, dtype=float))
     i = jnp.clip(((x - _LN_A[0]) / (_LN_A[1] - _LN_A[0])).astype(int), 0, len(_LN_A) - 2)
-    step = _LN_A[i + 1] - _LN_A[i]                 # the cell's own width: t is exactly 1 at its right node (a = 1)
+    step = _LN_A[i + 1] - _LN_A[i]  # the cell's own width: t is exactly 1 at its right node (a = 1)
     t = (x - _LN_A[i]) / step
-    return ((2 * t**3 - 3 * t**2 + 1) * values[i] + (t**3 - 2 * t**2 + t) * step * slopes[i]
-            + (-2 * t**3 + 3 * t**2) * values[i + 1] + (t**3 - t**2) * step * slopes[i + 1])
+    return (
+        (2 * t**3 - 3 * t**2 + 1) * values[i]
+        + (t**3 - 2 * t**2 + t) * step * slopes[i]
+        + (-2 * t**3 + 3 * t**2) * values[i + 1]
+        + (t**3 - t**2) * step * slopes[i + 1]
+    )
 
 
 def h_over_h0(cosmo, a):
@@ -104,7 +108,7 @@ def comoving_radial_distance(cosmo, a):
     if table is None:
         return chi
     a = jnp.asarray(a, dtype=float)
-    return jnp.where(a < table.a[0], chi, tabulated(table.a, table.chi, a))      # CCL's: the table itself
+    return jnp.where(a < table.a[0], chi, tabulated(table.a, table.chi, a))  # CCL's: the table itself
 
 
 def _series(x, terms):
@@ -115,7 +119,7 @@ def _series(x, terms):
     return total
 
 
-_SMALL = 1e-2              # below |K chi^2|, power series (exact to 1e-15), also at K = 0 and under grad
+_SMALL = 1e-2  # below |K chi^2|, power series (exact to 1e-15), also at K = 0 and under grad
 
 
 def _sin_ratio(x):
@@ -227,7 +231,7 @@ def comoving_volume(cosmo, a, solid_angle=4 * np.pi):
     chi = comoving_radial_distance(cosmo, a)
     if cosmo.is_flat():
         return solid_angle * chi**3 / 3
-    x = cosmo.curvature * chi**2                                   # int_0^chi r^2 = chi^3 (1 - S(4 x)) / (2 x)
+    x = cosmo.curvature * chi**2  # int_0^chi r^2 = chi^3 (1 - S(4 x)) / (2 x)
     small = jnp.abs(x) < _SMALL
     safe = jnp.where(small, 1.0, x)
     exact = (1 - _sin_ratio(4 * safe)) / (2 * safe)
@@ -258,7 +262,7 @@ def scale_factor_of_chi(cosmo, chi):
     table = getattr(cosmo, "background_table", None)
     if table is None:
         return a
-    chi = jnp.asarray(chi, dtype=float)                       # CCL's: the reversed table, (chi, a), interpolated
+    chi = jnp.asarray(chi, dtype=float)  # CCL's: the reversed table, (chi, a), interpolated
     return jnp.where(chi > table.chi[0], a, tabulated(table.chi[::-1], table.a[::-1], chi))
 
 
@@ -273,13 +277,15 @@ def _density(cosmo, a, species):
     a = jnp.asarray(a, dtype=float)
     expansion = cosmo.expansion
     photons = photon_density(cosmo.T_CMB) / cosmo.h**2 * a**-4
-    values = {"matter": expansion.omega_cb * a**-3 + expansion.omega_nu(a),
-              "dark_energy": expansion.omega_de(a),
-              "radiation": photons,
-              "neutrinos_rel": expansion.omega_r * a**-4 - photons,
-              "neutrinos_massive": expansion.omega_nu(a),
-              "curvature": cosmo.Omega_k * a**-2,
-              "critical": expansion.hubble_ratio(a) ** 2}
+    values = {
+        "matter": expansion.omega_cb * a**-3 + expansion.omega_nu(a),
+        "dark_energy": expansion.omega_de(a),
+        "radiation": photons,
+        "neutrinos_rel": expansion.omega_r * a**-4 - photons,
+        "neutrinos_massive": expansion.omega_nu(a),
+        "curvature": cosmo.Omega_k * a**-2,
+        "critical": expansion.hubble_ratio(a) ** 2,
+    }
     if species not in values:
         raise ValueError(f"species must be one of {SPECIES}")
     return values[species]

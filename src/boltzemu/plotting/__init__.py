@@ -23,15 +23,15 @@ except ImportError:  # no IPython: figures are only saved, at savefig.dpi
 STYLE = Path(__file__).with_name("boltzemu.mplstyle")
 
 COLORS = {
-    "class": "#191919",          # reference solver: near-black
-    "boltzemu": "#257de0",       # boltzemu: blue
+    "class": "#191919",  # reference solver: near-black
+    "boltzemu": "#257de0",  # boltzemu: blue
     "eisenstein_hu": "#f47230",  # fitting formula: orange
-    "exact": "#00b894",          # exact (analytic) results: aqua
-    "fluid": "#b8318c",          # simplified perturbation equations, reference solver: magenta
-    "ode": "#3d6b00",            # growth equation with radiation, ODE solution: olive green
-    "band": "#ececec",           # tolerance band
-    "zero": "#9c9c9c",           # zero line on ratio panels
-    "annotation": "#666666",     # secondary text
+    "exact": "#00b894",  # exact (analytic) results: aqua
+    "fluid": "#b8318c",  # simplified perturbation equations, reference solver: magenta
+    "ode": "#3d6b00",  # growth equation with radiation, ODE solution: olive green
+    "band": "#ececec",  # tolerance band
+    "zero": "#9c9c9c",  # zero line on ratio panels
+    "annotation": "#666666",  # secondary text
 }
 
 LINES = {
@@ -45,8 +45,9 @@ LINES = {
 
 
 # signed errors: blue (negative) - neutral grey - orange (positive)
-DIVERGING = LinearSegmentedColormap.from_list("boltzemu_diverging",
-                                              ["#0d4a91", "#257de0", "#f0f0f0", "#f47230", "#a83c0c"])
+DIVERGING = LinearSegmentedColormap.from_list(
+    "boltzemu_diverging", ["#0d4a91", "#257de0", "#f0f0f0", "#f47230", "#a83c0c"]
+)
 
 # ordered parameter values (e.g. three values of Omega_m): one hue, light to dark
 SEQUENTIAL_BLUES = ["#7fb2ee", "#257de0", "#0d4a91"]
@@ -68,8 +69,9 @@ def use_style():
 
 def ratio_axes(figsize=(7, 5.6), height_ratios=(2.6, 1)):
     """A main panel above a ratio panel, sharing the x axis, with no gap between them."""
-    fig, (top, bottom) = plt.subplots(2, 1, figsize=figsize, sharex=True,
-                                      gridspec_kw=dict(height_ratios=height_ratios, hspace=0.0))
+    fig, (top, bottom) = plt.subplots(
+        2, 1, figsize=figsize, sharex=True, gridspec_kw=dict(height_ratios=height_ratios, hspace=0.0)
+    )
     return fig, top, bottom
 
 
@@ -78,8 +80,9 @@ def tolerance_band(ax, half_width, label=None):
     ax.axhspan(-half_width, half_width, color=COLORS["band"], lw=0, zorder=0)
     ax.axhline(0, color=COLORS["zero"], lw=0.8, zorder=1)
     if label:
-        ax.text(0.99, 0.04, label, transform=ax.transAxes, ha="right", va="bottom",
-                fontsize=10, color=COLORS["annotation"])
+        ax.text(
+            0.99, 0.04, label, transform=ax.transAxes, ha="right", va="bottom", fontsize=10, color=COLORS["annotation"]
+        )
 
 
 def note(ax, text, loc=(0.03, 0.05), **kw):
@@ -94,7 +97,7 @@ def plain(label):
     text = label.replace("$", "")
     text = re.sub(r"\\(?:mathrm|mathbf|text|rm)\{([^{}]*)\}", r"\1", text)
     text = re.sub(r"\\[,;:! ]", " ", text)
-    text = re.sub(r"\\([A-Za-z]+)", r" \1 ", text)          # \Omega -> Omega, \ln -> ln
+    text = re.sub(r"\\([A-Za-z]+)", r" \1 ", text)  # \Omega -> Omega, \ln -> ln
     text = text.replace("{", "").replace("}", "")
     text = re.sub(r" ?_ ?", "_", text)
     text = re.sub(r"\( ", "(", re.sub(r" \)", ")", text))
@@ -123,8 +126,10 @@ def table(rows, columns, caption=None):
             return False
 
     right = [all(numeric(row[i]) for row in rows) for i in range(len(columns))]
-    lines = ["| " + " | ".join(scientific(c) for c in columns) + " |",
-             "|" + "|".join("---:" if r else ":---" for r in right) + "|"]
+    lines = [
+        "| " + " | ".join(scientific(c) for c in columns) + " |",
+        "|" + "|".join("---:" if r else ":---" for r in right) + "|",
+    ]
     lines += ["| " + " | ".join(scientific(v) for v in row) + " |" for row in rows]
     if caption:
         lines += ["", f"*{scientific(caption)}*"]

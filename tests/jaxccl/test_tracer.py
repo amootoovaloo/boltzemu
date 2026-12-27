@@ -16,12 +16,12 @@ warnings.filterwarnings("ignore")
 Z = np.linspace(0.01, 2.0, 200)
 NZ = np.exp(-0.5 * ((Z - 0.8) / 0.2) ** 2)
 ELL = np.geomspace(10, 2000, 15)
-A = 1 / (1 + Z[::-1])                                         # increasing scale factors
+A = 1 / (1 + Z[::-1])  # increasing scale factors
 LN_K = np.linspace(np.log(1e-4), np.log(50), 300)
 
 
 def cosmology(h=0.67):
-    return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=h, n_s=0.965, sigma8=0.81)   # Eisenstein & Hu
+    return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=h, n_s=0.965, sigma8=0.81)  # Eisenstein & Hu
 
 
 def percent(x, y):
@@ -44,8 +44,10 @@ def both(setup, **term):
     mine = bp.Tracer().add_tracer(cosmo, **term)
     theirs = ccl.Tracer()
     theirs.add_tracer(c, **term)
-    return (bp.angular_cl(cosmo, mine, mine, ELL, nonlinear=False),
-            ccl.angular_cl(c, theirs, theirs, ELL, p_of_k_a=c.get_linear_power()))
+    return (
+        bp.angular_cl(cosmo, mine, mine, ELL, nonlinear=False),
+        ccl.angular_cl(c, theirs, theirs, ELL, p_of_k_a=c.get_linear_power()),
+    )
 
 
 def test_against_ccl(setup):
@@ -55,8 +57,10 @@ def test_against_ccl(setup):
     cases = {
         "transfer_a": dict(kernel=density, transfer_a=(A, (1 + Z)[::-1])),
         "transfer_k": dict(kernel=density, transfer_k=(LN_K, np.exp(-((k / 0.3) ** 2)) + 0.2)),
-        "transfer_ka": dict(kernel=density, transfer_ka=(a_grid, LN_K, np.exp(-((k[None] / (0.3 * a_grid[:, None]))
-                                                                                  ** 2)) + a_grid[:, None])),
+        "transfer_ka": dict(
+            kernel=density,
+            transfer_ka=(a_grid, LN_K, np.exp(-((k[None] / (0.3 * a_grid[:, None])) ** 2)) + a_grid[:, None]),
+        ),
         "lensing, der_bessel=-1": dict(kernel=lensing, der_bessel=-1, der_angles=2),
         "der_angles=1": dict(kernel=lensing, der_bessel=-1, der_angles=1),
         "is_logt": dict(kernel=density, transfer_a=(A, np.log(1 + Z)[::-1]), is_logt=True),
@@ -78,32 +82,49 @@ def test_reproduces_shipped_tracers(setup):
     """Counts with RSD and shear, built term by term as CCL builds them, give boltzemu's own tracers' C_ell."""
     _, cosmo, _, density, lensing = setup
     rate = np.asarray(bp.growth_rate(cosmo, A))
-    counts = (bp.Tracer().add_tracer(cosmo, kernel=density, transfer_a=(A, (1 + Z)[::-1]))
-              .add_tracer(cosmo, kernel=density, transfer_a=(A, -rate), der_bessel=2))
+    counts = (
+        bp.Tracer()
+        .add_tracer(cosmo, kernel=density, transfer_a=(A, (1 + Z)[::-1]))
+        .add_tracer(cosmo, kernel=density, transfer_a=(A, -rate), der_bessel=2)
+    )
     shipped = bp.NumberCountsTracer(cosmo, dndz=(Z, NZ), bias=(Z, 1 + Z), has_rsd=True)
-    assert percent(bp.angular_cl(cosmo, counts, counts, ELL, nonlinear=False),
-                   bp.angular_cl(cosmo, shipped, shipped, ELL, nonlinear=False)).max() < 0.01
+    assert (
+        percent(
+            bp.angular_cl(cosmo, counts, counts, ELL, nonlinear=False),
+            bp.angular_cl(cosmo, shipped, shipped, ELL, nonlinear=False),
+        ).max()
+        < 0.01
+    )
     shear = bp.Tracer().add_tracer(cosmo, kernel=lensing, der_bessel=-1, der_angles=2)
     shipped = bp.WeakLensingTracer(cosmo, dndz=(Z, NZ))
     cross = bp.angular_cl(cosmo, counts, shear, ELL)
     assert percent(bp.angular_cl(cosmo, shear, shear, ELL), bp.angular_cl(cosmo, shipped, shipped, ELL)).max() < 0.01
-    assert percent(cross, bp.angular_cl(cosmo, bp.NumberCountsTracer(cosmo, dndz=(Z, NZ), bias=(Z, 1 + Z),
-                                                                      has_rsd=True), shipped, ELL)).max() < 0.01
+    assert (
+        percent(
+            cross,
+            bp.angular_cl(
+                cosmo, bp.NumberCountsTracer(cosmo, dndz=(Z, NZ), bias=(Z, 1 + Z), has_rsd=True), shipped, ELL
+            ),
+        ).max()
+        < 0.01
+    )
 
 
 def test_rsd_limber_against_exact(setup):
     """Redshift-space distortions alone: boltzemu's Limber form is within 3% of the exact integral at ell >= 100,
     and the exact integral agrees with CCL's (FKEM) to 0.4%; CCL's Limber form is about 12 times too low."""
     ccl, cosmo, c, *_ = setup
-    tiny = np.full_like(Z, 1e-6)                                  # CCL's FKEM refuses a zero bias
+    tiny = np.full_like(Z, 1e-6)  # CCL's FKEM refuses a zero bias
     ell = np.array([100.0, 200.0])
     mine = bp.NumberCountsTracer(cosmo, dndz=(Z, NZ), bias=(Z, tiny), has_rsd=True)
     theirs = ccl.NumberCountsTracer(c, dndz=(Z, NZ), bias=(Z, tiny), has_rsd=True)
     linear = c.get_linear_power()
     exact = np.asarray(bp.angular_cl(cosmo, mine, mine, ell, nonlinear=False, l_limber=250))
     assert percent(bp.angular_cl(cosmo, mine, mine, ell, nonlinear=False), exact).max() < 3.5
-    assert percent(exact, ccl.angular_cl(c, theirs, theirs, ell, p_of_k_a=linear, p_of_k_a_lin=linear,
-                                         l_limber=250)).max() < 0.4
+    assert (
+        percent(exact, ccl.angular_cl(c, theirs, theirs, ell, p_of_k_a=linear, p_of_k_a_lin=linear, l_limber=250)).max()
+        < 0.4
+    )
     assert np.all(ccl.angular_cl(c, theirs, theirs, ell, p_of_k_a=linear) / exact < 0.1)
 
 
@@ -114,8 +135,13 @@ def test_exact_integral(setup):
     ell = np.array([5.0, 20.0, 60.0])
     mine = bp.Tracer().add_tracer(cosmo, kernel=density, transfer_a=(A, (1 + Z)[::-1]))
     shipped = bp.NumberCountsTracer(cosmo, dndz=(Z, NZ), bias=(Z, 1 + Z), has_rsd=False)
-    assert percent(bp.angular_cl(cosmo, mine, mine, ell, l_limber=100),
-                   bp.angular_cl(cosmo, shipped, shipped, ell, l_limber=100)).max() < 0.05
+    assert (
+        percent(
+            bp.angular_cl(cosmo, mine, mine, ell, l_limber=100),
+            bp.angular_cl(cosmo, shipped, shipped, ell, l_limber=100),
+        ).max()
+        < 0.05
+    )
     k_dependent = bp.Tracer().add_tracer(cosmo, kernel=density, transfer_k=(LN_K, np.ones_like(LN_K)))
     with pytest.raises(NotImplementedError):
         bp.angular_cl(cosmo, k_dependent, k_dependent, ell, l_limber=100)
@@ -133,7 +159,7 @@ def test_jit_and_grad():
 
     values = cl(0.67, 1.0)
     d_amplitude = jax.jacfwd(cl, argnums=1)(0.67, 1.0)
-    assert np.allclose(d_amplitude, 2 * values, rtol=1e-10, atol=0)        # C_ell is quadratic in the kernel
+    assert np.allclose(d_amplitude, 2 * values, rtol=1e-10, atol=0)  # C_ell is quadratic in the kernel
     step = 1e-4
     numeric = (cl(0.67 + step, 1.0) - cl(0.67 - step, 1.0)) / (2 * step)
     assert np.allclose(jax.jacfwd(cl)(0.67, 1.0), numeric, rtol=1e-4, atol=0)
@@ -151,7 +177,7 @@ def test_accessors(setup):
     theirs.add_tracer(c, **term)
     chi = np.linspace(100, 4000, 7)
     assert np.allclose(mine.get_kernel(chi), theirs.get_kernel(chi), rtol=1e-3, atol=0)
-    assert np.allclose(mine.get_f_ell(ELL), theirs.get_f_ell(ELL), rtol=1e-5, atol=0)   # ours: the exact product
+    assert np.allclose(mine.get_f_ell(ELL), theirs.get_f_ell(ELL), rtol=1e-5, atol=0)  # ours: the exact product
     assert np.allclose(mine.get_transfer(LN_K[::30], 0.5), theirs.get_transfer(LN_K[::30], 0.5), rtol=1e-6, atol=0)
     assert list(mine.get_bessel_derivative()) == list(theirs.get_bessel_derivative())
     assert list(mine.get_angles_derivative()) == list(theirs.get_angles_derivative())
@@ -166,9 +192,11 @@ def test_number_counts_without_density():
     # tracer, so the full tracer is the sum of its parts
     cosmo = cosmology()
     s = 0.4 * np.ones_like(Z)
-    parts = [bp.NumberCountsTracer(cosmo, dndz=(Z, NZ), bias=(Z, 1.5 * np.ones_like(Z)), has_rsd=False),
-             bp.NumberCountsTracer(cosmo, dndz=(Z, NZ), bias=None, has_rsd=True),
-             bp.NumberCountsTracer(cosmo, dndz=(Z, NZ), bias=None, mag_bias=(Z, s), has_rsd=False)]
+    parts = [
+        bp.NumberCountsTracer(cosmo, dndz=(Z, NZ), bias=(Z, 1.5 * np.ones_like(Z)), has_rsd=False),
+        bp.NumberCountsTracer(cosmo, dndz=(Z, NZ), bias=None, has_rsd=True),
+        bp.NumberCountsTracer(cosmo, dndz=(Z, NZ), bias=None, mag_bias=(Z, s), has_rsd=False),
+    ]
     full = bp.NumberCountsTracer(cosmo, dndz=(Z, NZ), bias=(Z, 1.5 * np.ones_like(Z)), mag_bias=(Z, s), has_rsd=True)
     shear = bp.WeakLensingTracer(cosmo, dndz=(Z, NZ))
     total = sum(np.asarray(bp.angular_cl(cosmo, part, shear, ELL)) for part in parts)

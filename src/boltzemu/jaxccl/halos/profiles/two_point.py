@@ -1,6 +1,5 @@
 """The one-halo two-point profiles: two profiles in one halo. See the `halos` package docstring."""
 
-
 import equinox as eqx
 
 from boltzemu.jaxccl.halos.profiles.cib import HaloProfileCIBShang12
@@ -21,7 +20,7 @@ class Profile2pt(eqx.Module):
         u2 = u1 if prof2 is None or prof2 is prof else prof2.fourier(cosmo, k, m, a)
         return (1 + self.r_corr) * u1[..., None, :] * u2[..., :, None]
 
-    def fourier_2pt(self, cosmo, k, M, a, prof, prof2=None, diag=True):  # noqa: N803 (CCL's names)
+    def fourier_2pt(self, cosmo, k, M, a, prof, prof2=None, diag=True):
         m = M
         if not diag:
             return self._pairs(cosmo, k, m, a, prof, prof2)
@@ -36,7 +35,7 @@ class Profile2ptHOD(Profile2pt):
     `Profile2ptHOD`); for two different profiles, the plain product.
     """
 
-    def fourier_2pt(self, cosmo, k, M, a, prof, prof2=None, diag=True):  # noqa: N803 (CCL's names)
+    def fourier_2pt(self, cosmo, k, M, a, prof, prof2=None, diag=True):
         m = M
         if not diag:
             return self._pairs(cosmo, k, m, a, prof, prof2)
@@ -48,7 +47,7 @@ class Profile2ptHOD(Profile2pt):
 class Profile2ptCIB(Profile2pt):
     r"""The CIB of one halo at two frequencies, without the centrals' self-pairs (CCL's `Profile2ptCIB`)."""
 
-    def fourier_2pt(self, cosmo, k, M, a, prof, prof2=None, diag=True):  # noqa: N803 (CCL's names)
+    def fourier_2pt(self, cosmo, k, M, a, prof, prof2=None, diag=True):
         m = M
         if not diag:
             return self._pairs(cosmo, k, m, a, prof, prof2)

@@ -41,13 +41,25 @@ from boltzemu.log import get
 
 logger = get(__name__)
 
-RANGE = (("omega_b", 0.0211375, 0.0233625), ("omega_c", 0.10782, 0.13178), ("Omega_de", 0.54752, 0.82128),
-         ("ln(10^10 A_s)", 2.4752, 3.7128), ("n_s", 0.916275, 1.012725), ("w", -1.2, -0.8))
-OMEGA_NU = 0.00064                          # fixed by Nishimichi et al., as in CCL
-LINEAR_RANGE = (("omega_b", 0.02025, 0.02425), ("omega_c", 0.0998, 0.1398), ("Omega_de", 0.4594, 0.9094),
-                ("ln(10^10 A_s)", -np.inf, np.inf), ("n_s", 0.8645, 1.0645), ("w", -np.inf, np.inf))
-RHO_CRIT = 2.77536627e11                    # the Dark Emulator's, (Msun/h) / (Mpc/h)^3
-LN10 = 2.30258509299                        # CCL's value
+RANGE = (
+    ("omega_b", 0.0211375, 0.0233625),
+    ("omega_c", 0.10782, 0.13178),
+    ("Omega_de", 0.54752, 0.82128),
+    ("ln(10^10 A_s)", 2.4752, 3.7128),
+    ("n_s", 0.916275, 1.012725),
+    ("w", -1.2, -0.8),
+)
+OMEGA_NU = 0.00064  # fixed by Nishimichi et al., as in CCL
+LINEAR_RANGE = (
+    ("omega_b", 0.02025, 0.02425),
+    ("omega_c", 0.0998, 0.1398),
+    ("Omega_de", 0.4594, 0.9094),
+    ("ln(10^10 A_s)", -np.inf, np.inf),
+    ("n_s", 0.8645, 1.0645),
+    ("w", -np.inf, np.inf),
+)
+RHO_CRIT = 2.77536627e11  # the Dark Emulator's, (Msun/h) / (Mpc/h)^3
+LN10 = 2.30258509299  # CCL's value
 
 
 class _Arrays:
@@ -91,20 +103,43 @@ def _load():
         k = gp.kernel
         names, values = k.get_parameter_names(), k.get_parameter_vector()
         metric = np.exp([v for n, v in zip(names, values) if "log_M_" in n])
-        sigma_gps.append(_Arrays(matern=type(k.k1.k2).__name__ == "Matern52Kernel", scale=4 * np.exp(values[0]),
-                                 offset=4 * np.exp(values[-1]), a=np.diag(1 / metric),
-                                 alpha=np.asarray(gp.apply_inverse(sm.ydata[:800, i]))))
+        sigma_gps.append(
+            _Arrays(
+                matern=type(k.k1.k2).__name__ == "Matern52Kernel",
+                scale=4 * np.exp(values[0]),
+                offset=4 * np.exp(values[-1]),
+                a=np.diag(1 / metric),
+                alpha=np.asarray(gp.apply_inverse(sm.ydata[:800, i])),
+            )
+        )
     coefficient_gps = []
     for i, gp in enumerate(hmf.gps.gps):
         scale = 6 * np.exp(gp.kernel.get_parameter_vector()[0])
-        coefficient_gps.append(_Arrays(scale=scale, a=_quadratic_form(gp.kernel, scale, 6),
-                                       alpha=np.asarray(gp.apply_inverse(hmf.gps.yall[:, i]))))
+        coefficient_gps.append(
+            _Arrays(
+                scale=scale,
+                a=_quadratic_form(gp.kernel, scale, 6),
+                alpha=np.asarray(gp.apply_inverse(hmf.gps.yall[:, i])),
+            )
+        )
     bounds = np.array(hmf.gps.xbounds)
-    return _Arrays(sigma_x=np.asarray(sm.cosmos[:800]), sigma_gps=tuple(sigma_gps), ystd=sm.ystd, yavg=sm.yavg,
-                   sigma_eig=sm.eigdata, sigma_mean=sm.ymean, as_fid=float(sm.As_fid),
-                   hmf_x=np.asarray(hmf.gps.xall), hmf_gps=tuple(coefficient_gps), hmf_means=hmf.gps.means,
-                   hmf_eig=hmf.eigdata, hmf_mean=hmf.ymean, bounds=bounds, masses=hmf.Mlist,
-                   minus_z=-np.asarray(hmf.redshift_list))
+    return _Arrays(
+        sigma_x=np.asarray(sm.cosmos[:800]),
+        sigma_gps=tuple(sigma_gps),
+        ystd=sm.ystd,
+        yavg=sm.yavg,
+        sigma_eig=sm.eigdata,
+        sigma_mean=sm.ymean,
+        as_fid=float(sm.As_fid),
+        hmf_x=np.asarray(hmf.gps.xall),
+        hmf_gps=tuple(coefficient_gps),
+        hmf_means=hmf.gps.means,
+        hmf_eig=hmf.eigdata,
+        hmf_mean=hmf.ymean,
+        bounds=bounds,
+        masses=hmf.Mlist,
+        minus_z=-np.asarray(hmf.redshift_list),
+    )
 
 
 def _double_exponential(f, n=241, edge=3.5):
@@ -122,8 +157,9 @@ def linear_growth(omega_de, w, z):
     a = 1 / (1 + z)
     alpha, beta, gamma = -1 / (3 * w), (w - 1) / (2 * w), 1 - 5 / (6 * w)
     x = -omega_de / (1 - omega_de) * a ** (-3 * w)
-    return a * _double_exponential(lambda t, rest: t ** (beta - 1) * rest ** (gamma - beta - 1)
-                                   * (1 - t * x) ** (-alpha))
+    return a * _double_exponential(
+        lambda t, rest: t ** (beta - 1) * rest ** (gamma - beta - 1) * (1 - t * x) ** (-alpha)
+    )
 
 
 def _not_a_knot(x, y, x_new):
@@ -143,19 +179,19 @@ def ln_dndm(params, z):
     for gp in e.sigma_gps:
         d = x4[None, :] - e.sigma_x
         r2 = jnp.einsum("ni,ij,nj->n", d, gp.a, d)
-        base = ((1 + jnp.sqrt(5 * r2) + 5 * r2 / 3) * jnp.exp(-jnp.sqrt(5 * r2)) if gp.matern
-                else jnp.exp(-0.5 * r2))
+        base = (1 + jnp.sqrt(5 * r2) + 5 * r2 / 3) * jnp.exp(-jnp.sqrt(5 * r2)) if gp.matern else jnp.exp(-0.5 * r2)
         rec.append(jnp.sum((gp.scale * base + gp.offset) * gp.alpha))
-    sigma = jnp.sqrt(jnp.exp(ln_as) / e.as_fid * jnp.exp((jnp.stack(rec) * e.ystd + e.yavg) @ e.sigma_eig
-                                                         + e.sigma_mean))
+    sigma = jnp.sqrt(
+        jnp.exp(ln_as) / e.as_fid * jnp.exp((jnp.stack(rec) * e.ystd + e.yavg) @ e.sigma_eig + e.sigma_mean)
+    )
     growth_w = linear_growth(ode, w, 0.0) / linear_growth(ode, w, 1000.0)
     growth_l = linear_growth(ode, -1.0, 0.0) / linear_growth(ode, -1.0, 1000.0)
-    sigma = sigma * growth_w / growth_l                                     # one for w = -1
-    sigma = sigma[200:]                                                     # 10^12 to 10^16 Msun/h
+    sigma = sigma * growth_w / growth_l  # one for w = -1
+    sigma = sigma[200:]  # 10^12 to 10^16 Msun/h
     lnm = np.log(e.masses)
     om = 1 - ode
     f_to_num = -(om * RHO_CRIT) * jnp.gradient(jnp.log(sigma)) / np.gradient(lnm) / e.masses**2
-    inside = jnp.clip(jnp.stack([ob, oc, ode, ln_as, ns, w]), *np.array([r[1:] for r in RANGE]).T)   # to the box
+    inside = jnp.clip(jnp.stack([ob, oc, ode, ln_as, ns, w]), *np.array([r[1:] for r in RANGE]).T)  # to the box
     x6 = (inside - e.bounds[:, 0]) / (e.bounds[:, 1] - e.bounds[:, 0])
     pca = []
     for gp in e.hmf_gps:
@@ -188,10 +224,11 @@ class MassFuncNishimichi19(MassFunc):
         if cosmo.A_s is None:
             raise ValueError("A_s must be provided to use the Dark Emulator halo mass function, as in CCL")
         ob, oc = cosmo.omega_b, cosmo.omega_cdm
-        return jnp.stack([ob, oc, 1 - (ob + oc + OMEGA_NU) / cosmo.h**2, jnp.log(cosmo.A_s * 1e10), cosmo.n_s,
-                          cosmo.w0])
+        return jnp.stack(
+            [ob, oc, 1 - (ob + oc + OMEGA_NU) / cosmo.h**2, jnp.log(cosmo.A_s * 1e10), cosmo.n_s, cosmo.w0]
+        )
 
-    def __call__(self, cosmo, M, a):  # noqa: N803 (CCL's names)
+    def __call__(self, cosmo, M, a):
         params = self.parameters(cosmo)
         _check(params)
         z = 1 / jnp.asarray(a, dtype=float) - 1
@@ -200,8 +237,10 @@ class MassFuncNishimichi19(MassFunc):
         mh = jnp.atleast_1d(jnp.asarray(M, dtype=float)) * cosmo.h
         low = mh < 1e12
         if not self.extrapolate and _known_true(low):
-            raise RuntimeError("Input mass range is not supported. The supported range is from 10^12 to 10^16 "
-                               "Msun/h; use extrapolate=True below it (as in CCL)")
+            raise RuntimeError(
+                "Input mass range is not supported. The supported range is from 10^12 to 10^16 "
+                "Msun/h; use extrapolate=True below it (as in CCL)"
+            )
         anchors = _not_a_knot(lnm, table, jnp.log(jnp.array([1e12, 10**12.1])))
         slope = (anchors[1] - anchors[0]) / (0.1 * LN10)
         inside = _not_a_knot(lnm, table, jnp.log(jnp.clip(mh, 1e12, 1e16)))
@@ -219,11 +258,19 @@ def _check(params):
         return
     for (name, low, high), (_, wide_low, wide_high), value in zip(RANGE, LINEAR_RANGE, values):
         if not wide_low <= value <= wide_high:
-            raise RuntimeError(f"Cosmological parameters are out of supported range: {name} = {value:.6g} is outside "
-                               f"[{wide_low}, {wide_high}], the Dark Emulator's widest range")
+            raise RuntimeError(
+                f"Cosmological parameters are out of supported range: {name} = {value:.6g} is outside "
+                f"[{wide_low}, {wide_high}], the Dark Emulator's widest range"
+            )
         if not low <= value <= high:
-            logger.warning("%s = %.6g is outside the Dark Emulator's range [%s, %s]: its mass-function coefficients "
-                           "are taken at the edge, as the Dark Emulator does", name, value, low, high)
+            logger.warning(
+                "%s = %.6g is outside the Dark Emulator's range [%s, %s]: its mass-function coefficients "
+                "are taken at the edge, as the Dark Emulator does",
+                name,
+                value,
+                low,
+                high,
+            )
 
 
 def _known_true(mask):

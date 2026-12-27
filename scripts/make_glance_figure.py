@@ -10,17 +10,17 @@ import classy
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
 
-import boltzemu as bp  # noqa: E402
-from boltzemu.backends import class_runs  # noqa: E402
-from boltzemu.plotting import SEQUENTIAL_BLUES_5, use_style  # noqa: E402
+import boltzemu as bp
+from boltzemu.backends import class_runs
+from boltzemu.plotting import SEQUENTIAL_BLUES_5, use_style
 
 ROOT = Path(__file__).resolve().parents[1]
 PARAMS = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, A_s=2.1e-9)
 REDSHIFTS = (0.0, 1.0, 2.0, 5.0)
-K = np.geomspace(1e-4, 10, 400)                                    # 1/Mpc
+K = np.geomspace(1e-4, 10, 400)  # 1/Mpc
 
 cosmo = bp.Cosmology(**PARAMS)
 run = classy.Class()
@@ -28,8 +28,9 @@ settings = class_runs.settings(0.12, 0.0224, 0.67, 0.965, A_s=2.1e-9)
 settings.update({"P_k_max_1/Mpc": 12.0, "z_max_pk": max(REDSHIFTS)})
 run.set(settings)
 run.compute()
-spectra = {z: (np.asarray(cosmo.linear_matter_power(K, 1 / (1 + z))), class_runs.linear_power(run, K, z))
-           for z in REDSHIFTS}
+spectra = {
+    z: (np.asarray(cosmo.linear_matter_power(K, 1 / (1 + z))), class_runs.linear_power(run, K, z)) for z in REDSHIFTS
+}
 worst = max(100 * np.max(np.abs(ours / theirs - 1)) for ours, theirs in spectra.values())
 
 use_style()

@@ -44,9 +44,11 @@ def of_scale_factors(power, cosmo, k, a):
 # what boltzemu reads of extra_parameters: CCL's keys for HMcode-2020, under boltzemu's name for it (CCL's "camb"
 # would say that CAMB runs, which it does not)
 EXTRA_PARAMETERS = {"hmcode2020": ("halofit_version", "HMCode_logT_AGN")}
-_NOT_CAMB = ('boltzemu does not run CAMB: HMcode-2020 is computed in JAX, matter_power_spectrum="hmcode2020", with '
-             'CCL\'s keys under "hmcode2020": extra_parameters={"hmcode2020": {"halofit_version": '
-             '"mead2020_feedback", "HMCode_logT_AGN": 7.8}}')
+_NOT_CAMB = (
+    'boltzemu does not run CAMB: HMcode-2020 is computed in JAX, matter_power_spectrum="hmcode2020", with '
+    'CCL\'s keys under "hmcode2020": extra_parameters={"hmcode2020": {"halofit_version": '
+    '"mead2020_feedback", "HMCode_logT_AGN": 7.8}}'
+)
 
 
 def _frozen_extra(extra):
@@ -56,13 +58,22 @@ def _frozen_extra(extra):
     if "camb" in extra:
         raise ValueError(f"extra_parameters: {_NOT_CAMB}")
     unknown = [key for key in extra if key not in EXTRA_PARAMETERS]
-    unknown += [f"{key}.{inner}" for key, values in extra.items() if key in EXTRA_PARAMETERS
-                for inner in values if inner not in EXTRA_PARAMETERS[key]]
+    unknown += [
+        f"{key}.{inner}"
+        for key, values in extra.items()
+        if key in EXTRA_PARAMETERS
+        for inner in values
+        if inner not in EXTRA_PARAMETERS[key]
+    ]
     if unknown:
-        raise ValueError(f"extra_parameters: boltzemu does not read {unknown}; it reads "
-                         f"{ {key: list(v) for key, v in EXTRA_PARAMETERS.items()} }")
-    kept = {key: {name: value for name, value in values.items() if name != "HMCode_logT_AGN"}   # a number: a field
-            for key, values in extra.items()}
+        raise ValueError(
+            f"extra_parameters: boltzemu does not read {unknown}; it reads "
+            f"{ {key: list(v) for key, v in EXTRA_PARAMETERS.items()} }"
+        )
+    kept = {
+        key: {name: value for name, value in values.items() if name != "HMCode_logT_AGN"}  # a number: a field
+        for key, values in extra.items()
+    }
     return tuple((key, tuple(sorted(values.items()))) for key, values in sorted(kept.items()))
 
 
@@ -83,7 +94,7 @@ def _from_list(masses, mass_split):
         return total, "single", None
     if len(nonzero) == 3 and np.allclose(nonzero, total / 3, rtol=_LIST_RTOL, atol=0):
         return total, "equal", None
-    for split in HIERARCHIES if len(nonzero) == 3 else ():           # two masses: never a hierarchy
+    for split in HIERARCHIES if len(nonzero) == 3 else ():  # two masses: never a hierarchy
         if total >= minimum_sum(split):
             named = np.sort(np.asarray(nu_masses(m_nu=total, mass_split=split)))
             if np.allclose(nonzero, named, rtol=_LIST_RTOL, atol=_LIST_ATOL):
@@ -110,12 +121,15 @@ def _ccl_shape(values, a):
 
 
 NONLINEAR_BACKENDS = ("halofit", "hmcode2020", "linear")
-TRANSFER_BACKENDS = {"eisenstein_hu": eisenstein_hu.transfer,
-                     "eisenstein_hu_nowiggles": eisenstein_hu.transfer_no_wiggle,
-                     "bbks": bbks.transfer, "emulator": transfer_emulator.transfer}
+TRANSFER_BACKENDS = {
+    "eisenstein_hu": eisenstein_hu.transfer,
+    "eisenstein_hu_nowiggles": eisenstein_hu.transfer_no_wiggle,
+    "bbks": bbks.transfer,
+    "emulator": transfer_emulator.transfer,
+}
 HIERARCHIES = ("normal", "inverted")
-MASS_SPLITS = (*HIERARCHIES, "equal", "single", "list")          # CCL's ("sum" is for nu_masses only)
-_LIST_RTOL, _LIST_ATOL = 1e-6, 1e-9                               # a list matches a named split (eV)
+MASS_SPLITS = (*HIERARCHIES, "equal", "single", "list")  # CCL's ("sum" is for nu_masses only)
+_LIST_RTOL, _LIST_ATOL = 1e-6, 1e-9  # a list matches a named split (eV)
 
 
 def top_hat(x):
@@ -228,25 +242,49 @@ class Cosmology(eqx.Module):
     matter: str = eqx.field(static=True, default="total")
     matter_power_spectrum: Union[str, Callable] = eqx.field(static=True, default="halofit")
     mg_parametrization: Optional[MuSigmaMG] = None
-    Omega_k: float = 0.0  # noqa: N815 (CCL's name)
-    Neff: float = PHYSICS.n_eff  # noqa: N815 (CCL's name)
-    T_CMB: float = PHYSICS.t_cmb  # noqa: N815
-    T_ncdm: float = PHYSICS.neutrino_temperature_ratio  # noqa: N815 (CCL's name)
+    Omega_k: float = 0.0
+    Neff: float = PHYSICS.n_eff
+    T_CMB: float = PHYSICS.t_cmb
+    T_ncdm: float = PHYSICS.neutrino_temperature_ratio
     mass_split: str = eqx.field(static=True, default="normal")
     masses: Optional[jax.Array] = None
     baryonic_effects: Optional[eqx.Module] = None
-    Omega_g: Optional[float] = None  # noqa: N815 (CCL's name)
+    Omega_g: Optional[float] = None
     extra_parameters: Optional[tuple] = eqx.field(static=True, default=None)
-    HMCode_logT_AGN: Optional[float] = None  # noqa: N815 (CCL's name)
-    background_table: Optional[eqx.Module] = None           # CCL's CosmologyCalculator(background=...)
-    growth_table: Optional[eqx.Module] = None               # CCL's CosmologyCalculator(growth=...)
+    HMCode_logT_AGN: Optional[float] = None
+    background_table: Optional[eqx.Module] = None  # CCL's CosmologyCalculator(background=...)
+    growth_table: Optional[eqx.Module] = None  # CCL's CosmologyCalculator(growth=...)
 
-    def __init__(self, omega_cdm=None, omega_b=None, h=None, n_s=None, sigma8=None, A_s=None, m_nu=0.0, w0=-1.0,
-                 wa=0.0, transfer_function="emulator", matter="total", *,
-                 matter_power_spectrum="halofit", mg_parametrization=None, Omega_c=None, Omega_b=None,  # noqa: N803 (CCL's names)
-                 Omega_k=0.0, Neff=PHYSICS.n_eff, T_CMB=PHYSICS.t_cmb, mass_split="normal",  # noqa: N803
-                 T_ncdm=PHYSICS.neutrino_temperature_ratio, baryonic_effects=None, Omega_g=None,  # noqa: N803
-                 extra_parameters=None, HMCode_logT_AGN=None, background_table=None, growth_table=None):  # noqa: N803
+    def __init__(
+        self,
+        omega_cdm=None,
+        omega_b=None,
+        h=None,
+        n_s=None,
+        sigma8=None,
+        A_s=None,
+        m_nu=0.0,
+        w0=-1.0,
+        wa=0.0,
+        transfer_function="emulator",
+        matter="total",
+        *,
+        matter_power_spectrum="halofit",
+        mg_parametrization=None,
+        Omega_c=None,
+        Omega_b=None,
+        Omega_k=0.0,
+        Neff=PHYSICS.n_eff,
+        T_CMB=PHYSICS.t_cmb,
+        mass_split="normal",
+        T_ncdm=PHYSICS.neutrino_temperature_ratio,
+        baryonic_effects=None,
+        Omega_g=None,
+        extra_parameters=None,
+        HMCode_logT_AGN=None,
+        background_table=None,
+        growth_table=None,
+    ):
         """Build a cosmology; the arguments are the attributes (see the class), with CCL's `Omega_c` and `Omega_b`
         accepted in place of `omega_cdm` and `omega_b`. `background_table` and `growth_table` are CCL's tabulated
         background and growth (`CosmologyCalculator`)."""
@@ -260,7 +298,7 @@ class Cosmology(eqx.Module):
         self.omega_b = omega_b if omega_b is not None else Omega_b * h**2
         self.h, self.n_s, self.sigma8, self.A_s = h, n_s, sigma8, A_s
         masses = None
-        if np.ndim(m_nu) > 0:                                        # CCL's list of masses
+        if np.ndim(m_nu) > 0:  # CCL's list of masses
             m_nu, mass_split, masses = _from_list(m_nu, mass_split)
         elif mass_split == "list":
             raise ValueError('mass_split="list" needs m_nu to be a list of masses, as in CCL')
@@ -273,7 +311,7 @@ class Cosmology(eqx.Module):
         self.extra_parameters = _frozen_extra(extra_parameters)
         self.n_massive_nu = len(masses) if masses is not None else _massive_species(m_nu, mass_split)
         if isinstance(transfer_function, str) and transfer_function == "boltzmann_class":
-            transfer_function = "emulator"          # CCL's CLASS: boltzemu's emulator of CLASS
+            transfer_function = "emulator"  # CCL's CLASS: boltzemu's emulator of CLASS
         self.transfer_function, self.matter = transfer_function, matter
         self.matter_power_spectrum, self.mg_parametrization = matter_power_spectrum, mg_parametrization
         self.background_table, self.growth_table = background_table, growth_table
@@ -287,20 +325,26 @@ class Cosmology(eqx.Module):
 
     def _check_backends(self):
         if isinstance(self.transfer_function, str) and self.transfer_function.startswith("boltzmann_"):
-            raise ValueError(f'transfer_function="{self.transfer_function}" runs a Boltzmann code in CCL; boltzemu '
-                             'runs none, and emulates CLASS instead: transfer_function="emulator" (the default), or '
-                             'CCL\'s "boltzmann_class", which means the same')
+            raise ValueError(
+                f'transfer_function="{self.transfer_function}" runs a Boltzmann code in CCL; boltzemu '
+                'runs none, and emulates CLASS instead: transfer_function="emulator" (the default), or '
+                'CCL\'s "boltzmann_class", which means the same'
+            )
         if not callable(self.transfer_function) and self.transfer_function not in TRANSFER_BACKENDS:
-            raise ValueError(f"transfer_function must be one of {tuple(TRANSFER_BACKENDS)}, or a function "
-                             "(k, a, cosmo) -> T")
+            raise ValueError(
+                f"transfer_function must be one of {tuple(TRANSFER_BACKENDS)}, or a function (k, a, cosmo) -> T"
+            )
         if isinstance(self.matter_power_spectrum, str) and self.matter_power_spectrum == "camb":
             raise ValueError(f"matter_power_spectrum: {_NOT_CAMB}")
         if not callable(self.matter_power_spectrum) and self.matter_power_spectrum not in NONLINEAR_BACKENDS:
-            raise ValueError(f"matter_power_spectrum must be one of {NONLINEAR_BACKENDS} or a function "
-                             "`(k, a, cosmo) -> P`, such as an emulator of the nonlinear spectrum")
+            raise ValueError(
+                f"matter_power_spectrum must be one of {NONLINEAR_BACKENDS} or a function "
+                "`(k, a, cosmo) -> P`, such as an emulator of the nonlinear spectrum"
+            )
         if self.uses_hmcode and self.hmcode_version not in hmcode.VERSIONS:
-            raise ValueError(f'extra_parameters["hmcode2020"]["halofit_version"] must be one of {hmcode.VERSIONS} for '
-                             "HMcode-2020")
+            raise ValueError(
+                f'extra_parameters["hmcode2020"]["halofit_version"] must be one of {hmcode.VERSIONS} for HMcode-2020'
+            )
         if self.matter not in ("cb", "total"):
             raise ValueError('matter must be "cb" (cold dark matter and baryons) or "total"')
 
@@ -308,17 +352,24 @@ class Cosmology(eqx.Module):
         if self.mass_split not in MASS_SPLITS:
             raise ValueError(f"mass_split must be one of {MASS_SPLITS}")
         concrete = not any(isinstance(v, jax.core.Tracer) for v in (self.Neff, self.T_ncdm))
-        if concrete and self.n_massive_nu and massless_species(float(self.Neff), self.n_massive_nu,
-                                                               float(self.T_ncdm)) < -1e-10:
-            raise ValueError(f"Neff = {float(self.Neff)} is below what {self.n_massive_nu} massive species at "
-                             f"T_ncdm = {float(self.T_ncdm)} carry ({self.n_massive_nu} x "
-                             f"{float(massive_weight(float(self.T_ncdm))):.4f}): an unphysical Neff and m_nu "
-                             "combination, as CCL says; lower T_ncdm or raise Neff")
-        if isinstance(self.m_nu, jax.core.Tracer):                      # traced: its value is unknown here
+        if (
+            concrete
+            and self.n_massive_nu
+            and massless_species(float(self.Neff), self.n_massive_nu, float(self.T_ncdm)) < -1e-10
+        ):
+            raise ValueError(
+                f"Neff = {float(self.Neff)} is below what {self.n_massive_nu} massive species at "
+                f"T_ncdm = {float(self.T_ncdm)} carry ({self.n_massive_nu} x "
+                f"{float(massive_weight(float(self.T_ncdm))):.4f}): an unphysical Neff and m_nu "
+                "combination, as CCL says; lower T_ncdm or raise Neff"
+            )
+        if isinstance(self.m_nu, jax.core.Tracer):  # traced: its value is unknown here
             return
         if self.mass_split in HIERARCHIES and 0 < float(self.m_nu) < minimum_sum(self.mass_split):
-            raise ValueError(f"m_nu = {float(self.m_nu)} eV is below the smallest sum the {self.mass_split} hierarchy "
-                             f"allows, {minimum_sum(self.mass_split):.4f} eV")
+            raise ValueError(
+                f"m_nu = {float(self.m_nu)} eV is below the smallest sum the {self.mass_split} hierarchy "
+                f"allows, {minimum_sum(self.mass_split):.4f} eV"
+            )
 
     def _check_modified_gravity(self):
         if self.mg_parametrization is None:
@@ -328,8 +379,10 @@ class Cosmology(eqx.Module):
         if not self.mg_parametrization.changes_growth():
             return
         if self.emulated_linear_power or callable(self.matter_power_spectrum) or self.uses_hmcode:
-            raise ValueError("an emulator of P(k, z) itself, or HMcode-2020, does not know mu_0: use an emulator of "
-                             "the transfer function (transfer_function='emulator') and halofit")
+            raise ValueError(
+                "an emulator of P(k, z) itself, or HMcode-2020, does not know mu_0: use an emulator of "
+                "the transfer function (transfer_function='emulator') and halofit"
+            )
 
     def is_lcdm(self):
         r"""True for ΛCDM with massless neutrinos and $N_\mathrm{eff} = 3.044$, what every backend supports (with any
@@ -339,7 +392,7 @@ class Cosmology(eqx.Module):
             return False
         values = (self.w0, self.wa)
         if any(isinstance(v, jax.core.Tracer) for v in values):
-            return True                                     # unknown inside jit; checked outside
+            return True  # unknown inside jit; checked outside
         return float(self.w0) == -1.0 and float(self.wa) == 0.0
 
     def is_flat(self):
@@ -359,8 +412,10 @@ class Cosmology(eqx.Module):
     def require_lcdm(self, backend):
         """Raise if a backend that supports only LCDM is asked for anything else."""
         if not self.is_lcdm():
-            raise NotImplementedError(f"the {backend} backend supports only LCDM with massless neutrinos "
-                                      "(m_nu = 0, w0 = -1, wa = 0, Neff = 3.044)")
+            raise NotImplementedError(
+                f"the {backend} backend supports only LCDM with massless neutrinos "
+                "(m_nu = 0, w0 = -1, wa = 0, Neff = 3.044)"
+            )
 
     @property
     def omega_m(self):
@@ -378,7 +433,7 @@ class Cosmology(eqx.Module):
         radiation = radiation_density(self.h, self.n_massive_nu, self.Neff, self.T_CMB, self.T_ncdm)
         if self.Omega_g is None:
             return radiation
-        return radiation - photon_density(self.T_CMB) / self.h**2 + self.Omega_g      # CCL's Omega_g: the photons'
+        return radiation - photon_density(self.T_CMB) / self.h**2 + self.Omega_g  # CCL's Omega_g: the photons'
 
     @property
     def extra(self):
@@ -394,11 +449,21 @@ class Cosmology(eqx.Module):
             masses = nu_masses(m_nu=jnp.asarray(self.m_nu, dtype=float), mass_split=self.mass_split)
         else:
             masses = None
-        arguments = dict(omega_cb=self.omega_m, omega_r=self.omega_r, h=self.h, m_nu=self.m_nu,
-                         w0=self.w0, wa=self.wa, n_massive=self.n_massive_nu,
-                         mu_0=0.0 if self.mg_parametrization is None else self.mg_parametrization.mu_0,
-                         omega_k=self.Omega_k, n_eff=self.Neff, t_cmb=self.T_CMB, masses=masses,
-                         t_ncdm=self.T_ncdm)
+        arguments = dict(
+            omega_cb=self.omega_m,
+            omega_r=self.omega_r,
+            h=self.h,
+            m_nu=self.m_nu,
+            w0=self.w0,
+            wa=self.wa,
+            n_massive=self.n_massive_nu,
+            mu_0=0.0 if self.mg_parametrization is None else self.mg_parametrization.mu_0,
+            omega_k=self.Omega_k,
+            n_eff=self.Neff,
+            t_cmb=self.T_CMB,
+            masses=masses,
+            t_ncdm=self.T_ncdm,
+        )
         if self.background_table is not None:
             return TabulatedExpansion(**arguments, table=self.background_table)
         return Expansion(**arguments)
@@ -495,12 +560,13 @@ class Cosmology(eqx.Module):
         Returns:
             $f(a)$, shaped like `a`.
         """
+
         def log_d(ln_a):
             return jnp.log(self._growth(jnp.atleast_1d(jnp.exp(-ln_a) - 1))[0])
 
         a_flat = jnp.atleast_1d(jnp.asarray(a, dtype=float))
         rate = jax.vmap(jax.grad(log_d))(jnp.log(a_flat))
-        if self.growth_table is not None:                    # CCL's: the table's f
+        if self.growth_table is not None:  # CCL's: the table's f
             table = self.growth_table
             inside = tabulated(table.a, table.growth_rate, a_flat)
             rate = jnp.where(a_flat < table.a[0], rate, inside)
@@ -527,15 +593,17 @@ class Cosmology(eqx.Module):
     def _transfer(self, k, z=0.0):
         """T(k, z) of shape (n_z, *k.shape)."""
         if self.emulated_linear_power:
-            raise ValueError("transfer_function= is an emulator of the linear P(k, z) itself: there is no separate "
-                             "T(k)")
+            raise ValueError(
+                "transfer_function= is an emulator of the linear P(k, z) itself: there is no separate T(k)"
+            )
         z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
         k = jnp.asarray(k, dtype=float)
-        if callable(self.transfer_function):                     # one's own, as CCL's: (k, a, cosmo)
+        if callable(self.transfer_function):  # one's own, as CCL's: (k, a, cosmo)
             values = self.transfer_function(k, 1 / (1 + z), self)
             return jnp.broadcast_to(values, (len(z),) + k.shape)  # one independent of time is k-shaped
-        if self.transfer_function == "emulator" or isinstance(self.transfer_function,
-                                                              transfer_emulator.TransferEmulators):
+        if self.transfer_function == "emulator" or isinstance(
+            self.transfer_function, transfer_emulator.TransferEmulators
+        ):
             self._check_photons_for_emulators()
         if self.transfer_function == "emulator":
             return TRANSFER_BACKENDS["emulator"](self, k, z)
@@ -550,9 +618,12 @@ class Cosmology(eqx.Module):
             return growth_ode.growth(self, z, clustering="matter")
         table = self.growth_table
         z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
-        return joined(1 / (1 + z), table.a, table.growth_factor,
-                      lambda a: growth_ode.growth(self, 1 / jnp.atleast_1d(a) - 1, clustering="matter").reshape(
-                          jnp.shape(a)))
+        return joined(
+            1 / (1 + z),
+            table.a,
+            table.growth_factor,
+            lambda a: growth_ode.growth(self, 1 / jnp.atleast_1d(a) - 1, clustering="matter").reshape(jnp.shape(a)),
+        )
 
     def _check_photons_for_emulators(self):
         """The emulators know the early universe of T_CMB: an Omega_g that differs from its photons is refused."""
@@ -560,9 +631,11 @@ class Cosmology(eqx.Module):
             return
         expected = float(photon_density(self.T_CMB) / self.h**2)
         if not np.isclose(float(self.Omega_g), expected, rtol=1e-8, atol=0):
-            raise ValueError(f"Omega_g = {float(self.Omega_g):.6g} differs from the photons of T_CMB = "
-                             f"{float(self.T_CMB)} K ({expected:.6g}): the emulators know only the early universe of "
-                             "T_CMB; change T_CMB instead, or use Omega_g with a transfer function of your own")
+            raise ValueError(
+                f"Omega_g = {float(self.Omega_g):.6g} differs from the photons of T_CMB = "
+                f"{float(self.T_CMB)} K ({expected:.6g}): the emulators know only the early universe of "
+                "T_CMB; change T_CMB instead, or use Omega_g with a transfer function of your own"
+            )
 
     def _power(self, k, z, A_s):
         # equation (1); an emulated linear spectrum is used as it is
@@ -570,13 +643,13 @@ class Cosmology(eqx.Module):
             return of_scale_factors(self.transfer_function, self, k, 1 / (1 + jnp.atleast_1d(z)))
         k = jnp.asarray(k, dtype=float)
         z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
-        transfer = self._transfer(k, z)               # (n_z, *k.shape)
-        if self.A_s is None:                  # normalised by sigma8: the amplitude below would cancel
+        transfer = self._transfer(k, z)  # (n_z, *k.shape)
+        if self.A_s is None:  # normalised by sigma8: the amplitude below would cancel
             growth = jnp.reshape(self._growth(z), (-1,) + (1,) * k.ndim)
-        else:                                 # by A_s, defined outside the horizon: that mode's growth today
+        else:  # by A_s, defined outside the horizon: that mode's growth today
             growth = jnp.reshape(self._growth(z) * self._superhorizon_factor(), (-1,) + (1,) * k.ndim)
         prefactor = 8 * jnp.pi**2 / 25 * A_s / (self.omega_m**2 * self.H0**4)
-        if not self.is_flat():                                    # the Poisson equation: (k^2 - 3 K) Phi
+        if not self.is_flat():  # the Poisson equation: (k^2 - 3 K) Phi
             transfer = transfer * (1 + 3 * self.Omega_k * self.H0**2 / k**2)
         return prefactor * (k / PHYSICS.k_pivot) ** (self.n_s - 1) * k * transfer**2 * growth**2
 
@@ -598,7 +671,7 @@ class Cosmology(eqx.Module):
             \end{gathered}
             $$
         """
-        k = jnp.asarray(SIGMA8.k_grid)    # 1/Mpc
+        k = jnp.asarray(SIGMA8.k_grid)  # 1/Mpc
         integrand = k**3 * self._power(k, 0.0, A_s)[0] * top_hat(k * radius) ** 2 / (2 * jnp.pi**2)
         return jnp.sqrt(jnp.trapezoid(integrand, jnp.log(k)))
 
@@ -613,8 +686,11 @@ class Cosmology(eqx.Module):
         """The growth today outside the horizon over that inside, D_k->0(1) / D(1): a correction of the radiation era
         (order a_eq), computed in the flat counterpart in general relativity, where curvature and mu, which act late,
         leave it alone (and where CCL's mu-Sigma convention, P_GR (D_MG / D_GR)^2, holds)."""
-        reference = self if self.is_flat() and self.mg_parametrization is None else self._with(
-            Omega_k=0.0, mg_parametrization=None)
+        reference = (
+            self
+            if self.is_flat() and self.mg_parametrization is None
+            else self._with(Omega_k=0.0, mg_parametrization=None)
+        )
         return growth_ode.superhorizon_growth_today(reference.expansion) / reference._growth(jnp.zeros(1))[0]
 
     def amplitude(self):
@@ -663,7 +739,7 @@ class Cosmology(eqx.Module):
                 raise NotImplementedError('HMcode-2020 gives the spectrum of all matter: use matter="total"')
             t_agn = HMCODE.log10_t_agn if self.HMCode_logT_AGN is None else self.HMCode_logT_AGN
             return hmcode.nonlinear_power(self, k, z, self.hmcode_version, t_agn)
-        if callable(self.matter_power_spectrum):                 # an emulator, or any spectrum (k, a, cosmo)
+        if callable(self.matter_power_spectrum):  # an emulator, or any spectrum (k, a, cosmo)
             return of_scale_factors(self.matter_power_spectrum, self, k, 1 / (1 + jnp.atleast_1d(z)))
         if self.matter_power_spectrum == "linear":
             return self._linear_power(k, z)

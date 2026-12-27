@@ -33,21 +33,30 @@ import boltzemu as bp
 OUT = Path(__file__).resolve().parents[1] / "docs" / "assets" / "cover"
 BOX, PARTICLES, MESH = 200.0, 256, 384
 A_START, STEPS = 1 / 50, 48
-SLAB, TAPER = 50.0, 6.0                     # Mpc: the projected slab and the width of its soft edges
-SHEAR = (0.091, 0.137)                      # the projection's shear: layers interleave instead of stacking
+SLAB, TAPER = 50.0, 6.0  # Mpc: the projected slab and the width of its soft edges
+SHEAR = (0.091, 0.137)  # the projection's shear: layers interleave instead of stacking
 SIZE, FPS = 960, 30
-FORM, HOLD, BLEND = 300, 60, 24             # frames: the web forms, holds, and blends back into the first frame
-A_FIRST = 1 / 13                            # the first frame, z = 12
-PAN = 0.18                                  # of the box, over the loop
+FORM, HOLD, BLEND = 300, 60, 24  # frames: the web forms, holds, and blends back into the first frame
+A_FIRST = 1 / 13  # the first frame, z = 12
+PAN = 0.18  # of the box, over the loop
 SEED = 11
-STOPS = [(0.00, "#05071c"), (0.28, "#0e1450"), (0.45, "#24308f"), (0.60, "#4c5dc4"), (0.72, "#8c9eff"),
-         (0.82, "#dfe3fb"), (0.90, "#ffe0b0"), (0.96, "#ffc070"), (1.00, "#fff6e8")]
+STOPS = [
+    (0.00, "#05071c"),
+    (0.28, "#0e1450"),
+    (0.45, "#24308f"),
+    (0.60, "#4c5dc4"),
+    (0.72, "#8c9eff"),
+    (0.82, "#dfe3fb"),
+    (0.90, "#ffe0b0"),
+    (0.96, "#ffc070"),
+    (1.00, "#fff6e8"),
+]
 THREADS = -1
 
 
 def palette():
     table = np.zeros((256, 3))
-    stops = [(v, np.array([int(c[i:i + 2], 16) for i in (1, 3, 5)], float)) for v, c in STOPS]
+    stops = [(v, np.array([int(c[i : i + 2], 16) for i in (1, 3, 5)], float)) for v, c in STOPS]
     for i, v in enumerate(np.linspace(0, 1, 256)):
         j = max(k for k in range(len(stops) - 1) if stops[k][0] <= v)
         (v0, c0), (v1, c1) = stops[j], stops[min(j + 1, len(stops) - 1)]
@@ -57,8 +66,9 @@ def palette():
 
 class Cosmology:
     def __init__(self):
-        self.cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81,
-                                  transfer_function="emulator")
+        self.cosmo = bp.Cosmology(
+            omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81, transfer_function="emulator"
+        )
         self.omega_m = float(self.cosmo.omega_m)
         self.d0 = float(self.cosmo.growth_factor_unnorm(1.0))
 
@@ -93,8 +103,9 @@ def initial_conditions(cosmology):
     delta_k = fft.rfftn(noise, workers=THREADS) * np.sqrt(cosmology.power(np.sqrt(k2)) / cell**3)
     delta_k[0, 0, 0] = 0.0
     inverse = np.where(k2 > 0, 1 / np.where(k2 > 0, k2, 1), 0.0)
-    psi = np.stack([fft.irfftn(1j * kk * inverse * delta_k, s=(n, n, n), workers=THREADS) for kk in (kx, ky, kz)],
-                   axis=-1).reshape(-1, 3)                                            # at z = 0, Mpc
+    psi = np.stack(
+        [fft.irfftn(1j * kk * inverse * delta_k, s=(n, n, n), workers=THREADS) for kk in (kx, ky, kz)], axis=-1
+    ).reshape(-1, 3)  # at z = 0, Mpc
     q = (np.stack(np.meshgrid(*(np.arange(n),) * 3, indexing="ij"), axis=-1).reshape(-1, 3) + 0.5) * cell
     d, f, e = cosmology.growth(A_START), cosmology.rate(A_START), cosmology.e(A_START)
     x = (q + d * psi) % BOX
@@ -113,8 +124,11 @@ def cic_weights(x, n):
         for dy in (0, 1):
             for dz in (0, 1):
                 i = ((i0[:, 0] + dx) % n) * n * n + ((i0[:, 1] + dy) % n) * n + (i0[:, 2] + dz) % n
-                w = ((t[:, 0] if dx else 1 - t[:, 0]) * (t[:, 1] if dy else 1 - t[:, 1])
-                     * (t[:, 2] if dz else 1 - t[:, 2]))
+                w = (
+                    (t[:, 0] if dx else 1 - t[:, 0])
+                    * (t[:, 1] if dy else 1 - t[:, 1])
+                    * (t[:, 2] if dz else 1 - t[:, 2])
+                )
                 indices.append(i)
                 weights.append(w)
     return indices, weights
@@ -151,12 +165,12 @@ def render(x, a, smoothing, pan, table):
     narrow = gaussian_filter(grid, smoothing, mode="wrap")
     wide = gaussian_filter(grid, max(smoothing, 0.9 * spacing), mode="wrap")
     local = np.log10(np.maximum(gaussian_filter(grid, 2.5 * spacing, mode="wrap") / mean, 1e-3))
-    sharp = np.clip((local - 0.1) / 0.6, 0, 1)                            # 0 in the voids, 1 in the halos
+    sharp = np.clip((local - 0.1) / 0.6, 0, 1)  # 0 in the voids, 1 in the halos
     density = (1 - sharp) * wide + sharp * narrow
     level = np.log10(np.maximum(density / mean, 1e-3))
     value = np.clip((level - np.log10(0.25)) / (np.log10(40.0) - np.log10(0.25)), 0, 1)
     bright = np.clip((value - 0.7) / 0.3, 0, 1)
-    value = np.clip(value + 0.35 * gaussian_filter(bright, 2.2 * spacing, mode="wrap"), 0, 1)   # bloom
+    value = np.clip(value + 0.35 * gaussian_filter(bright, 2.2 * spacing, mode="wrap"), 0, 1)  # bloom
     return table[(value * 255).astype(np.uint8)][::-1]
 
 
@@ -169,7 +183,7 @@ def main():
     x, p = initial_conditions(cosmology)
     steps = np.linspace(A_START, 1.0, STEPS + 1)
     frame_a = np.exp(np.linspace(np.log(A_FIRST), 0.0, FORM))
-    spacing = SIZE / PARTICLES                                            # pixels between particles, at the start
+    spacing = SIZE / PARTICLES  # pixels between particles, at the start
     frames = Path(tempfile.mkdtemp(prefix="boltzemu_cover_"))
     redshifts, written = [], 0
     force = accelerations(x, steps[0], cosmology, kmesh)
@@ -177,10 +191,10 @@ def main():
         a0, a1 = steps[i], steps[i + 1]
         am = 0.5 * (a0 + a1)
         previous = x.copy()
-        p += force * (am - a0) / (am * cosmology.e(am))                   # kick, half a step
-        x = (x + p * (a1 - a0) / (am**3 * cosmology.e(am))) % BOX         # drift
+        p += force * (am - a0) / (am * cosmology.e(am))  # kick, half a step
+        x = (x + p * (a1 - a0) / (am**3 * cosmology.e(am))) % BOX  # drift
         force = accelerations(x, a1, cosmology, kmesh)
-        p += force * (a1 - am) / (am * cosmology.e(am))                   # kick, half a step
+        p += force * (a1 - am) / (am * cosmology.e(am))  # kick, half a step
         moved = x - previous
         moved -= BOX * np.round(moved / BOX)
         for a in frame_a[(frame_a > a0) & (frame_a <= a1) | ((i == 0) & (frame_a <= a0))]:
@@ -194,7 +208,7 @@ def main():
             written += 1
         print(f"step {i + 1}/{STEPS}: z = {1 / a1 - 1:.2f}, {written} frames, {time.perf_counter() - started:.0f} s")
     last = np.asarray(Image.open(frames / f"{written - 1:04d}.png"))
-    for j in range(HOLD):                                                 # the web at z = 0, still panning
+    for j in range(HOLD):  # the web at z = 0, still panning
         pan = PAN * (FORM + j) / (FORM + HOLD)
         image = render(x, 1.0, 1.0, pan, table)
         Image.fromarray(image).save(frames / f"{written:04d}.png")
@@ -202,7 +216,7 @@ def main():
         written += 1
     first = np.asarray(Image.open(frames / "0000.png")).astype(float)
     tail = np.asarray(Image.open(frames / f"{written - 1:04d}.png")).astype(float)
-    for j in range(BLEND):                                                # back into the first frame
+    for j in range(BLEND):  # back into the first frame
         t = (j + 1) / (BLEND + 1)
         Image.fromarray(((1 - t) * tail + t * first).astype(np.uint8)).save(frames / f"{written:04d}.png")
         redshifts.append(redshifts[0] if t > 0.5 else 0.0)
@@ -210,10 +224,27 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     Image.fromarray(last).save(OUT / "simulation.webp", quality=85)
     common = ["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", str(frames / "%04d.png")]
-    subprocess.run(common + ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "24", "-preset", "slow",
-                             "-movflags", "+faststart", str(OUT / "simulation.mp4")], check=True)
-    subprocess.run(common + ["-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "36", "-row-mt", "1",
-                             str(OUT / "simulation.webm")], check=True)
+    subprocess.run(
+        common
+        + [
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-crf",
+            "24",
+            "-preset",
+            "slow",
+            "-movflags",
+            "+faststart",
+            str(OUT / "simulation.mp4"),
+        ],
+        check=True,
+    )
+    subprocess.run(
+        common + ["-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "36", "-row-mt", "1", str(OUT / "simulation.webm")],
+        check=True,
+    )
     (OUT / "simulation.json").write_text(json.dumps({"fps": FPS, "z": redshifts}, separators=(",", ":")))
     shutil.rmtree(frames)
     sizes = ", ".join(f"{f.name} {f.stat().st_size / 1e6:.1f} MB" for f in sorted(OUT.glob("simulation.*")))

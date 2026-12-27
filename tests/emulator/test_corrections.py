@@ -25,17 +25,28 @@ def cosmology(**extension):
 def over_class(cosmo):
     pytest.importorskip("classy")
     run = class_runs.for_cosmology(cosmo, A_s=2.1e-9)
-    return {matter: np.asarray(cosmo.with_matter(matter).linear_matter_power(K, 1 / (1 + Z)))
-            / np.array([class_runs.linear_power(run, K, z, cb=matter == "cb" and cosmo.n_massive_nu > 0) for z in Z])
-            for matter in (("cb", "total") if cosmo.n_massive_nu else ("cb",))}
+    return {
+        matter: np.asarray(cosmo.with_matter(matter).linear_matter_power(K, 1 / (1 + Z)))
+        / np.array([class_runs.linear_power(run, K, z, cb=matter == "cb" and cosmo.n_massive_nu > 0) for z in Z])
+        for matter in (("cb", "total") if cosmo.n_massive_nu else ("cb",))
+    }
 
 
-@pytest.mark.parametrize("extension", [
-    dict(m_nu=0.07, mass_split="normal"), dict(m_nu=0.3, mass_split="normal", w0=-0.85, wa=-0.4),
-    dict(m_nu=0.11, mass_split="inverted"), dict(m_nu=0.15, mass_split="single"),
-    dict(Neff=2.8, T_ncdm=0.70, m_nu=0.2), dict(Neff=4.2, m_nu=0.4, w0=-0.8, wa=-0.6),
-    dict(m_nu=0.1, T_ncdm=0.71611), dict(Neff=3.3, m_nu=0.1, mass_split="normal", Omega_k=0.03, T_CMB=2.75),
-    dict(m_nu=[0.02, 0.03, 0.05], Neff=3.3), dict(m_nu=[0.05, 0.1])])
+@pytest.mark.parametrize(
+    "extension",
+    [
+        dict(m_nu=0.07, mass_split="normal"),
+        dict(m_nu=0.3, mass_split="normal", w0=-0.85, wa=-0.4),
+        dict(m_nu=0.11, mass_split="inverted"),
+        dict(m_nu=0.15, mass_split="single"),
+        dict(Neff=2.8, T_ncdm=0.70, m_nu=0.2),
+        dict(Neff=4.2, m_nu=0.4, w0=-0.8, wa=-0.6),
+        dict(m_nu=0.1, T_ncdm=0.71611),
+        dict(Neff=3.3, m_nu=0.1, mass_split="normal", Omega_k=0.03, T_CMB=2.75),
+        dict(m_nu=[0.02, 0.03, 0.05], Neff=3.3),
+        dict(m_nu=[0.05, 0.1]),
+    ],
+)
 @pytest.mark.slow
 def test_with_massive_neutrinos_against_class(extension):
     # the shape of the extension's effect (each z normalised at the smallest k): the A_s normalisation is off by a
@@ -67,20 +78,32 @@ def test_the_corrections_vanish_at_the_reference():
 @pytest.mark.slow
 def test_derivatives():
     def power(n_eff, m_nu):
-        return bp.Cosmology(**BASE, sigma8=0.8, transfer_function="emulator", Neff=n_eff, m_nu=m_nu,
-                            mass_split="normal").linear_matter_power(K, 1 / 1.5)
+        return bp.Cosmology(
+            **BASE, sigma8=0.8, transfer_function="emulator", Neff=n_eff, m_nu=m_nu, mass_split="normal"
+        ).linear_matter_power(K, 1 / 1.5)
 
     exact = jax.jacfwd(power, argnums=(0, 1))(3.2, 0.1)
-    finite = ((power(3.2 + 1e-3, 0.1) - power(3.2 - 1e-3, 0.1)) / 2e-3,
-              (power(3.2, 0.1 + 1e-4) - power(3.2, 0.1 - 1e-4)) / 2e-4)
+    finite = (
+        (power(3.2 + 1e-3, 0.1) - power(3.2 - 1e-3, 0.1)) / 2e-3,
+        (power(3.2, 0.1 + 1e-4) - power(3.2, 0.1 - 1e-4)) / 2e-4,
+    )
     for e, f in zip(exact, finite):
         assert np.allclose(e, f, rtol=0, atol=1e-4 * np.abs(f).max())
 
 
 def test_the_shipped_corrections():
     folders = sorted((DEFAULT_SET / "corrections").iterdir())
-    assert [f.name for f in folders] == ["inverted", "masses", "neff", "neff_nu", "neff_single",
-                                         "neff_two_masses", "normal", "single", "two_masses"]
+    assert [f.name for f in folders] == [
+        "inverted",
+        "masses",
+        "neff",
+        "neff_nu",
+        "neff_single",
+        "neff_two_masses",
+        "normal",
+        "single",
+        "two_masses",
+    ]
     # the largest test error in ln T over each correction's training box (wider than the prior; the joint corrections
     # cover two extensions at once, neff_single measured 0.22%); the set's final check is inside the prior
     for folder in folders:

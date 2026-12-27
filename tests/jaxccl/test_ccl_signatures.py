@@ -15,10 +15,34 @@ ccl = pytest.importorskip("pyccl")
 warnings.filterwarnings("ignore")
 
 # CCL's internals and its Boltzmann codes, which have no counterpart: they are not part of CCL's interface for users
-INTERNALS = {"CCLObject", "CCLAutoRepr", "CCLNamedClass", "UnlockInstance", "unlock_instance", "warn_api", "deprecated",
-             "deprecate_attr", "lib", "CacheInfo", "CachedObject", "Caching", "cache", "hash_", "ObjectLock",
-             "CustomEq", "CustomRepr", "resample_array", "DefaultParams", "CCLParameters", "SplineParams",
-             "GSLParams", "PhysicalConstants", "FFTLogParams", "CosmologyParams", "CLevelErrors"}
+INTERNALS = {
+    "CCLObject",
+    "CCLAutoRepr",
+    "CCLNamedClass",
+    "UnlockInstance",
+    "unlock_instance",
+    "warn_api",
+    "deprecated",
+    "deprecate_attr",
+    "lib",
+    "CacheInfo",
+    "CachedObject",
+    "Caching",
+    "cache",
+    "hash_",
+    "ObjectLock",
+    "CustomEq",
+    "CustomRepr",
+    "resample_array",
+    "DefaultParams",
+    "CCLParameters",
+    "SplineParams",
+    "GSLParams",
+    "PhysicalConstants",
+    "FFTLogParams",
+    "CosmologyParams",
+    "CLevelErrors",
+}
 
 # CCL's objects change in place (update_parameters). boltzemu's profiles, halo ingredients, baryon models and PT
 # tracers do too (compat.update_parameters); its tables, tracers and calculators do not (one builds another), and a
@@ -29,17 +53,40 @@ IMMUTABLE = {"update_parameters"}
 # classes without methods, and arguments that CCL's caching decorators add to its methods' signatures. Cosmology lacks
 # one method of CCL's, sigma8(): cosmo.sigma8 is the parameter (CCL's cosmo["sigma8"]), and bp.sigma8(cosmo) is CCL's
 # ccl.sigma8(cosmo); test_factories_give_objects_with_ccl_methods checks the others
-FACTORIES = ("BaccoemuBaryons", "Baryons", "BaryonsBaccoemu", "BaryonsSchneider15", "BaryonsvanDaalen19",
-             "CosmicemuMTIIPk", "CosmicemuMTIVPk", "CosmologyCalculator", "EmulatorPk", "NzTracer")
-CACHED = ("get_camb_pk_lin", "growth_factor", "growth_factor_unnorm", "growth_rate", "linear_matter_power",
-          "nonlin_matter_power")
-BY_DESIGN = ({("METHODS", name) for name in FACTORIES}
-             | {("METHODS", f"baryons.{name}") for name in FACTORIES if "Baryons" in name}
-             | {("METHODS", "Cosmology")} | {("MARGS", f"Cosmology.{name}") for name in CACHED}
-             | {("ARGS", "halos.HMIngredients")})     # abstract: its subclasses take mass_def and mass_def_strict
+FACTORIES = (
+    "BaccoemuBaryons",
+    "Baryons",
+    "BaryonsBaccoemu",
+    "BaryonsSchneider15",
+    "BaryonsvanDaalen19",
+    "CosmicemuMTIIPk",
+    "CosmicemuMTIVPk",
+    "CosmologyCalculator",
+    "EmulatorPk",
+    "NzTracer",
+)
+CACHED = (
+    "get_camb_pk_lin",
+    "growth_factor",
+    "growth_factor_unnorm",
+    "growth_rate",
+    "linear_matter_power",
+    "nonlin_matter_power",
+)
+BY_DESIGN = (
+    {("METHODS", name) for name in FACTORIES}
+    | {("METHODS", f"baryons.{name}") for name in FACTORIES if "Baryons" in name}
+    | {("METHODS", "Cosmology")}
+    | {("MARGS", f"Cosmology.{name}") for name in CACHED}
+    | {("ARGS", "halos.HMIngredients")}
+)  # abstract: its subclasses take mass_def and mass_def_strict
 
-MODULES = [("", ccl, [bp, jaxccl]), ("halos.", ccl.halos, [bp.halos]), ("nl_pt.", ccl.nl_pt, [bp.nl_pt]),
-           ("baryons.", ccl.baryons, [jaxccl.baryons, jaxccl])]
+MODULES = [
+    ("", ccl, [bp, jaxccl]),
+    ("halos.", ccl.halos, [bp.halos]),
+    ("nl_pt.", ccl.nl_pt, [bp.nl_pt]),
+    ("baryons.", ccl.baryons, [jaxccl.baryons, jaxccl]),
+]
 
 
 def _arguments(obj):
@@ -50,9 +97,8 @@ def _arguments(obj):
         return None
     parameters = list(parameters)
     if any(p.kind == p.VAR_KEYWORD for p in parameters):
-        return None                                  # takes any name (boltzemu's update_parameters, by field)
-    return {p.name for p in parameters if p.name not in ("self", "args")
-            and p.kind != p.VAR_POSITIONAL}
+        return None  # takes any name (boltzemu's update_parameters, by field)
+    return {p.name for p in parameters if p.name not in ("self", "args") and p.kind != p.VAR_POSITIONAL}
 
 
 def _public_methods(cls):
@@ -65,8 +111,14 @@ def gaps():
     for prefix, theirs_module, mine_modules in MODULES:
         for name in sorted(dir(theirs_module)):
             theirs = getattr(theirs_module, name)
-            if (name.startswith("_") or name in INTERNALS or inspect.ismodule(theirs) or not callable(theirs)
-                    or isinstance(theirs, type) and issubclass(theirs, BaseException)):
+            if (
+                name.startswith("_")
+                or name in INTERNALS
+                or inspect.ismodule(theirs)
+                or not callable(theirs)
+                or isinstance(theirs, type)
+                and issubclass(theirs, BaseException)
+            ):
                 continue
             mine = next((getattr(m, name) for m in mine_modules if hasattr(m, name)), None)
             label = prefix + name
@@ -145,8 +197,10 @@ def test_halo_model_integrals_as_ccl(cosmologies):
 
     def calculator(lib):
         concentration = lib.halos.ConcentrationDuffy08(mass_def="200m")
-        hmc = lib.halos.HMCalculator(mass_function=lib.halos.MassFuncTinker08(mass_def="200m"),
-                                     halo_bias=lib.halos.HaloBiasTinker10(mass_def="200m"))
+        hmc = lib.halos.HMCalculator(
+            mass_function=lib.halos.MassFuncTinker08(mass_def="200m"),
+            halo_bias=lib.halos.HaloBiasTinker10(mass_def="200m"),
+        )
         return hmc, lib.halos.HaloProfileNFW(mass_def="200m", concentration=concentration)
 
     (hmc, profile), (hmc_ccl, profile_ccl) = calculator(bp), calculator(ccl)
@@ -154,23 +208,31 @@ def test_halo_model_integrals_as_ccl(cosmologies):
     i13 = hmc.I_1_3(mine, k, a, profile, prof_2pt=two)
     assert i13.shape == (7, 7)
     assert percent(i13, hmc_ccl.I_1_3(theirs, k, a, profile_ccl, prof_2pt=two_ccl)) < 0.01
-    assert percent(hmc.I_1_2(mine, k, a, profile, prof_2pt=two, diag=False),
-                   hmc_ccl.I_1_2(theirs, k, a, profile_ccl, prof_2pt=two_ccl, diag=False)) < 0.01
-    assert hmc.mass_def.name == "200m"                                  # from the ingredients, as CCL
+    assert (
+        percent(
+            hmc.I_1_2(mine, k, a, profile, prof_2pt=two, diag=False),
+            hmc_ccl.I_1_2(theirs, k, a, profile_ccl, prof_2pt=two_ccl, diag=False),
+        )
+        < 0.01
+    )
+    assert hmc.mass_def.name == "200m"  # from the ingredients, as CCL
     with pytest.raises(ValueError, match="Inconsistent mass definitions"):
-        bp.halos.HMCalculator(mass_function=bp.halos.MassFuncTinker08(mass_def="200m"),
-                              halo_bias=bp.halos.HaloBiasTinker10(mass_def="500c"))
+        bp.halos.HMCalculator(
+            mass_function=bp.halos.MassFuncTinker08(mass_def="200m"),
+            halo_bias=bp.halos.HaloBiasTinker10(mass_def="500c"),
+        )
 
 
 def test_kernel_averaged_scale_factor_as_ccl(cosmologies):
     mine, theirs = cosmologies
     z = np.linspace(0, 2, 200)
     nz, b = np.exp(-(((z - 0.8) / 0.2) ** 2)), 1 + z
-    for build in (lambda lib, c: lib.WeakLensingTracer(c, dndz=(z, nz), ia_bias=(z, 0.5 * np.ones_like(z))),
-                  lambda lib, c: lib.NumberCountsTracer(c, dndz=(z, nz), bias=(z, b), mag_bias=(z, 0.3 + 0 * z),
-                                                        has_rsd=True),
-                  lambda lib, c: lib.CMBLensingTracer(c, z_source=1100.0),
-                  lambda lib, c: lib.ISWTracer(c)):
+    for build in (
+        lambda lib, c: lib.WeakLensingTracer(c, dndz=(z, nz), ia_bias=(z, 0.5 * np.ones_like(z))),
+        lambda lib, c: lib.NumberCountsTracer(c, dndz=(z, nz), bias=(z, b), mag_bias=(z, 0.3 + 0 * z), has_rsd=True),
+        lambda lib, c: lib.CMBLensingTracer(c, z_source=1100.0),
+        lambda lib, c: lib.ISWTracer(c),
+    ):
         assert percent(build(bp, mine).get_avg_weighted_a(mine), build(ccl, theirs).get_avg_weighted_a()) < 0.05
 
 
@@ -186,7 +248,7 @@ def test_lagrangian_templates_as_ccl(cosmologies):
     assert calculator.get_pk2d_template("b3nl:b2") is None
     tracer = bp.nl_pt.PTNumberCountsTracer(b1=2.0)
     assert tracer.get_bias("b1", 0.5) == 2.0 and tracer.b1(0.5) == 2.0
-    assert tracer.get_bias("bs", 0.5) == 0.0                           # not given: zero, as CCL
+    assert tracer.get_bias("bs", 0.5) == 0.0  # not given: zero, as CCL
     with pytest.raises(KeyError):
         tracer.get_bias("c1", 0.5)
 

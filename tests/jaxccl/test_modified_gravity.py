@@ -24,15 +24,34 @@ MODELS = (dict(mu_0=0.3), dict(sigma_0=0.2), dict(mu_0=-0.3, sigma_0=0.2))
 
 def ours(amplitude=None, transfer_function=lambda k, a, cosmo: jnp.exp(-k), **kw):
     gravity = None if not kw else bp.MuSigmaMG(**kw)
-    return bp.Cosmology(Omega_c=0.27, Omega_b=0.05, h=0.67, n_s=0.965, w0=-0.9, wa=-0.3, mg_parametrization=gravity,
-                        transfer_function=transfer_function, **(amplitude or dict(sigma8=0.81)))
+    return bp.Cosmology(
+        Omega_c=0.27,
+        Omega_b=0.05,
+        h=0.67,
+        n_s=0.965,
+        w0=-0.9,
+        wa=-0.3,
+        mg_parametrization=gravity,
+        transfer_function=transfer_function,
+        **(amplitude or dict(sigma8=0.81)),
+    )
 
 
 def theirs(ccl, spectrum="linear", **kw):
-    return ccl.Cosmology(Omega_c=0.27, Omega_b=0.05, h=0.67, n_s=0.965, w0=-0.9, wa=-0.3, sigma8=0.81,
-                         T_CMB=PHYSICS.t_cmb, Neff=PHYSICS.n_eff,
-                         transfer_function="eisenstein_hu", matter_power_spectrum=spectrum,
-                         mg_parametrization=ccl.modified_gravity.MuSigmaMG(**kw))
+    return ccl.Cosmology(
+        Omega_c=0.27,
+        Omega_b=0.05,
+        h=0.67,
+        n_s=0.965,
+        w0=-0.9,
+        wa=-0.3,
+        sigma8=0.81,
+        T_CMB=PHYSICS.t_cmb,
+        Neff=PHYSICS.n_eff,
+        transfer_function="eisenstein_hu",
+        matter_power_spectrum=spectrum,
+        mg_parametrization=ccl.modified_gravity.MuSigmaMG(**kw),
+    )
 
 
 @pytest.mark.parametrize("model", MODELS)
@@ -40,8 +59,7 @@ def test_growth_and_linear_power(model):
     ccl = pytest.importorskip("pyccl")
     gr, mg, gr_c, mg_c = ours(), ours(**model), theirs(ccl), theirs(ccl, **model)
     ratio = mg_c.growth_factor_unnorm(A) / gr_c.growth_factor_unnorm(A)
-    assert np.allclose(mg.growth_factor_unnorm(A) / gr.growth_factor_unnorm(A),
-                       ratio, rtol=1e-5, atol=0)
+    assert np.allclose(mg.growth_factor_unnorm(A) / gr.growth_factor_unnorm(A), ratio, rtol=1e-5, atol=0)
     assert np.allclose(bp.growth_rate(mg, A), mg_c.growth_rate(A), rtol=1e-4, atol=0)
     # at fixed sigma8 the spectrum today is unchanged; at fixed A_s it follows the growth
     p = np.asarray(mg.linear_matter_power(K, A) / gr.linear_matter_power(K, A))
@@ -63,8 +81,12 @@ def spectra(module, cosmo, **kw):
     shear = module.WeakLensingTracer(cosmo, dndz=(Z, NZ))
     kappa = module.CMBLensingTracer(cosmo, z_source=1100.0)
     counts = module.NumberCountsTracer(cosmo, dndz=(Z, NZ), bias=(Z, ones), mag_bias=(Z, ones), has_rsd=False)
-    return np.array([module.angular_cl(cosmo, *pair, ELL, **kw) for pair in
-                     ((shear, shear), (kappa, kappa), (shear, kappa), (counts, shear), (counts, counts))])
+    return np.array(
+        [
+            module.angular_cl(cosmo, *pair, ELL, **kw)
+            for pair in ((shear, shear), (kappa, kappa), (shear, kappa), (counts, shear), (counts, counts))
+        ]
+    )
 
 
 @functools.cache
@@ -87,12 +109,17 @@ def test_lensing(model, spectrum):
 def test_kernels_and_options():
     # get_lensing_kernel and get_kappa_kernel are the kernels of general relativity, as in CCL
     gr, mg = ours(), ours(sigma_0=0.2)
-    assert np.allclose(bp.get_kappa_kernel(mg, z_source=1100.0, n_samples=100)[1],
-                       bp.get_kappa_kernel(gr, z_source=1100.0, n_samples=100)[1], rtol=1e-12, atol=0)
+    assert np.allclose(
+        bp.get_kappa_kernel(mg, z_source=1100.0, n_samples=100)[1],
+        bp.get_kappa_kernel(gr, z_source=1100.0, n_samples=100)[1],
+        rtol=1e-12,
+        atol=0,
+    )
     assert np.allclose(mg.lensing_strength(np.array([1.0])), 1.2, rtol=1e-12, atol=0)
     neutral = ours(mu_0=0.0, sigma_0=0.0)
-    assert np.array_equal(np.asarray(neutral.linear_matter_power(K, 1 / 1.5)),
-                          np.asarray(gr.linear_matter_power(K, 1 / 1.5)))
+    assert np.array_equal(
+        np.asarray(neutral.linear_matter_power(K, 1 / 1.5)), np.asarray(gr.linear_matter_power(K, 1 / 1.5))
+    )
     base = dict(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81)
     with pytest.raises(ValueError, match="does not know mu_0"):
         bp.Cosmology(**base, matter_power_spectrum=lambda k, a, c: k, mg_parametrization=bp.MuSigmaMG(mu_0=0.1))
@@ -100,7 +127,7 @@ def test_kernels_and_options():
         bp.Cosmology(**base, mg_parametrization=0.1)
     with pytest.raises(NotImplementedError, match="scale-dependent"):
         bp.MuSigmaMG(mu_0=0.1, c1_mg=1.3)
-    bp.Cosmology(**base, mg_parametrization=bp.MuSigmaMG(sigma_0=0.1))      # Sigma alone: no growth
+    bp.Cosmology(**base, mg_parametrization=bp.MuSigmaMG(sigma_0=0.1))  # Sigma alone: no growth
 
 
 @pytest.mark.slow
@@ -109,8 +136,16 @@ def test_derivatives_and_neutrinos():
     shear = bp.WeakLensing(Z, NZ)
 
     def cl(p):
-        cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81, m_nu=0.15,
-                             transfer_function="emulator", mg_parametrization=bp.MuSigmaMG(mu_0=p[0], sigma_0=p[1]))
+        cosmo = bp.Cosmology(
+            omega_cdm=0.12,
+            omega_b=0.0224,
+            h=0.67,
+            n_s=0.965,
+            sigma8=0.81,
+            m_nu=0.15,
+            transfer_function="emulator",
+            mg_parametrization=bp.MuSigmaMG(mu_0=p[0], sigma_0=p[1]),
+        )
         return bp.angular_cl(cosmo, shear, shear, ELL)
 
     p = jnp.array([0.1, 0.1])

@@ -45,11 +45,11 @@ CCL's layout: `massdef`, `hmfunc` (mass functions), `hbias` (halo bias), `concen
 `bp.halos.<name>`.
 """
 
-from boltzemu.jaxccl.halos.bocquet20 import MassFuncBocquet20  # noqa: F401
-from boltzemu.jaxccl.halos.calculator import (  # noqa: F401
+from boltzemu.jaxccl.halos.bocquet20 import MassFuncBocquet20
+from boltzemu.jaxccl.halos.calculator import (
     HMCalculator,
 )
-from boltzemu.jaxccl.halos.concentration import (  # noqa: F401
+from boltzemu.jaxccl.halos.concentration import (
     Concentration,
     ConcentrationBhattacharya13,
     ConcentrationConstant,
@@ -61,14 +61,14 @@ from boltzemu.jaxccl.halos.concentration import (  # noqa: F401
     convert_concentration,
     mass_translator,
 )
-from boltzemu.jaxccl.halos.hbias import (  # noqa: F401
+from boltzemu.jaxccl.halos.hbias import (
     HaloBias,
     HaloBiasBhattacharya11,
     HaloBiasSheth01,
     HaloBiasSheth99,
     HaloBiasTinker10,
 )
-from boltzemu.jaxccl.halos.hmfunc import (  # noqa: F401
+from boltzemu.jaxccl.halos.hmfunc import (
     MassFunc,
     MassFuncAngulo12,
     MassFuncBocquet16,
@@ -96,8 +96,8 @@ from boltzemu.jaxccl.halos.massdef import (  # noqa: F401
     rho_m,
     sigma_m,
 )
-from boltzemu.jaxccl.halos.nishimichi19 import MassFuncNishimichi19  # noqa: F401
-from boltzemu.jaxccl.halos.pk import (  # noqa: F401
+from boltzemu.jaxccl.halos.nishimichi19 import MassFuncNishimichi19
+from boltzemu.jaxccl.halos.pk import (
     HaloModelPk2D,
     halomod_bias_1pt,
     halomod_mean_profile_1pt,
@@ -108,7 +108,7 @@ from boltzemu.jaxccl.halos.pk import (  # noqa: F401
     halomod_Tk3D_SSC,
     halomod_trispectrum_1h,
 )
-from boltzemu.jaxccl.halos.pk_4pt import (  # noqa: F401
+from boltzemu.jaxccl.halos.pk_4pt import (
     halomod_Tk3D_2h,
     halomod_Tk3D_3h,
     halomod_Tk3D_4h,
@@ -119,7 +119,7 @@ from boltzemu.jaxccl.halos.pk_4pt import (  # noqa: F401
     halomod_trispectrum_3h,
     halomod_trispectrum_4h,
 )
-from boltzemu.jaxccl.halos.profiles import (  # noqa: F401
+from boltzemu.jaxccl.halos.profiles import (
     HaloProfile,
     HaloProfileCIB,
     HaloProfileCIBShang12,
@@ -146,18 +146,68 @@ __all__ = [
     "halomod_trispectrum_2h_22",
     "halomod_trispectrum_3h",
     "halomod_trispectrum_4h",
-    "ConcentrationBhattacharya13", "ConcentrationConstant", "ConcentrationDiemer15", "ConcentrationDuffy08",
-    "ConcentrationIshiyama21", "ConcentrationKlypin11", "ConcentrationPrada12", "convert_concentration",
-    "HaloBiasBhattacharya11", "HaloBiasSheth01", "HaloBiasSheth99", "HaloBiasTinker10", "halomod_Pk2D",
-    "halomod_power_spectrum", "halomod_ssc_response", "halomod_Tk3D_1h", "halomod_Tk3D_SSC",
-    "halomod_trispectrum_1h", "HaloModelPk2D", "HaloProfileEinasto", "HaloProfileHernquist", "HaloProfileHOD",
-    "HaloProfileNFW", "HMCalculator", "lagrangian_radius", "mass_translator", "MassDef", "MassDef200c",
-    "MassDef200m", "MassDef500c", "MassDefFof", "MassDefVir", "MassFuncAngulo12", "MassFuncBocquet16",
-    "MassFuncBocquet20", "MassFuncNishimichi19",
-    "MassFuncDespali16", "MassFuncJenkins01", "MassFuncPress74", "MassFuncSheth99", "MassFuncTinker08",
-    "MassFuncTinker10", "MassFuncWatson13", "omega_m_of_a", "Profile2pt", "Profile2ptHOD", "rho_m", "sigma_m",
-    "HaloProfilePressureGNFW", "HaloProfileCIBShang12", "Profile2ptCIB", "SatelliteShearHOD",
-    "halomod_mean_profile_1pt", "halomod_bias_1pt",
-    "HMIngredients", "MassFunc", "HaloBias", "Concentration", "HaloProfile", "HaloProfileMatter",
-    "HaloProfilePressure", "HaloProfileCIB", "get_delta_c", "mass2radius_lagrangian",
+    "ConcentrationBhattacharya13",
+    "ConcentrationConstant",
+    "ConcentrationDiemer15",
+    "ConcentrationDuffy08",
+    "ConcentrationIshiyama21",
+    "ConcentrationKlypin11",
+    "ConcentrationPrada12",
+    "convert_concentration",
+    "HaloBiasBhattacharya11",
+    "HaloBiasSheth01",
+    "HaloBiasSheth99",
+    "HaloBiasTinker10",
+    "halomod_Pk2D",
+    "halomod_power_spectrum",
+    "halomod_ssc_response",
+    "halomod_Tk3D_1h",
+    "halomod_Tk3D_SSC",
+    "halomod_trispectrum_1h",
+    "HaloModelPk2D",
+    "HaloProfileEinasto",
+    "HaloProfileHernquist",
+    "HaloProfileHOD",
+    "HaloProfileNFW",
+    "HMCalculator",
+    "lagrangian_radius",
+    "mass_translator",
+    "MassDef",
+    "MassDef200c",
+    "MassDef200m",
+    "MassDef500c",
+    "MassDefFof",
+    "MassDefVir",
+    "MassFuncAngulo12",
+    "MassFuncBocquet16",
+    "MassFuncBocquet20",
+    "MassFuncNishimichi19",
+    "MassFuncDespali16",
+    "MassFuncJenkins01",
+    "MassFuncPress74",
+    "MassFuncSheth99",
+    "MassFuncTinker08",
+    "MassFuncTinker10",
+    "MassFuncWatson13",
+    "omega_m_of_a",
+    "Profile2pt",
+    "Profile2ptHOD",
+    "rho_m",
+    "sigma_m",
+    "HaloProfilePressureGNFW",
+    "HaloProfileCIBShang12",
+    "Profile2ptCIB",
+    "SatelliteShearHOD",
+    "halomod_mean_profile_1pt",
+    "halomod_bias_1pt",
+    "HMIngredients",
+    "MassFunc",
+    "HaloBias",
+    "Concentration",
+    "HaloProfile",
+    "HaloProfileMatter",
+    "HaloProfilePressure",
+    "HaloProfileCIB",
+    "get_delta_c",
+    "mass2radius_lagrangian",
 ]

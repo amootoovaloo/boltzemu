@@ -49,7 +49,7 @@ MODEL_INPUTS = {
 _BASE = ("omega_cdm", "omega_b", "h")
 # the corrections, their inputs (CCL's names where CCL has the parameter) and the models that need them
 CORRECTION_INPUTS = {
-    "neff": (*_BASE, "Neff"),                                         # N_eff without massive neutrinos
+    "neff": (*_BASE, "Neff"),  # N_eff without massive neutrinos
     # N_eff and T_ncdm with three equal masses, through the massless species N_rel = N_eff - 3 (T_ncdm / T_0)^4: CCL's
     # rule N_rel >= 0 makes the valid (N_eff, T_ncdm) a wedge, and (N_rel, T_ncdm) a box
     "neff_nu": (*_BASE, "m_nu", "N_rel", "T_ncdm"),
@@ -58,14 +58,22 @@ CORRECTION_INPUTS = {
     "normal": (*_BASE, "m_nu"),
     "inverted": (*_BASE, "m_nu"),
     "single": (*_BASE, "m_nu"),
-    "masses": (*_BASE, "m_nu", "lightest_share", "middle_share"),     # any three masses (neutrinos.mass_shares)
-    "two_masses": (*_BASE, "m_nu", "middle_share"),                   # two massive species and one massless
+    "masses": (*_BASE, "m_nu", "lightest_share", "middle_share"),  # any three masses (neutrinos.mass_shares)
+    "two_masses": (*_BASE, "m_nu", "middle_share"),  # two massive species and one massless
     # two massive species with N_eff and T_ncdm, N_rel = N_eff - 2 (T_ncdm / T_0)^4: as neff_single
     "neff_two_masses": (*_BASE, "m_nu", "middle_share", "N_rel", "T_ncdm"),
 }
-NEUTRINO_CORRECTIONS = ("neff_nu", "normal", "inverted", "single", "neff_single", "masses", "two_masses",
-                        "neff_two_masses")
-MASSIVE_SPECIES = {"neff_nu": 3, "neff_single": 1, "neff_two_masses": 2}   # of the corrections whose input is N_rel
+NEUTRINO_CORRECTIONS = (
+    "neff_nu",
+    "normal",
+    "inverted",
+    "single",
+    "neff_single",
+    "masses",
+    "two_masses",
+    "neff_two_masses",
+)
+MASSIVE_SPECIES = {"neff_nu": 3, "neff_single": 1, "neff_two_masses": 2}  # of the corrections whose input is N_rel
 SHARES = ("lightest_share", "middle_share")
 
 # inputs that cannot be negative: a widened prior stops at zero
@@ -99,13 +107,13 @@ class ModelConfig(Settings):
 class GridConfig(Settings):
     """The grids of the CLASS runs."""
 
-    k_min: PositiveFloat = 1e-5             # 1/Mpc: covers the sigma8 integral
+    k_min: PositiveFloat = 1e-5  # 1/Mpc: covers the sigma8 integral
     k_max: PositiveFloat = 50.0
-    n_k: PositiveInt = 1000                 # log-spaced
+    n_k: PositiveInt = 1000  # log-spaced
     z_max: float = Field(10.0, gt=0)
-    n_z: int = Field(51, ge=2)              # base emulators: redshifts 0 to z_max in equal steps
+    n_z: int = Field(51, ge=2)  # base emulators: redshifts 0 to z_max in equal steps
     n_z_corrections: int = Field(21, ge=2)  # corrections: they change slowly with redshift
-    n_s: PositiveFloat = 0.965              # n_s of the runs (T(k) does not depend on it)
+    n_s: PositiveFloat = 0.965  # n_s of the runs (T(k) does not depend on it)
 
 
 class SetConfig(Settings):
@@ -115,17 +123,19 @@ class SetConfig(Settings):
     priors: dict[str, tuple[float, float]] = Field(default_factory=default_priors)
     widen: float = Field(0.1, ge=0)
     models: dict[Model, ModelConfig] = Field(
-        default_factory=lambda: {name: ModelConfig(**value) for name, value in _default_models().items()})
+        default_factory=lambda: {name: ModelConfig(**value) for name, value in _default_models().items()}
+    )
     grids: GridConfig = GridConfig()
-    growth: Literal["ccl"] = "ccl"          # the growth the emulators' bookkeeping removes: CCL's, the only one
+    growth: Literal["ccl"] = "ccl"  # the growth the emulators' bookkeeping removes: CCL's, the only one
     seeds: tuple[int, int, int] = (1, 2, 3)
     correction_seeds: tuple[int, int, int] = (11, 12, 13)
     correction_sizes: dict[str, tuple[PositiveInt, PositiveInt, PositiveInt]] = Field(
-        default_factory=_default_correction_sizes)
-    emulator: EmulatorConfig = EmulatorConfig()                       # the base emulators' training
+        default_factory=_default_correction_sizes
+    )
+    emulator: EmulatorConfig = EmulatorConfig()  # the base emulators' training
     correction_emulator: EmulatorConfig = EmulatorConfig(pca_tolerance=5e-5)
-    tolerance: PositiveFloat = 5e-3         # the final check: largest |P / P_CLASS - 1| inside the prior
-    workers: PositiveInt = 24               # CLASS runs in parallel
+    tolerance: PositiveFloat = 5e-3  # the final check: largest |P / P_CLASS - 1| inside the prior
+    workers: PositiveInt = 24  # CLASS runs in parallel
 
     @model_validator(mode="after")
     def _check(self):
@@ -202,22 +212,37 @@ class SetConfig(Settings):
 
     def model_data_hash(self, model):
         """What the CLASS runs of a base emulator depend on."""
-        recipe = dict(ranges=self.model_ranges(model), sizes=self.models[model].sizes, seeds=self.seeds,
-                      grids=self.grids.model_dump(mode="json"), reference=reference())
+        recipe = dict(
+            ranges=self.model_ranges(model),
+            sizes=self.models[model].sizes,
+            seeds=self.seeds,
+            grids=self.grids.model_dump(mode="json"),
+            reference=reference(),
+        )
         return hashlib.sha256(json.dumps(recipe, sort_keys=True).encode()).hexdigest()[:12]
 
     def correction_data_hash(self, name):
         """What the pairs of CLASS runs of a correction depend on."""
-        recipe = dict(ranges=self.correction_ranges(name), sizes=self.correction_sizes[name],
-                      seeds=self.correction_seeds, grids=self.grids.model_dump(mode="json"), reference=reference())
+        recipe = dict(
+            ranges=self.correction_ranges(name),
+            sizes=self.correction_sizes[name],
+            seeds=self.correction_seeds,
+            grids=self.grids.model_dump(mode="json"),
+            reference=reference(),
+        )
         return hashlib.sha256(json.dumps(recipe, sort_keys=True).encode()).hexdigest()[:12]
 
 
 def reference():
     """The universe the base emulators learn: three equal masses (with massive neutrinos), N_eff = 3.044, the
     neutrino temperature derived from it, T_CMB = 2.7255 K."""
-    return {"n_massive_nu": 3, "mass_split": "equal", "Neff": PHYSICS.n_eff,
-            "T_ncdm": PHYSICS.neutrino_temperature_ratio, "T_CMB": PHYSICS.t_cmb}
+    return {
+        "n_massive_nu": 3,
+        "mass_split": "equal",
+        "Neff": PHYSICS.n_eff,
+        "T_ncdm": PHYSICS.neutrino_temperature_ratio,
+        "T_CMB": PHYSICS.t_cmb,
+    }
 
 
 def load_set_config(path=None, **overrides):

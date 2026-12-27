@@ -10,7 +10,7 @@ def cubic(x, xp, table):
     order = 4 if len(xp) >= 4 else min(2, len(xp))
     first = jnp.clip(jnp.searchsorted(xp, x, side="right") - order // 2, 0, len(xp) - order)
     nodes = first[:, None] + jnp.arange(order)[None, :]
-    points = xp[nodes]                                                              # (n_x, order)
+    points = xp[nodes]  # (n_x, order)
     total = 0.0
     for i in range(order):
         weight = jnp.ones_like(x)
@@ -41,7 +41,7 @@ def second_derivatives(x, y, ends):
     rhs = rhs.at[i].set(6 * (slopes[1:] - slopes[:-1]))
     if ends == "natural":
         rows = rows.at[0, 0].set(1.0).at[-1, -1].set(1.0)
-    else:                                       # the third derivative continuous at the second and last-but-one nodes
+    else:  # the third derivative continuous at the second and last-but-one nodes
         rows = rows.at[0, 0].set(-h[1]).at[0, 1].set(h[0] + h[1]).at[0, 2].set(-h[0])
         rows = rows.at[-1, -3].set(-h[-1]).at[-1, -2].set(h[-2] + h[-1]).at[-1, -1].set(-h[-2])
     return jnp.linalg.solve(rows, rhs)
@@ -53,10 +53,18 @@ def spline(x, y, m, x_new, derivative=False):
     h = x[j + 1] - x[j]
     a, b = x[j + 1] - x_new, x_new - x[j]
     if derivative:
-        return (-m[j] * a**2 / (2 * h) + m[j + 1] * b**2 / (2 * h) - (y[j] / h - m[j] * h / 6)
-                + (y[j + 1] / h - m[j + 1] * h / 6))
-    return (m[j] * a**3 / (6 * h) + m[j + 1] * b**3 / (6 * h) + (y[j] / h - m[j] * h / 6) * a
-            + (y[j + 1] / h - m[j + 1] * h / 6) * b)
+        return (
+            -m[j] * a**2 / (2 * h)
+            + m[j + 1] * b**2 / (2 * h)
+            - (y[j] / h - m[j] * h / 6)
+            + (y[j + 1] / h - m[j + 1] * h / 6)
+        )
+    return (
+        m[j] * a**3 / (6 * h)
+        + m[j + 1] * b**3 / (6 * h)
+        + (y[j] / h - m[j] * h / 6) * a
+        + (y[j + 1] / h - m[j + 1] * h / 6) * b
+    )
 
 
 def akima(x, y, x_new):
@@ -66,13 +74,18 @@ def akima(x, y, x_new):
     x, y, x_new = (jnp.asarray(v, dtype=float) for v in (x, y, x_new))
     h = jnp.diff(x)
     m = jnp.diff(y) / h
-    m = jnp.concatenate([jnp.stack([3 * m[0] - 2 * m[1], 2 * m[0] - m[1]]), m,
-                         jnp.stack([2 * m[-1] - m[-2], 3 * m[-1] - 2 * m[-2]])])        # two more at each end
+    m = jnp.concatenate(
+        [jnp.stack([3 * m[0] - 2 * m[1], 2 * m[0] - m[1]]), m, jnp.stack([2 * m[-1] - m[-2], 3 * m[-1] - 2 * m[-2]])]
+    )  # two more at each end
     w_left, w_right = jnp.abs(m[3:] - m[2:-1]), jnp.abs(m[1:-2] - m[:-3])
     total = w_left + w_right
     safe = jnp.where(total > 0, total, 1.0)
     slopes = jnp.where(total > 0, (w_left * m[1:-2] + w_right * m[2:-1]) / safe, 0.5 * (m[1:-2] + m[2:-1]))
     j = jnp.clip(jnp.searchsorted(x, x_new) - 1, 0, len(x) - 2)
     t = (x_new - x[j]) / h[j]
-    return ((2 * t**3 - 3 * t**2 + 1) * y[j] + (t**3 - 2 * t**2 + t) * h[j] * slopes[j]
-            + (-2 * t**3 + 3 * t**2) * y[j + 1] + (t**3 - t**2) * h[j] * slopes[j + 1])
+    return (
+        (2 * t**3 - 3 * t**2 + 1) * y[j]
+        + (t**3 - 2 * t**2 + t) * h[j] * slopes[j]
+        + (-2 * t**3 + 3 * t**2) * y[j + 1]
+        + (t**3 - t**2) * h[j] * slopes[j + 1]
+    )

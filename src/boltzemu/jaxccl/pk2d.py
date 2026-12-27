@@ -55,23 +55,26 @@ def _spline_along(x, y, x_new):
     j = jnp.clip(jnp.searchsorted(x, x_new) - 1, 0, len(x) - 2)
     shape = (-1,) + (1,) * (y.ndim - 1)
     h, left, right = (v.reshape(shape) for v in (x[j + 1] - x[j], x[j + 1] - x_new, x_new - x[j]))
-    return ((m[j] * left**3 + m[j + 1] * right**3) / (6 * h) + (y[j] / h - m[j] * h / 6) * left
-            + (y[j + 1] / h - m[j + 1] * h / 6) * right)
+    return (
+        (m[j] * left**3 + m[j + 1] * right**3) / (6 * h)
+        + (y[j] / h - m[j] * h / 6) * left
+        + (y[j + 1] / h - m[j + 1] * h / 6) * right
+    )
 
 
 def _natural_end_slopes(xp, rows):
     """The slopes at both ends of the natural cubic spline through rows (n, n_xp) at xp: what CCL's spline (GSL)
     extrapolates with. Shape (2, n): at xp[0], at xp[-1]."""
     h = jnp.diff(xp)
-    delta = jnp.diff(rows, axis=1) / h                                                     # (n, n_xp - 1)
+    delta = jnp.diff(rows, axis=1) / h  # (n, n_xp - 1)
     if len(xp) < 3:
         return jnp.stack([delta[:, 0], delta[:, -1]])
     # second derivatives M at the interior nodes; M = 0 at both ends (natural)
     lower = jnp.concatenate([jnp.zeros(1), h[1:-1]])
     diagonal = 2 * (h[:-1] + h[1:])
     upper = jnp.concatenate([h[1:-1], jnp.zeros(1)])
-    right = 6 * jnp.diff(delta, axis=1).T                                                  # (n_xp - 2, n)
-    m = jax.lax.linalg.tridiagonal_solve(lower, diagonal, upper, right)                    # (n_xp - 2, n)
+    right = 6 * jnp.diff(delta, axis=1).T  # (n_xp - 2, n)
+    m = jax.lax.linalg.tridiagonal_solve(lower, diagonal, upper, right)  # (n_xp - 2, n)
     low = delta[:, 0] - h[0] * m[0] / 6
     high = delta[:, -1] + h[-1] * m[-1] / 6
     return jnp.stack([low, high])
@@ -118,15 +121,16 @@ class Pk2D(eqx.Module):
 
     def __check_init__(self):
         if self.values.shape != (len(self.a), len(self.ln_k)):
-            raise ValueError(f"pk_arr must have shape (n_a, n_k) = ({len(self.a)}, {len(self.ln_k)}), not "
-                             f"{self.values.shape}")
+            raise ValueError(
+                f"pk_arr must have shape (n_a, n_k) = ({len(self.a)}, {len(self.ln_k)}), not {self.values.shape}"
+            )
         for name, grid in (("a_arr", self.a), ("lk_arr", self.ln_k)):
             if not isinstance(grid, jax.core.Tracer) and len(grid) > 1 and np.any(np.diff(np.asarray(grid)) <= 0):
                 raise ValueError(f"{name} must be increasing")
 
     def _at(self, ln_k, a):
         """The table at a (n_a,) and ln k (n,), shape (n_a, n): interpolated, extrapolated in ln k."""
-        rows = _spline_along(self.a, self.values, jnp.clip(a, self.a[0], self.a[-1]))      # (n_a, n_k_table)
+        rows = _spline_along(self.a, self.values, jnp.clip(a, self.a[0], self.a[-1]))  # (n_a, n_k_table)
         result = _spline_along(self.ln_k, rows.T, jnp.clip(ln_k, self.ln_k[0], self.ln_k[-1])).T
         slopes = _natural_end_slopes(self.ln_k, rows)
         for end, order in ((0, self.extrap_order_lok), (-1, self.extrap_order_hik)):
@@ -143,7 +147,7 @@ class Pk2D(eqx.Module):
         if cosmo is None:
             return p
         early = a < self.a[0]
-        growth = cosmo._growth(1 / a - 1) / cosmo._growth(jnp.atleast_1d(1 / self.a[0] - 1))[0]   # CCL's
+        growth = cosmo._growth(1 / a - 1) / cosmo._growth(jnp.atleast_1d(1 / self.a[0] - 1))[0]  # CCL's
         return p * jnp.where(early, growth**2, 1.0)[:, None]
 
     @classmethod
@@ -153,9 +157,15 @@ class Pk2D(eqx.Module):
         from boltzemu.jaxccl.names import get_pk_spline_a, get_pk_spline_lk  # noqa: PLC0415
 
         a, lk = get_pk_spline_a(spline_params=spline_params), get_pk_spline_lk(spline_params=spline_params)
-        p = jnp.stack([jnp.asarray(pkfunc(k=np.exp(lk), a=x), dtype=float) for x in a])       # by keyword, as CCL
-        return cls(a_arr=a, lk_arr=lk, pk_arr=jnp.log(p) if is_logp else p, is_logp=is_logp,
-                   extrap_order_lok=extrap_order_lok, extrap_order_hik=extrap_order_hik)
+        p = jnp.stack([jnp.asarray(pkfunc(k=np.exp(lk), a=x), dtype=float) for x in a])  # by keyword, as CCL
+        return cls(
+            a_arr=a,
+            lk_arr=lk,
+            pk_arr=jnp.log(p) if is_logp else p,
+            is_logp=is_logp,
+            extrap_order_lok=extrap_order_lok,
+            extrap_order_hik=extrap_order_hik,
+        )
 
     @classmethod
     def from_model(cls, cosmo, model):
@@ -181,12 +191,22 @@ class Pk2D(eqx.Module):
     def _operands(self, other):
         a, ln_k, p = self.get_spline_arrays()
         if isinstance(other, Pk2D):
-            if (other.a[0] > self.a[0] or other.a[-1] < self.a[-1] or other.ln_k[0] > self.ln_k[0]
-                    or other.ln_k[-1] < self.ln_k[-1]):
-                raise ValueError("The 2nd operand has its data defined over a smaller range than the 1st operand. "
-                                 "To avoid extrapolation, this operation is forbidden (as in CCL): swap the operands.")
-            same = (other.a.shape == a.shape and other.ln_k.shape == ln_k.shape and bool(jnp.allclose(other.a, a))
-                    and bool(jnp.allclose(other.ln_k, ln_k)))
+            if (
+                other.a[0] > self.a[0]
+                or other.a[-1] < self.a[-1]
+                or other.ln_k[0] > self.ln_k[0]
+                or other.ln_k[-1] < self.ln_k[-1]
+            ):
+                raise ValueError(
+                    "The 2nd operand has its data defined over a smaller range than the 1st operand. "
+                    "To avoid extrapolation, this operation is forbidden (as in CCL): swap the operands."
+                )
+            same = (
+                other.a.shape == a.shape
+                and other.ln_k.shape == ln_k.shape
+                and bool(jnp.allclose(other.a, a))
+                and bool(jnp.allclose(other.ln_k, ln_k))
+            )
             return a, ln_k, p, other.get_spline_arrays()[2] if same else other.eval(jnp.exp(ln_k), a)
         if np.ndim(other) == 0:
             return a, ln_k, p, other
@@ -196,9 +216,15 @@ class Pk2D(eqx.Module):
         try:
             logp = bool(jnp.all(p > 0))
         except (jax.errors.ConcretizationTypeError, jax.errors.TracerBoolConversionError):
-            logp = False                                    # traced: interpolated in P
-        return Pk2D(a_arr=a, lk_arr=ln_k, pk_arr=jnp.log(p) if logp else p, is_logp=logp,
-                    extrap_order_lok=self.extrap_order_lok, extrap_order_hik=self.extrap_order_hik)
+            logp = False  # traced: interpolated in P
+        return Pk2D(
+            a_arr=a,
+            lk_arr=ln_k,
+            pk_arr=jnp.log(p) if logp else p,
+            is_logp=logp,
+            extrap_order_lok=self.extrap_order_lok,
+            extrap_order_hik=self.extrap_order_hik,
+        )
 
     def __add__(self, other):
         """CCL's: the sum with a number or another `Pk2D`, on this table's grid."""
@@ -248,15 +274,21 @@ class Pk2D(eqx.Module):
         from boltzemu.backends.nonlinear import halofit  # noqa: PLC0415
         from boltzemu.jaxccl.calculator import TabulatedPower  # noqa: PLC0415
 
-        with warnings.catch_warnings():                       # the table in a static field: fine (jaxccl.calculator)
+        with warnings.catch_warnings():  # the table in a static field: fine (jaxccl.calculator)
             warnings.filterwarnings("ignore", message="A JAX array is being set as static")
             linear = cosmo._with(transfer_function=TabulatedPower(self), matter="total")
         z = 1 / self.a - 1
         k = jnp.exp(self.ln_k)
-        one = jax.jit(lambda zz: halofit.nonlinear_power(linear, k, zz[None])[0])          # one redshift, compiled once
+        one = jax.jit(lambda zz: halofit.nonlinear_power(linear, k, zz[None])[0])  # one redshift, compiled once
         p = jnp.stack([one(zz) for zz in jnp.asarray(z)])
-        return Pk2D(a_arr=self.a, lk_arr=self.ln_k, pk_arr=jnp.log(p), is_logp=True,
-                    extrap_order_lok=self.extrap_order_lok, extrap_order_hik=self.extrap_order_hik)
+        return Pk2D(
+            a_arr=self.a,
+            lk_arr=self.ln_k,
+            pk_arr=jnp.log(p),
+            is_logp=True,
+            extrap_order_lok=self.extrap_order_lok,
+            extrap_order_hik=self.extrap_order_hik,
+        )
 
     def eval(self, k, a, cosmo=None):
         r"""$P(k, a)$ in $\mathrm{Mpc}^3$, CCL's way round; shape (n_a, *k.shape) for arrays.
@@ -272,10 +304,15 @@ class Pk2D(eqx.Module):
         """
         k_in, a_in = jnp.asarray(k, dtype=float), jnp.asarray(a, dtype=float)
         a_flat = jnp.atleast_1d(a_in)
-        if cosmo is None and not isinstance(a_flat, jax.core.Tracer) and np.any(np.asarray(a_flat) < np.asarray(
-                self.a[0]) * (1 - 1e-12)):
-            raise ValueError(f"a = {float(np.min(np.asarray(a_flat))):g} is before the table (a >= "
-                             f"{float(self.a[0]):g}): pass a cosmology to scale it with the growth factor")
+        if (
+            cosmo is None
+            and not isinstance(a_flat, jax.core.Tracer)
+            and np.any(np.asarray(a_flat) < np.asarray(self.a[0]) * (1 - 1e-12))
+        ):
+            raise ValueError(
+                f"a = {float(np.min(np.asarray(a_flat))):g} is before the table (a >= "
+                f"{float(self.a[0]):g}): pass a cosmology to scale it with the growth factor"
+            )
         p = self._power(jnp.log(k_in).ravel(), a_flat, cosmo).reshape(a_flat.shape + k_in.shape)
         return p[0] if a_in.ndim == 0 else p
 

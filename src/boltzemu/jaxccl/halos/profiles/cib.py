@@ -37,21 +37,21 @@ class HaloProfileCIBShang12(HaloProfileCIB):
     concentration: Callable = eqx.field(static=True)
     nu_GHz: float  # noqa: N815 (CCL's names)
     alpha: float = 0.36
-    T0: float = 24.4  # noqa: N815
+    T0: float = 24.4
     beta: float = 1.75
     gamma: float = 1.7
     s_z: float = 3.6
     log10Meff: float = 12.6  # noqa: N815
     siglog10M: float = 0.707  # noqa: N815
-    Mmin: float = eqx.field(static=True, default=1e10)  # noqa: N815
-    L0: float = 6.4e-8  # noqa: N815
+    Mmin: float = eqx.field(static=True, default=1e10)
+    L0: float = 6.4e-8
 
     def spectrum(self, nu, a):
         r"""$S$ at the emitted frequency $\nu$ (GHz)."""
         x = PHYSICS.h_ghz_over_k_b * nu * a**self.alpha / self.T0
         q = self.beta + 3 + self.gamma
         x0 = q
-        for _ in range(30):                         # d ln S / d ln x = -gamma at the join: x0 = q (1 - exp(-x0))
+        for _ in range(30):  # d ln S / d ln x = -gamma at the join: x0 = q (1 - exp(-x0))
             x0 = q * (1 - jnp.exp(-x0))
 
         def black_body(y):
@@ -67,7 +67,7 @@ class HaloProfileCIBShang12(HaloProfileCIB):
     def central_luminosity(self, m, a):
         return jnp.where(m >= self.Mmin, self.luminosity(jnp.log10(m), a), 0.0)
 
-    def dNsub_dlnM_TinkerWetzel10(self, Msub, Mparent):  # noqa: N802, N803 (CCL's names)
+    def dNsub_dlnM_TinkerWetzel10(self, Msub, Mparent):
         r"""The subhalo mass function of Tinker & Wetzel (2010), per $\ln m_s$ (CCL's), masses in $M_\odot$:
 
         $$
@@ -101,13 +101,13 @@ class HaloProfileCIBShang12(HaloProfileCIB):
         return self.central_luminosity(m, a)[:, None], self.satellite_luminosity(m, a)[:, None] * u
 
     @ccl_shaped
-    def fourier(self, cosmo, k, M, a):  # noqa: N803 (CCL's names)
+    def fourier(self, cosmo, k, M, a):
         m = M
         centrals, satellites = self._parts(cosmo, k, m, a)
         return (centrals + satellites) * self.spectrum(self.nu_GHz / a, a) / (4 * np.pi)
 
     @ccl_shaped
-    def fourier_variance(self, cosmo, k, M, a, nu_other=None):  # noqa: N803 (CCL's names)
+    def fourier_variance(self, cosmo, k, M, a, nu_other=None):
         r"""The pairs of emitters of one halo, without the centrals' self-pairs, between this frequency and `nu_other`
         (CCL's
         `Profile2ptCIB`): $2 L_c L_s u + (L_s u)^2$.

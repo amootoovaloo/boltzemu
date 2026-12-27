@@ -39,11 +39,16 @@ def test_levels_and_silence():
     finally:
         bp.set_logging()
     assert log.get().isEnabledFor(logging.INFO)
-    assert sum(isinstance(h, RichHandler) for h in log.get().handlers) == 1     # never stacked
+    assert sum(isinstance(h, RichHandler) for h in log.get().handlers) == 1  # never stacked
 
 
 def test_environment_variable():
     code = "import logging, boltzemu as bp; print(logging.getLogger('boltzemu').isEnabledFor(logging.CRITICAL))"
-    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
-                            env={**os.environ, "BOLTZEMU_LOG_LEVEL": "off"})
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        check=True,
+        env={**os.environ, "BOLTZEMU_LOG_LEVEL": "off"},
+    )
     assert result.stdout.strip() == "False"

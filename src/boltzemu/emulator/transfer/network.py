@@ -32,8 +32,13 @@ def load(folder):
         raise ValueError(f"{folder} holds a {description['kind']} emulator, not a transfer emulator")
     descriptions.check_conventions(description, folder)
     arrays = {name: jnp.asarray(v) for name, v in np.load(folder / "pca.npz").items()}
-    skeleton = table.make_network(len(description["parameters"]), description["n_components"], description["width"],
-                                  description["depth"], jax.random.PRNGKey(0))
+    skeleton = table.make_network(
+        len(description["parameters"]),
+        description["n_components"],
+        description["width"],
+        description["depth"],
+        jax.random.PRNGKey(0),
+    )
     return eqx.tree_deserialise_leaves(folder / "network.eqx", skeleton), arrays, description
 
 
@@ -46,6 +51,11 @@ def load_correction(folder):
         raise ValueError(f"{folder} holds a {description['kind']} emulator, not a correction")
     descriptions.check_conventions(description, folder)
     arrays = {key: jnp.asarray(v, dtype=float) for key, v in np.load(folder / "pca.npz").items()}
-    skeleton = table.make_network(len(description["parameters"]), description["n_components"], description["width"],
-                                  description["depth"], jax.random.PRNGKey(0))
+    skeleton = table.make_network(
+        len(description["parameters"]),
+        description["n_components"],
+        description["width"],
+        description["depth"],
+        jax.random.PRNGKey(0),
+    )
     return eqx.tree_deserialise_leaves(folder / "network.eqx", skeleton), arrays, description

@@ -63,13 +63,13 @@ class _Triangles:
 
     def __init__(self, k):
         k1, k2 = k[None, :, None], k[:, None, None]
-        half = 2 * jnp.sin(0.5 * _PHI) ** 2                                              # 1 - cos(phi)
+        half = 2 * jnp.sin(0.5 * _PHI) ** 2  # 1 - cos(phi)
         self.k = jnp.sqrt((k1 - k2) ** 2 + 2 * k1 * k2 * half)
 
         def f2(one, two):
             """F2 of -one and the sum: (one . sum) = one^2 - one two cos(phi)."""
-            along = one * ((one - two) + two * half) / self.k**2                         # one . sum / sum^2
-            across = 1 + two / one * (half - 1)                                          # one . sum / one^2
+            along = one * ((one - two) + two * half) / self.k**2  # one . sum / sum^2
+            across = 1 + two / one * (half - 1)  # one . sum / one^2
             return 5 / 7 - 0.5 * (across + along) + 2 / 7 * along * across
 
         self.f2_1, self.f2_2 = f2(k1, k2), f2(k2, k1)
@@ -108,6 +108,7 @@ def _t1113_t1122(k, p, p_sum, triangles):
     spectrum = p_sum - jnp.where(squeezed, p2, 0.0)[..., None]
     return p2 * kernels + 8 * _average(spectrum * triangles.f2_1**2)
 
+
 # ------------------------------------------------------------------------------------------------------------
 # trispectra
 
@@ -142,14 +143,15 @@ class _HaloIntegrals:
             one, two, prof_2pt = prof
             if prof_2pt is None and one is not two:
                 return self._once(tuple(map(id, prof)), lambda: self.transform(one) * self.transform(two))
-            return self._once(tuple(map(id, prof)),
-                              lambda: self.hmc._product(self.cosmo, self.k, self.a, one, two, prof_2pt))
+            return self._once(
+                tuple(map(id, prof)), lambda: self.hmc._product(self.cosmo, self.k, self.a, one, two, prof_2pt)
+            )
         return self._once(id(prof), lambda: prof.fourier(self.cosmo, self.k, self.hmc.mass, self.a).T)
 
-    def I(self, prof):  # noqa: E743, N802
+    def I(self, prof):  # noqa: E743
         return self._once(("I", id(prof)), lambda: self.transform(prof) @ self.biased)
 
-    def J(self, one, two):  # noqa: N802
+    def J(self, one, two):
         key = ("J", *(tuple(map(id, p)) if isinstance(p, tuple) else id(p) for p in (one, two)))
         return self._once(key, lambda: (self.transform(two) * self.biased) @ self.transform(one).T)
 
@@ -212,9 +214,23 @@ def _term_2h_22(profiles, correlations):
 
 
 @ccl_shape(2)
-def halomod_trispectrum_2h_22(cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, prof4=None, prof13_2pt=None,
-                              prof14_2pt=None, prof24_2pt=None, prof32_2pt=None, p_of_k_a=None,
-                              separable_growth=False):
+def halomod_trispectrum_2h_22(
+    cosmo,
+    hmc,
+    k,
+    a,
+    prof,
+    *,
+    prof2=None,
+    prof3=None,
+    prof4=None,
+    prof13_2pt=None,
+    prof14_2pt=None,
+    prof24_2pt=None,
+    prof32_2pt=None,
+    p_of_k_a=None,
+    separable_growth=False,
+):
     r"""The two-halo trispectrum with two points in each halo: shape (n_a, n_k2, n_k1).
 
     `separable_growth` is CCL's shortcut, $P(k, a) = D^2(a) P(k, 1)$: boltzemu evaluates $P$ at every $a$ in one
@@ -238,8 +254,9 @@ def _term_2h_13(profiles, prof12_2pt, prof34_2pt):
 
 
 @ccl_shape(2)
-def halomod_trispectrum_2h_13(cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, prof4=None, prof12_2pt=None,
-                              prof34_2pt=None, p_of_k_a=None):
+def halomod_trispectrum_2h_13(
+    cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, prof4=None, prof12_2pt=None, prof34_2pt=None, p_of_k_a=None
+):
     r"""The two-halo trispectrum with one point in a halo and three in the other: shape (n_a, n_k2, n_k1)."""
     profiles = _four(prof, prof2, prof3, prof4)
     prof34_2pt = prof12_2pt if prof34_2pt is None else prof34_2pt
@@ -248,8 +265,9 @@ def halomod_trispectrum_2h_13(cosmo, hmc, k, a, prof, *, prof2=None, prof3=None,
 
 def _three_halo(halo, p, p_sum, triangles, profiles, correlations):
     p1, p2 = p[None, :], p[:, None]
-    bispectrum = (12 / 7 * p1 * p2 + 2 * p1 * _average(p_sum * triangles.f2_1)
-                  + 2 * p2 * _average(p_sum * triangles.f2_2))
+    bispectrum = (
+        12 / 7 * p1 * p2 + 2 * p1 * _average(p_sum * triangles.f2_1) + 2 * p2 * _average(p_sum * triangles.f2_2)
+    )
     j13, j14, j23, j24 = _across(halo, profiles, correlations)
     i1, i2 = (halo.I(q)[None, :] for q in profiles[:2])
     i3, i4 = (halo.I(q)[:, None] for q in profiles[2:])
@@ -261,9 +279,23 @@ def _term_3h(profiles, correlations):
 
 
 @ccl_shape(2)
-def halomod_trispectrum_3h(cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, prof4=None, prof13_2pt=None,
-                           prof14_2pt=None, prof24_2pt=None, prof32_2pt=None, p_of_k_a=None,
-                           separable_growth=False):
+def halomod_trispectrum_3h(
+    cosmo,
+    hmc,
+    k,
+    a,
+    prof,
+    *,
+    prof2=None,
+    prof3=None,
+    prof4=None,
+    prof13_2pt=None,
+    prof14_2pt=None,
+    prof24_2pt=None,
+    prof32_2pt=None,
+    p_of_k_a=None,
+    separable_growth=False,
+):
     r"""The three-halo trispectrum, with the tree-level bispectrum: shape (n_a, n_k2, n_k1).
 
     `separable_growth` is CCL's shortcut, $P(k, a) = D^2(a) P(k, 1)$: boltzemu evaluates $P$ at every $a$ in one
@@ -276,7 +308,7 @@ def halomod_trispectrum_3h(cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, pr
 
 def _four_halo(halo, p, p_sum, triangles, profiles):
     p1, p2 = p[None, :], p[:, None]
-    own = _t1113_t1122(halo.k, p, p_sum, triangles)                                   # its transpose: k1 <-> k2
+    own = _t1113_t1122(halo.k, p, p_sum, triangles)  # its transpose: k1 <-> k2
     tree = p1**2 * own + p2**2 * own.T + 16 * p1 * p2 * _average(p_sum * triangles.f2_1 * triangles.f2_2)
     i1, i2, i3, i4 = (halo.I(q) for q in profiles)
     return tree * (i1 * i2)[None, :] * (i3 * i4)[:, None]
@@ -287,8 +319,9 @@ def _term_4h(profiles):
 
 
 @ccl_shape(2)
-def halomod_trispectrum_4h(cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, prof4=None, p_of_k_a=None,
-                           separable_growth=False):
+def halomod_trispectrum_4h(
+    cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, prof4=None, p_of_k_a=None, separable_growth=False
+):
     r"""The four-halo trispectrum, with the tree-level trispectrum: shape (n_a, n_k2, n_k1).
 
     `separable_growth` is CCL's shortcut, $P(k, a) = D^2(a) P(k, 1)$: boltzemu evaluates $P$ at every $a$ in one
@@ -303,47 +336,140 @@ def halomod_trispectrum_4h(cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, pr
 
 
 def _table(a, ln_k, trispectrum, use_log):
-    table = jnp.swapaxes(trispectrum, 1, 2)                                                    # [a, k1, k2]
-    return covariances.Tk3D(a=jnp.asarray(a), ln_k=jnp.asarray(ln_k), table=jnp.log(table) if use_log else table,
-                            is_log=use_log)
+    table = jnp.swapaxes(trispectrum, 1, 2)  # [a, k1, k2]
+    return covariances.Tk3D(
+        a=jnp.asarray(a), ln_k=jnp.asarray(ln_k), table=jnp.log(table) if use_log else table, is_log=use_log
+    )
 
 
-def halomod_Tk3D_2h(cosmo, hmc, prof, *, prof2=None, prof3=None, prof4=None, prof12_2pt=None,  # noqa: N802
-                    prof13_2pt=None, prof14_2pt=None, prof24_2pt=None, prof32_2pt=None, prof34_2pt=None,
-                    p_of_k_a=None, lk_arr=None, a_arr=None, extrap_order_lok=1, extrap_order_hik=1, use_log=True,
-                    separable_growth=False):
+def halomod_Tk3D_2h(
+    cosmo,
+    hmc,
+    prof,
+    *,
+    prof2=None,
+    prof3=None,
+    prof4=None,
+    prof12_2pt=None,
+    prof13_2pt=None,
+    prof14_2pt=None,
+    prof24_2pt=None,
+    prof32_2pt=None,
+    prof34_2pt=None,
+    p_of_k_a=None,
+    lk_arr=None,
+    a_arr=None,
+    extrap_order_lok=1,
+    extrap_order_hik=1,
+    use_log=True,
+    separable_growth=False,
+):
     r"""The two-halo trispectrum as a `Tk3D`, interpolated in $\ln T$ by default (see `halomod_Tk3D_cNG`)."""
     a, ln_k = _tk3d_grids(lk_arr, a_arr)
     prof34_2pt = prof12_2pt if prof34_2pt is None else prof34_2pt
     profiles = _four(prof, prof2, prof3, prof4)
-    terms = [_term_2h_22(profiles, _correlations(prof13_2pt, prof14_2pt, prof24_2pt, prof32_2pt)),
-             _term_2h_13(profiles, prof12_2pt, prof34_2pt)]
+    terms = [
+        _term_2h_22(profiles, _correlations(prof13_2pt, prof14_2pt, prof24_2pt, prof32_2pt)),
+        _term_2h_13(profiles, prof12_2pt, prof34_2pt),
+    ]
     total = _evaluate(terms, cosmo, hmc, np.exp(ln_k), a, profiles, p_of_k_a)
     return _table(a, ln_k, total, use_log)
 
 
-def halomod_Tk3D_3h(cosmo, hmc, prof, *, prof2=None, prof3=None, prof4=None, prof13_2pt=None,  # noqa: N802
-                    prof14_2pt=None, prof24_2pt=None, prof32_2pt=None, p_of_k_a=None, lk_arr=None, a_arr=None,
-                    extrap_order_lok=1, extrap_order_hik=1, use_log=False, separable_growth=False):
+def halomod_Tk3D_3h(
+    cosmo,
+    hmc,
+    prof,
+    *,
+    prof2=None,
+    prof3=None,
+    prof4=None,
+    prof13_2pt=None,
+    prof14_2pt=None,
+    prof24_2pt=None,
+    prof32_2pt=None,
+    p_of_k_a=None,
+    lk_arr=None,
+    a_arr=None,
+    extrap_order_lok=1,
+    extrap_order_hik=1,
+    use_log=False,
+    separable_growth=False,
+):
     r"""The three-halo trispectrum as a `Tk3D`."""
     a, ln_k = _tk3d_grids(lk_arr, a_arr)
-    return _table(a, ln_k, halomod_trispectrum_3h(
-        cosmo, hmc, np.exp(ln_k), a, prof, prof2=prof2, prof3=prof3, prof4=prof4, prof13_2pt=prof13_2pt,
-        prof14_2pt=prof14_2pt, prof24_2pt=prof24_2pt, prof32_2pt=prof32_2pt, p_of_k_a=p_of_k_a), use_log)
+    return _table(
+        a,
+        ln_k,
+        halomod_trispectrum_3h(
+            cosmo,
+            hmc,
+            np.exp(ln_k),
+            a,
+            prof,
+            prof2=prof2,
+            prof3=prof3,
+            prof4=prof4,
+            prof13_2pt=prof13_2pt,
+            prof14_2pt=prof14_2pt,
+            prof24_2pt=prof24_2pt,
+            prof32_2pt=prof32_2pt,
+            p_of_k_a=p_of_k_a,
+        ),
+        use_log,
+    )
 
 
-def halomod_Tk3D_4h(cosmo, hmc, prof, *, prof2=None, prof3=None, prof4=None, p_of_k_a=None, lk_arr=None,  # noqa: N802
-                    a_arr=None, extrap_order_lok=1, extrap_order_hik=1, use_log=False, separable_growth=False):
+def halomod_Tk3D_4h(
+    cosmo,
+    hmc,
+    prof,
+    *,
+    prof2=None,
+    prof3=None,
+    prof4=None,
+    p_of_k_a=None,
+    lk_arr=None,
+    a_arr=None,
+    extrap_order_lok=1,
+    extrap_order_hik=1,
+    use_log=False,
+    separable_growth=False,
+):
     r"""The four-halo trispectrum as a `Tk3D`."""
     a, ln_k = _tk3d_grids(lk_arr, a_arr)
-    return _table(a, ln_k, halomod_trispectrum_4h(cosmo, hmc, np.exp(ln_k), a, prof, prof2=prof2, prof3=prof3,
-                                                  prof4=prof4, p_of_k_a=p_of_k_a), use_log)
+    return _table(
+        a,
+        ln_k,
+        halomod_trispectrum_4h(
+            cosmo, hmc, np.exp(ln_k), a, prof, prof2=prof2, prof3=prof3, prof4=prof4, p_of_k_a=p_of_k_a
+        ),
+        use_log,
+    )
 
 
-def halomod_Tk3D_cNG(cosmo, hmc, prof, *, prof2=None, prof3=None, prof4=None, prof12_2pt=None,  # noqa: N802
-                     prof13_2pt=None, prof14_2pt=None, prof24_2pt=None, prof32_2pt=None, prof34_2pt=None,
-                     p_of_k_a=None, lk_arr=None, a_arr=None, extrap_order_lok=1, extrap_order_hik=1, use_log=True,
-                    separable_growth=False):
+def halomod_Tk3D_cNG(
+    cosmo,
+    hmc,
+    prof,
+    *,
+    prof2=None,
+    prof3=None,
+    prof4=None,
+    prof12_2pt=None,
+    prof13_2pt=None,
+    prof14_2pt=None,
+    prof24_2pt=None,
+    prof32_2pt=None,
+    prof34_2pt=None,
+    p_of_k_a=None,
+    lk_arr=None,
+    a_arr=None,
+    extrap_order_lok=1,
+    extrap_order_hik=1,
+    use_log=True,
+    separable_growth=False,
+):
     r"""The whole halo-model trispectrum, one to four halos, as a `Tk3D` for `angular_cl_cov_cNG`.
 
     With `use_log`, $\ln T$ is interpolated, which is more accurate where $T > 0$ everywhere (matter): on the default
@@ -357,11 +483,13 @@ def halomod_Tk3D_cNG(cosmo, hmc, prof, *, prof2=None, prof3=None, prof4=None, pr
     prof34_2pt = prof12_2pt if prof34_2pt is None else prof34_2pt
     profiles = _four(prof, prof2, prof3, prof4)
     correlations = _correlations(prof13_2pt, prof14_2pt, prof24_2pt, prof32_2pt)
-    terms = [_term_1h(profiles, prof12_2pt, prof34_2pt),
-             _term_2h_22(profiles, correlations),
-             _term_2h_13(profiles, prof12_2pt, prof34_2pt),
-             _term_3h(profiles, correlations),
-             _term_4h(profiles)]
+    terms = [
+        _term_1h(profiles, prof12_2pt, prof34_2pt),
+        _term_2h_22(profiles, correlations),
+        _term_2h_13(profiles, prof12_2pt, prof34_2pt),
+        _term_3h(profiles, correlations),
+        _term_4h(profiles),
+    ]
     total = _evaluate(terms, cosmo, hmc, np.exp(ln_k), a, profiles, p_of_k_a)
     return _table(a, ln_k, total, use_log)
 
@@ -372,14 +500,33 @@ def _matter_response(value, cosmo, hmc, ln_k, prof, linear):
     rho2 = prof.get_normalization(cosmo, value, hmc) ** 2
     ln_p, slope = jax.jvp(lambda x: jnp.log(linear(cosmo, jnp.exp(x), value)), (ln_k,), (jnp.ones_like(ln_k),))
     p = jnp.exp(ln_p)
-    return ((47 / 21 - slope / 3) * p + hmc.I_1_2(cosmo, k, value, prof) / rho2,
-            p + hmc.I_0_2(cosmo, k, value, prof) / rho2)
+    return (
+        (47 / 21 - slope / 3) * p + hmc.I_1_2(cosmo, k, value, prof) / rho2,
+        p + hmc.I_0_2(cosmo, k, value, prof) / rho2,
+    )
 
 
-def halomod_Tk3D_SSC_linear_bias(cosmo, hmc, *, prof, bias1=1.0, bias2=1.0, bias3=1.0, bias4=1.0,  # noqa: N802
-                                 is_number_counts1=False, is_number_counts2=False, is_number_counts3=False,
-                                 is_number_counts4=False, p_of_k_a=None, lk_arr=None, a_arr=None,
-                                 extrap_order_lok=1, extrap_order_hik=1, use_log=False, extrap_pk=False):
+def halomod_Tk3D_SSC_linear_bias(
+    cosmo,
+    hmc,
+    *,
+    prof,
+    bias1=1.0,
+    bias2=1.0,
+    bias3=1.0,
+    bias4=1.0,
+    is_number_counts1=False,
+    is_number_counts2=False,
+    is_number_counts3=False,
+    is_number_counts4=False,
+    p_of_k_a=None,
+    lk_arr=None,
+    a_arr=None,
+    extrap_order_lok=1,
+    extrap_order_hik=1,
+    use_log=False,
+    extrap_pk=False,
+):
     r"""The product of super-sample responses for four linearly biased tracers of matter (CCL's), as a factorised
     `Tk3D`.
 

@@ -16,15 +16,17 @@ H = 0.67
 Z = np.linspace(0, 3, 600)
 NZ = np.exp(-0.5 * ((Z - 0.8) / 0.15) ** 2)
 ELL = np.geomspace(20, 3000, 12)
-MODELS = {"vanDaalen19": (baryons.VanDaalen19(fbar=0.6), dict(fbar=0.6)),
-          "vanDaalen19-200c": (baryons.VanDaalen19(fbar=0.8, mass_def="200c"), dict(fbar=0.8, mass_def="200c")),
-          "Schneider15": (baryons.Schneider15(log10_mc=13.8, eta_b=0.6, k_s=40.0),
-                          dict(log10Mc=13.8, eta_b=0.6, k_s=40.0))}
+MODELS = {
+    "vanDaalen19": (baryons.VanDaalen19(fbar=0.6), dict(fbar=0.6)),
+    "vanDaalen19-200c": (baryons.VanDaalen19(fbar=0.8, mass_def="200c"), dict(fbar=0.8, mass_def="200c")),
+    "Schneider15": (baryons.Schneider15(log10_mc=13.8, eta_b=0.6, k_s=40.0), dict(log10Mc=13.8, eta_b=0.6, k_s=40.0)),
+}
 
 
 def cosmology():
-    return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator",
-                        m_nu=0.1)
+    return bp.Cosmology(
+        omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator", m_nu=0.1
+    )
 
 
 @pytest.mark.parametrize("name", list(MODELS))
@@ -32,8 +34,9 @@ def test_boost_factor_against_ccl(name):
     ccl = pytest.importorskip("pyccl")
     ours, arguments = MODELS[name]
     theirs = (ccl.BaryonsSchneider15 if name == "Schneider15" else ccl.BaryonsvanDaalen19)(**arguments)
-    cc = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81,
-                       transfer_function="eisenstein_hu")
+    cc = ccl.Cosmology(
+        Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, transfer_function="eisenstein_hu"
+    )
     k, a = np.logspace(-3, 1.5, 80), np.array([1.0, 0.7, 0.4])
     expected = theirs.boost_factor(cc, k, a)
     assert np.allclose(ours.boost_factor(cosmology(), k, a), expected, rtol=1e-12, atol=0)
@@ -62,18 +65,32 @@ def test_angular_cl_with_baryons_against_ccl(name):
     ours, arguments = MODELS[name]
     theirs = (ccl.BaryonsSchneider15 if name == "Schneider15" else ccl.BaryonsvanDaalen19)(**arguments)
     cosmo = cosmology()
-    cc = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=PHYSICS.t_cmb,
-                       Neff=PHYSICS.n_eff, m_nu=0.1, mass_split="equal", transfer_function="eisenstein_hu")
+    cc = ccl.Cosmology(
+        Omega_c=0.12 / H**2,
+        Omega_b=0.0224 / H**2,
+        h=H,
+        n_s=0.965,
+        sigma8=0.81,
+        T_CMB=PHYSICS.t_cmb,
+        Neff=PHYSICS.n_eff,
+        m_nu=0.1,
+        mass_split="equal",
+        transfer_function="eisenstein_hu",
+    )
     z_tab, k_tab = np.linspace(0, 3.5, 120)[::-1], np.logspace(-5, 3, 600)
-    pk = ccl.Pk2D(a_arr=1 / (1 + z_tab), lk_arr=np.log(k_tab),
-                  pk_arr=np.log(np.asarray(cosmo.with_matter("total").nonlin_matter_power(k_tab, 1 / (1 + z_tab)))),
-                  is_logp=True)                                       # shear sees all matter
-    expected = ccl.angular_cl(cc, *[ccl.WeakLensingTracer(cc, dndz=(Z, NZ))] * 2, ELL,
-                              p_of_k_a=theirs.include_baryonic_effects(cc, pk))
+    pk = ccl.Pk2D(
+        a_arr=1 / (1 + z_tab),
+        lk_arr=np.log(k_tab),
+        pk_arr=np.log(np.asarray(cosmo.with_matter("total").nonlin_matter_power(k_tab, 1 / (1 + z_tab)))),
+        is_logp=True,
+    )  # shear sees all matter
+    expected = ccl.angular_cl(
+        cc, *[ccl.WeakLensingTracer(cc, dndz=(Z, NZ))] * 2, ELL, p_of_k_a=theirs.include_baryonic_effects(cc, pk)
+    )
     shear = bp.WeakLensingTracer(cosmo, dndz=(Z, NZ))
     mine = bp.angular_cl(cosmo, shear, shear, ELL, p_of_k_a=ours)
     assert np.max(np.abs(np.asarray(mine) / expected - 1)) < 1e-3
-    assert np.max(np.abs(np.asarray(mine) / bp.angular_cl(cosmo, shear, shear, ELL) - 1)) > 1e-3   # an effect
+    assert np.max(np.abs(np.asarray(mine) / bp.angular_cl(cosmo, shear, shear, ELL) - 1)) > 1e-3  # an effect
 
 
 @pytest.mark.slow
@@ -81,7 +98,8 @@ def test_ccl_names_and_derivatives():
     cosmo = cosmology()
     assert bp.BaryonsvanDaalen19(fbar=0.6) == baryons.VanDaalen19(fbar=0.6)
     model = bp.BaryonsSchneider15(log10Mc=13.8).include_baryonic_effects(
-        cosmo, lambda k, a, c: c.linear_matter_power(k, a))
+        cosmo, lambda k, a, c: c.linear_matter_power(k, a)
+    )
     k = jnp.logspace(-2, 0, 5)
     assert np.allclose(model(k, 1.0, cosmo), cosmo.linear_matter_power(k, 1.0) * model.boost_factor(cosmo, k, 1.0))
     shear = bp.WeakLensing(Z, NZ)

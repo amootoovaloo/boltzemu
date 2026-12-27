@@ -113,7 +113,6 @@ class Physics:
         return (4 / 11) ** (1 / 3) * (self.n_eff / 3) ** 0.25
 
 
-
 @dataclass(frozen=True)
 class Sigma8Integral:
     r"""The integral of $\sigma(R)$: the one that turns $\sigma_8$ into $A_s$, and $\sigma(M)$ of the halo model.
@@ -125,6 +124,7 @@ class Sigma8Integral:
         n_k: Log-spaced wavenumbers (600 per decade).
         radius: Top-hat radius of $\sigma_8$, $h^{-1}\mathrm{Mpc}$.
     """
+
     k_min: float = 1e-5
     k_max: float = 1000.0
     n_k: int = 4800
@@ -145,6 +145,7 @@ class Background:
         distance_a_min: The distance and age integrals start at this scale factor (radiation domination).
         distance_n_a: Log-spaced scale factors of the distance tables.
     """
+
     neutrino_quadrature_nodes: int = 80
     distance_a_min: float = 1e-9
     distance_n_a: int = 4096
@@ -160,11 +161,11 @@ class Growth:
         ode_steps: Fixed RK4 steps in $\ln a$ from `ode_a_initial` to $a = 1$.
         superhorizon_steps: RK4 steps of the growth outside the horizon, which normalises $P(k)$ by $A_s$.
     """
+
     quadrature_nodes: int = 64
     ode_a_initial: float = 1e-6
     ode_steps: int = 4000
     superhorizon_steps: int = 1000
-
 
 
 @dataclass(frozen=True)
@@ -177,6 +178,7 @@ class ClassRuns:
         a_s: The amplitude of its runs (`Cosmology` normalises $P(k)$ itself).
         k_norm: Wavenumber where the transfer function is normalised to one, $\mathrm{Mpc}^{-1}$.
     """
+
     k_max: float = 60.0
     z_max: float = 10.0
     a_s: float = 2.1e-9
@@ -192,6 +194,7 @@ class Emulators:
         runs_per_chunk: CLASS runs between two growth integrations, to bound the memory.
         baseline_batch: Cosmologies per vectorised growth integration.
     """
+
     n_massive_nu: int = 3
     runs_per_chunk: int = 1024
     baseline_batch: int = 256
@@ -210,6 +213,7 @@ class Halofit:
             largest $R$ of the bisection.
         bisection_steps: Bisection steps in $\ln R$ for $\sigma(R) = 1$, followed by one Newton step.
     """
+
     k_min: float = 1e-5
     k_max: float = 1e3
     n_k: int = 1600
@@ -252,6 +256,7 @@ class HMcode:
             computed at this many redshifts, uniform in $\ln(1 + z)$ over those asked for, and interpolated (cubic in
             $\ln(1 + z)$, in $\ln$ of the boost); the linear spectrum is exact at every redshift.
     """
+
     newton_g: float = 6.6743e-11
     solar_mass: float = 1.9884e30
     mpc: float = 3.0857e22
@@ -311,6 +316,7 @@ class SetBuild:
         check_k_max: Largest wavenumber of the final check.
         check_n_k: Log-spaced wavenumbers of the final check.
     """
+
     correction_chunk: int = 512
     manifest_version: int = 1
     check_per_model: int = 32
@@ -348,6 +354,7 @@ class HaloModel:
         fourier_bias: The power-law bias of that transform: below $3 - \gamma$ for a cusp $\rho \propto r^{-\gamma}$,
             which the periodic transform places beyond its largest radius (0.5 serves cusps to $r^{-2}$).
     """
+
     log10_m_min: float = 8.0
     log10_m_max: float = 16.0
     n_m: int = 128
@@ -380,6 +387,7 @@ class Trispectrum:
         n_k: Points of the table of $\ln P(k)$ the averages interpolate.
         squeezed: Ratio of wavenumbers above which the cancellations of the 4-halo term are taken analytically.
     """
+
     angle_min: float = 1e-6
     angle_split: float = 0.3
     n_small: int = 96
@@ -402,6 +410,7 @@ class Covariances:
         disc_x_max: Largest x.
         disc_n_x: Points of that window.
     """
+
     tk3d_a_min: float = 0.1
     tk3d_n_a: int = 64
     tk3d_k_min: float = 1e-4
@@ -437,6 +446,7 @@ class Limber:
         z_cmb_source: Default source plane of CMB lensing.
         isw_z_max: Default largest redshift of the ISW kernel.
     """
+
     n_z: int = 600
     z_min: float = 1e-3
     z_min_low: float = 1e-4
@@ -469,6 +479,7 @@ class NonLimber:
         growth_k_max: Largest one, $\mathrm{Mpc}^{-1}$.
         n_growth: Log-spaced wavenumbers of that growth.
     """
+
     chi_min: float = 0.3
     chi_max: float = 2e4
     n_chi: int = 2048
@@ -490,6 +501,7 @@ class FFTLog:
         n: Log-spaced wavenumbers.
         bias: $q$, such that $k^3 P(k)\, k^{-q}$ decays at both ends of the grid.
     """
+
     k_min: float = 1e-5
     k_max: float = 1e4
     n: int = 2048
@@ -509,6 +521,7 @@ class PerturbationTheory:
         a_min: Smallest scale factor of the tabulated spectra.
         n_a: Scale factors of those tables.
     """
+
     k_min: float = 1e-5
     k_max: float = 1e3
     n_k: int = 2000
@@ -540,6 +553,7 @@ class LagrangianPT:
         nowiggle_gap: Largest gap that can be bridged, in points.
         k_per_decade: CCL's default sampling of the calculator's $k$, per decade.
     """
+
     n_grid: int = 4000
     log10_k_min: float = -4.0
     log10_k_max: float = 3.0
@@ -562,6 +576,8 @@ GROWTH = Growth()
 CLASS = ClassRuns()
 EMULATORS = Emulators()
 HMCODE = HMcode()
+
+
 @dataclass(frozen=True)
 class CCLPhysicalConstants:
     r"""CCL's `physical_constants` (CCL 3.3), with CCL's names and values, for scripts that read them (`jaxccl.compat`).
@@ -593,9 +609,9 @@ class CCLPhysicalConstants:
     GNEWT: float = 6.6743e-11
     HPLANCK: float = 6.62607015e-34
     KBOLTZ: float = 1.380649e-23
-    MPC_TO_METER: float = 3.085677581491367e+22
+    MPC_TO_METER: float = 3.085677581491367e22
     RHO_CRITICAL: float = 277536627203.6856
-    SOLAR_MASS: float = 1.988409871e+30
+    SOLAR_MASS: float = 1.988409871e30
     STBOLTZ: float = 5.670374419e-08
     YEAR: float = 31558149.7635456
 
@@ -688,7 +704,25 @@ CCL_GSL_PARAMS = CCLGSLParams()
 CCL_SPLINE_PARAMS = CCLSplineParams()
 
 __all__ = [
-    "BACKGROUND", "CCL_DEFAULT_PARAMS", "CCL_GSL_PARAMS", "CCL_PHYSICAL_CONSTANTS", "CCL_SPLINE_PARAMS", "CLASS",
-    "COVARIANCES", "EMULATORS", "FFTLOG", "GROWTH", "HALOFIT", "HALOS", "HMCODE", "LIMBER", "LPT", "NONLIMBER",
-    "PERTURBATION", "PHYSICS", "SET_BUILD", "SIGMA8", "TRISPECTRUM"
+    "BACKGROUND",
+    "CCL_DEFAULT_PARAMS",
+    "CCL_GSL_PARAMS",
+    "CCL_PHYSICAL_CONSTANTS",
+    "CCL_SPLINE_PARAMS",
+    "CLASS",
+    "COVARIANCES",
+    "EMULATORS",
+    "FFTLOG",
+    "GROWTH",
+    "HALOFIT",
+    "HALOS",
+    "HMCODE",
+    "LIMBER",
+    "LPT",
+    "NONLIMBER",
+    "PERTURBATION",
+    "PHYSICS",
+    "SET_BUILD",
+    "SIGMA8",
+    "TRISPECTRUM",
 ]

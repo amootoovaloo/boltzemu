@@ -74,8 +74,8 @@ def sigma_r(cosmo, radius, a=1.0, power=None):
     """
     k = jnp.asarray(SIGMA8.k_grid)
     radius = jnp.asarray(radius, dtype=float)
-    p = _spectrum(cosmo, k, a, power)                                        # (n_a, n_k)
-    window = top_hat(k * radius[..., None]) ** 2                             # (*R.shape, n_k)
+    p = _spectrum(cosmo, k, a, power)  # (n_a, n_k)
+    window = top_hat(k * radius[..., None]) ** 2  # (*R.shape, n_k)
     integrand = k**3 / (2 * jnp.pi**2) * p.reshape((p.shape[0],) + (1,) * radius.ndim + (-1,)) * window
     return jnp.sqrt(jnp.trapezoid(integrand, jnp.log(k), axis=-1))
 

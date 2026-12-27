@@ -21,10 +21,11 @@ def transfer_of_k(k, omega_cdm, omega_b, h, t_cmb):
     """T(k) of BBKS with Sugiyama's shape parameter."""
     k = jnp.asarray(k, dtype=float)
     om_m, om_b = (omega_cdm + omega_b) / h**2, omega_b / h**2
-    gamma = om_m * h**2 * jnp.exp(-om_b * (1 + jnp.sqrt(2 * h) / om_m))       # Gamma h, in 1/Mpc
+    gamma = om_m * h**2 * jnp.exp(-om_b * (1 + jnp.sqrt(2 * h) / om_m))  # Gamma h, in 1/Mpc
     q = (t_cmb / 2.7) ** 2 * k / gamma
-    return (jnp.log1p(2.34 * q) / (2.34 * q)
-            * (1 + 3.89 * q + (16.1 * q) ** 2 + (5.46 * q) ** 3 + (6.71 * q) ** 4) ** -0.25)
+    return (
+        jnp.log1p(2.34 * q) / (2.34 * q) * (1 + 3.89 * q + (16.1 * q) ** 2 + (5.46 * q) ** 3 + (6.71 * q) ** 4) ** -0.25
+    )
 
 
 def clustering_omega_cdm(cosmo):

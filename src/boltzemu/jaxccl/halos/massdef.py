@@ -22,13 +22,13 @@ class HMIngredients(eqx.Module):
     class attribute `name`), and an instance from a name, a class or an instance. As in CCL, a model refuses a mass
     definition it is not defined for (`_check_mass_def_strict`), unless `mass_def_strict=False`."""
 
-    _mass_def_strict_always = False             # CCL's: True where no mass definition but the model's own will do
+    _mass_def_strict_always = False  # CCL's: True where no mass definition but the model's own will do
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
         for prefix in ("MassFunc", "HaloBias", "Concentration"):  # CCL's name of the model, "Tinker08"
             if cls.__name__.startswith(prefix) and cls.__name__ != prefix:
-                cls.name = cls.__name__[len(prefix):]
+                cls.name = cls.__name__[len(prefix) :]
 
     def _check_mass_def_strict(self, mass_def):
         """CCL's: True if the model is not defined for `mass_def` (any definition will do by default)."""
@@ -52,7 +52,7 @@ class HMIngredients(eqx.Module):
             stack.extend(sub.__subclasses__())
             for prefix in ("MassFunc", "HaloBias", "Concentration"):
                 if sub.__name__.startswith(prefix) and sub.__name__ != prefix:
-                    names[sub.__name__[len(prefix):]] = sub
+                    names[sub.__name__[len(prefix) :]] = sub
         return names
 
     @classmethod
@@ -111,7 +111,7 @@ class MassDef(eqx.Module):
     delta: Union[float, str] = eqx.field(static=True)
     rho_type: str = eqx.field(static=True)
 
-    def __init__(self, Delta=None, rho_type="critical", *, delta=None):  # noqa: N803 (CCL's name)
+    def __init__(self, Delta=None, rho_type="critical", *, delta=None):
         """CCL's arguments, `MassDef(Delta, rho_type)` (also `delta=`)."""
         self.delta = Delta if delta is None else delta
         self.rho_type = rho_type
@@ -136,7 +136,9 @@ class MassDef(eqx.Module):
         return chosen
 
     def __eq__(self, other):
-        """Equal to another with the same overdensity and density, or to its name, as in CCL (`MassDef200m == "200m"`).
+        """Equal to another with the same overdensity and density, or to its name, as in CCL.
+
+        `MassDef200m == "200m"` is true.
         """
         if isinstance(other, str):
             return self.name == other
@@ -145,11 +147,11 @@ class MassDef(eqx.Module):
     def __hash__(self):
         return hash((self.delta, self.rho_type))
 
-    def get_Delta(self, cosmo, a):  # noqa: N802 (CCL's name)
+    def get_Delta(self, cosmo, a):
         r"""CCL's name for `get_delta`: $\Delta$ with respect to this definition's density."""
         return self.get_delta(cosmo, a)
 
-    def get_Delta_vir(self, cosmo, a):  # noqa: N802 (CCL's name)
+    def get_Delta_vir(self, cosmo, a):
         r"""CCL's name for `get_delta_vir`."""
         return self.get_delta_vir(cosmo, a)
 
@@ -189,11 +191,11 @@ class MassDef(eqx.Module):
             return PHYSICS.rho_critical_h2 * cosmo.h**2 * cosmo.expansion.hubble_ratio(a) ** 2
         return rho_m(cosmo) * a**-3
 
-    def get_radius(self, cosmo, M, a):  # noqa: N803 (CCL's names)
+    def get_radius(self, cosmo, M, a):
         r"""The physical radius (Mpc) that encloses a mass $M$ ($M_\odot$) at $a$."""
         return (jnp.asarray(M) / (4 / 3 * np.pi * self.get_delta(cosmo, a) * self.density(cosmo, a))) ** (1 / 3)
 
-    def get_mass(self, cosmo, R, a):  # noqa: N803 (CCL's names)
+    def get_mass(self, cosmo, R, a):
         r"""The mass ($M_\odot$) within a physical radius $R$ (Mpc) at $a$."""
         return 4 / 3 * np.pi * self.get_delta(cosmo, a) * self.density(cosmo, a) * jnp.asarray(R) ** 3
 
@@ -214,10 +216,11 @@ def _mass_def(value):
         return names[value]
     import re  # noqa: PLC0415
 
-    match = re.fullmatch(r"(\d+(?:\.\d+)?)([mc])", str(value))                # any "<Delta>m" or "<Delta>c", as CCL
+    match = re.fullmatch(r"(\d+(?:\.\d+)?)([mc])", str(value))  # any "<Delta>m" or "<Delta>c", as CCL
     if match is None:
-        raise ValueError(f"unknown mass definition {value!r}; use one of {tuple(names)}, '<Delta>m', '<Delta>c' or "
-                         "a MassDef")
+        raise ValueError(
+            f"unknown mass definition {value!r}; use one of {tuple(names)}, '<Delta>m', '<Delta>c' or a MassDef"
+        )
     return MassDef(float(match.group(1)), "matter" if match.group(2) == "m" else "critical")
 
 
@@ -230,7 +233,7 @@ def lagrangian_radius(cosmo, m):
     return (3 * jnp.asarray(m) / (4 * np.pi * rho_m(cosmo))) ** (1 / 3)
 
 
-def mass2radius_lagrangian(cosmo, M):  # noqa: N803 (CCL's names)
+def mass2radius_lagrangian(cosmo, M):
     r"""CCL's name for `lagrangian_radius`: $R = (3M / 4\pi\bar\rho_m)^{1/3}$, comoving Mpc, for $M$ in
     $M_\odot$. $\bar\rho_m$ is that of `cosmo.matter`; CCL's includes the massive neutrinos (`matter="total"`)."""
     return lagrangian_radius(cosmo, M)
@@ -246,7 +249,6 @@ def _sigma_and_slope(cosmo, m, a):
     ln_m = jnp.log(jnp.asarray(m, dtype=float))
     ln_sigma, slope = jax.jvp(lambda x: jnp.log(sigma_m(cosmo, jnp.exp(x), a)), (ln_m,), (jnp.ones_like(ln_m),))
     return jnp.exp(ln_sigma), slope * np.log(10.0)
-
 
 
 def get_delta_c(cosmo, a, kind="EdS"):

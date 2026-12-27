@@ -138,14 +138,23 @@ def generate_model_data(config, model, split):
             parts.append(part)
             if _valid(part, data_hash):
                 continue
-            rows = params[start:start + chunk]
+            rows = params[start : start + chunk]
             runs = pool.map(partial(_model_ln_transfer, model=model, k=k, z=z, n_s=config.grids.n_s), rows, chunksize=4)
             label = f"{config.name} {model} {split}: CLASS runs {start + 1}-{start + len(rows)} of {n}"
-            np.savez(part, ln_t=np.array(list(progress(runs, label, total=len(rows), logger=logger))),
-                     data_hash=data_hash)
+            np.savez(
+                part, ln_t=np.array(list(progress(runs, label, total=len(rows), logger=logger))), data_hash=data_hash
+            )
     ln_t = np.concatenate([np.load(part)["ln_t"] for part in parts])
-    np.savez(path, params=params, k=k, z=z, ln_t=ln_t, parameters=np.array(MODEL_INPUTS[model]),
-             species=np.array(species(model)), data_hash=data_hash)
+    np.savez(
+        path,
+        params=params,
+        k=k,
+        z=z,
+        ln_t=ln_t,
+        parameters=np.array(MODEL_INPUTS[model]),
+        species=np.array(species(model)),
+        data_hash=data_hash,
+    )
     for part in parts:
         part.unlink()
     logger.info("%s %s: %d CLASS runs -> %s", model, split, n, path)
@@ -222,8 +231,9 @@ def _pair_difference(row, name, k, z, n_s):
     """ln T of the extended cosmology minus that of its reference, for each species: (n_species, n_z, n_k)."""
     extended, reference = pair_options(name, dict(zip(CORRECTION_INPUTS[name], (float(v) for v in row))))
     names = correction_species(name)
-    return (class_ln_transfer(extended, k, z, n_s, names) - class_ln_transfer(reference, k, z, n_s, names)
-            ).astype(np.float32)
+    return (class_ln_transfer(extended, k, z, n_s, names) - class_ln_transfer(reference, k, z, n_s, names)).astype(
+        np.float32
+    )
 
 
 def correction_data_path(config, name, split):
@@ -248,14 +258,23 @@ def generate_correction_data(config, name, split):
             parts.append(part)
             if _valid(part, data_hash):
                 continue
-            rows = params[start:start + SET_BUILD.correction_chunk]
+            rows = params[start : start + SET_BUILD.correction_chunk]
             runs = pool.map(partial(_pair_difference, name=name, k=k, z=z, n_s=config.grids.n_s), rows, chunksize=2)
             label = f"{config.name} {name} {split}: pairs {start + 1}-{start + len(rows)} of {len(params)}"
-            np.savez(part, delta=np.array(list(progress(runs, label, total=len(rows), logger=logger))),
-                     data_hash=data_hash)
+            np.savez(
+                part, delta=np.array(list(progress(runs, label, total=len(rows), logger=logger))), data_hash=data_hash
+            )
     delta = np.concatenate([np.load(part)["delta"] for part in parts])
-    np.savez(path, params=params, k=k, z=z, delta=delta, parameters=np.array(CORRECTION_INPUTS[name]),
-             species=np.array(correction_species(name)), data_hash=data_hash)
+    np.savez(
+        path,
+        params=params,
+        k=k,
+        z=z,
+        delta=delta,
+        parameters=np.array(CORRECTION_INPUTS[name]),
+        species=np.array(correction_species(name)),
+        data_hash=data_hash,
+    )
     for part in parts:
         part.unlink()
     logger.info("%s %s: %d pairs -> %s", name, split, len(params), path)
@@ -290,10 +309,18 @@ def _expansion(values, n_massive=0, neff=None, t_ncdm=None, masses=None):
     neff = PHYSICS.n_eff if neff is None else neff
     t_ncdm = PHYSICS.neutrino_temperature_ratio if t_ncdm is None else t_ncdm
     h = values["h"]
-    return Expansion(omega_cb=(values["omega_cdm"] + values["omega_b"]) / h**2,
-                     omega_r=radiation_density(h, n_massive, neff, PHYSICS.t_cmb, t_ncdm), h=h,
-                     m_nu=values.get("m_nu", 0.0) if n_massive else 0.0, w0=values.get("w0", -1.0),
-                     wa=values.get("wa", 0.0), n_massive=n_massive, n_eff=neff, masses=masses, t_ncdm=t_ncdm)
+    return Expansion(
+        omega_cb=(values["omega_cdm"] + values["omega_b"]) / h**2,
+        omega_r=radiation_density(h, n_massive, neff, PHYSICS.t_cmb, t_ncdm),
+        h=h,
+        m_nu=values.get("m_nu", 0.0) if n_massive else 0.0,
+        w0=values.get("w0", -1.0),
+        wa=values.get("wa", 0.0),
+        n_massive=n_massive,
+        n_eff=neff,
+        masses=masses,
+        t_ncdm=t_ncdm,
+    )
 
 
 def _ln_growth(expansion, z):
@@ -312,7 +339,7 @@ def _batched(function, params, size=EMULATORS.baseline_batch):
     import jax.numpy as jnp  # noqa: PLC0415
 
     mapped = jax.jit(jax.vmap(function))
-    return np.concatenate([np.asarray(mapped(jnp.asarray(params[i:i + size]))) for i in range(0, len(params), size)])
+    return np.concatenate([np.asarray(mapped(jnp.asarray(params[i : i + size]))) for i in range(0, len(params), size)])
 
 
 def model_baseline(model, k, z, params):
@@ -359,10 +386,10 @@ def correction_growth(name, z, params):
         elif name == "masses":
             masses = masses_from_shares(values["m_nu"], values["lightest_share"], values["middle_share"])
             extended = _expansion(values, 3, masses=masses)
-        elif name == "two_masses":                       # the lightest share is zero, a massless species
+        elif name == "two_masses":  # the lightest share is zero, a massless species
             masses = masses_from_shares(values["m_nu"], 0.0, values["middle_share"])[1:]
             extended = _expansion(values, 2, masses=masses)
-        else:                                            # neff_two_masses: the same, with N_eff and T_ncdm
+        else:  # neff_two_masses: the same, with N_eff and T_ncdm
             masses = masses_from_shares(values["m_nu"], 0.0, values["middle_share"])[1:]
             neff = effective_species(values["N_rel"], 2, values["T_ncdm"])
             extended = _expansion(values, 2, neff=neff, t_ncdm=values["T_ncdm"], masses=masses)
@@ -391,16 +418,24 @@ def _fit(names, ranges, targets, emulator):
     from boltzemu.emulator.core.pca import choose_components  # noqa: PLC0415
 
     (p_tr, y_tr), (p_va, y_va), (p_te, y_te) = targets
-    pca, compression = choose_components(y_tr, y_va, emulator.pca_tolerance, emulator.max_components,
-                                         emulator.pca_max_samples)
+    pca, compression = choose_components(
+        y_tr, y_va, emulator.pca_tolerance, emulator.max_components, emulator.pca_max_samples
+    )
     coefficients = pca.encode(y_tr)
     network, _ = table.fit(names, ranges, p_tr, coefficients, pca.arrays(), p_va, y_va, emulator)
     arrays = pca.arrays()
     predicted = np.asarray(table.predict(names, ranges, network, arrays, p_te))
     error = np.abs(predicted - y_te)
-    return network, arrays, dict(n_components=int(len(pca.scale)), compression_error=float(compression),
-                                 test_max_error=float(error.max()),
-                                 test_median_error=float(np.median(error.max(axis=1))))
+    return (
+        network,
+        arrays,
+        dict(
+            n_components=int(len(pca.scale)),
+            compression_error=float(compression),
+            test_max_error=float(error.max()),
+            test_median_error=float(np.median(error.max(axis=1))),
+        ),
+    )
 
 
 def set_folder(config, folder=None):
@@ -442,17 +477,41 @@ def train_model(config, model, folder):
         params, y, stored = model_targets(config, model, split)
         targets.append((params, y))
     names, ranges = list(MODEL_INPUTS[model]), config.model_ranges(model)
-    settings = config.emulator.model_copy(update={"width": config.models[model].width,
-                                                  "depth": config.models[model].depth})
+    settings = config.emulator.model_copy(
+        update={"width": config.models[model].width, "depth": config.models[model].depth}
+    )
     network, arrays, record = _fit(names, ranges, targets, settings)
-    logger.info("%s: %d components, test set max |error| in ln T %.2g %%", model, record["n_components"],
-                100 * record["test_max_error"])
-    _write_component(path, network, {"k": stored["k"], "z": stored["z"], **arrays}, dict(
-        kind="transfer", model=model, parameters=names, species=[str(s) for s in stored["species"]], ranges=ranges,
-        width=settings.width, depth=settings.depth, conventions=_conventions("transfer"),
-        provenance=descriptions.provenance(uses_class=True), data_hash=data_hash, set=config.name,
-        config=dict(emulator=settings.model_dump(mode="json"), sizes=list(config.models[model].sizes),
-                    grids=config.grids.model_dump(mode="json"), seeds=list(config.seeds)), **record))
+    logger.info(
+        "%s: %d components, test set max |error| in ln T %.2g %%",
+        model,
+        record["n_components"],
+        100 * record["test_max_error"],
+    )
+    _write_component(
+        path,
+        network,
+        {"k": stored["k"], "z": stored["z"], **arrays},
+        dict(
+            kind="transfer",
+            model=model,
+            parameters=names,
+            species=[str(s) for s in stored["species"]],
+            ranges=ranges,
+            width=settings.width,
+            depth=settings.depth,
+            conventions=_conventions("transfer"),
+            provenance=descriptions.provenance(uses_class=True),
+            data_hash=data_hash,
+            set=config.name,
+            config=dict(
+                emulator=settings.model_dump(mode="json"),
+                sizes=list(config.models[model].sizes),
+                grids=config.grids.model_dump(mode="json"),
+                seeds=list(config.seeds),
+            ),
+            **record,
+        ),
+    )
     return path
 
 
@@ -472,15 +531,37 @@ def train_correction(config, name, folder):
         largest = max(largest, float(np.abs(y).max()))
     names, ranges = list(CORRECTION_INPUTS[name]), config.correction_ranges(name)
     network, arrays, record = _fit(names, ranges, targets, config.correction_emulator)
-    logger.info("%s: %d components, test set max |error| in ln T %.2g %%", name, record["n_components"],
-                100 * record["test_max_error"])
-    _write_component(path, network, {"k": stored["k"], "z": stored["z"], **arrays}, dict(
-        kind="correction", model=name, parameters=names, species=[str(s) for s in stored["species"]], ranges=ranges,
-        width=config.correction_emulator.width, depth=config.correction_emulator.depth,
-        conventions=_conventions("correction"), provenance=descriptions.provenance(uses_class=True),
-        data_hash=data_hash, set=config.name, largest_correction=largest,
-        config=dict(emulator=config.correction_emulator.model_dump(mode="json"),
-                    sizes=list(config.correction_sizes[name]), seeds=list(config.correction_seeds)), **record))
+    logger.info(
+        "%s: %d components, test set max |error| in ln T %.2g %%",
+        name,
+        record["n_components"],
+        100 * record["test_max_error"],
+    )
+    _write_component(
+        path,
+        network,
+        {"k": stored["k"], "z": stored["z"], **arrays},
+        dict(
+            kind="correction",
+            model=name,
+            parameters=names,
+            species=[str(s) for s in stored["species"]],
+            ranges=ranges,
+            width=config.correction_emulator.width,
+            depth=config.correction_emulator.depth,
+            conventions=_conventions("correction"),
+            provenance=descriptions.provenance(uses_class=True),
+            data_hash=data_hash,
+            set=config.name,
+            largest_correction=largest,
+            config=dict(
+                emulator=config.correction_emulator.model_dump(mode="json"),
+                sizes=list(config.correction_sizes[name]),
+                seeds=list(config.correction_seeds),
+            ),
+            **record,
+        ),
+    )
     return path
 
 
@@ -503,13 +584,29 @@ def write_manifest(config, folder, check=None):
     for kind in ("transfer", "corrections"):
         for path in sorted((folder / kind).glob("*/description.json")):
             d = descriptions.read(path.parent)
-            components[f"{kind}/{d['model']}"] = {key: d.get(key) for key in (
-                "parameters", "ranges", "species", "n_components", "test_max_error", "test_median_error",
-                "largest_correction", "data_hash")}
-    manifest = dict(format_version=SET_BUILD.manifest_version, name=config.name, config=config.model_dump(mode="json"),
-                    conventions={**descriptions.conventions("transfer"), **growth_convention()},
-                    reference=reference(), components=components, check=check,
-                    provenance=descriptions.provenance(uses_class=True))
+            components[f"{kind}/{d['model']}"] = {
+                key: d.get(key)
+                for key in (
+                    "parameters",
+                    "ranges",
+                    "species",
+                    "n_components",
+                    "test_max_error",
+                    "test_median_error",
+                    "largest_correction",
+                    "data_hash",
+                )
+            }
+    manifest = dict(
+        format_version=SET_BUILD.manifest_version,
+        name=config.name,
+        config=config.model_dump(mode="json"),
+        conventions={**descriptions.conventions("transfer"), **growth_convention()},
+        reference=reference(),
+        components=components,
+        check=check,
+        provenance=descriptions.provenance(uses_class=True),
+    )
     (folder / MANIFEST).write_text(json.dumps(manifest, indent=2))
     return folder / MANIFEST
 
@@ -519,12 +616,16 @@ def read_manifest(folder):
 
     path = Path(folder) / MANIFEST
     if not path.exists():
-        raise FileNotFoundError(f"{Path(folder)} holds no emulator set ({MANIFEST} is missing): build one with "
-                                "boltzemu-emulator set build --config <file>")
+        raise FileNotFoundError(
+            f"{Path(folder)} holds no emulator set ({MANIFEST} is missing): build one with "
+            "boltzemu-emulator set build --config <file>"
+        )
     manifest = json.loads(path.read_text())
     if manifest.get("format_version", 0) > SET_BUILD.manifest_version:
-        raise ValueError(f"{path} has format_version {manifest['format_version']}; this boltzemu reads up to "
-                         f"{SET_BUILD.manifest_version}")
+        raise ValueError(
+            f"{path} has format_version {manifest['format_version']}; this boltzemu reads up to "
+            f"{SET_BUILD.manifest_version}"
+        )
     return manifest
 
 
@@ -532,8 +633,12 @@ def _check_k():
     return np.geomspace(SET_BUILD.check_k_min, SET_BUILD.check_k_max, SET_BUILD.check_n_k)
 
 
-def _check_cases(config, n_per_model=SET_BUILD.check_per_model, n_combinations=SET_BUILD.check_combinations,
-                 seed=SET_BUILD.check_seed):
+def _check_cases(
+    config,
+    n_per_model=SET_BUILD.check_per_model,
+    n_combinations=SET_BUILD.check_combinations,
+    seed=SET_BUILD.check_seed,
+):
     """The cosmologies of the final check: for each model, Sobol points inside its prior; with massive neutrinos,
     combinations of every split and list with N_eff, T_ncdm and dark energy (the widest model's prior)."""
     cases = []
@@ -547,8 +652,13 @@ def _check_cases(config, n_per_model=SET_BUILD.check_per_model, n_combinations=S
     model = neutrino_models[0]
     names = (*MODEL_INPUTS[model], "Neff", "T_ncdm", "split", "share_1", "share_2")
     priors = {p: config.priors[p] for p in MODEL_INPUTS[model]}
-    priors.update(Neff=config.priors["Neff"], T_ncdm=config.priors["T_ncdm"], split=(0.0, 5.0),
-                  share_1=(0.0, 1.0), share_2=(0.0, 1.0))
+    priors.update(
+        Neff=config.priors["Neff"],
+        T_ncdm=config.priors["T_ncdm"],
+        split=(0.0, 5.0),
+        share_1=(0.0, 1.0),
+        share_2=(0.0, 1.0),
+    )
     from boltzemu.background import massless_species  # noqa: PLC0415
     from boltzemu.neutrinos import masses_from_shares, minimum_sum  # noqa: PLC0415
 
@@ -612,17 +722,33 @@ def check(config, folder, n_per_model=SET_BUILD.check_per_model, n_combinations=
         group = label.split(" with ")[0] if " with " not in label else label
         results[group] = max(results.get(group, 0.0), *errors.values())
     largest = max(results.values())
-    summary = dict(cases=len(cases), largest_error=largest, tolerance=config.tolerance,
-                   passed=bool(largest <= config.tolerance), redshifts=list(SET_BUILD.check_redshifts),
-                   k_range=[float(_check_k()[0]), float(_check_k()[-1])], by_group=results)
-    logger.info("%s: final check, largest |P / P_CLASS - 1| %.3g %% over %d cosmologies (tolerance %.3g %%): %s",
-                config.name, 100 * largest, len(cases), 100 * config.tolerance, "passed" if summary["passed"] else
-                "FAILED")
+    summary = dict(
+        cases=len(cases),
+        largest_error=largest,
+        tolerance=config.tolerance,
+        passed=bool(largest <= config.tolerance),
+        redshifts=list(SET_BUILD.check_redshifts),
+        k_range=[float(_check_k()[0]), float(_check_k()[-1])],
+        by_group=results,
+    )
+    logger.info(
+        "%s: final check, largest |P / P_CLASS - 1| %.3g %% over %d cosmologies (tolerance %.3g %%): %s",
+        config.name,
+        100 * largest,
+        len(cases),
+        100 * config.tolerance,
+        "passed" if summary["passed"] else "FAILED",
+    )
     return summary
 
 
-def build(config, folder=None, overwrite_default=False, check_per_model=SET_BUILD.check_per_model,
-          check_combinations=SET_BUILD.check_combinations):
+def build(
+    config,
+    folder=None,
+    overwrite_default=False,
+    check_per_model=SET_BUILD.check_per_model,
+    check_combinations=SET_BUILD.check_combinations,
+):
     """Everything: the CLASS runs of the base emulators and of every correction, their training, the manifest and
     the final check (`check_per_model` and `check_combinations` cosmologies). Resumes where it stopped. Returns the
     set's folder."""
@@ -640,8 +766,9 @@ def build(config, folder=None, overwrite_default=False, check_per_model=SET_BUIL
     summary = check(config, folder, check_per_model, check_combinations)
     write_manifest(config, folder, check=summary)
     if not summary["passed"]:
-        logger.warning("%s: the final check exceeds the tolerance; the set is written, its manifest says so",
-                       config.name)
+        logger.warning(
+            "%s: the final check exceeds the tolerance; the set is written, its manifest says so", config.name
+        )
     return folder
 
 
@@ -654,20 +781,24 @@ def status(config, folder=None):
     for model in config.models:
         data = all(_valid(model_data_path(config, model, s), config.model_data_hash(model)) for s in SPLITS)
         path = folder / "transfer" / model
-        trained = (path / "description.json").exists() and \
-            descriptions.read(path).get("data_hash") == config.model_data_hash(model)
+        trained = (path / "description.json").exists() and descriptions.read(path).get(
+            "data_hash"
+        ) == config.model_data_hash(model)
         state[f"transfer/{model}"] = "trained" if trained else "data ready" if data else "to generate"
     for name in config.corrections():
         data = all(_valid(correction_data_path(config, name, s), config.correction_data_hash(name)) for s in SPLITS)
         path = folder / "corrections" / name
-        trained = (path / "description.json").exists() and \
-            descriptions.read(path).get("data_hash") == config.correction_data_hash(name)
+        trained = (path / "description.json").exists() and descriptions.read(path).get(
+            "data_hash"
+        ) == config.correction_data_hash(name)
         state[f"corrections/{name}"] = "trained" if trained else "data ready" if data else "to generate"
     manifest = folder / MANIFEST
     state["check"] = "not run"
     if manifest.exists():
         check_result = read_manifest(folder).get("check")
         if check_result:
-            state["check"] = f"{'passed' if check_result['passed'] else 'FAILED'}, largest error " \
-                             f"{100 * check_result['largest_error']:.3g} %"
+            state["check"] = (
+                f"{'passed' if check_result['passed'] else 'FAILED'}, largest error "
+                f"{100 * check_result['largest_error']:.3g} %"
+            )
     return state

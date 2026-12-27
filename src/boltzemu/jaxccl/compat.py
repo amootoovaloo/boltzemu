@@ -96,11 +96,11 @@ class TransferFunctions(str, enum.Enum):
     EMULATOR_LINPK = "emulator"
 
 
-class NzTracer(abc.ABC):  # noqa: B024 (an abstract class for isinstance only, as CCL's)
+class NzTracer(abc.ABC):
     """CCL's abstract tracer of a redshift distribution: `WeakLensing` and `NumberCounts` are registered."""
 
 
-class EmulatorPk(abc.ABC):  # noqa: B024
+class EmulatorPk(abc.ABC):
     """CCL's abstract emulated spectrum: CosmicEmu and Baccoemu's are registered."""
 
 
@@ -108,8 +108,8 @@ class DefaultParams:
     """CCL's `DefaultParams`: its default CMB temperature and that of the massive neutrinos, in units of it.
     boltzemu's `Cosmology` defaults to CLASS's neutrino temperature (`PHYSICS`), which the emulators were trained on."""
 
-    T_CMB = CCL_DEFAULT_PARAMS.T_CMB  # noqa: N815 (CCL's names)
-    T_ncdm = CCL_DEFAULT_PARAMS.T_ncdm  # noqa: N815
+    T_CMB = CCL_DEFAULT_PARAMS.T_CMB
+    T_ncdm = CCL_DEFAULT_PARAMS.T_ncdm
 
 
 class CCLError(RuntimeError):
@@ -215,7 +215,7 @@ def update_parameters(self, **parameters):
     for name, value in parameters.items():
         if value is None:
             continue
-        if isinstance(biases, dict) and name in biases:          # a PT tracer's bias
+        if isinstance(biases, dict) and name in biases:  # a PT tracer's bias
             object.__setattr__(self, "biases", {**self.biases, name: value})
         elif name in fields:
             object.__setattr__(self, name, _mass_def(value) if name == "mass_def" else value)

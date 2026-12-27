@@ -20,7 +20,7 @@ def _simpson_weights(n, step):
     """Weights of scipy.integrate.simpson on n uniform points (for even n, Simpson on the first n - 1 points
     and the correction of the last interval scipy uses)."""
     w = np.zeros(n)
-    if n == 2:                                                                      # scipy: the trapezoid
+    if n == 2:  # scipy: the trapezoid
         return np.full(2, step / 2)
     odd = n if n % 2 else n - 1
     w[:odd] += np.r_[1, np.tile([4, 2], (odd - 3) // 2), 4, 1] * step / 3 if odd >= 3 else 0
@@ -39,12 +39,12 @@ def _spline_weights(n, step):
         return np.full(n, step / 2) if n == 2 else np.zeros(n)
     rows = np.zeros((n, n))
     rhs = np.zeros((n, n))
-    rows[0, 0] = rows[-1, -1] = 1.0                                    # natural ends
+    rows[0, 0] = rows[-1, -1] = 1.0  # natural ends
     for i in range(1, n - 1):
-        rows[i, i - 1:i + 2] = step / 6 * np.array([1.0, 4.0, 1.0])
-        rhs[i, i - 1:i + 2] = np.array([1.0, -2.0, 1.0]) / step
-    second = np.linalg.solve(rows, rhs)                                # M = S y
-    ends = np.r_[1.0, np.full(n - 2, 2.0), 1.0]                        # how often each node bounds an interval
+        rows[i, i - 1 : i + 2] = step / 6 * np.array([1.0, 4.0, 1.0])
+        rhs[i, i - 1 : i + 2] = np.array([1.0, -2.0, 1.0]) / step
+    second = np.linalg.solve(rows, rhs)  # M = S y
+    ends = np.r_[1.0, np.full(n - 2, 2.0), 1.0]  # how often each node bounds an interval
     return step / 2 * ends - step**3 / 24 * ends @ second
 
 
@@ -58,8 +58,9 @@ class HMCalculator(eqx.Module):
 
     mass_function: Callable = eqx.field(static=True)
     halo_bias: Callable = eqx.field(static=True)
-    mass_def: MassDef = eqx.field(static=True, default=None,
-                                  converter=lambda value: value if value is None else _mass_def(value))
+    mass_def: MassDef = eqx.field(
+        static=True, default=None, converter=lambda value: value if value is None else _mass_def(value)
+    )
     log10M_min: float = eqx.field(static=True, default=HALOS.log10_m_min)  # noqa: N815 (CCL's name)
     log10M_max: float = eqx.field(static=True, default=HALOS.log10_m_max)  # noqa: N815 (CCL's name)
     nM: int = eqx.field(static=True, default=HALOS.n_m)  # noqa: N815 (CCL's name)
@@ -71,8 +72,7 @@ class HMCalculator(eqx.Module):
         defs = [_mass_def(x.mass_def) for x in ingredients]
         chosen = _mass_def(self.mass_def) if self.mass_def is not None else (defs[0] if defs else MassDef200m)
         if any(d.name != chosen.name for d in defs):
-            raise ValueError("Inconsistent mass definitions: the mass function, the halo bias and mass_def must "
-                             "agree")
+            raise ValueError("Inconsistent mass definitions: the mass function, the halo bias and mass_def must agree")
         self.mass_def = chosen
 
     def __check_init__(self):
@@ -85,7 +85,7 @@ class HMCalculator(eqx.Module):
 
     @property
     def mass(self):
-        return 10.0 ** self.log10_mass
+        return 10.0**self.log10_mass
 
     def _weights(self):
         rule = _simpson_weights if self.integration_method_M == "simpson" else _spline_weights
@@ -119,7 +119,7 @@ class HMCalculator(eqx.Module):
         mf, mf0, _, _ = self.ingredients(cosmo, a)
         return self._over_mf(func(jnp.asarray(self.mass)), mf, mf0)
 
-    def I_0_1(self, cosmo, k, a, prof):  # noqa: N802 (CCL's names)
+    def I_0_1(self, cosmo, k, a, prof):
         r"""The mean of a profile over the mass function:
 
         $$
@@ -129,7 +129,7 @@ class HMCalculator(eqx.Module):
         mf, mf0, _, _ = self.ingredients(cosmo, a)
         return self._over_mf(prof.fourier(cosmo, k, self.mass, a).T, mf, mf0)
 
-    def I_1_1(self, cosmo, k, a, prof):  # noqa: N802
+    def I_1_1(self, cosmo, k, a, prof):
         r"""The bias-weighted mean of a profile:
 
         $$
@@ -139,7 +139,7 @@ class HMCalculator(eqx.Module):
         mf, _, bf, mbf0 = self.ingredients(cosmo, a)
         return self._over_mf(prof.fourier(cosmo, k, self.mass, a).T, mf * bf, mbf0)
 
-    def I_0_2(self, cosmo, k, a, prof, prof2=None, prof_2pt=None):  # noqa: N802
+    def I_0_2(self, cosmo, k, a, prof, prof2=None, prof_2pt=None):
         r"""The one-halo integral of two profiles:
 
         $$
@@ -151,7 +151,7 @@ class HMCalculator(eqx.Module):
         mf, mf0, _, _ = self.ingredients(cosmo, a)
         return self._over_mf(self._product(cosmo, k, a, prof, prof2, prof_2pt), mf, mf0)
 
-    def I_1_2(self, cosmo, k, a, prof, prof2=None, prof_2pt=None, diag=True):  # noqa: N802
+    def I_1_2(self, cosmo, k, a, prof, prof2=None, prof_2pt=None, diag=True):
         r"""The bias-weighted integral of two profiles:
 
         $$
@@ -167,7 +167,7 @@ class HMCalculator(eqx.Module):
         pairs = self._two_point(prof, prof2, prof_2pt).fourier_2pt(cosmo, k, self.mass, a, prof, prof2, diag=False)
         return self._over_mf(jnp.moveaxis(pairs, 0, -1), mf * bf, mbf0)
 
-    def I_1_3(self, cosmo, k, a, prof, *, prof2=None, prof_2pt, prof3=None):  # noqa: N802
+    def I_1_3(self, cosmo, k, a, prof, *, prof2=None, prof_2pt, prof3=None):
         r"""The bias-weighted integral of three profiles, of shape (n_k', n_k) as in CCL:
 
         $$
@@ -179,12 +179,22 @@ class HMCalculator(eqx.Module):
         prof2 = prof if prof2 is None else prof2
         prof3 = prof2 if prof3 is None else prof3
         mf, _, bf, mbf0 = self.ingredients(cosmo, a)
-        u1 = prof.fourier(cosmo, k, self.mass, a).T                                     # (n_k, n_M)
-        u23 = prof_2pt.fourier_2pt(cosmo, k, self.mass, a, prof2, prof3).T              # (n_k', n_M)
+        u1 = prof.fourier(cosmo, k, self.mass, a).T  # (n_k, n_M)
+        u23 = prof_2pt.fourier_2pt(cosmo, k, self.mass, a, prof2, prof3).T  # (n_k', n_M)
         return self._over_mf(u1[None, :, :] * u23[:, None, :], mf * bf, mbf0)
 
-    def I_0_22(self, cosmo, k, a, prof, prof2=None, prof3=None, prof4=None, prof12_2pt=None,  # noqa: N802
-               prof34_2pt=None):
+    def I_0_22(
+        self,
+        cosmo,
+        k,
+        a,
+        prof,
+        prof2=None,
+        prof3=None,
+        prof4=None,
+        prof12_2pt=None,
+        prof34_2pt=None,
+    ):
         r"""The one-halo integral of four profiles, of shape (n_k2, n_k1) as in CCL:
 
         $$
@@ -193,9 +203,10 @@ class HMCalculator(eqx.Module):
         """
         mf, mf0, _, _ = self.ingredients(cosmo, a)
         prof3 = prof if prof3 is None else prof3
-        u12 = self._product(cosmo, k, a, prof, prof2, prof12_2pt)              # (n_k, n_M)
-        u34 = self._product(cosmo, k, a, prof3, prof4 if prof4 is not None else prof2,
-                            prof12_2pt if prof34_2pt is None else prof34_2pt)
+        u12 = self._product(cosmo, k, a, prof, prof2, prof12_2pt)  # (n_k, n_M)
+        u34 = self._product(
+            cosmo, k, a, prof3, prof4 if prof4 is not None else prof2, prof12_2pt if prof34_2pt is None else prof34_2pt
+        )
         return self._products_over_mf(u12, u34, mf, mf0)
 
     def number_counts(self, cosmo, *, selection, a_min=HALOS.counts_a_min, a_max=1.0, na=128):
@@ -225,13 +236,17 @@ class HMCalculator(eqx.Module):
         """
         a = jnp.linspace(a_min, a_max, na)
         m, w = jnp.asarray(self.mass), self._weights()
-        try:                                                        # a selection written with jax.numpy
+        try:  # a selection written with jax.numpy
             jax.eval_shape(lambda value: selection(m, value), a[0])
             selected = None
         except (jax.errors.TracerArrayConversionError, jax.errors.ConcretizationTypeError, TypeError):
             # one written with numpy, as CCL's: evaluated beforehand at each scale factor (not differentiated)
-            selected = jnp.stack([jnp.asarray(selection(np.asarray(m), float(value)), dtype=float).reshape(m.shape)
-                                  for value in np.asarray(a)])
+            selected = jnp.stack(
+                [
+                    jnp.asarray(selection(np.asarray(m), float(value)), dtype=float).reshape(m.shape)
+                    for value in np.asarray(a)
+                ]
+            )
 
         def per_a(arguments):
             value, index = arguments
@@ -239,8 +254,8 @@ class HMCalculator(eqx.Module):
             chosen = jnp.reshape(selection(m, value), m.shape) if selected is None else selected[index]
             return jnp.sum(w * self.mass_function(cosmo, m, value) * chosen)
 
-        rule = _simpson_weights if self.integration_method_M == "simpson" else _spline_weights   # CCL's, in a too
-        weights = jnp.asarray(rule(na, 1.0)) * (a_max - a_min) / (na - 1)       # linear in the step: bounds traced
+        rule = _simpson_weights if self.integration_method_M == "simpson" else _spline_weights  # CCL's, in a too
+        weights = jnp.asarray(rule(na, 1.0)) * (a_max - a_min) / (na - 1)  # linear in the step: bounds traced
         counts = jax.lax.map(per_a, (a, jnp.arange(na)))
         return jnp.sum(weights * distances.comoving_volume_element(cosmo, a) * counts)
 

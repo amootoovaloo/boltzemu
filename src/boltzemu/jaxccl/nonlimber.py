@@ -30,16 +30,16 @@ from scipy.special import loggamma
 from boltzemu.constants import NONLIMBER
 from boltzemu.interpolation import cubic
 
-CHI = np.geomspace(NONLIMBER.chi_min, NONLIMBER.chi_max, NONLIMBER.n_chi)                 # Mpc
+CHI = np.geomspace(NONLIMBER.chi_min, NONLIMBER.chi_max, NONLIMBER.n_chi)  # Mpc
 STEP = float(np.log(CHI[1] / CHI[0]))
-SIZE, PAD = 2 * NONLIMBER.n_chi, NONLIMBER.n_chi // 2                                     # zero-padded transform
+SIZE, PAD = 2 * NONLIMBER.n_chi, NONLIMBER.n_chi // 2  # zero-padded transform
 _CHI_0 = CHI[0] * np.exp(-PAD * STEP)
-_K_ALL = np.exp(np.arange(SIZE) * STEP) / (_CHI_0 * np.exp((SIZE - 1) * STEP))            # reciprocal grid of chi
+_K_ALL = np.exp(np.arange(SIZE) * STEP) / (_CHI_0 * np.exp((SIZE - 1) * STEP))  # reciprocal grid of chi
 _KEPT = np.flatnonzero((_K_ALL >= NONLIMBER.k_min) & (_K_ALL <= NONLIMBER.k_max))
-K = _K_ALL[_KEPT]                                                                         # 1/Mpc
+K = _K_ALL[_KEPT]  # 1/Mpc
 GROWTH_K = np.geomspace(NONLIMBER.growth_k_min, NONLIMBER.growth_k_max, NONLIMBER.n_growth)
 
-DENSITY, LENSING, RSD = 0, 1, 2                                                           # which B_ell
+DENSITY, LENSING, RSD = 0, 1, 2  # which B_ell
 
 
 @lru_cache(maxsize=16)
@@ -51,20 +51,23 @@ def _mellin(ell):
     order = np.asarray(ell, dtype=float)[:, None]
 
     def bessel(power):
-        return 2 ** (power - 2) * np.sqrt(np.pi) * np.exp(loggamma((order + power) / 2)
-                                                          - loggamma((3 + order - power) / 2))
+        return (
+            2 ** (power - 2)
+            * np.sqrt(np.pi)
+            * np.exp(loggamma((order + power) / 2) - loggamma((3 + order - power) / 2))
+        )
 
-    shifted = bessel(s - 2)                                       # j_ell / x^2; and j_ell'' integrated by parts twice
+    shifted = bessel(s - 2)  # j_ell / x^2; and j_ell'' integrated by parts twice
     transforms = np.stack([bessel(s), shifted, (s - 1) * (s - 2) * shifted], axis=1)
     transforms = transforms * np.exp(-2j * np.pi * m / (SIZE * STEP) * np.log(_CHI_0 * _K_ALL[0]))
-    transforms[..., SIZE // 2] = transforms[..., SIZE // 2].real                          # Nyquist term
+    transforms[..., SIZE // 2] = transforms[..., SIZE // 2].real  # Nyquist term
     return transforms
 
 
 def growth_on_chi(ln_k, ln_p, chi):
     """sqrt(P(k, z) / P(k, z_0)) at GROWTH_K on the grid CHI, from ln P (n_z, n_k) at the distances chi (n_z,),
     z_0 the first redshift: shape (n_growth, n_chi)."""
-    at_k = cubic(jnp.log(jnp.asarray(GROWTH_K)), ln_k, ln_p.T)                             # (n_growth, n_z)
+    at_k = cubic(jnp.log(jnp.asarray(GROWTH_K)), ln_k, ln_p.T)  # (n_growth, n_z)
     return jnp.exp(0.5 * cubic(jnp.asarray(CHI), chi, (at_k - at_k[:, :1]).T)).T
 
 
@@ -77,23 +80,23 @@ def linear_cl(ell, chi, terms, growth, power):
     ell = tuple(np.atleast_1d(np.asarray(ell, dtype=float)).tolist())
     flat = [(i, *term) for i, tracer in enumerate(terms) for term in tracer]
     grid = jnp.asarray(CHI)
-    kernels = cubic(grid, chi, jnp.stack([w for _, _, w, _, _ in flat], axis=1)).T          # (n_terms, n_chi)
+    kernels = cubic(grid, chi, jnp.stack([w for _, _, w, _, _ in flat], axis=1)).T  # (n_terms, n_chi)
     kernels = jnp.where((grid >= chi[0]) & (grid <= chi[-1]), kernels, 0.0)
-    growths = jnp.stack([growth[species] for *_, species in flat])                          # (n_terms, n_growth, n_chi)
+    growths = jnp.stack([growth[species] for *_, species in flat])  # (n_terms, n_growth, n_chi)
     values = kernels[:, None, :] * growths * grid ** (1 - NONLIMBER.bias)
     coefficients = jnp.fft.fft(jnp.pad(values, ((0, 0), (0, 0), (PAD, PAD))), axis=-1) / SIZE
     # between the wavenumbers of growth: cubic weights, (n_growth, n_k)
     weights = cubic(jnp.log(jnp.asarray(K)), jnp.log(jnp.asarray(GROWTH_K)), jnp.eye(len(GROWTH_K))).T
     amplitude = jnp.stack([jnp.sqrt(power[species]) for *_, species in flat]) * jnp.asarray(K) ** -NONLIMBER.bias
-    factors = jnp.stack([jnp.asarray(f) for _, _, _, f, _ in flat], axis=1)                 # (n_ell, n_terms)
+    factors = jnp.stack([jnp.asarray(f) for _, _, _, f, _ in flat], axis=1)  # (n_ell, n_terms)
     kinds = np.array([kind for _, kind, *_ in flat])
-    owner = jnp.asarray(np.eye(len(terms))[:, [i for i, *_ in flat]])                       # (n_tracers, n_terms)
+    owner = jnp.asarray(np.eye(len(terms))[:, [i for i, *_ in flat]])  # (n_tracers, n_terms)
     measure = 2 / np.pi * STEP * jnp.asarray(K) ** 3
 
     def one(at_ell):
         transforms, factor = at_ell
         series = jnp.real(jnp.fft.fft(coefficients * transforms[kinds][:, None, :], axis=-1))[..., _KEPT]
-        delta = owner @ (factor[:, None] * amplitude * jnp.sum(series * weights, axis=1))   # (n_tracers, n_k)
+        delta = owner @ (factor[:, None] * amplitude * jnp.sum(series * weights, axis=1))  # (n_tracers, n_k)
         return (delta * measure) @ delta.T
 
     return jnp.moveaxis(jax.lax.map(one, (jnp.asarray(_mellin(ell)), factors)), 0, -1)

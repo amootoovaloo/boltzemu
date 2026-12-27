@@ -13,11 +13,11 @@ from boltzemu.constants import PHYSICS
 
 
 def _scales(omega_cdm, omega_b, t_cmb):
-    om = omega_cdm + omega_b                     # omega_m = Omega_m h^2
+    om = omega_cdm + omega_b  # omega_m = Omega_m h^2
     fb = omega_b / om
     theta = t_cmb / 2.7
     z_eq = 2.50e4 * om * theta**-4
-    k_eq = 7.46e-2 * om * theta**-2              # 1/Mpc
+    k_eq = 7.46e-2 * om * theta**-2  # 1/Mpc
     b1 = 0.313 * om**-0.419 * (1 + 0.607 * om**0.674)
     b2 = 0.238 * om**0.223
     z_d = 1291 * om**0.251 / (1 + 0.659 * om**0.828) * (1 + b1 * omega_b**b2)
@@ -27,8 +27,9 @@ def _scales(omega_cdm, omega_b, t_cmb):
         return 31.5 * omega_b * theta**-4 * (z / 1e3) ** -1
 
     R_eq, R_d = R(z_eq), R(z_d)
-    s = (2 / (3 * k_eq) * jnp.sqrt(6 / R_eq)
-         * jnp.log((jnp.sqrt(1 + R_d) + jnp.sqrt(R_d + R_eq)) / (1 + jnp.sqrt(R_eq))))   # sound horizon, Mpc
+    s = (
+        2 / (3 * k_eq) * jnp.sqrt(6 / R_eq) * jnp.log((jnp.sqrt(1 + R_d) + jnp.sqrt(R_d + R_eq)) / (1 + jnp.sqrt(R_eq)))
+    )  # sound horizon, Mpc
     k_silk = 1.6 * omega_b**0.52 * om**0.73 * (1 + (10.4 * om) ** -0.95)
     return dict(om=om, fb=fb, theta=theta, z_eq=z_eq, k_eq=k_eq, z_d=z_d, R_d=R_d, s=s, k_silk=k_silk)
 
@@ -65,8 +66,9 @@ def transfer_of_k(k, omega_cdm, omega_b, t_cmb=PHYSICS.t_cmb):
     beta_node = 8.41 * om**0.435
     s_tilde = s / (1 + (beta_node / (k * s)) ** 3) ** (1 / 3)
     beta_b = 0.5 + fb + (3 - 2 * fb) * jnp.sqrt((17.2 * om) ** 2 + 1)
-    T_b = (_t0(q, 1.0, 1.0) / (1 + (k * s / 5.2) ** 2)
-           + alpha_b / (1 + (beta_b / (k * s)) ** 3) * jnp.exp(-((k / p["k_silk"]) ** 1.4)))
+    T_b = _t0(q, 1.0, 1.0) / (1 + (k * s / 5.2) ** 2) + alpha_b / (1 + (beta_b / (k * s)) ** 3) * jnp.exp(
+        -((k / p["k_silk"]) ** 1.4)
+    )
     T_b = T_b * jnp.sinc(k * s_tilde / jnp.pi)
 
     return fb * T_b + fc * T_c
@@ -79,10 +81,10 @@ def transfer_no_wiggle_of_k(k, omega_cdm, omega_b, t_cmb=PHYSICS.t_cmb):
     fb = omega_b / om
     theta = t_cmb / 2.7
     alpha_gamma = 1 - 0.328 * jnp.log(431 * om) * fb + 0.38 * jnp.log(22.3 * om) * fb**2
-    s = 44.5 * jnp.log(9.83 / om) / jnp.sqrt(1 + 10 * omega_b**0.75)            # Mpc
+    s = 44.5 * jnp.log(9.83 / om) / jnp.sqrt(1 + 10 * omega_b**0.75)  # Mpc
     gamma_h = om * (alpha_gamma + (1 - alpha_gamma) / (1 + (0.43 * k * s) ** 4))  # Gamma_eff h, in 1/Mpc units
     q = k * theta**2 / gamma_h
-    L0 = jnp.log(2 * jnp.e + 1.8 * q)                   # EH98 equations (28)-(29)
+    L0 = jnp.log(2 * jnp.e + 1.8 * q)  # EH98 equations (28)-(29)
     C0 = 14.2 + 731 / (1 + 62.5 * q)
     return L0 / (L0 + C0 * q**2)
 

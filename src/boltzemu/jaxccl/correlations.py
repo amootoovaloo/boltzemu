@@ -86,7 +86,7 @@ def angular_correlation(ell, cl, theta, kind="NN", method="bessel"):
     if method == "legendre" and kind != "NN":
         raise ValueError("the Legendre sum is implemented for 'NN' only")
     ell = np.asarray(ell, dtype=float)
-    ell_max = max(int(_ell_max_corr()), int(ell.max()))       # CCL's, or the largest multipole given if beyond it
+    ell_max = max(int(_ell_max_corr()), int(ell.max()))  # CCL's, or the largest multipole given if beyond it
     values = _extended(ell, jnp.asarray(cl, dtype=float), np.arange(ell_max + 1, dtype=float))
     theta = tuple(np.atleast_1d(np.asarray(theta, dtype=float)).tolist())
     return _weights(theta, ORDERS[kind], ell_max, method) @ values
@@ -117,7 +117,7 @@ def _fftlog_kernel(order, q, n, step):
     s = q + 2j * np.pi * m / (n * step)
     log_gamma_ratio = special.loggamma((order + s) / 2) - special.loggamma((3 + order - s) / 2)
     u = 2 ** (s - 2) * np.sqrt(np.pi) * np.exp(log_gamma_ratio)
-    u[n // 2] = u[n // 2].real                                         # Nyquist term: keep the result real
+    u[n // 2] = u[n // 2].real  # Nyquist term: keep the result real
     return jnp.asarray(u)
 
 
@@ -129,7 +129,7 @@ def hankel(p, r, order):
     a = jnp.pad(a, ((0, 0), (pad, pad)))
     size = n + 2 * pad
     k0 = float(_K[0]) * np.exp(-pad * step)
-    r0 = 1 / (k0 * np.exp((size - 1) * step))                         # r grid: reciprocal of the (padded) k grid
+    r0 = 1 / (k0 * np.exp((size - 1) * step))  # r grid: reciprocal of the (padded) k grid
     m = np.fft.fftfreq(size) * size
     phase = jnp.asarray(np.exp(-1j * 2 * np.pi * m / (size * step) * np.log(k0 * r0)))
     kernel = _fftlog_kernel(order, FFTLOG.bias, size, step)
@@ -206,7 +206,7 @@ def correlation_3d_rsd(cosmo, r, a, mu, beta, nonlinear=True, power=None):
     legendre = {0: jnp.ones_like(mu), 2: (3 * mu**2 - 1) / 2, 4: (35 * mu**4 - 30 * mu**2 + 3) / 8}
     total = 0.0
     for ell, p_ell in legendre.items():
-        xi = correlation_multipole(cosmo, r.ravel(), a, beta, ell, nonlinear, power)        # (n_a, n_r)
+        xi = correlation_multipole(cosmo, r.ravel(), a, beta, ell, nonlinear, power)  # (n_a, n_r)
         total = total + xi.reshape((-1,) + r.shape) * p_ell
     return total
 

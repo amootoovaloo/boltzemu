@@ -32,9 +32,9 @@ class HaloProfileNFW(HaloProfileMatter):
     mass_def: MassDef = eqx.field(static=True, converter=_mass_def)
     concentration: Callable = eqx.field(static=True)
     truncated: bool = eqx.field(static=True, default=True)
-    fourier_analytic: bool = eqx.field(static=True, default=True, kw_only=True)        # CCL's choices of method:
-    projected_analytic: bool = eqx.field(static=True, default=False, kw_only=True)     # boltzemu uses the exact
-    cumul2d_analytic: bool = eqx.field(static=True, default=False, kw_only=True)       # forms where they exist
+    fourier_analytic: bool = eqx.field(static=True, default=True, kw_only=True)  # CCL's choices of method:
+    projected_analytic: bool = eqx.field(static=True, default=False, kw_only=True)  # boltzemu uses the exact
+    cumul2d_analytic: bool = eqx.field(static=True, default=False, kw_only=True)  # forms where they exist
 
     def _real_at(self, cosmo, r, m, a):
         m, _, c, r_s = self._scale(cosmo, m, a)
@@ -42,11 +42,11 @@ class HaloProfileNFW(HaloProfileMatter):
         return _trailing(m / (4 * np.pi * r_s**3 * _nfw_mass(c)), r) / (x * (1 + x) ** 2)
 
     @ccl_shaped
-    def fourier(self, cosmo, k, M, a):  # noqa: N803 (CCL's names)
+    def fourier(self, cosmo, k, M, a):
         m = M
         m = jnp.atleast_1d(jnp.asarray(m, dtype=float))
         k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
-        radius = self.mass_def.get_radius(cosmo, m, a) / a                     # comoving
+        radius = self.mass_def.get_radius(cosmo, m, a) / a  # comoving
         c = self.concentration(cosmo, m, a)
         x = k[None, :] * (radius / c)[:, None]
         si2, ci2 = sici(x)
@@ -75,9 +75,9 @@ class HaloProfileHernquist(HaloProfileMatter):
     mass_def: MassDef = eqx.field(static=True, converter=_mass_def)
     concentration: Callable = eqx.field(static=True)
     truncated: bool = eqx.field(static=True, default=True)
-    fourier_analytic: bool = eqx.field(static=True, default=False, kw_only=True)        # CCL's choices of method:
-    projected_analytic: bool = eqx.field(static=True, default=False, kw_only=True)     # boltzemu uses the exact
-    cumul2d_analytic: bool = eqx.field(static=True, default=False, kw_only=True)       # forms where they exist
+    fourier_analytic: bool = eqx.field(static=True, default=False, kw_only=True)  # CCL's choices of method:
+    projected_analytic: bool = eqx.field(static=True, default=False, kw_only=True)  # boltzemu uses the exact
+    cumul2d_analytic: bool = eqx.field(static=True, default=False, kw_only=True)  # forms where they exist
 
     def _real_at(self, cosmo, r, m, a):
         m, _, c, r_s = self._scale(cosmo, m, a)
@@ -85,7 +85,7 @@ class HaloProfileHernquist(HaloProfileMatter):
         return _trailing(m / (2 * np.pi * r_s**3 * (c / (1 + c)) ** 2), r) / (x * (1 + x) ** 3)
 
     @ccl_shaped
-    def fourier(self, cosmo, k, M, a):  # noqa: N803 (CCL's names)
+    def fourier(self, cosmo, k, M, a):
         m = M
         m, _, c, r_s = self._scale(cosmo, m, a)
         k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
@@ -126,22 +126,29 @@ class HaloProfileEinasto(HaloProfileMatter):
     concentration: Callable = eqx.field(static=True)
     truncated: bool = eqx.field(static=True, default=False)
     alpha: Union[float, str] = eqx.field(static=True, default="cosmo")
-    projected_quad: bool = eqx.field(static=True, default=False, kw_only=True)         # CCL's choice of method
+    projected_quad: bool = eqx.field(static=True, default=False, kw_only=True)  # CCL's choice of method
 
     def get_alpha(self, cosmo, m, a):
         m = jnp.atleast_1d(jnp.asarray(m, dtype=float))
         if self.alpha != "cosmo":
             return jnp.full_like(m, float(self.alpha))
-        m_vir = mass_translator(mass_in=self.mass_def, mass_out=MassDef("vir", "matter"),
-                                concentration=self.concentration)(cosmo, m, a)
+        m_vir = mass_translator(
+            mass_in=self.mass_def, mass_out=MassDef("vir", "matter"), concentration=self.concentration
+        )(cosmo, m, a)
         nu = 1.686 / sigma_m(cosmo, m_vir, a)
         return 0.155 + 0.0095 * nu**2
 
     def _mass_within(self, c, alpha):
         """M / (rho_s r_s^3) within the concentration c."""
         s = 3 / alpha
-        return (np.pi * 2 ** (2 - s) * alpha ** (s - 1) * jnp.exp(2 / alpha) * jnp.exp(gammaln(s))
-                * gammainc(s, 2 / alpha * c**alpha))
+        return (
+            np.pi
+            * 2 ** (2 - s)
+            * alpha ** (s - 1)
+            * jnp.exp(2 / alpha)
+            * jnp.exp(gammaln(s))
+            * gammainc(s, 2 / alpha * c**alpha)
+        )
 
     def _real_at(self, cosmo, r, m, a):
         m, _, c, r_s = self._scale(cosmo, m, a)
@@ -151,22 +158,23 @@ class HaloProfileEinasto(HaloProfileMatter):
         return _trailing(m / r_s**3 / self._mass_within(c, alpha), r) * jnp.exp(-2 * (x**slope - 1) / slope)
 
     @ccl_shaped
-    def fourier(self, cosmo, k, M, a):  # noqa: N803 (CCL's names)
+    def fourier(self, cosmo, k, M, a):
         m = M
         m, _, c, r_s = self._scale(cosmo, m, a)
         k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
         alpha = self.get_alpha(cosmo, m, a)
         mass_within = self._mass_within(c, alpha)
-        q = k[None, :] * r_s[:, None]                                              # (n_m, n_k)
+        q = k[None, :] * r_s[:, None]  # (n_m, n_k)
         if self.truncated:
-            x = (jnp.asarray(_GAUSS_X)[None, :] + 1) / 2 * c[:, None]               # nodes on [0, c]
+            x = (jnp.asarray(_GAUSS_X)[None, :] + 1) / 2 * c[:, None]  # nodes on [0, c]
             w = jnp.asarray(_GAUSS_W)[None, :] * c[:, None] / 2
-            shape = x**2 * jnp.exp(-2 * (x ** alpha[:, None] - 1) / alpha[:, None]) * w   # (n_m, n_nodes)
+            shape = x**2 * jnp.exp(-2 * (x ** alpha[:, None] - 1) / alpha[:, None]) * w  # (n_m, n_nodes)
             transform = 4 * np.pi * jnp.einsum("mn,mkn->mk", shape, jnp.sinc(q[:, :, None] * x[:, None, :] / np.pi))
         else:
-            grid = correlations.FFTLOG_GRID                                         # dimensionless x
+            grid = correlations.FFTLOG_GRID  # dimensionless x
             profile = jnp.exp(-2 * (grid[None, :] ** alpha[:, None] - 1) / alpha[:, None])
-            table = (2 * np.pi) ** 3 * correlations.hankel(profile, jnp.asarray(_EINASTO_Q), 0)      # (n_m, n_q)
+            table = (2 * np.pi) ** 3 * correlations.hankel(profile, jnp.asarray(_EINASTO_Q), 0)  # (n_m, n_q)
             transform = jax.vmap(lambda row, qq: jnp.interp(jnp.log(qq), jnp.log(jnp.asarray(_EINASTO_Q)), row))(
-                table, q)
+                table, q
+            )
         return (m / mass_within)[:, None] * transform

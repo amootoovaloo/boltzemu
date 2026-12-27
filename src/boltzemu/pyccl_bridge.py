@@ -36,8 +36,9 @@ def _mg(cosmo):
         return None
     import pyccl  # noqa: PLC0415 (optional dependency)
 
-    return pyccl.modified_gravity.MuSigmaMG(mu_0=_number(mg.mu_0), sigma_0=_number(mg.sigma_0), c1_mg=mg.c1_mg,
-                                             c2_mg=mg.c2_mg, lambda_mg=mg.lambda_mg)
+    return pyccl.modified_gravity.MuSigmaMG(
+        mu_0=_number(mg.mu_0), sigma_0=_number(mg.sigma_0), c1_mg=mg.c1_mg, c2_mg=mg.c2_mg, lambda_mg=mg.lambda_mg
+    )
 
 
 def ccl_parameters(cosmo):
@@ -56,12 +57,23 @@ def ccl_parameters(cosmo):
     """
     h = _number(cosmo.h)
     n_eff = _number(cosmo.Neff)
-    return dict(Omega_c=_number(cosmo.omega_cdm) / h**2, Omega_b=_number(cosmo.omega_b) / h**2, h=h,
-                n_s=_number(cosmo.n_s), sigma8=_number(cosmo.sigma8), A_s=_number(cosmo.A_s),
-                m_nu=_number(cosmo.m_nu) if cosmo.masses is None else [float(m) for m in np.asarray(cosmo.masses)],
-                mass_split=_mass_split(cosmo), w0=_number(cosmo.w0), wa=_number(cosmo.wa),
-                Omega_k=_number(cosmo.Omega_k), Neff=n_eff, T_CMB=_number(cosmo.T_CMB),
-                T_ncdm=_number(cosmo.T_ncdm), mg_parametrization=_mg(cosmo))
+    return dict(
+        Omega_c=_number(cosmo.omega_cdm) / h**2,
+        Omega_b=_number(cosmo.omega_b) / h**2,
+        h=h,
+        n_s=_number(cosmo.n_s),
+        sigma8=_number(cosmo.sigma8),
+        A_s=_number(cosmo.A_s),
+        m_nu=_number(cosmo.m_nu) if cosmo.masses is None else [float(m) for m in np.asarray(cosmo.masses)],
+        mass_split=_mass_split(cosmo),
+        w0=_number(cosmo.w0),
+        wa=_number(cosmo.wa),
+        Omega_k=_number(cosmo.Omega_k),
+        Neff=n_eff,
+        T_CMB=_number(cosmo.T_CMB),
+        T_ncdm=_number(cosmo.T_ncdm),
+        mg_parametrization=_mg(cosmo),
+    )
 
 
 def _named(backend, name):
@@ -93,15 +105,18 @@ def to_ccl(cosmo, **options):
     """
     import pyccl  # noqa: PLC0415 (optional dependency)
 
-    analytic = [name for name in ("eisenstein_hu", "eisenstein_hu_nowiggles", "bbks")
-                if _named(cosmo.transfer_function, name)]
+    analytic = [
+        name for name in ("eisenstein_hu", "eisenstein_hu_nowiggles", "bbks") if _named(cosmo.transfer_function, name)
+    ]
     default = analytic[0] if analytic else "boltzmann_class"
     nonlinear = {"matter_power_spectrum": "linear"} if _named(cosmo.matter_power_spectrum, "linear") else {}
     options = {"transfer_function": default, **nonlinear, **options}
     if options["transfer_function"] == "boltzmann_class" and importlib.util.find_spec("classy") is None:
-        raise ImportError('CCL\'s transfer_function="boltzmann_class" needs classy, which pyccl does not install: '
-                          "pip install classy (or uv sync --extra class); or pass transfer_function=... yourself, "
-                          "or use bp.ccl_calculator(cosmo), CCL on boltzemu's own P(k, z)")
+        raise ImportError(
+            'CCL\'s transfer_function="boltzmann_class" needs classy, which pyccl does not install: '
+            "pip install classy (or uv sync --extra class); or pass transfer_function=... yourself, "
+            "or use bp.ccl_calculator(cosmo), CCL on boltzemu's own P(k, z)"
+        )
     return pyccl.Cosmology(**{**ccl_parameters(cosmo), **options})
 
 

@@ -1,7 +1,6 @@
 r"""Linear halo bias $b(M)$, as a function of the peak height $\nu = \delta_c / \sigma(M)$. See the `halos` package
 docstring."""
 
-
 import equinox as eqx
 import jax.numpy as jnp
 
@@ -26,12 +25,12 @@ class HaloBias(HMIngredients):
     """
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def, kw_only=True)
-    mass_def_strict: bool = eqx.field(static=True, default=True, kw_only=True)   # CCL's
+    mass_def_strict: bool = eqx.field(static=True, default=True, kw_only=True)  # CCL's
 
-    def _get_bsigma(self, cosmo, sigM, a):  # noqa: N803 (CCL's names)
+    def _get_bsigma(self, cosmo, sigM, a):
         raise NotImplementedError(f"{type(self).__name__} defines no _get_bsigma")
 
-    def __call__(self, cosmo, M, a):  # noqa: N803 (CCL's names)
+    def __call__(self, cosmo, M, a):
         return self._get_bsigma(cosmo, sigma_m(cosmo, M, a), a)
 
 
@@ -96,5 +95,3 @@ class HaloBiasBhattacharya11(HaloBias):
 
     def _check_mass_def_strict(self, mass_def):  # CCL's
         return mass_def.delta != "fof"
-
-

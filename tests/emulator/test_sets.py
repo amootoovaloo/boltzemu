@@ -31,7 +31,7 @@ def test_default_set_and_its_descriptions():
     assert default.names == ["corrections", "transfer"]
     assert sorted(default.transfer.models) == ["lcdm", "nu", "nu_w", "nu_w0wa"]
     summary = bp.emulator.describe("default")
-    assert len(summary) == 13                     # 4 transfer emulators, 9 corrections
+    assert len(summary) == 13  # 4 transfer emulators, 9 corrections
     for entry in summary.values():
         assert entry["conventions"] == descriptions.current_conventions(entry["kind"], entry["conventions"])
         assert entry["conventions"]["growth"] == "ccl"
@@ -46,8 +46,8 @@ def test_a_second_set_beside_the_default(copied_set):
         default = bp.Cosmology(**parameters, transfer_function="emulator").linear_matter_power(K, 1 / (1 + Z))
         copied = bp.Cosmology(**parameters, transfer_function=other.transfer).linear_matter_power(K, 1 / (1 + Z))
         assert np.array_equal(np.asarray(default), np.asarray(copied))
-    assert other.transfer != bp.emulator.load("default/transfer")              # different folders
-    assert other.transfer == bp.emulator.load(copied_set / "transfer")         # the same folder
+    assert other.transfer != bp.emulator.load("default/transfer")  # different folders
+    assert other.transfer == bp.emulator.load(copied_set / "transfer")  # the same folder
 
 
 def test_names_through_the_environment(copied_set, monkeypatch):
@@ -86,8 +86,8 @@ def test_the_default_set_is_not_overwritten(tmp_path):
     with pytest.raises(PermissionError, match="default set"):
         guard(DEFAULT_SET / "transfer" / "lcdm")
     with pytest.raises(PermissionError, match="default set"):
-        build.build(load_set_config(), DEFAULT_SET)                         # refused before any CLASS run
-    guard(tmp_path / "anything")                                             # elsewhere is fine
+        build.build(load_set_config(), DEFAULT_SET)  # refused before any CLASS run
+    guard(tmp_path / "anything")  # elsewhere is fine
 
 
 def test_a_folder_without_a_manifest_is_refused(copied_set):

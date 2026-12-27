@@ -7,7 +7,6 @@ $$
 $$
 """
 
-
 import equinox as eqx
 import jax.numpy as jnp
 import numpy as np
@@ -46,12 +45,12 @@ class MassFunc(HMIngredients):
     """
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def, kw_only=True)
-    mass_def_strict: bool = eqx.field(static=True, default=True, kw_only=True)   # CCL's: False lets any definition
+    mass_def_strict: bool = eqx.field(static=True, default=True, kw_only=True)  # CCL's: False lets any definition
 
-    def _get_fsigma(self, cosmo, sigM, a, lnM):  # noqa: N803 (CCL's names)
+    def _get_fsigma(self, cosmo, sigM, a, lnM):
         raise NotImplementedError(f"{type(self).__name__} defines no _get_fsigma")
 
-    def __call__(self, cosmo, M, a):  # noqa: N803 (CCL's names)
+    def __call__(self, cosmo, M, a):
         sigma, slope = _sigma_and_slope(cosmo, M, a)
         ln_m = jnp.log(jnp.asarray(M, dtype=float))
         return self._get_fsigma(cosmo, sigma, a, ln_m) * rho_m(cosmo) * -slope / jnp.asarray(M)
@@ -99,7 +98,7 @@ class MassFuncTinker10(MassFunc):
 
     def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
         ld = jnp.log10(self.mass_def.delta_m(cosmo, a))
-        nu = 1.686 / sigma                                         # CCL's 'EdS_approx' threshold
+        nu = 1.686 / sigma  # CCL's 'EdS_approx' threshold
         a_fit = jnp.clip(a, 0.25, 1.0)
         eta = _tinker([-0.243, -0.261, -0.261, -0.273, -0.278, -0.301, -0.301, -0.319, -0.336], ld) * a_fit**-0.27
         beta = _tinker([0.589, 0.585, 0.544, 0.543, 0.564, 0.623, 0.637, 0.673, 0.702], ld) * a_fit**-0.2
@@ -167,17 +166,22 @@ class MassFuncWatson13(MassFunc):
         b = jnp.where(today, 2.267, jnp.where(early, 0.874, om * (3.136 * a**3.599 + 2.344)))
         c = jnp.where(today, 1.287, jnp.where(early, 1.453, 1.318))
         f_178 = big_a * ((b / sigma) ** small_a + 1.0) * jnp.exp(-c / sigma**2)
-        delta_178 = self.mass_def.delta / 178                     # Delta itself, as in CCL
-        gamma = (jnp.exp(0.023 * (delta_178 - 1.0)) * delta_178 ** (-0.456 * om - 0.139)
-                 * jnp.exp(0.072 * (1.0 - delta_178) / sigma**2.13))
+        delta_178 = self.mass_def.delta / 178  # Delta itself, as in CCL
+        gamma = (
+            jnp.exp(0.023 * (delta_178 - 1.0))
+            * delta_178 ** (-0.456 * om - 0.139)
+            * jnp.exp(0.072 * (1.0 - delta_178) / sigma**2.13)
+        )
         return f_178 * gamma
 
     def _check_mass_def_strict(self, mass_def):  # CCL's
         return mass_def.name == "vir"
 
 
-_DESPALI_16 = {True: (0.3953, -0.1768, 0.7057, 0.2125, 0.3268, 0.2206, 0.1937, -0.0457),
-               False: (0.3292, -0.1362, 0.7665, 0.2263, 0.4332, 0.2488, 0.2554, -0.1151)}
+_DESPALI_16 = {
+    True: (0.3953, -0.1768, 0.7057, 0.2125, 0.3268, 0.2206, 0.1937, -0.0457),
+    False: (0.3292, -0.1362, 0.7665, 0.2263, 0.4332, 0.2488, 0.2554, -0.1151),
+}
 
 
 class MassFuncDespali16(MassFunc):
@@ -199,12 +203,14 @@ class MassFuncDespali16(MassFunc):
         return mass_def.delta == "fof"
 
 
-_BOCQUET_16 = {(True, "200m"): (0.228, 2.15, 1.69, 1.3, 0.285, -0.058, -0.366, -0.045),
-               (False, "200m"): (0.175, 1.53, 2.55, 1.19, -0.012, -0.04, -0.194, -0.021),
-               (True, "200c"): (0.202, 2.21, 2.0, 1.57, 1.147, 0.375, -1.074, -0.196),
-               (False, "200c"): (0.222, 1.71, 2.24, 1.46, 0.269, 0.321, -0.621, -0.153),
-               (True, "500c"): (0.18, 2.29, 2.44, 1.97, 1.088, 0.15, -1.008, -0.322),
-               (False, "500c"): (0.241, 2.18, 2.35, 2.02, 0.37, 0.251, -0.698, -0.31)}
+_BOCQUET_16 = {
+    (True, "200m"): (0.228, 2.15, 1.69, 1.3, 0.285, -0.058, -0.366, -0.045),
+    (False, "200m"): (0.175, 1.53, 2.55, 1.19, -0.012, -0.04, -0.194, -0.021),
+    (True, "200c"): (0.202, 2.21, 2.0, 1.57, 1.147, 0.375, -1.074, -0.196),
+    (False, "200c"): (0.222, 1.71, 2.24, 1.46, 0.269, 0.321, -0.621, -0.153),
+    (True, "500c"): (0.18, 2.29, 2.44, 1.97, 1.088, 0.15, -1.008, -0.322),
+    (False, "500c"): (0.241, 2.18, 2.35, 2.02, 0.37, 0.251, -0.698, -0.31),
+}
 
 
 class MassFuncBocquet16(MassFunc):
@@ -218,12 +224,14 @@ class MassFuncBocquet16(MassFunc):
     def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
         a0, s0, b0, c0, az, sz, bz, cz = _BOCQUET_16[(self.hydro, self.mass_def.name)]
         zp1 = 1 / a
-        f = (a0 * zp1**az * ((sigma / (b0 * zp1**bz)) ** (-s0 * zp1**sz) + 1.0)
-             * jnp.exp(-c0 * zp1**cz / sigma**2))
+        f = a0 * zp1**az * ((sigma / (b0 * zp1**bz)) ** (-s0 * zp1**sz) + 1.0) * jnp.exp(-c0 * zp1**cz / sigma**2)
         z, om = 1 / a - 1, omega_m_of_a(cosmo, a)
         if self.mass_def.name == "200c":
-            gamma = 0.0354 + om**0.09 + (0.0456 + 0.0268 / om) * jnp.exp(-(((0.721 + 0.035 / om) - z)
-                                                                              / (0.628 + 0.164 / om)) ** 2)
+            gamma = (
+                0.0354
+                + om**0.09
+                + (0.0456 + 0.0268 / om) * jnp.exp(-((((0.721 + 0.035 / om) - z) / (0.628 + 0.164 / om)) ** 2))
+            )
             f = f * (gamma + (-0.0167 + 0.0218 * om + (0.00652 - 0.00686 * om) * z) * ln_m)
         elif self.mass_def.name == "500c":
             alpha2 = -0.365 + 0.254 / om
@@ -255,9 +263,7 @@ class MassFuncJenkins01(MassFunc):
     mass_def: MassDef = eqx.field(static=True, default=MassDefFof, converter=_mass_def, kw_only=True)
 
     def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
-        return 0.315 * jnp.exp(-jnp.abs(0.61 - jnp.log(sigma)) ** 3.8)
+        return 0.315 * jnp.exp(-(jnp.abs(0.61 - jnp.log(sigma)) ** 3.8))
 
     def _check_mass_def_strict(self, mass_def):  # CCL's
         return mass_def.delta != "fof"
-
-

@@ -21,21 +21,69 @@ from boltzemu.constants import CCL_PHYSICAL_CONSTANTS
 # CCL's methods of Cosmology that are its functions with the cosmology first (CCL 3.3); boltzemu's functions of the
 # same names, in boltzemu (`bp.`), `bp.halos` or `bp.nl_pt`
 FUNCTIONS = (
-    "CIBTracer", "CMBLensingTracer", "ISWTracer", "NumberCountsTracer", "WeakLensingTracer", "tSZTracer",
-    "age_of_universe", "angular_diameter_distance", "comoving_angular_distance", "comoving_radial_distance",
-    "comoving_volume", "comoving_volume_element", "distance_modulus", "h_over_h0", "hubble_distance", "lookback_time",
-    "luminosity_distance", "omega_x", "rho_x", "scale_factor_of_chi", "sigma_critical",
-    "angular_cl", "angular_cl_cov_SSC", "angular_cl_cov_cNG", "sigma2_B_disc", "sigma2_B_from_mask",
-    "get_density_kernel", "get_kappa_kernel", "get_lensing_kernel",
-    "correlation", "correlation_3d", "correlation_3dRsd", "correlation_3dRsd_avgmu", "correlation_multipole",
+    "CIBTracer",
+    "CMBLensingTracer",
+    "ISWTracer",
+    "NumberCountsTracer",
+    "WeakLensingTracer",
+    "tSZTracer",
+    "age_of_universe",
+    "angular_diameter_distance",
+    "comoving_angular_distance",
+    "comoving_radial_distance",
+    "comoving_volume",
+    "comoving_volume_element",
+    "distance_modulus",
+    "h_over_h0",
+    "hubble_distance",
+    "lookback_time",
+    "luminosity_distance",
+    "omega_x",
+    "rho_x",
+    "scale_factor_of_chi",
+    "sigma_critical",
+    "angular_cl",
+    "angular_cl_cov_SSC",
+    "angular_cl_cov_cNG",
+    "sigma2_B_disc",
+    "sigma2_B_from_mask",
+    "get_density_kernel",
+    "get_kappa_kernel",
+    "get_lensing_kernel",
+    "correlation",
+    "correlation_3d",
+    "correlation_3dRsd",
+    "correlation_3dRsd_avgmu",
+    "correlation_multipole",
     "correlation_pi_sigma",
-    "kNL", "linear_power", "nonlin_power", "sigmaM", "sigmaR", "sigmaV",
-    "convert_concentration", "get_delta_c", "mass2radius_lagrangian",
-    "halomod_Pk2D", "halomod_Tk3D_1h", "halomod_Tk3D_2h", "halomod_Tk3D_3h", "halomod_Tk3D_4h", "halomod_Tk3D_SSC",
-    "halomod_Tk3D_SSC_linear_bias", "halomod_Tk3D_cNG", "halomod_bias_1pt", "halomod_mean_profile_1pt",
-    "halomod_power_spectrum", "halomod_trispectrum_1h", "halomod_trispectrum_2h_13", "halomod_trispectrum_2h_22",
-    "halomod_trispectrum_3h", "halomod_trispectrum_4h",
-    "translate_IA_norm", "get_pk_spline_a", "get_pk_spline_lk",
+    "kNL",
+    "linear_power",
+    "nonlin_power",
+    "sigmaM",
+    "sigmaR",
+    "sigmaV",
+    "convert_concentration",
+    "get_delta_c",
+    "mass2radius_lagrangian",
+    "halomod_Pk2D",
+    "halomod_Tk3D_1h",
+    "halomod_Tk3D_2h",
+    "halomod_Tk3D_3h",
+    "halomod_Tk3D_4h",
+    "halomod_Tk3D_SSC",
+    "halomod_Tk3D_SSC_linear_bias",
+    "halomod_Tk3D_cNG",
+    "halomod_bias_1pt",
+    "halomod_mean_profile_1pt",
+    "halomod_power_spectrum",
+    "halomod_trispectrum_1h",
+    "halomod_trispectrum_2h_13",
+    "halomod_trispectrum_2h_22",
+    "halomod_trispectrum_3h",
+    "halomod_trispectrum_4h",
+    "translate_IA_norm",
+    "get_pk_spline_a",
+    "get_pk_spline_lk",
 )
 
 # CCL's methods that compute and store something inside its cosmology; boltzemu computes on demand
@@ -47,11 +95,14 @@ BOLTZMANN = ("get_camb_pk_lin", "get_class_pk_lin", "get_isitgr_pk_lin")
 
 def _method(function):
     """function(cosmo, ...) as a method of the cosmology."""
+
     @functools.wraps(function)
     def method(self, *args, **kwargs):
         return function(self, *args, **kwargs)
+
     method.__doc__ = f"`{function.__name__}(cosmo, ...)` called on this cosmology, as CCL's method.\n\n" + (
-        function.__doc__ or "")
+        function.__doc__ or ""
+    )
     return method
 
 
@@ -91,25 +142,40 @@ def parameter(cosmo, name):
     """
     from boltzemu.jaxccl import nu_masses, omega_x  # noqa: PLC0415 (the CCL port imports this module's caller)
 
-    densities = {"Omega_m": "matter", "Omega_l": "dark_energy", "Omega_g": "radiation",
-                 "Omega_nu_mass": "neutrinos_massive", "Omega_nu_rel": "neutrinos_rel"}
+    densities = {
+        "Omega_m": "matter",
+        "Omega_l": "dark_energy",
+        "Omega_g": "radiation",
+        "Omega_nu_mass": "neutrinos_massive",
+        "Omega_nu_rel": "neutrinos_rel",
+    }
     h2 = cosmo.h**2
     if name in densities:
         return omega_x(cosmo, 1.0, densities[name])
-    simple = {"Omega_c": lambda: cosmo.omega_cdm / h2, "Omega_b": lambda: cosmo.omega_b / h2,
-              "Omega_k": lambda: cosmo.Omega_k, "h": lambda: cosmo.h, "H0": lambda: 100 * cosmo.h,
-              "n_s": lambda: cosmo.n_s, "w0": lambda: cosmo.w0, "wa": lambda: cosmo.wa, "Neff": lambda: cosmo.Neff,
-              "T_CMB": lambda: cosmo.T_CMB, "T_ncdm": lambda: cosmo.T_ncdm, "N_nu_mass": lambda: cosmo.n_massive_nu,
-              "sum_nu_masses": lambda: cosmo.m_nu, "extra_parameters": lambda: _extra(cosmo),
-              "sigma8": lambda: jnp.nan if cosmo.sigma8 is None else cosmo.sigma8,
-              "A_s": lambda: jnp.nan if cosmo.A_s is None else cosmo.A_s,
-              "m_nu": lambda: _masses(cosmo, nu_masses),
-              "N_nu_rel": lambda: cosmo.Neff - cosmo.n_massive_nu * (cosmo.T_ncdm / (4 / 11) ** (1 / 3)) ** 4,
-              "sqrtk": lambda: jnp.sqrt(jnp.abs(cosmo.Omega_k)) * cosmo.h / CCL_PHYSICAL_CONSTANTS.CLIGHT_HMPC,
-              "k_sign": lambda: -jnp.sign(cosmo.Omega_k)}                     # CCL's: -1 open, +1 closed
+    simple = {
+        "Omega_c": lambda: cosmo.omega_cdm / h2,
+        "Omega_b": lambda: cosmo.omega_b / h2,
+        "Omega_k": lambda: cosmo.Omega_k,
+        "h": lambda: cosmo.h,
+        "H0": lambda: 100 * cosmo.h,
+        "n_s": lambda: cosmo.n_s,
+        "w0": lambda: cosmo.w0,
+        "wa": lambda: cosmo.wa,
+        "Neff": lambda: cosmo.Neff,
+        "T_CMB": lambda: cosmo.T_CMB,
+        "T_ncdm": lambda: cosmo.T_ncdm,
+        "N_nu_mass": lambda: cosmo.n_massive_nu,
+        "sum_nu_masses": lambda: cosmo.m_nu,
+        "extra_parameters": lambda: _extra(cosmo),
+        "sigma8": lambda: jnp.nan if cosmo.sigma8 is None else cosmo.sigma8,
+        "A_s": lambda: jnp.nan if cosmo.A_s is None else cosmo.A_s,
+        "m_nu": lambda: _masses(cosmo, nu_masses),
+        "N_nu_rel": lambda: cosmo.Neff - cosmo.n_massive_nu * (cosmo.T_ncdm / (4 / 11) ** (1 / 3)) ** 4,
+        "sqrtk": lambda: jnp.sqrt(jnp.abs(cosmo.Omega_k)) * cosmo.h / CCL_PHYSICAL_CONSTANTS.CLIGHT_HMPC,
+        "k_sign": lambda: -jnp.sign(cosmo.Omega_k),
+    }  # CCL's: -1 open, +1 closed
     if name not in simple:
-        raise KeyError(f"{name!r} is not one of CCL's parameters that boltzemu knows: "
-                       f"{sorted([*densities, *simple])}")
+        raise KeyError(f"{name!r} is not one of CCL's parameters that boltzemu knows: {sorted([*densities, *simple])}")
     return simple[name]()
 
 
@@ -135,15 +201,31 @@ def _extra(cosmo):
 def to_dict(cosmo):
     """The arguments that rebuild the cosmology, as CCL's `to_dict`: `bp.Cosmology(**cosmo.to_dict())` is the same
     cosmology. Backends given as objects (an emulator, a function, a baryon model) are kept as they are."""
-    arguments = dict(omega_cdm=cosmo.omega_cdm, omega_b=cosmo.omega_b, h=cosmo.h, n_s=cosmo.n_s, sigma8=cosmo.sigma8,
-                     A_s=cosmo.A_s, m_nu=cosmo.m_nu if cosmo.masses is None else cosmo.masses, w0=cosmo.w0,
-                     wa=cosmo.wa, Omega_k=cosmo.Omega_k, Neff=cosmo.Neff, T_CMB=cosmo.T_CMB, T_ncdm=cosmo.T_ncdm,
-                     mass_split=cosmo.mass_split, transfer_function=cosmo.transfer_function, matter=cosmo.matter,
-                     matter_power_spectrum=cosmo.matter_power_spectrum, mg_parametrization=cosmo.mg_parametrization,
-                     baryonic_effects=cosmo.baryonic_effects, Omega_g=cosmo.Omega_g,
-                     extra_parameters=_extra(cosmo) or None)
+    arguments = dict(
+        omega_cdm=cosmo.omega_cdm,
+        omega_b=cosmo.omega_b,
+        h=cosmo.h,
+        n_s=cosmo.n_s,
+        sigma8=cosmo.sigma8,
+        A_s=cosmo.A_s,
+        m_nu=cosmo.m_nu if cosmo.masses is None else cosmo.masses,
+        w0=cosmo.w0,
+        wa=cosmo.wa,
+        Omega_k=cosmo.Omega_k,
+        Neff=cosmo.Neff,
+        T_CMB=cosmo.T_CMB,
+        T_ncdm=cosmo.T_ncdm,
+        mass_split=cosmo.mass_split,
+        transfer_function=cosmo.transfer_function,
+        matter=cosmo.matter,
+        matter_power_spectrum=cosmo.matter_power_spectrum,
+        mg_parametrization=cosmo.mg_parametrization,
+        baryonic_effects=cosmo.baryonic_effects,
+        Omega_g=cosmo.Omega_g,
+        extra_parameters=_extra(cosmo) or None,
+    )
     if cosmo.masses is not None:
-        arguments.pop("mass_split")                                  # a list of masses says it
+        arguments.pop("mass_split")  # a list of masses says it
     return arguments
 
 
@@ -167,8 +249,11 @@ def write_yaml(cosmo, filename, *, sort_keys=False):
     import yaml  # noqa: PLC0415 (only for this)
 
     arguments = {key: value for key, value in to_dict(cosmo).items() if value is not None}
-    objects = [key for key, value in arguments.items() if not isinstance(value, (str, dict)) and callable(value)
-               or key in ("mg_parametrization", "baryonic_effects")]
+    objects = [
+        key
+        for key, value in arguments.items()
+        if not isinstance(value, (str, dict)) and callable(value) or key in ("mg_parametrization", "baryonic_effects")
+    ]
     if objects:
         raise TypeError(f"write_yaml: {objects} are objects, which YAML cannot hold; write the cosmology without them")
     plain = {key: _plain(value) for key, value in arguments.items()}
@@ -193,8 +278,9 @@ def read_yaml(cls, filename, **kwargs):
 def update_parameters(cosmo, **kwargs):
     """Refused, as in CCL: a cosmology cannot be changed. Build another one,
     `bp.Cosmology(**{**cosmo.to_dict(), **changes})`."""
-    raise NotImplementedError("Cosmology objects are immutable, as in CCL: build another one, "
-                              "bp.Cosmology(**{**cosmo.to_dict(), **changes})")
+    raise NotImplementedError(
+        "Cosmology objects are immutable, as in CCL: build another one, bp.Cosmology(**{**cosmo.to_dict(), **changes})"
+    )
 
 
 def _nothing_to_compute(cosmo):
@@ -204,8 +290,9 @@ def _nothing_to_compute(cosmo):
 
 def _no_boltzmann_code(cosmo, *args, **kwargs):
     """CCL's calls to CAMB, CLASS and ISiTGR: not available (boltzemu emulates CLASS: transfer_function="emulator")."""
-    raise NotImplementedError("boltzemu runs no Boltzmann code: its linear spectrum is the CLASS emulator "
-                              '(transfer_function="emulator")')
+    raise NotImplementedError(
+        'boltzemu runs no Boltzmann code: its linear spectrum is the CLASS emulator (transfer_function="emulator")'
+    )
 
 
 def _table(cosmo, function):
@@ -220,10 +307,10 @@ def _table(cosmo, function):
     k = np.exp(ln_k)
     try:
         p = function(k, a)
-    except ValueError:                                                   # outside the emulator's redshifts
+    except ValueError:  # outside the emulator's redshifts
         a_p = 1 / (1 + LIMBER.z_power)
         early = a < a_p * (1 - 1e-12)
-        late = function(k, np.concatenate([[a_p], a[~early]]))           # (1 + n_late, n_k)
+        late = function(k, np.concatenate([[a_p], a[~early]]))  # (1 + n_late, n_k)
         growth = cosmo._growth(1 / np.concatenate([[a_p], a[early]]) - 1)
         p = jnp.concatenate([late[0] * (growth[1:] / growth[0])[:, None] ** 2, late[1:]])
     return Pk2D(a_arr=a, lk_arr=ln_k, pk_arr=jnp.log(p), is_logp=True)
@@ -231,8 +318,10 @@ def _table(cosmo, function):
 
 def _named(name):
     if name != "delta_matter:delta_matter":
-        raise KeyError(f"Power spectrum {name} does not exist: boltzemu's cosmology holds the matter spectrum, "
-                       '"delta_matter:delta_matter"')
+        raise KeyError(
+            f"Power spectrum {name} does not exist: boltzemu's cosmology holds the matter spectrum, "
+            '"delta_matter:delta_matter"'
+        )
 
 
 def get_linear_power(cosmo, name="delta_matter:delta_matter"):

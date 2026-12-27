@@ -25,8 +25,16 @@ NZ_SOURCE = np.exp(-0.5 * ((Z - 1.0) / 0.15) ** 2)
 
 
 def cosmology(extended=False, **kw):
-    return bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, transfer_function="emulator",
-                        **(dict(EXTENDED, mass_split="equal") if extended else {}), **kw)
+    return bp.Cosmology(
+        omega_cdm=0.12,
+        omega_b=0.0224,
+        h=H,
+        n_s=0.965,
+        sigma8=0.81,
+        transfer_function="emulator",
+        **(dict(EXTENDED, mass_split="equal") if extended else {}),
+        **kw,
+    )
 
 
 def class_run(extended=False, nonlinear=False, wa=-0.5):
@@ -46,10 +54,12 @@ def test_distances_against_class(extended):
     c, cosmo = class_run(extended), cosmology(extended)
     z = np.array([0.01, 0.1, 0.5, 1.0, 2.0, 5.0, 10.0, 1000.0])
     a = 1 / (1 + z)
-    assert np.allclose(distances.angular_diameter_distance(cosmo, a), [c.angular_distance(zi) for zi in z],
-                       rtol=5e-6, atol=0)
-    assert np.allclose(distances.luminosity_distance(cosmo, a), [c.luminosity_distance(zi) for zi in z],
-                       rtol=5e-6, atol=0)
+    assert np.allclose(
+        distances.angular_diameter_distance(cosmo, a), [c.angular_distance(zi) for zi in z], rtol=5e-6, atol=0
+    )
+    assert np.allclose(
+        distances.luminosity_distance(cosmo, a), [c.luminosity_distance(zi) for zi in z], rtol=5e-6, atol=0
+    )
     assert np.isclose(float(distances.age_of_universe(cosmo)), c.age(), rtol=5e-6)
     chi = distances.comoving_radial_distance(cosmo, a)
     assert np.allclose(distances.scale_factor_of_chi(cosmo, chi), a, rtol=1e-10, atol=0)
@@ -62,8 +72,16 @@ def test_halofit_against_class(extended, matter):
     c = class_run(extended, nonlinear=True, wa=0.0)
     use_cb = extended and matter == "cb"
     sigma8 = c.sigma8_cb() if use_cb else c.sigma8()
-    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=sigma8, transfer_function="emulator",
-                         matter=matter, **(dict(EXTENDED, wa=0.0) if extended else {}))
+    cosmo = bp.Cosmology(
+        omega_cdm=0.12,
+        omega_b=0.0224,
+        h=H,
+        n_s=0.965,
+        sigma8=sigma8,
+        transfer_function="emulator",
+        matter=matter,
+        **(dict(EXTENDED, wa=0.0) if extended else {}),
+    )
     k, z = np.logspace(-3, np.log10(30), 80), np.array([0.0, 1.0, 3.0])
     reference = np.array([class_runs.nonlinear_power(c, k, zi, cb=use_cb) for zi in z])
     assert np.max(np.abs(np.asarray(cosmo.nonlin_matter_power(k, 1 / (1 + z))) / reference - 1)) < 1e-3
@@ -74,12 +92,24 @@ def test_halofit_with_neutrinos_against_ccl(dark_energy):
     # CCL's halofit on boltzemu's linear spectrum of all matter: the same formula, Bird et al.'s terms and w = w0 as
     # CCL's
     ccl = pytest.importorskip("pyccl")
-    cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, A_s=2.1e-9, m_nu=0.1,
-                         transfer_function="emulator", matter="total", **dark_energy)
+    cosmo = bp.Cosmology(
+        omega_cdm=0.12,
+        omega_b=0.0224,
+        h=H,
+        n_s=0.965,
+        A_s=2.1e-9,
+        m_nu=0.1,
+        transfer_function="emulator",
+        matter="total",
+        **dark_energy,
+    )
     grid_k, grid_a = np.geomspace(1e-5, 50, 2000), np.linspace(0.15, 1, 60)
     linear = np.asarray(cosmo.linear_matter_power(grid_k, grid_a))
-    theirs = ccl.CosmologyCalculator(**bp.ccl_parameters(cosmo), nonlinear_model="halofit",
-                                     pk_linear={"a": grid_a, "k": grid_k, "delta_matter:delta_matter": linear})
+    theirs = ccl.CosmologyCalculator(
+        **bp.ccl_parameters(cosmo),
+        nonlinear_model="halofit",
+        pk_linear={"a": grid_a, "k": grid_k, "delta_matter:delta_matter": linear},
+    )
     k = np.geomspace(1e-2, 5, 100)
     for a in (0.25, 0.5, 1.0):
         mine = np.asarray(cosmo.nonlin_matter_power(k, a))
@@ -93,7 +123,7 @@ def test_halofit_formula_with_class_linear_input():
     k = np.logspace(-3, np.log10(30), 80)
     grid_k = np.asarray(halofit.K_GRID)
     for z in (0.0, 2.0):
-        linear = np.where(grid_k < 59, class_runs.linear_power(c, np.minimum(grid_k, 59), z), 0.0)   # CLASS: k < 59
+        linear = np.where(grid_k < 59, class_runs.linear_power(c, np.minimum(grid_k, 59), z), 0.0)  # CLASS: k < 59
         grid = linear * grid_k**3 / (2 * np.pi**2)
         at_k = class_runs.linear_power(c, k, z) * k**3 / (2 * np.pi**2)
         om, ode, w = (float(v) for v in halofit.background_at(cosmo, z))
@@ -112,12 +142,25 @@ def test_sigma8_and_growth():
 
 def _ccl_setup(cosmo):
     ccl = pytest.importorskip("pyccl")
-    cc = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=PHYSICS.t_cmb,
-                       Neff=PHYSICS.n_eff, m_nu=0.0, transfer_function="eisenstein_hu")
+    cc = ccl.Cosmology(
+        Omega_c=0.12 / H**2,
+        Omega_b=0.0224 / H**2,
+        h=H,
+        n_s=0.965,
+        sigma8=0.81,
+        T_CMB=PHYSICS.t_cmb,
+        Neff=PHYSICS.n_eff,
+        m_nu=0.0,
+        transfer_function="eisenstein_hu",
+    )
     z_tab = np.linspace(0, 3.5, 120)[::-1]
     k_tab = np.logspace(-5, 3, 600)
-    pk = ccl.Pk2D(a_arr=1 / (1 + z_tab), lk_arr=np.log(k_tab),
-                  pk_arr=np.log(np.asarray(cosmo.nonlin_matter_power(k_tab, 1 / (1 + z_tab)))), is_logp=True)
+    pk = ccl.Pk2D(
+        a_arr=1 / (1 + z_tab),
+        lk_arr=np.log(k_tab),
+        pk_arr=np.log(np.asarray(cosmo.nonlin_matter_power(k_tab, 1 / (1 + z_tab)))),
+        is_logp=True,
+    )
     return ccl, cc, pk
 
 
@@ -127,17 +170,29 @@ def test_angular_cl_against_ccl():
     cosmo = cosmology()
     ccl, cc, pk = _ccl_setup(cosmo)
     ones = np.ones_like(Z)
-    ours = {"shear": bp.WeakLensing(Z, NZ_SOURCE), "shear+IA": bp.WeakLensing(Z, NZ_SOURCE, ones),
-            "counts": bp.NumberCounts(Z, NZ_LENS, 1.5 * ones),
-            "counts+mag": bp.NumberCounts(Z, NZ_LENS, 1.5 * ones, 0.4 * ones)}
-    theirs = {"shear": ccl.WeakLensingTracer(cc, dndz=(Z, NZ_SOURCE)),
-              "shear+IA": ccl.WeakLensingTracer(cc, dndz=(Z, NZ_SOURCE), ia_bias=(Z, ones)),
-              "counts": ccl.NumberCountsTracer(cc, has_rsd=False, dndz=(Z, NZ_LENS), bias=(Z, 1.5 * ones)),
-              "counts+mag": ccl.NumberCountsTracer(cc, has_rsd=False, dndz=(Z, NZ_LENS), bias=(Z, 1.5 * ones),
-                                                   mag_bias=(Z, 0.4 * ones))}
+    ours = {
+        "shear": bp.WeakLensing(Z, NZ_SOURCE),
+        "shear+IA": bp.WeakLensing(Z, NZ_SOURCE, ones),
+        "counts": bp.NumberCounts(Z, NZ_LENS, 1.5 * ones),
+        "counts+mag": bp.NumberCounts(Z, NZ_LENS, 1.5 * ones, 0.4 * ones),
+    }
+    theirs = {
+        "shear": ccl.WeakLensingTracer(cc, dndz=(Z, NZ_SOURCE)),
+        "shear+IA": ccl.WeakLensingTracer(cc, dndz=(Z, NZ_SOURCE), ia_bias=(Z, ones)),
+        "counts": ccl.NumberCountsTracer(cc, has_rsd=False, dndz=(Z, NZ_LENS), bias=(Z, 1.5 * ones)),
+        "counts+mag": ccl.NumberCountsTracer(
+            cc, has_rsd=False, dndz=(Z, NZ_LENS), bias=(Z, 1.5 * ones), mag_bias=(Z, 0.4 * ones)
+        ),
+    }
     ell = np.geomspace(10, 3000, 15)
-    for one, two in [("shear", "shear"), ("shear+IA", "shear+IA"), ("counts", "counts"), ("counts", "shear"),
-                     ("counts+mag", "counts+mag"), ("counts+mag", "shear")]:
+    for one, two in [
+        ("shear", "shear"),
+        ("shear+IA", "shear+IA"),
+        ("counts", "counts"),
+        ("counts", "shear"),
+        ("counts+mag", "counts+mag"),
+        ("counts+mag", "shear"),
+    ]:
         mine = np.asarray(bp.angular_cl(cosmo, ours[one], ours[two], ell))
         assert np.max(np.abs(mine / ccl.angular_cl(cc, theirs[one], theirs[two], ell, p_of_k_a=pk) - 1)) < 1e-3
 
@@ -146,17 +201,31 @@ def test_rsd_against_exact():
     # Limber RSD against CCL's exact (non-Limber, FKEM) C_ell, with the linear spectrum
     cosmo = cosmology()
     ccl = pytest.importorskip("pyccl")
-    cc = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=PHYSICS.t_cmb,
-                       Neff=PHYSICS.n_eff, m_nu=0.0, transfer_function="eisenstein_hu")
+    cc = ccl.Cosmology(
+        Omega_c=0.12 / H**2,
+        Omega_b=0.0224 / H**2,
+        h=H,
+        n_s=0.965,
+        sigma8=0.81,
+        T_CMB=PHYSICS.t_cmb,
+        Neff=PHYSICS.n_eff,
+        m_nu=0.0,
+        transfer_function="eisenstein_hu",
+    )
     z_tab = np.linspace(0, 3.5, 120)[::-1]
     k_tab = np.logspace(-5, 3, 600)
-    pk = ccl.Pk2D(a_arr=1 / (1 + z_tab), lk_arr=np.log(k_tab),
-                  pk_arr=np.log(np.asarray(cosmo.linear_matter_power(k_tab, 1 / (1 + z_tab)))), is_logp=True)
+    pk = ccl.Pk2D(
+        a_arr=1 / (1 + z_tab),
+        lk_arr=np.log(k_tab),
+        pk_arr=np.log(np.asarray(cosmo.linear_matter_power(k_tab, 1 / (1 + z_tab)))),
+        is_logp=True,
+    )
     bias = 1.5 * np.ones_like(Z)
     theirs = ccl.NumberCountsTracer(cc, has_rsd=True, dndz=(Z, NZ_LENS), bias=(Z, bias))
     ell = np.array([20.0, 50.0, 100.0, 200.0])
-    exact = ccl.angular_cl(cc, theirs, theirs, ell, p_of_k_a=pk, p_of_k_a_lin=pk, l_limber=1000,
-                           non_limber_integration_method="FKEM")
+    exact = ccl.angular_cl(
+        cc, theirs, theirs, ell, p_of_k_a=pk, p_of_k_a_lin=pk, l_limber=1000, non_limber_integration_method="FKEM"
+    )
     ours = bp.NumberCounts(Z, NZ_LENS, bias, rsd=True)
     assert np.max(np.abs(np.asarray(bp.angular_cl(cosmo, ours, ours, ell, nonlinear=False)) / exact - 1)) < 5e-3
 
@@ -191,12 +260,17 @@ def test_3d_correlations():
     beta = 0.5
     factors = {0: 1 + 2 * beta / 3 + beta**2 / 5, 2: 4 * beta / 3 + 4 * beta**2 / 7, 4: 8 * beta**2 / 35}
     for order in (0, 2, 4):
-        reference = factors[order] * (-1) ** (order // 2) * np.array(
-            [np.trapezoid(k**2 / (2 * np.pi**2) * p * spherical_jn(order, k * ri), k) for ri in r])
+        reference = (
+            factors[order]
+            * (-1) ** (order // 2)
+            * np.array([np.trapezoid(k**2 / (2 * np.pi**2) * p * spherical_jn(order, k * ri), k) for ri in r])
+        )
         mine = np.asarray(correlations.correlation_multipole(cosmo, r, 1.0, beta, order, nonlinear=False))[0]
         assert np.max(np.abs(mine / reference - 1)) < 1e-3
-    assert np.allclose(correlations.correlation_3d(cosmo, r, 1.0, nonlinear=False)[0],
-                       correlations.correlation_multipole(cosmo, r, 1.0, 0.0, 0, nonlinear=False)[0])
+    assert np.allclose(
+        correlations.correlation_3d(cosmo, r, 1.0, nonlinear=False)[0],
+        correlations.correlation_multipole(cosmo, r, 1.0, 0.0, 0, nonlinear=False)[0],
+    )
 
 
 def test_gaussian_covariance():
@@ -217,10 +291,21 @@ def test_derivatives():
     ell = np.geomspace(20, 2000, 8)
 
     def data(omega_cdm, bias, a_ia, wa):
-        cosmo = bp.Cosmology(omega_cdm=omega_cdm, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81, m_nu=0.15, w0=-0.9,
-                             wa=wa, transfer_function="emulator")
-        tracers = [bp.NumberCounts(Z, NZ_LENS, bias * jnp.ones_like(Z), rsd=True),
-                   bp.WeakLensing(Z, NZ_SOURCE, a_ia * jnp.ones_like(Z))]
+        cosmo = bp.Cosmology(
+            omega_cdm=omega_cdm,
+            omega_b=0.0224,
+            h=H,
+            n_s=0.965,
+            sigma8=0.81,
+            m_nu=0.15,
+            w0=-0.9,
+            wa=wa,
+            transfer_function="emulator",
+        )
+        tracers = [
+            bp.NumberCounts(Z, NZ_LENS, bias * jnp.ones_like(Z), rsd=True),
+            bp.WeakLensing(Z, NZ_SOURCE, a_ia * jnp.ones_like(Z)),
+        ]
         return covariances.data_vector(bp.angular_cl_matrix(cosmo, tracers, ell))
 
     x = (0.12, 1.5, 0.5, -0.5)

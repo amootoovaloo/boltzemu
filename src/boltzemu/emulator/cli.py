@@ -36,7 +36,7 @@ def _describe(arguments):
         created = (info.get("provenance") or {}).get("created") or "unknown (see --json)"
         error = info.get("test_max_error")
         table.add_row(key, info["kind"], box_lines, "" if error is None else f"{100 * error:.3g} %", created)
-    Console().print(table)                     # the command's output: stdout, unlike the log
+    Console().print(table)  # the command's output: stdout, unlike the log
 
 
 def _build_set(arguments):
@@ -68,14 +68,17 @@ def parser():
 
     emulator_set = kinds.add_parser("set", help="emulator sets, configured, built and used as a whole")
     set_actions = emulator_set.add_subparsers(dest="action", required=True)
-    for action, run, text in (("build", _build_set, "build a set: CLASS runs, training, final check (resumes)"),
-                              ("status", _status_set, "what is built and what is left")):
+    for action, run, text in (
+        ("build", _build_set, "build a set: CLASS runs, training, final check (resumes)"),
+        ("status", _status_set, "what is built and what is left"),
+    ):
         command = set_actions.add_parser(action, help=text)
         command.add_argument("--config", help="the set's TOML file (default: the shipped default set's)")
         command.add_argument("--folder", help="where the set goes (default: the registry's place for its name)")
         if action == "build":
-            command.add_argument("--overwrite-default", action="store_true",
-                                 help="allow writing into the shipped default set")
+            command.add_argument(
+                "--overwrite-default", action="store_true", help="allow writing into the shipped default set"
+            )
         command.set_defaults(run=run)
 
     describe_command = kinds.add_parser("describe", help="what a set or an emulator covers")

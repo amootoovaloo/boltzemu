@@ -48,13 +48,13 @@ from boltzemu.constants import HMCODE
 from boltzemu.interpolation import cubic
 
 # the grids and derived numbers of HMCODE, as JAX arrays
-MASSES = jnp.logspace(HMCODE.log10_mass_min, HMCODE.log10_mass_max, HMCODE.n_mass)          # Msun/h
-K_GRID = jnp.logspace(np.log10(HMCODE.k_min), np.log10(HMCODE.k_max), HMCODE.n_k)           # h/Mpc
+MASSES = jnp.logspace(HMCODE.log10_mass_min, HMCODE.log10_mass_max, HMCODE.n_mass)  # Msun/h
+K_GRID = jnp.logspace(np.log10(HMCODE.k_min), np.log10(HMCODE.k_max), HMCODE.n_k)  # h/Mpc
 WIGGLE_GRID = jnp.logspace(np.log10(HMCODE.wiggle_k_min), np.log10(HMCODE.wiggle_k_max), HMCODE.wiggle_n_k)
 # the wiggle grid's step in ln k, a Python number (taken from the JAX array it would be traced under jit)
 _WIGGLE_DLNK = float(np.log(HMCODE.wiggle_k_max / HMCODE.wiggle_k_min) / (HMCODE.wiggle_n_k - 1))
 _P, _Q = HMCODE.sheth_tormen_p, HMCODE.sheth_tormen_q
-_A_ST = float(np.sqrt(2 * _Q) / (np.sqrt(np.pi) + np.exp(gammaln(0.5 - _P)) / 2**_P))       # g(nu) integrates to one
+_A_ST = float(np.sqrt(2 * _Q) / (np.sqrt(np.pi) + np.exp(gammaln(0.5 - _P)) / 2**_P))  # g(nu) integrates to one
 VERSIONS = ("mead2020", "mead2020_feedback")
 
 
@@ -74,7 +74,7 @@ def _growth_table(om_m, om_w, om_k, w0, wa):
 
     def rhs(xx, y):
         a = jnp.exp(xx)
-        d, v = y                                            # v = dd/da
+        d, v = y  # v = dd/da
         h2 = hubble2(a)
         ah = -0.5 * (om_m * a**-3 + (1 + 3 * (w0 + wa * (1 - a))) * om_w * x_w(a))
         omega_m = om_m * a**-3 / h2
@@ -156,15 +156,16 @@ def sigma_v(power_grid):
 
 def _nonlinear_radius(target, power_grid, low, high):
     """R with sigma(R) = target between low and high (bisection in ln R, then a Newton step for the derivatives)."""
+
     def step(_, bounds):
         lo, hi = bounds
         mid = 0.5 * (lo + hi)
-        above = sigma_r(jnp.exp(mid), power_grid) > target   # sigma decreases with R: the root lies above mid
+        above = sigma_r(jnp.exp(mid), power_grid) > target  # sigma decreases with R: the root lies above mid
         return jnp.where(above, mid, lo), jnp.where(above, hi, mid)
 
     lo, hi = jax.lax.fori_loop(0, HMCODE.bisection_steps, step, (jnp.log(low), jnp.log(high)))
     ln_r0 = jax.lax.stop_gradient(0.5 * (lo + hi))
-    f = lambda ln_r: jnp.log(sigma_r(jnp.exp(ln_r), power_grid)) - jnp.log(target)   # noqa: E731
+    f = lambda ln_r: jnp.log(sigma_r(jnp.exp(ln_r), power_grid)) - jnp.log(target)  # noqa: E731
     value, slope = jax.jvp(f, (ln_r0,), (jnp.ones_like(ln_r0),))
     return jnp.exp(ln_r0 - value / jax.lax.stop_gradient(slope) + jax.lax.stop_gradient(value / slope))
 
@@ -230,8 +231,14 @@ def _one_halo(window2, nu, rhom):
 def feedback_parameters(log10_t_agn):
     """Table 5 of Mead et al. (2021): the six baryonic parameters of one T_AGN."""
     theta = log10_t_agn - 7.8
-    return dict(B0=3.44 - 0.496 * theta, Bz=-0.0671 - 0.0371 * theta, Mb0=10 ** (13.87 + 1.81 * theta),
-                Mbz=-0.108 + 0.195 * theta, f0=(2.01 - 0.3 * theta) * 1e-2, fz=0.409 + 0.0224 * theta)
+    return dict(
+        B0=3.44 - 0.496 * theta,
+        Bz=-0.0671 - 0.0371 * theta,
+        Mb0=10 ** (13.87 + 1.81 * theta),
+        Mbz=-0.108 + 0.195 * theta,
+        f0=(2.01 - 0.3 * theta) * 1e-2,
+        fz=0.409 + 0.0224 * theta,
+    )
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -249,8 +256,7 @@ def _background(cosmo):
     om_de = expansion.omega_de(1.0)
     growth = _growth_table(om_m, om_de, cosmo.Omega_k, cosmo.w0, cosmo.wa)
     growth_lcdm = _growth_table(om_m, 1 - om_m, 0.0, -1.0, 0.0)
-    return dict(om_c=om_c, om_b=om_b, om_nu=om_nu, om_m=om_m, f_nu=om_nu / om_m, growth=growth,
-                growth_lcdm=growth_lcdm)
+    return dict(om_c=om_c, om_b=om_b, om_nu=om_nu, om_m=om_m, f_nu=om_nu / om_m, growth=growth, growth_lcdm=growth_lcdm)
 
 
 def _spectra(cosmo, z):
@@ -280,8 +286,9 @@ def _concentration(b_value, z, a, dc, sigma_c, back):
     return c * (g_c / gl_c) * (gl_a / g_a)
 
 
-def _one_redshift(k, z, p_total, p_cold, p_total_wiggle, at_k, back, h, omega_m, omega_b, t_cmb, n_s,
-                  log10_t_agn, feedback):
+def _one_redshift(
+    k, z, p_total, p_cold, p_total_wiggle, at_k, back, h, omega_m, omega_b, t_cmb, n_s, log10_t_agn, feedback
+):
     a = 1 / (1 + z)
     om_mz = back["om_mz"]
     g, big_g = _at(back["growth"], a)
@@ -297,15 +304,18 @@ def _one_redshift(k, z, p_total, p_cold, p_total_wiggle, at_k, back, h, omega_m,
     sigma8 = sigma_r(8.0, p_cold)
     sv = sigma_v(p_total)
     rv = radius / jnp.cbrt(dv)
-    sigma_c = sigma_r(jnp.cbrt(3 * HMCODE.bullock_gamma * MASSES / (4 * jnp.pi * rhom)), p_cold)   # Bullock
+    sigma_c = sigma_r(jnp.cbrt(3 * HMCODE.bullock_gamma * MASSES / (4 * jnp.pi * rhom)), p_cold)  # Bullock
     ks = 0.05618 * sigma8**-1.013
     damping = (k / ks) ** 4 / (1 + (k / ks) ** 4)
     # HMcode-2020
     kd, f, nd = 0.05699 * sigma8**-1.089, 0.2696 * sigma8**0.9403, 2.853
     eta, b_value, alpha = 0.1281 * sigma8**-0.3644, 5.196, 1.875 * 1.603**neff
     c = _concentration(b_value, z, a, dc, sigma_c, back)
-    u = jax.vmap(lambda nn, r, cc: nfw_window(k * nn**eta, r[None], cc[None])[:, 0],     # bloated: k nu^eta
-                 in_axes=(0, 0, 0), out_axes=1)(nu, rv, c)
+    u = jax.vmap(
+        lambda nn, r, cc: nfw_window(k * nn**eta, r[None], cc[None])[:, 0],  # bloated: k nu^eta
+        in_axes=(0, 0, 0),
+        out_axes=1,
+    )(nu, rv, c)
     p_1h = damping * (1 - back["f_nu"]) ** 2 * _one_halo(u**2, nu, rhom)
     p_wig = wiggle(k, at_k, p_total_wiggle, h, omega_m, omega_b, t_cmb, n_s)
     p_dwl = at_k - (1 - jnp.exp(-((k * sv) ** 2))) * p_wig
@@ -341,7 +351,7 @@ def nonlinear_power(cosmo, k, z, version="mead2020", log10_t_agn=HMCODE.log10_t_
     linear = cosmo.with_matter("total")._linear_power
     x = jnp.log1p(z)
     nodes = jnp.linspace(jnp.min(x), jnp.max(x), HMCODE.redshift_nodes)
-    z_nodes = jnp.clip(jnp.expm1(nodes), jnp.min(z), jnp.max(z))         # the ends exactly those asked for
+    z_nodes = jnp.clip(jnp.expm1(nodes), jnp.min(z), jnp.max(z))  # the ends exactly those asked for
     boost = _at_each_redshift(cosmo, k, z_nodes, version, log10_t_agn) / linear(k, z_nodes)
     ln_boost = cubic(x, nodes, jnp.log(boost.reshape(len(nodes), -1))).reshape((len(z),) + k.shape)
     return jnp.exp(ln_boost) * linear(k, z)
@@ -353,7 +363,7 @@ def _at_each_redshift(cosmo, k, z, version, log10_t_agn):
     back = _background(cosmo)
     p_total, p_cold, p_wiggle, a = _spectra(cosmo, z)
     k_h = k.ravel() / h
-    at_k = cosmo.with_matter("total")._linear_power(k_h * h, z) * h**3                    # (n_z, n_k)
+    at_k = cosmo.with_matter("total")._linear_power(k_h * h, z) * h**3  # (n_z, n_k)
     expansion = cosmo.expansion
     e2 = expansion.hubble_ratio(a) ** 2
     om_mz = (expansion.omega_cb * a**-3 + (expansion.omega_nu(a) if cosmo.n_massive_nu else 0.0)) / e2
@@ -361,8 +371,22 @@ def _at_each_redshift(cosmo, k, z, version, log10_t_agn):
     feedback = version == "mead2020_feedback"
 
     def one(zz, omz, pt, pc, pw, ak):
-        return _one_redshift(k_h, zz, pt, pc, pw, ak, {**back, "om_mz": omz}, h, omega_m, cosmo.omega_b, cosmo.T_CMB,
-                             cosmo.n_s, log10_t_agn, feedback)
+        return _one_redshift(
+            k_h,
+            zz,
+            pt,
+            pc,
+            pw,
+            ak,
+            {**back, "om_mz": omz},
+            h,
+            omega_m,
+            cosmo.omega_b,
+            cosmo.T_CMB,
+            cosmo.n_s,
+            log10_t_agn,
+            feedback,
+        )
 
-    power = jax.vmap(one)(z, om_mz, p_total, p_cold, p_wiggle, at_k)                      # (n_z, n_k), (Mpc/h)^3
+    power = jax.vmap(one)(z, om_mz, p_total, p_cold, p_wiggle, at_k)  # (n_z, n_k), (Mpc/h)^3
     return (power / h**3).reshape((len(z),) + k.shape)
