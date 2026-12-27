@@ -131,6 +131,21 @@ def halomod_power_spectrum(
         P_{1h} \to P_{1h}\, \frac{(k/k_*)^4}{1 + (k/k_*)^4}.
         \end{gathered}
         $$
+
+    Examples:
+        >>> import boltzemu as bp
+        >>> import numpy as np
+        >>> cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81)
+        >>> hm, mass_def = bp.halos, "200m"
+        >>> hmc = hm.HMCalculator(
+        ...     mass_function=hm.MassFuncTinker08(mass_def=mass_def),
+        ...     halo_bias=hm.HaloBiasTinker10(mass_def=mass_def),
+        ...     mass_def=mass_def,
+        ... )
+        >>> nfw = hm.HaloProfileNFW(mass_def=mass_def, concentration=hm.ConcentrationDuffy08(mass_def=mass_def))
+        >>> pk = hm.halomod_power_spectrum(cosmo, hmc, np.array([0.1, 1.0]), 1.0, nfw)
+        >>> print(", ".join(f"{p:.1f}" for p in np.asarray(pk)))  # Mpc^3
+        11715.0, 789.1
     """
     k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
     prof2 = prof if prof2 is None else prof2

@@ -12,6 +12,7 @@ in CCL works here with `bp` in place of `ccl`.
 | [Emulators](emulator.md) | Loading, describing and building sets of emulators | `bp.emulator.load` |
 | [Nonlinear spectra](nonlinear.md) | Halofit, HMcode-2020, CosmicEmu and Baccoemu | `bp.BaccoemuNonlinear`, `bp.CosmicemuMTIVPk` |
 | [Using pyccl](pyccl_bridge.md) | A pyccl cosmology on boltzemu's spectra | `bp.to_ccl` |
+| [CCL's functions](jaxccl/names.md) | CCL's names for spectra, growth, tracers, $C_\ell$ and correlations | `bp.angular_cl`, `bp.WeakLensingTracer` |
 | [Distances](jaxccl/distances.md) | Distances, the expansion rate and the growth | `bp.comoving_radial_distance`, `bp.growth_factor` |
 | [Power spectra](jaxccl/power.md) | The matter spectra and two-dimensional tables | `bp.linear_matter_power`, `bp.Pk2D` |
 | [Angular spectra](jaxccl/cells.md) | Tracers and $C_\ell$, in Limber and beyond | `bp.WeakLensingTracer`, `bp.angular_cl` |

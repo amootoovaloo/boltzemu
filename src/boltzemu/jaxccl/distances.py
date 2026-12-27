@@ -103,6 +103,13 @@ def comoving_radial_distance(cosmo, a: ArrayLike):
 
     Returns:
         $\chi(a)$, shaped like `a`.
+
+    Examples:
+        >>> import boltzemu as bp
+        >>> import numpy as np
+        >>> cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81)
+        >>> bp.comoving_radial_distance(cosmo, np.array([1.0, 0.5])).round(1)  # Mpc
+        Array([   0. , 3416.9], dtype=float64)
     """
     chi = _interp(_tables(cosmo)[0], a)
     table = getattr(cosmo, "background_table", None)

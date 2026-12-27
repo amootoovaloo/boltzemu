@@ -150,12 +150,13 @@ class Cosmology(eqx.Module):
         within 0.02% of CLASS, massive neutrinos included. With $w \neq -1$ CLASS's perturbations of the dark-energy
         fluid change that amplitude by a few tenths of a percent (0.7% for $w_0 = -0.9$): normalise with `sigma8`.
 
-    Example:
-        ```python
-        cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965,
-                             sigma8=0.81, transfer_function="emulator")
-        pk = cosmo.linear_matter_power(k, a)   # Mpc^3: shaped like k for a number a
-        ```
+    Examples:
+        >>> import boltzemu as bp
+        >>> cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81)
+        >>> print(f"{float(cosmo.linear_matter_power(0.1, 1.0)):.1f}")  # Mpc^3, at k = 0.1 Mpc^-1 today
+        10496.1
+        >>> cosmo["h"], cosmo.matter
+        (0.67, 'total')
     """
 
     omega_cdm: float

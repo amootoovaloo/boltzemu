@@ -96,6 +96,16 @@ class Pk2D(eqx.Module):
         is_logp: Whether `values` hold $\ln P$ (and the interpolation is in $\ln P$).
         extrap_order_lok: Order of the polynomial in $\ln k$ below the table: 0, 1 or 2.
         extrap_order_hik: Order above the table: 0, 1 or 2.
+
+    Examples:
+        >>> import boltzemu as bp
+        >>> import numpy as np
+        >>> cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81)
+        >>> a, k = np.linspace(0.5, 1.0, 6), np.geomspace(1e-3, 10, 400)
+        >>> table = np.log(np.asarray(cosmo.linear_matter_power(k, a)))
+        >>> pk = bp.Pk2D(a_arr=a, lk_arr=np.log(k), pk_arr=table, is_logp=True)
+        >>> print(f"{float(pk(0.1, 1.0)):.0f}")  # interpolated
+        10496
     """
 
     a: jax.Array

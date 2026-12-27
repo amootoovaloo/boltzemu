@@ -148,6 +148,7 @@ nav:
       - Emulators: api/emulator.md
       - Nonlinear spectra: api/nonlinear.md
       - Using pyccl: api/pyccl_bridge.md
+      - CCL's functions: api/jaxccl/names.md
       - Distances: api/jaxccl/distances.md
       - Power spectra: api/jaxccl/power.md
       - Angular spectra: api/jaxccl/cells.md

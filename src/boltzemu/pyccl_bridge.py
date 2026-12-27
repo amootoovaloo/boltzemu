@@ -102,6 +102,15 @@ def to_ccl(cosmo, **options):
         compare it with `cosmo.with_matter("total")`. CCL's call to CLASS does not pass `T_ncdm`, so CLASS uses its
         own default there, 0.71611, while the emulators assume 0.71637: with massive neutrinos CCL's $P(k)$ is then
         about 0.07% from the emulators' CLASS.
+
+    Examples:
+        >>> import boltzemu as bp
+        >>> import numpy as np
+        >>> cosmo = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81)
+        >>> import pyccl
+        >>> theirs = bp.to_ccl(cosmo)  # the same universe in pyccl
+        >>> print(f"{pyccl.comoving_radial_distance(theirs, 0.5):.1f}")  # Mpc
+        3416.9
     """
     import pyccl  # noqa: PLC0415 (optional dependency)
 

@@ -82,6 +82,15 @@ def load(name, outside_box="error"):
     Returns:
         A `TransferEmulators` family, for `Cosmology(transfer_function=...)`; a
         `PowerEmulator`; or an `EmulatorSet` whose members are loaded on access.
+
+    Examples:
+        >>> import boltzemu as bp
+        >>> transfer = bp.emulator.load("default/transfer", outside_box="nan")  # NaN outside the box, for samplers
+        >>> cosmo = bp.Cosmology(
+        ...     omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81, transfer_function=transfer
+        ... )
+        >>> print(f"{float(cosmo.linear_matter_power(0.1, 1.0)):.1f}")
+        10496.1
     """
     folder = resolve(name)
     logger.debug("loading %s from %s (outside_box=%r)", name, folder, outside_box)
