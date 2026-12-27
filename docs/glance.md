@@ -17,7 +17,7 @@ cl = bp.angular_cl(cosmo, shear, shear, ell)  # (2)!
 1. The linear $P(k, a)$ in $\mathrm{Mpc}^3$, for $k$ in $\mathrm{Mpc}^{-1}$ and the scale factor $a$, as in CCL.
 2. CCL's names and signatures: code written for CCL runs with `bp` in place of `ccl`.
 
-<div class="grid cards" markdown>
+<div class="grid cards bz-cards bz-stats" markdown>
 
 -   :material-bullseye-arrow:{ .lg .middle } __0.01% to 0.1% from CLASS__
 
@@ -53,7 +53,7 @@ cl = bp.angular_cl(cosmo, shear, shear, ell)  # (2)!
 
 ## What is in it
 
-<div class="grid cards" markdown>
+<div class="grid cards bz-cards bz-links" markdown>
 
 -   :material-chart-bell-curve-cumulative:{ .lg .middle } __Emulators of CLASS__
 

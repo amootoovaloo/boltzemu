@@ -340,3 +340,109 @@
   border-radius: 0.3rem;
   padding: 0.4rem;
 }
+
+/* ---- cards of the Quick glance: tinted, lifted, a coloured edge each; the link cards clickable as a whole ---- */
+.md-typeset .grid.cards.bz-cards > ul > li {
+  --bz-accent: #257de0;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--bz-accent) 22%, transparent);
+  border-radius: 0.6rem;
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--bz-accent) 9%, transparent), transparent 65%),
+    var(--md-default-bg-color);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.06);
+  padding: 1.1rem 1.1rem 1rem;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+/* the coloured edge along the top */
+.md-typeset .grid.cards.bz-cards > ul > li::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--bz-accent), color-mix(in srgb, var(--bz-accent) 45%, transparent));
+}
+.md-typeset .grid.cards.bz-cards > ul > li:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--bz-accent) 55%, transparent);
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.08), 0 12px 28px color-mix(in srgb, var(--bz-accent) 22%, transparent);
+}
+/* one colour per card, those of the figures */
+.md-typeset .grid.cards.bz-cards > ul > li:nth-child(4n + 2) { --bz-accent: #f47230; }
+.md-typeset .grid.cards.bz-cards > ul > li:nth-child(4n + 3) { --bz-accent: #00a383; }
+.md-typeset .grid.cards.bz-cards > ul > li:nth-child(4n + 4) { --bz-accent: #b8318c; }
+/* the icon in a round badge of the card's colour */
+.md-typeset .grid.cards.bz-cards > ul > li > p:first-child .twemoji {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bz-accent) 14%, transparent);
+  color: var(--bz-accent);
+  vertical-align: middle;
+}
+.md-typeset .grid.cards.bz-cards > ul > li > p:first-child .twemoji svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+.md-typeset .grid.cards.bz-cards > ul > li > p:first-child strong {
+  font-size: 0.95rem;
+}
+/* the rule under the title, in the card's colour */
+.md-typeset .grid.cards.bz-cards > ul > li > hr {
+  border-bottom-color: color-mix(in srgb, var(--bz-accent) 25%, transparent);
+  margin: 0.7em 0;
+}
+/* the numbers' cards: the headline larger */
+.md-typeset .grid.cards.bz-stats > ul > li > p:first-child strong {
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+}
+/* the link cards: the whole card is the link, its arrow moves on hover */
+.md-typeset .grid.cards.bz-links > ul > li > p:last-child a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.md-typeset .grid.cards.bz-links > ul > li {
+  cursor: pointer;
+}
+.md-typeset .grid.cards.bz-links > ul > li > p:last-child a {
+  color: var(--bz-accent);
+  font-weight: 600;
+}
+.md-typeset .grid.cards.bz-links > ul > li > p:last-child .twemoji {
+  transition: transform 0.2s ease;
+}
+.md-typeset .grid.cards.bz-links > ul > li:hover > p:last-child .twemoji {
+  transform: translateX(4px);
+}
+/* the dark scheme: deeper tint, no bright shadow */
+[data-md-color-scheme="slate"] .md-typeset .grid.cards.bz-cards > ul > li {
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--bz-accent) 16%, transparent), transparent 70%),
+    var(--md-default-bg-color);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+[data-md-color-scheme="slate"] .md-typeset .grid.cards.bz-cards > ul > li:hover {
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--bz-accent) 25%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .md-typeset .grid.cards.bz-cards > ul > li,
+  .md-typeset .grid.cards.bz-links > ul > li > p:last-child .twemoji {
+    transition: none;
+  }
+  .md-typeset .grid.cards.bz-cards > ul > li:hover {
+    transform: none;
+  }
+}
+/* narrow cards: text left-aligned, no hyphenation (justified text leaves gaps at this width) */
+.md-typeset .grid.cards.bz-cards > ul > li p {
+  text-align: left;
+  hyphens: manual;
+  -webkit-hyphens: manual;
+}
