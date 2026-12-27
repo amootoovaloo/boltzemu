@@ -39,7 +39,7 @@ def test_configuration_derives_every_correction():
 @pytest.mark.slow
 def test_a_tiny_set_end_to_end(tmp_path, monkeypatch):
     pytest.importorskip("classy")
-    monkeypatch.setattr(build, "DATA", tmp_path / "data")
+    monkeypatch.setattr(build.runs, "DATA", tmp_path / "data")  # where the runs are written
     config = SetConfig(
         name="tiny",
         models={"lcdm": {"sizes": (16, 8, 8)}},
