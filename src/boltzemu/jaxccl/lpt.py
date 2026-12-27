@@ -38,6 +38,8 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
+from scipy.ndimage import gaussian_filter
+from scipy.signal import argrelmax, argrelmin
 from scipy.special import loggamma
 
 from boltzemu.constants import LPT
@@ -156,8 +158,6 @@ def _inverse_dst(y):
 def _bump_edges_host(even, odd):
     """The BAO bump in the even and odd sine coefficients, as velocileptors finds it: (start, end) of the cut of each,
     the first index cut and the last."""
-    from scipy.ndimage import gaussian_filter  # noqa: PLC0415
-    from scipy.signal import argrelmax, argrelmin  # noqa: PLC0415
 
     edges = []
     for coefficients, extra in ((np.asarray(even), 10), (np.asarray(odd), 20)):

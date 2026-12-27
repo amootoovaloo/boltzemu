@@ -30,7 +30,9 @@ import numpy as np
 
 from boltzemu.constants import LIMBER, PHYSICS
 from boltzemu.cosmology import Cosmology
-from boltzemu.jaxccl import baryons, cells, correlations, distances, halos, power
+from boltzemu.jaxccl import cells, correlations, distances, halos, power
+from boltzemu.jaxccl.baryons import BaryonsSchneider15, BaryonsvanDaalen19  # noqa: F401 (CCL's names)
+from boltzemu.jaxccl.compat import get_pk_spline_a, get_pk_spline_lk, power_function as _power_function  # noqa: F401
 
 
 def _like(values, x):
@@ -184,15 +186,6 @@ def NumberCountsTracer(cosmo, *, dndz, bias=None, mag_bias=None, has_rsd, n_samp
     return cells.NumberCounts(z, nz, _on(z, bias), _on(z, mag_bias), rsd=has_rsd)
 
 
-def _power_function(p_of_k_a):
-    """CCL's p_of_k_a: None or "delta_matter:delta_matter" (halofit), or a Pk2D or function `(k, a, cosmo) -> P`."""
-    if p_of_k_a is None or p_of_k_a == "delta_matter:delta_matter":
-        return None
-    if callable(p_of_k_a):
-        return p_of_k_a
-    raise ValueError("p_of_k_a must be 'delta_matter:delta_matter', a Pk2D or a function `(k, a, cosmo) -> P(k, a)`")
-
-
 def angular_cl(
     cosmo,
     tracer1,
@@ -250,19 +243,6 @@ def angular_cl(
             l_limber = float(above[0]) if above.size else l_limber  # CCL's: the first at or above it
         cl = computed(l_limber)
     return (cl, {"l_limber": l_limber}) if return_meta else cl
-
-
-def BaryonsvanDaalen19(fbar=baryons.FBAR, mass_def="500c"):  # CCL's name
-    """van Daalen et al. (2019): boltzemu.jaxccl.baryons.VanDaalen19."""
-    return baryons.VanDaalen19(fbar=fbar, mass_def=mass_def)
-
-
-def BaryonsSchneider15(log10Mc=baryons.LOG10_MC, eta_b=baryons.ETA_B, k_s=baryons.K_S):  # CCL's names
-    """Schneider & Teyssier (2015): boltzemu.jaxccl.baryons.Schneider15."""
-    return baryons.Schneider15(log10_mc=log10Mc, eta_b=eta_b, k_s=k_s)
-
-
-BaryonsvanDaalen19.name, BaryonsSchneider15.name = "vanDaalen19", "Schneider15"  # CCL's class attributes
 
 
 def correlation(cosmo, *, ell, C_ell, theta, type="NN", method="fftlog"):
@@ -377,27 +357,3 @@ def correlation_pi_sigma(cosmo, *, pi, sigma, a, beta, use_spline=True, p_of_k_a
     separations = jnp.atleast_1d(jnp.asarray(sigma, dtype=float))
     values = correlations.correlation_pi_sigma(cosmo, pi, separations, a, beta, power=_power_function(p_of_k_a))
     return _like(_at_a(values, a), sigma)
-
-
-def get_pk_spline_a(cosmo=None, spline_params=None):
-    """CCL's sampling of the scale factor for P(k, a) tables: 11 points log-spaced from 0.01 to 0.1, then 40
-    linear from 0.1 to 1 (CCL's A_SPLINE_* defaults, or the current `spline_params`), the first of the linear ones
-    dropped."""
-    p = _spline_settings(spline_params)
-    log_part = np.logspace(np.log10(p["A_SPLINE_MINLOG_PK"]), np.log10(p["A_SPLINE_MIN_PK"]), p["A_SPLINE_NLOG_PK"])
-    lin_part = np.linspace(p["A_SPLINE_MIN_PK"], p["A_SPLINE_MAX"], p["A_SPLINE_NA_PK"])
-    return np.concatenate([log_part[:-1], lin_part])
-
-
-def get_pk_spline_lk(cosmo=None, spline_params=None):
-    """CCL's sampling of ln k for P(k, a) tables: from K_MIN to K_MAX, N_K points per decade (CCL's defaults)."""
-    p = _spline_settings(spline_params)
-    n = int(np.ceil(np.log10(p["K_MAX"] / p["K_MIN"]) * p["N_K"]))
-    return np.log(np.logspace(np.log10(p["K_MIN"]), np.log10(p["K_MAX"]), n))
-
-
-def _spline_settings(spline_params):
-    """CCL's spline parameters: those given, else the current `spline_params` (CCL's defaults unless changed)."""
-    from boltzemu.jaxccl.compat import spline_params as current  # noqa: PLC0415
-
-    return dict(current._values) if spline_params is None else {**current._bak, **dict(spline_params)}

@@ -2,6 +2,7 @@ r"""Mass definitions, the densities of the halos' matter, $\sigma(M)$ and the co
 package docstring).
 """
 
+import re
 from typing import Union
 
 import equinox as eqx
@@ -214,7 +215,6 @@ def _mass_def(value):
     names = {"200m": MassDef200m, "200c": MassDef200c, "500c": MassDef500c, "vir": MassDefVir, "fof": MassDefFof}
     if value in names:
         return names[value]
-    import re  # noqa: PLC0415
 
     match = re.fullmatch(r"(\d+(?:\.\d+)?)([mc])", str(value))  # any "<Delta>m" or "<Delta>c", as CCL
     if match is None:

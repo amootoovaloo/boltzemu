@@ -17,6 +17,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from boltzemu.constants import CCL_PHYSICAL_CONSTANTS
+from boltzemu.jaxccl.compat import get_pk_spline_a, get_pk_spline_lk
 
 # CCL's methods of Cosmology that are its functions with the cosmology first (CCL 3.3); boltzemu's functions of the
 # same names, in boltzemu (`bp.`), `bp.halos` or `bp.nl_pt`
@@ -300,7 +301,6 @@ def _table(cosmo, function):
     Where the model stops at `LIMBER.z_power` = 10 (the emulators), $P(k, a) = P(k, a_p)\, [D(a) / D(a_p)]^2$ above
     it, with $a_p = 1/11$, as in `cells`."""
     from boltzemu.constants import LIMBER  # noqa: PLC0415
-    from boltzemu.jaxccl.names import get_pk_spline_a, get_pk_spline_lk  # noqa: PLC0415
     from boltzemu.jaxccl.pk2d import Pk2D  # noqa: PLC0415
 
     a, ln_k = np.asarray(get_pk_spline_a()), np.asarray(get_pk_spline_lk())

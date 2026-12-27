@@ -48,8 +48,10 @@ from boltzemu.constants.halos import (
     Trispectrum,
 )
 from boltzemu.constants.nonlinear import (
+    BARYONS,
     HALOFIT,
     HMCODE,
+    BaryonicFeedback,
     Halofit,
     HMcode,
 )
@@ -107,6 +109,8 @@ __all__ = [
     "SetBuild",
     "HALOFIT",
     "HMCODE",
+    "BARYONS",
+    "BaryonicFeedback",
     "Halofit",
     "HMcode",
     "HALOS",

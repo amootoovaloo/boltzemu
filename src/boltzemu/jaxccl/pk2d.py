@@ -21,6 +21,8 @@ the growth factor of the cosmology it is called with, as CCL does when given one
 factor is refused. Everything is JAX: derivatives reach the values of the table.
 """
 
+import warnings
+
 import equinox as eqx
 import jax
 import jax.numpy as jnp
@@ -28,6 +30,7 @@ import numpy as np
 
 from boltzemu.cosmology import of_scale_factors  # noqa: F401 (the CCL port imports it from here)
 from boltzemu.interpolation import cubic
+from boltzemu.jaxccl.compat import get_pk_spline_a, get_pk_spline_lk
 
 ORDERS = (0, 1, 2)
 
@@ -154,7 +157,6 @@ class Pk2D(eqx.Module):
     def from_function(cls, pkfunc, *, is_logp=True, spline_params=None, extrap_order_lok=1, extrap_order_hik=2):
         r"""CCL's: a table of `pkfunc(k, a)` (k in $\mathrm{Mpc}^{-1}$, a number a, $\mathrm{Mpc}^3$) on CCL's
         sampling of $a$ and $\ln k$ (`get_pk_spline_a`, `get_pk_spline_lk`)."""
-        from boltzemu.jaxccl.names import get_pk_spline_a, get_pk_spline_lk  # noqa: PLC0415
 
         a, lk = get_pk_spline_a(spline_params=spline_params), get_pk_spline_lk(spline_params=spline_params)
         p = jnp.stack([jnp.asarray(pkfunc(k=np.exp(lk), a=x), dtype=float) for x in a])  # by keyword, as CCL
@@ -269,7 +271,6 @@ class Pk2D(eqx.Module):
 
     def apply_halofit(self, cosmo):
         r"""CCL's: halofit applied to this table as the linear spectrum of `cosmo`, on the same grid."""
-        import warnings  # noqa: PLC0415
 
         from boltzemu.backends.nonlinear import halofit  # noqa: PLC0415
         from boltzemu.jaxccl.calculator import TabulatedPower  # noqa: PLC0415

@@ -29,6 +29,7 @@ from pathlib import Path
 import equinox as eqx
 import jax.numpy as jnp
 import numpy as np
+from scipy import linalg
 
 from boltzemu.constants import MIRA_TITAN_HMF
 from boltzemu.jaxccl.halos.hmfunc import MassFunc
@@ -50,7 +51,6 @@ class _Arrays:
 @functools.cache
 def _load():
     """The emulator's design, Gaussian processes and principal components, from the installed package."""
-    from scipy import linalg  # noqa: PLC0415 (only to build the kriging basis, once)
 
     spec = importlib.util.find_spec("MiraTitanHMFemulator")
     if spec is None:

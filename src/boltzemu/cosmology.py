@@ -28,7 +28,7 @@ from boltzemu.background import (
     radiation_density,
     tabulated,
 )
-from boltzemu.constants import HMCODE, PHYSICS, SIGMA8
+from boltzemu.constants import BACKGROUND, HMCODE, PHYSICS, SIGMA8
 from boltzemu.modified_gravity import MuSigmaMG
 from boltzemu.neutrinos import minimum_sum, nu_masses
 
@@ -93,12 +93,12 @@ def _from_list(masses, mass_split):
         return 0.0, mass_split if mass_split != "list" else "normal", None
     if len(nonzero) == 1:
         return total, "single", None
-    if len(nonzero) == 3 and np.allclose(nonzero, total / 3, rtol=_LIST_RTOL, atol=0):
+    if len(nonzero) == 3 and np.allclose(nonzero, total / 3, rtol=BACKGROUND.mass_list_rtol, atol=0):
         return total, "equal", None
     for split in HIERARCHIES if len(nonzero) == 3 else ():  # two masses: never a hierarchy
         if total >= minimum_sum(split):
             named = np.sort(np.asarray(nu_masses(m_nu=total, mass_split=split)))
-            if np.allclose(nonzero, named, rtol=_LIST_RTOL, atol=_LIST_ATOL):
+            if np.allclose(nonzero, named, rtol=BACKGROUND.mass_list_rtol, atol=BACKGROUND.mass_list_atol):
                 return total, split, None
     return total, "list", jnp.asarray(nonzero)
 
@@ -125,7 +125,6 @@ TRANSFER_BACKENDS = {
 }
 HIERARCHIES = ("normal", "inverted")
 MASS_SPLITS = (*HIERARCHIES, "equal", "single", "list")  # CCL's ("sum" is for nu_masses only)
-_LIST_RTOL, _LIST_ATOL = 1e-6, 1e-9  # a list matches a named split (eV)
 
 
 def top_hat(x):

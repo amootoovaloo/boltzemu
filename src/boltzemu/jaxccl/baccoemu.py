@@ -37,9 +37,11 @@ and dtypes.
 """
 
 import functools
+import importlib.util
 import os
 import pickle
 import tarfile
+import urllib.request
 from pathlib import Path
 
 import equinox as eqx
@@ -50,6 +52,7 @@ import numpy as np
 from boltzemu.constants import BACCOEMU, PHYSICS
 from boltzemu.interpolation import cubic
 from boltzemu.jaxccl.baryons import _Baryons
+from boltzemu.jaxccl.compat import get_pk_spline_a
 from boltzemu.jaxccl.pk2d import _natural_end_slopes
 
 SOURCE = "https://bacco.dipc.org"
@@ -120,7 +123,6 @@ class _NumbersOnly(pickle.Unpickler):
 def _folder(version, marker=None):
     """The folder of one network's weights (marker: a file it holds, relative to it): the installed baccoemu's, or
     boltzemu's cache, downloaded if missing."""
-    import importlib.util  # noqa: PLC0415
 
     marker = marker or f"{version}.h5"
     spec = importlib.util.find_spec("baccoemu")
@@ -128,8 +130,6 @@ def _folder(version, marker=None):
         return Path(spec.origin).parent / version
     cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "boltzemu" / "baccoemu"
     if not (cache / version / marker).exists():
-        import urllib.request  # noqa: PLC0415
-
         cache.mkdir(parents=True, exist_ok=True)
         archive = cache / f"{version}.tar"
         urllib.request.urlretrieve(f"{SOURCE}/{version}.tar", archive)  # the default context checks the
@@ -609,8 +609,6 @@ class BaccoLbiasCalculator(eqx.Module):
         self.k_s = np.logspace(log10k_min, log10k_max, int((log10k_max - log10k_min) * nk_per_decade))
         a_min = float(_bias_emulators().nonlinear.bounds[-1][0])
         if a_arr is None:  # CCL's: its spline's, from the network's
-            from boltzemu.jaxccl.names import get_pk_spline_a  # noqa: PLC0415
-
             a_arr = get_pk_spline_a()
         a = np.asarray(a_arr, dtype=float)
         self.a_s = a[a >= a_min]

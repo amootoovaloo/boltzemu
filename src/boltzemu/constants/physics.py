@@ -132,6 +132,8 @@ class Background:
         curvature_series_max: Below this $|K \chi^2|$, the curvature functions are their power series (exact to
             $10^{-15}$), also at $K = 0$ and under `grad`.
         neutrino_newton_steps: Newton steps that find the lightest neutrino mass of a hierarchy from the sum.
+        mass_list_rtol: Relative tolerance within which a list of neutrino masses is taken for a named split.
+        mass_list_atol: Absolute tolerance of the same comparison, eV.
     """
 
     neutrino_quadrature_nodes: int = 80
@@ -139,6 +141,8 @@ class Background:
     distance_n_a: int = 4096
     curvature_series_max: float = 1e-2
     neutrino_newton_steps: int = 50
+    mass_list_rtol: float = 1e-6
+    mass_list_atol: float = 1e-9
 
 
 @dataclass(frozen=True)

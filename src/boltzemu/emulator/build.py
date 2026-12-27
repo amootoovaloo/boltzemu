@@ -22,12 +22,17 @@ most one chunk. The growth convention is applied when training, never stored: a 
 new CLASS runs.
 """
 
+import json
 import os
 import warnings
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import asdict
 from functools import partial
 from pathlib import Path
 
+import equinox as eqx
+import jax
+import jax.numpy as jnp
 import numpy as np
 from scipy.stats import qmc
 
@@ -294,7 +299,6 @@ def generate_all_correction_data(config):
 def growth_convention():
     """What the emulators' bookkeeping depends on: the growth removed from ln T (CCL's, massive neutrinos clustering)
     and the settings of the growth equation that computes it. Recorded in every description and checked on loading."""
-    from dataclasses import asdict  # noqa: PLC0415
 
     from boltzemu.constants import GROWTH  # noqa: PLC0415
 
@@ -325,7 +329,6 @@ def _expansion(values, n_massive=0, neff=None, t_ncdm=None, masses=None):
 
 def _ln_growth(expansion, z):
     """ln[D(z)/D(0)] with CCL's growth (the massive neutrinos clustering), on the redshifts z."""
-    import jax.numpy as jnp  # noqa: PLC0415
 
     from boltzemu.backends.growth.ode import growth_of_a  # noqa: PLC0415
 
@@ -335,8 +338,6 @@ def _ln_growth(expansion, z):
 
 def _batched(function, params, size=EMULATORS.baseline_batch):
     """function (one row -> array) mapped over the rows of params, vectorised by batches."""
-    import jax  # noqa: PLC0415
-    import jax.numpy as jnp  # noqa: PLC0415
 
     mapped = jax.jit(jax.vmap(function))
     return np.concatenate([np.asarray(mapped(jnp.asarray(params[i : i + size]))) for i in range(0, len(params), size)])
@@ -344,7 +345,6 @@ def _batched(function, params, size=EMULATORS.baseline_batch):
 
 def model_baseline(model, k, z, params):
     """ln T_EH(k) + ln[D(z)/D(0)] of each cosmology of a base emulator (its reference universe): (n, n_z, n_k)."""
-    import jax.numpy as jnp  # noqa: PLC0415
 
     from boltzemu.backends.transfer.eisenstein_hu import transfer_of_k  # noqa: PLC0415
 
@@ -362,7 +362,6 @@ def model_baseline(model, k, z, params):
 
 def correction_growth(name, z, params):
     """ln[D(z)/D(0)] of the extended cosmology of each pair minus that of its reference: (n, n_z)."""
-    import jax.numpy as jnp  # noqa: PLC0415
 
     from boltzemu.neutrinos import masses_from_shares, nu_masses  # noqa: PLC0415
 
@@ -447,8 +446,6 @@ def set_folder(config, folder=None):
 
 
 def _write_component(path, network, arrays, description):
-    import equinox as eqx  # noqa: PLC0415
-
     from boltzemu.emulator.core import description as descriptions  # noqa: PLC0415
 
     path.mkdir(parents=True, exist_ok=True)
@@ -574,7 +571,6 @@ MANIFEST = "set.json"
 def write_manifest(config, folder, check=None):
     """The set's manifest, folder/set.json: its configuration, every component (box, test error, data hash), the
     conventions, the final check and the provenance. A family whose set has one is used as a whole."""
-    import json  # noqa: PLC0415
 
     from boltzemu.emulator.core import description as descriptions  # noqa: PLC0415
     from boltzemu.emulator.core.setconfig import reference  # noqa: PLC0415
@@ -612,8 +608,6 @@ def write_manifest(config, folder, check=None):
 
 
 def read_manifest(folder):
-    import json  # noqa: PLC0415
-
     path = Path(folder) / MANIFEST
     if not path.exists():
         raise FileNotFoundError(

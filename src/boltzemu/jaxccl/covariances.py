@@ -41,6 +41,7 @@ from scipy import special
 
 from boltzemu.constants import COVARIANCES
 from boltzemu.jaxccl import cells, distances
+from boltzemu.jaxccl.compat import get_pk_spline_a, power_function
 
 ARCMIN2_PER_STERADIAN = (180 * 60 / np.pi) ** 2
 
@@ -254,16 +255,14 @@ _DISC_WINDOW2 = (2 * special.j1(_DISC_X) / _DISC_X) ** 2  # independent of cosmo
 
 def _scale_factors(a_arr):
     """CCL's a_arr: the given scale factors, or CCL's sampling of P(k, a) (get_pk_spline_a) when None."""
-    from boltzemu.jaxccl.names import get_pk_spline_a  # noqa: PLC0415
 
     return jnp.atleast_1d(jnp.asarray(get_pk_spline_a() if a_arr is None else a_arr, dtype=float))
 
 
 def _matter_power(cosmo, k, a, p_of_k_a):
     """The linear matter spectrum, or CCL's p_of_k_a: (n_a, n_k)."""
-    from boltzemu.jaxccl.names import _power_function  # noqa: PLC0415
 
-    own = _power_function(p_of_k_a)
+    own = power_function(p_of_k_a)
     a = jnp.atleast_1d(jnp.asarray(a, dtype=float))
     if own is None:
         return cosmo.linear_matter_power(k, a)

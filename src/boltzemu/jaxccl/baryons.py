@@ -25,11 +25,12 @@ import equinox as eqx
 import jax.numpy as jnp
 import numpy as np
 
+from boltzemu.constants import BARYONS
 from boltzemu.jaxccl.pk2d import of_scale_factors
 
 # default parameters, as CCL's: halo baryon fraction (van Daalen et al.); gas-ejection mass (M_sun), ratio of
 # escape to ejection radii and stellar scale (h/Mpc) of Schneider & Teyssier
-FBAR, LOG10_MC, ETA_B, K_S = 0.7, float(np.log10(1.2e14)), 0.5, 55.0
+FBAR, LOG10_MC, ETA_B, K_S = BARYONS.fbar, float(np.log10(BARYONS.mc)), BARYONS.eta_b, BARYONS.k_s
 
 # van Daalen et al. (2019), Table 2 (fits of the suppression at z = 0), as in CCL: (a, b, c, d, e)
 _VAN_DAALEN_19 = {"500c": (2.215, 0.1276, 1.309, -5.99, -0.5107), "200c": (2.111, 0.0038, 1.371, -5.816, -0.4005)}
@@ -192,13 +193,22 @@ Baryons = _Baryons  # CCL's name of the base class
 
 def __getattr__(name):
     """CCL's names in `pyccl.baryons`: `BaccoemuBaryons` and its older name `BaryonsBaccoemu` (in `jaxccl.baccoemu`),
-    `BaryonsSchneider15` and `BaryonsvanDaalen19` (in `jaxccl.names`); those modules import this one."""
+    defined there, since that module imports this one."""
     if name in ("BaccoemuBaryons", "BaryonsBaccoemu"):
         from boltzemu.jaxccl import baccoemu  # noqa: PLC0415
 
         return getattr(baccoemu, name)
-    if name in ("BaryonsSchneider15", "BaryonsvanDaalen19"):
-        from boltzemu.jaxccl import names  # noqa: PLC0415
-
-        return getattr(names, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def BaryonsvanDaalen19(fbar=FBAR, mass_def="500c"):
+    """CCL's name of van Daalen et al. (2019): `VanDaalen19`."""
+    return VanDaalen19(fbar=fbar, mass_def=mass_def)
+
+
+def BaryonsSchneider15(log10Mc=LOG10_MC, eta_b=ETA_B, k_s=K_S):
+    """CCL's name of Schneider & Teyssier (2015): `Schneider15`."""
+    return Schneider15(log10_mc=log10Mc, eta_b=eta_b, k_s=k_s)
+
+
+BaryonsvanDaalen19.name, BaryonsSchneider15.name = "vanDaalen19", "Schneider15"  # CCL's class attributes

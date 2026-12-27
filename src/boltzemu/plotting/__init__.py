@@ -92,7 +92,6 @@ def note(ax, text, loc=(0.03, 0.05), **kw):
 
 def plain(label):
     r"""A LaTeX label as plain text, for printing: `"$\Omega_k = 0.05$"` gives `"Omega_k = 0.05"`."""
-    import re  # noqa: PLC0415 (only for this helper)
 
     text = label.replace("$", "")
     text = re.sub(r"\\(?:mathrm|mathbf|text|rm)\{([^{}]*)\}", r"\1", text)

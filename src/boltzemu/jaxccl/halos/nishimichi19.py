@@ -29,6 +29,7 @@ wider range the cosmology is refused, as by the Dark Emulator.
 """
 
 import functools
+import importlib.util
 
 import equinox as eqx
 import jax
@@ -74,7 +75,6 @@ def _quadratic_form(kernel, scale, ndim):
 @functools.cache
 def _load():
     """The two Gaussian processes, their weights and principal components, and the emulator's grids."""
-    import importlib.util  # noqa: PLC0415
 
     if importlib.util.find_spec("dark_emulator") is None:
         raise ImportError("MassFuncNishimichi19 needs the Dark Emulator's data: pip install dark_emulator (as CCL's)")

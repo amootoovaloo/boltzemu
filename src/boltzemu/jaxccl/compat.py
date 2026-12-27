@@ -11,6 +11,8 @@ import dataclasses
 import enum
 import warnings as warnings_builtin
 
+import numpy as np
+
 from boltzemu.constants import CCL_DEFAULT_PARAMS, CCL_GSL_PARAMS, CCL_PHYSICAL_CONSTANTS, CCL_SPLINE_PARAMS
 
 
@@ -206,7 +208,6 @@ def update_parameters(self, **parameters):
     boltzemu's objects are JAX pytrees, otherwise unchanged once built: use this outside `jit` and `grad` (inside them,
     build the object again). A cosmology cannot be changed, as in CCL.
     """
-    import dataclasses  # noqa: PLC0415
 
     from boltzemu.jaxccl.halos.massdef import _mass_def  # noqa: PLC0415
 
@@ -227,3 +228,34 @@ def register_updates(*classes):
     """Give CCL's `update_parameters` to these classes (and so their subclasses)."""
     for cls in classes:
         cls.update_parameters = update_parameters
+
+
+def get_pk_spline_a(cosmo=None, spline_params=None):
+    """CCL's sampling of the scale factor for P(k, a) tables: 11 points log-spaced from 0.01 to 0.1, then 40
+    linear from 0.1 to 1 (CCL's A_SPLINE_* defaults, or the current `spline_params`), the first of the linear ones
+    dropped."""
+    p = _spline_settings(spline_params)
+    log_part = np.logspace(np.log10(p["A_SPLINE_MINLOG_PK"]), np.log10(p["A_SPLINE_MIN_PK"]), p["A_SPLINE_NLOG_PK"])
+    lin_part = np.linspace(p["A_SPLINE_MIN_PK"], p["A_SPLINE_MAX"], p["A_SPLINE_NA_PK"])
+    return np.concatenate([log_part[:-1], lin_part])
+
+
+def get_pk_spline_lk(cosmo=None, spline_params=None):
+    """CCL's sampling of ln k for P(k, a) tables: from K_MIN to K_MAX, N_K points per decade (CCL's defaults)."""
+    p = _spline_settings(spline_params)
+    n = int(np.ceil(np.log10(p["K_MAX"] / p["K_MIN"]) * p["N_K"]))
+    return np.log(np.logspace(np.log10(p["K_MIN"]), np.log10(p["K_MAX"]), n))
+
+
+def _spline_settings(given):
+    """CCL's spline parameters: those given, else the current `spline_params` (CCL's defaults unless changed)."""
+    return dict(spline_params._values) if given is None else {**spline_params._bak, **dict(given)}
+
+
+def power_function(p_of_k_a):
+    """CCL's p_of_k_a: None or "delta_matter:delta_matter" (halofit), or a Pk2D or function `(k, a, cosmo) -> P`."""
+    if p_of_k_a is None or p_of_k_a == "delta_matter:delta_matter":
+        return None
+    if callable(p_of_k_a):
+        return p_of_k_a
+    raise ValueError("p_of_k_a must be 'delta_matter:delta_matter', a Pk2D or a function `(k, a, cosmo) -> P(k, a)`")

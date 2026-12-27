@@ -104,5 +104,23 @@ class HMcode:
         return (3 / 20) * (12 * math.pi) ** (2 / 3)
 
 
+@dataclass(frozen=True)
+class BaryonicFeedback:
+    r"""The default parameters of the baryon models, CCL's (`jaxccl.baryons`).
+
+    Attributes:
+        fbar: van Daalen et al. (2019): the baryon fraction of halos in units of the cosmic one.
+        mc: Schneider & Teyssier (2015): the mass below which halos have lost half their gas, $M_\odot$.
+        eta_b: Schneider & Teyssier: the extent of the ejected gas, in units of the virial radius.
+        k_s: Schneider & Teyssier: the wavenumber of the stellar component, $h\,\mathrm{Mpc}^{-1}$.
+    """
+
+    fbar: float = 0.7
+    mc: float = 1.2e14
+    eta_b: float = 0.5
+    k_s: float = 55.0
+
+
 HALOFIT = Halofit()
 HMCODE = HMcode()
+BARYONS = BaryonicFeedback()
