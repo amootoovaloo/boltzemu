@@ -47,6 +47,7 @@ extra_javascript:
   - javascripts/fold.js
   - javascripts/breaks.js
   - javascripts/alt.js
+  - javascripts/download.js
   - https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-mml-chtml.js
 plugins:
   - search
@@ -90,6 +91,7 @@ nav:
       - CLASS, emulators and CCL: guide/class-and-ccl.md
       - Observables: guide/observables.md
       - Accuracy: guide/accuracy.md
+      - Differences from CCL: guide/differences.md
       - Glossary: guide/glossary.md
   - Tutorials:
       - tutorials/README.md
@@ -150,3 +152,5 @@ nav:
       - Perturbation theory: api/jaxccl/nl_pt.md
       - Baryons and modified gravity: api/jaxccl/other.md
   - Development: development.md
+  - Changelog: changelog.md
+  - Cite: cite.md
