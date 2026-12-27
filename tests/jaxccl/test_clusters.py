@@ -134,3 +134,18 @@ def test_one_point_functions(setup):
                                getattr(ccl.halos, function)(cc, theirs, k, a, reference), rtol=1e-4, atol=0), function
     matter = halos.HaloProfileNFW(mass_def="200c", concentration=DUFFY)
     assert np.allclose(halos.halomod_bias_1pt(cosmo, ours, 1e-4, 1.0, matter), 1.0, rtol=1e-6, atol=0)
+
+
+@pytest.mark.parametrize("function", ["projected", "cumul2d", "convergence", "shear", "reduced_shear", "magnification"])
+def test_one_mass_or_radius_gives_ccl_shapes(function):
+    # the lensing methods call the projections, each shaped as CCL's: a number in gives the axis dropped once
+    cosmo = cosmology()
+    profile = halos.HaloProfileNFW(mass_def="200c", concentration=DUFFY, truncated=False)
+    where = dict(a_lens=A_LENS, a_source=A_SOURCE) if function not in ("projected", "cumul2d") else dict(a=A_LENS)
+    method = getattr(profile, function)
+    full = np.asarray(method(cosmo, R, M, **where))
+    assert full.shape == (len(M), len(R))
+    np.testing.assert_allclose(method(cosmo, R, M[2], **where), full[2], rtol=1e-12, atol=0)
+    np.testing.assert_allclose(method(cosmo, R[5], M, **where), full[:, 5], rtol=1e-12, atol=0)
+    np.testing.assert_allclose(method(cosmo, R[5], M[2], **where), full[2, 5], rtol=1e-12, atol=0)
+    assert np.shape(method(cosmo, R[5], M[2], **where)) == ()

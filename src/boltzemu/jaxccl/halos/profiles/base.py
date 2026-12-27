@@ -30,11 +30,14 @@ def ccl_shaped(method):
 
     @functools.wraps(method)
     def shaped(self, *args, **kwargs):
+        # the method is given arrays, so that the shaped methods it calls keep both axes; the axes are dropped here
         bound = signature.bind(self, *args, **kwargs)
-        values = method(self, *args, **kwargs)
-        if np.ndim(bound.arguments[x_name]) == 0:
+        x, mass = bound.arguments[x_name], bound.arguments["M"]
+        bound.arguments[x_name], bound.arguments["M"] = jnp.atleast_1d(x), jnp.atleast_1d(mass)
+        values = method(*bound.args, **bound.kwargs)
+        if np.ndim(x) == 0:
             values = values[:, 0]
-        if np.ndim(bound.arguments["M"]) == 0:
+        if np.ndim(mass) == 0:
             values = values[0]
         return values
 
