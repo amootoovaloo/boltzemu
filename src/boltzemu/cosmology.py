@@ -28,9 +28,9 @@ from boltzemu.background import (
     radiation_density,
     tabulated,
 )
-from boltzemu.constants import BACKGROUND, HMCODE, PHYSICS, SIGMA8
+from boltzemu.constants import HMCODE, PHYSICS, SIGMA8
 from boltzemu.modified_gravity import MuSigmaMG
-from boltzemu.neutrinos import minimum_sum, nu_masses
+from boltzemu.neutrinos import HIERARCHIES, MASS_SPLITS, from_list, massive_species, minimum_sum, nu_masses
 
 
 # every backend is JAX, so jit, vmap and grad apply; CLASS itself is the reference (backends.class_runs: training
@@ -40,75 +40,6 @@ def of_scale_factors(power, cosmo, k, a):
     a = jnp.atleast_1d(jnp.asarray(a, dtype=float))
     k = jnp.asarray(k, dtype=float)
     return jnp.reshape(power(k, a, cosmo), a.shape + k.shape)
-
-
-# what boltzemu reads of extra_parameters: CCL's keys for HMcode-2020, under boltzemu's name for it (CCL's "camb"
-# would say that CAMB runs, which it does not)
-EXTRA_PARAMETERS = {"hmcode2020": ("halofit_version", "HMCode_logT_AGN")}
-_NOT_CAMB = (
-    'boltzemu does not run CAMB: HMcode-2020 is computed in JAX, matter_power_spectrum="hmcode2020", with '
-    'CCL\'s keys under "hmcode2020": extra_parameters={"hmcode2020": {"halofit_version": '
-    '"mead2020_feedback", "HMCode_logT_AGN": 7.8}}'
-)
-
-
-def _frozen_extra(extra):
-    """CCL's extra_parameters as a hashable record (a static field), refusing what boltzemu does not read."""
-    if not extra:
-        return None
-    if "camb" in extra:
-        raise ValueError(f"extra_parameters: {_NOT_CAMB}")
-    unknown = [key for key in extra if key not in EXTRA_PARAMETERS]
-    unknown += [
-        f"{key}.{inner}"
-        for key, values in extra.items()
-        if key in EXTRA_PARAMETERS
-        for inner in values
-        if inner not in EXTRA_PARAMETERS[key]
-    ]
-    if unknown:
-        raise ValueError(
-            f"extra_parameters: boltzemu does not read {unknown}; it reads "
-            f"{ {key: list(v) for key, v in EXTRA_PARAMETERS.items()} }"
-        )
-    kept = {
-        key: {name: value for name, value in values.items() if name != "HMCode_logT_AGN"}  # a number: a field
-        for key, values in extra.items()
-    }
-    return tuple((key, tuple(sorted(values.items()))) for key, values in sorted(kept.items()))
-
-
-def _from_list(masses, mass_split):
-    """CCL's list of masses: (sum, split, masses). Zero masses are dropped, as in CCL; a list that is one of the
-    named splits for its sum becomes that split (three equal masses, one mass, or a hierarchy), so that every
-    backend, the emulators' corrections included, treats it as such; any other list is kept as "list". A traced
-    list (inside jit or grad) is kept whole."""
-    values = jnp.asarray(masses, dtype=float)
-    if isinstance(values, jax.core.Tracer) or isinstance(masses, jax.core.Tracer):
-        return jnp.sum(values), "list", values
-    values = np.asarray(values)
-    nonzero = np.sort(values[values > 0])
-    total = float(np.sum(nonzero))
-    if len(nonzero) == 0:
-        return 0.0, mass_split if mass_split != "list" else "normal", None
-    if len(nonzero) == 1:
-        return total, "single", None
-    if len(nonzero) == 3 and np.allclose(nonzero, total / 3, rtol=BACKGROUND.mass_list_rtol, atol=0):
-        return total, "equal", None
-    for split in HIERARCHIES if len(nonzero) == 3 else ():  # two masses: never a hierarchy
-        if total >= minimum_sum(split):
-            named = np.sort(np.asarray(nu_masses(m_nu=total, mass_split=split)))
-            if np.allclose(nonzero, named, rtol=BACKGROUND.mass_list_rtol, atol=BACKGROUND.mass_list_atol):
-                return total, split, None
-    return total, "list", jnp.asarray(nonzero)
-
-
-def _massive_species(m_nu, mass_split):
-    """The number of massive neutrino species, as CCL counts them: none without mass, one for "single", three
-    otherwise. Under jit or grad, where m_nu has no value, the masses are taken to be nonzero."""
-    if not isinstance(m_nu, jax.core.Tracer) and float(np.asarray(m_nu)) == 0:
-        return 0
-    return 1 if mass_split == "single" else 3
 
 
 def _redshift(a):
@@ -123,8 +54,6 @@ TRANSFER_BACKENDS = {
     "bbks": bbks.transfer,
     "emulator": transfer_emulator.transfer,
 }
-HIERARCHIES = ("normal", "inverted")
-MASS_SPLITS = (*HIERARCHIES, "equal", "single", "list")  # CCL's ("sum" is for nu_masses only)
 
 
 def top_hat(x):
@@ -294,7 +223,7 @@ class Cosmology(eqx.Module):
         self.h, self.n_s, self.sigma8, self.A_s = h, n_s, sigma8, A_s
         masses = None
         if np.ndim(m_nu) > 0:  # CCL's list of masses
-            m_nu, mass_split, masses = _from_list(m_nu, mass_split)
+            m_nu, mass_split, masses = from_list(m_nu, mass_split)
         elif mass_split == "list":
             raise ValueError('mass_split="list" needs m_nu to be a list of masses, as in CCL')
         self.m_nu, self.w0, self.wa, self.masses = m_nu, w0, wa, masses
@@ -303,8 +232,8 @@ class Cosmology(eqx.Module):
         self.baryonic_effects, self.Omega_g = baryonic_effects, Omega_g
         given = dict((extra_parameters or {}).get("hmcode2020", {}))
         self.HMCode_logT_AGN = given.get("HMCode_logT_AGN") if HMCode_logT_AGN is None else HMCode_logT_AGN
-        self.extra_parameters = _frozen_extra(extra_parameters)
-        self.n_massive_nu = len(masses) if masses is not None else _massive_species(m_nu, mass_split)
+        self.extra_parameters = hmcode.frozen_extra_parameters(extra_parameters)
+        self.n_massive_nu = len(masses) if masses is not None else massive_species(m_nu, mass_split)
         if isinstance(transfer_function, str) and transfer_function == "boltzmann_class":
             transfer_function = "emulator"  # CCL's CLASS: boltzemu's emulator of CLASS
         self.transfer_function, self.matter = transfer_function, matter
@@ -330,7 +259,7 @@ class Cosmology(eqx.Module):
                 f"transfer_function must be one of {tuple(TRANSFER_BACKENDS)}, or a function (k, a, cosmo) -> T"
             )
         if isinstance(self.matter_power_spectrum, str) and self.matter_power_spectrum == "camb":
-            raise ValueError(f"matter_power_spectrum: {_NOT_CAMB}")
+            raise ValueError(f"matter_power_spectrum: {hmcode.NOT_CAMB}")
         if not callable(self.matter_power_spectrum) and self.matter_power_spectrum not in NONLINEAR_BACKENDS:
             raise ValueError(
                 f"matter_power_spectrum must be one of {NONLINEAR_BACKENDS} or a function "

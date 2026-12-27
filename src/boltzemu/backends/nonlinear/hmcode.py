@@ -390,3 +390,40 @@ def _at_each_redshift(cosmo, k, z, version, log10_t_agn):
 
     power = jax.vmap(one)(z, om_mz, p_total, p_cold, p_wiggle, at_k)  # (n_z, n_k), (Mpc/h)^3
     return (power / h**3).reshape((len(z),) + k.shape)
+
+
+# ------------------------------------------------------------------------------------------------------------
+# what boltzemu reads of extra_parameters: CCL's keys for HMcode-2020, under boltzemu's name for it (CCL's "camb"
+# would say that CAMB runs, which it does not)
+EXTRA_PARAMETERS = {"hmcode2020": ("halofit_version", "HMCode_logT_AGN")}
+NOT_CAMB = (
+    'boltzemu does not run CAMB: HMcode-2020 is computed in JAX, matter_power_spectrum="hmcode2020", with '
+    'CCL\'s keys under "hmcode2020": extra_parameters={"hmcode2020": {"halofit_version": '
+    '"mead2020_feedback", "HMCode_logT_AGN": 7.8}}'
+)
+
+
+def frozen_extra_parameters(extra):
+    """CCL's extra_parameters as a hashable record (a static field), refusing what boltzemu does not read."""
+    if not extra:
+        return None
+    if "camb" in extra:
+        raise ValueError(f"extra_parameters: {NOT_CAMB}")
+    unknown = [key for key in extra if key not in EXTRA_PARAMETERS]
+    unknown += [
+        f"{key}.{inner}"
+        for key, values in extra.items()
+        if key in EXTRA_PARAMETERS
+        for inner in values
+        if inner not in EXTRA_PARAMETERS[key]
+    ]
+    if unknown:
+        raise ValueError(
+            f"extra_parameters: boltzemu does not read {unknown}; it reads "
+            f"{ {key: list(v) for key, v in EXTRA_PARAMETERS.items()} }"
+        )
+    kept = {
+        key: {name: value for name, value in values.items() if name != "HMCode_logT_AGN"}  # a number: a field
+        for key, values in extra.items()
+    }
+    return tuple((key, tuple(sorted(values.items()))) for key, values in sorted(kept.items()))

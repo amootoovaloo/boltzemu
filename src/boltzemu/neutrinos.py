@@ -24,12 +24,15 @@ so that three equal masses have lightest $= 1$, one massive species lightest $=$
 heavier masses are equal at middle $= 1$. The general correction of the emulators takes these inputs.
 """
 
+import jax
 import jax.numpy as jnp
 import numpy as np
 
 from boltzemu.constants import BACKGROUND, PHYSICS
 
 SPLITS = ("normal", "inverted", "equal", "single", "sum")
+HIERARCHIES = ("normal", "inverted")
+MASS_SPLITS = (*HIERARCHIES, "equal", "single", "list")  # CCL's ("sum" is for nu_masses only)
 
 
 def _hierarchy(lightest, split):
@@ -115,3 +118,36 @@ def masses_from_shares(total, lightest, middle):
     f1 = jnp.asarray(lightest, dtype=float) / 3
     f2 = f1 + jnp.asarray(middle, dtype=float) * (1 - 3 * f1) / 2
     return jnp.asarray(total, dtype=float) * jnp.stack([f1, f2, 1 - f1 - f2])
+
+
+def from_list(masses, mass_split):
+    """CCL's list of masses: (sum, split, masses). Zero masses are dropped, as in CCL; a list that is one of the
+    named splits for its sum becomes that split (three equal masses, one mass, or a hierarchy), so that every
+    backend, the emulators' corrections included, treats it as such; any other list is kept as "list". A traced
+    list (inside jit or grad) is kept whole."""
+    values = jnp.asarray(masses, dtype=float)
+    if isinstance(values, jax.core.Tracer) or isinstance(masses, jax.core.Tracer):
+        return jnp.sum(values), "list", values
+    values = np.asarray(values)
+    nonzero = np.sort(values[values > 0])
+    total = float(np.sum(nonzero))
+    if len(nonzero) == 0:
+        return 0.0, mass_split if mass_split != "list" else "normal", None
+    if len(nonzero) == 1:
+        return total, "single", None
+    if len(nonzero) == 3 and np.allclose(nonzero, total / 3, rtol=BACKGROUND.mass_list_rtol, atol=0):
+        return total, "equal", None
+    for split in HIERARCHIES if len(nonzero) == 3 else ():  # two masses: never a hierarchy
+        if total >= minimum_sum(split):
+            named = np.sort(np.asarray(nu_masses(m_nu=total, mass_split=split)))
+            if np.allclose(nonzero, named, rtol=BACKGROUND.mass_list_rtol, atol=BACKGROUND.mass_list_atol):
+                return total, split, None
+    return total, "list", jnp.asarray(nonzero)
+
+
+def massive_species(m_nu, mass_split):
+    """The number of massive neutrino species, as CCL counts them: none without mass, one for "single", three
+    otherwise. Under jit or grad, where m_nu has no value, the masses are taken to be nonzero."""
+    if not isinstance(m_nu, jax.core.Tracer) and float(np.asarray(m_nu)) == 0:
+        return 0
+    return 1 if mass_split == "single" else 3
