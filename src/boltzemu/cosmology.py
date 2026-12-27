@@ -272,6 +272,8 @@ class Cosmology(eqx.Module):
         self.HMCode_logT_AGN = given.get("HMCode_logT_AGN") if HMCode_logT_AGN is None else HMCode_logT_AGN
         self.extra_parameters = _frozen_extra(extra_parameters)
         self.n_massive_nu = len(masses) if masses is not None else _massive_species(m_nu, mass_split)
+        if isinstance(transfer_function, str) and transfer_function == "boltzmann_class":
+            transfer_function = "emulator"          # CCL's CLASS: boltzemu's emulator of CLASS
         self.transfer_function, self.matter = transfer_function, matter
         self.matter_power_spectrum, self.mg_parametrization = matter_power_spectrum, mg_parametrization
         self.background_table, self.growth_table = background_table, growth_table
@@ -286,8 +288,8 @@ class Cosmology(eqx.Module):
     def _check_backends(self):
         if isinstance(self.transfer_function, str) and self.transfer_function.startswith("boltzmann_"):
             raise ValueError(f'transfer_function="{self.transfer_function}" runs a Boltzmann code in CCL; boltzemu '
-                             'runs none, and emulates CLASS instead: transfer_function="emulator" (the default; for '
-                             'a CCL YAML file, Cosmology.read_yaml(filename, transfer_function="emulator"))')
+                             'runs none, and emulates CLASS instead: transfer_function="emulator" (the default), or '
+                             'CCL\'s "boltzmann_class", which means the same')
         if not callable(self.transfer_function) and self.transfer_function not in TRANSFER_BACKENDS:
             raise ValueError(f"transfer_function must be one of {tuple(TRANSFER_BACKENDS)}, or a function "
                              "(k, a, cosmo) -> T")
@@ -468,7 +470,9 @@ class Cosmology(eqx.Module):
         return _ccl_shape(self._growth(_redshift(a)) / self._growth(jnp.zeros(1))[0], a)
 
     def growth_factor_unnorm(self, a):
-        r"""The growth factor normalised to $D = a$ deep in matter domination, CCL's `growth_factor_unnorm`.
+        r"""CCL's `growth_factor_unnorm`: the growth factor with CCL's normalisation, $D = a$ at $a = 10^{-6}$ with
+        the initial conditions of matter domination (`backends.growth.ode.ccl_normalisation`); with a `GrowthTable`,
+        the table's own.
 
         Args:
             a: Scale factors (a number or an array).
@@ -476,7 +480,10 @@ class Cosmology(eqx.Module):
         Returns:
             $D(a)$, shaped like `a`.
         """
-        return _ccl_shape(self._growth(_redshift(a)), a)
+        growth = self._growth(_redshift(a))
+        if self.growth_table is None:
+            growth = growth * growth_ode.ccl_normalisation(self)
+        return _ccl_shape(growth, a)
 
     def growth_rate(self, a):
         r"""The growth rate $f(a) = d\ln D / d\ln a$, CCL's `growth_rate`, by automatic differentiation of the growth

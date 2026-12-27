@@ -12,7 +12,7 @@ from boltzemu.constants import HALOS
 from boltzemu.jaxccl import correlations
 from boltzemu.jaxccl.halos.concentration import _nfw_mass, mass_translator
 from boltzemu.jaxccl.halos.massdef import MassDef, _mass_def, sigma_m
-from boltzemu.jaxccl.halos.profiles.base import HaloProfileMatter, _trailing
+from boltzemu.jaxccl.halos.profiles.base import HaloProfileMatter, _trailing, ccl_shaped
 
 
 class HaloProfileNFW(HaloProfileMatter):
@@ -41,6 +41,7 @@ class HaloProfileNFW(HaloProfileMatter):
         x = r / _trailing(r_s, r)
         return _trailing(m / (4 * np.pi * r_s**3 * _nfw_mass(c)), r) / (x * (1 + x) ** 2)
 
+    @ccl_shaped
     def fourier(self, cosmo, k, M, a):  # noqa: N803 (CCL's names)
         m = M
         m = jnp.atleast_1d(jnp.asarray(m, dtype=float))
@@ -83,6 +84,7 @@ class HaloProfileHernquist(HaloProfileMatter):
         x = r / _trailing(r_s, r)
         return _trailing(m / (2 * np.pi * r_s**3 * (c / (1 + c)) ** 2), r) / (x * (1 + x) ** 3)
 
+    @ccl_shaped
     def fourier(self, cosmo, k, M, a):  # noqa: N803 (CCL's names)
         m = M
         m, _, c, r_s = self._scale(cosmo, m, a)
@@ -148,6 +150,7 @@ class HaloProfileEinasto(HaloProfileMatter):
         x = r / _trailing(r_s, r)
         return _trailing(m / r_s**3 / self._mass_within(c, alpha), r) * jnp.exp(-2 * (x**slope - 1) / slope)
 
+    @ccl_shaped
     def fourier(self, cosmo, k, M, a):  # noqa: N803 (CCL's names)
         m = M
         m, _, c, r_s = self._scale(cosmo, m, a)

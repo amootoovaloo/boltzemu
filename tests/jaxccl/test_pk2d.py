@@ -25,8 +25,8 @@ def test_against_ccl(is_logp, orders):
     a = np.array([0.3, 0.55, 0.9])
     for region, k in WHERE.items():
         reference = np.array([theirs(k, x) for x in a])
-        # inside: a local cubic against CCL's global spline; beyond: the same natural-spline slopes
-        assert np.allclose(ours(k, a), reference, rtol=3e-4 if region == "inside" else 2e-4, atol=0), region
+        # the same natural splines in a and ln k as CCL's bicubic (GSL's), and the same slopes beyond
+        assert np.allclose(ours(k, a), reference, rtol=1e-10, atol=0), region
 
 
 def test_calls_and_shapes():
@@ -67,3 +67,40 @@ def test_in_angular_cl_and_differentiable():
         return jnp.sum(bp.angular_cl(COSMO, shear, shear, ell, p_of_k_a=scaled))
 
     assert np.isclose(jax.grad(total)(1.0), total(1.0), rtol=1e-8, atol=0)
+
+
+def test_arithmetic_against_ccl():
+    # CCL's operators with numbers and tables, compared at the first table's nodes: on one grid and with a second
+    # table on another grid, evaluated on the first's. The result is in ln P where it is positive, as CCL's
+    a2, k2 = np.linspace(0.1, 1, 40), np.logspace(-5, 2, 700)
+    tables = {}
+    for name, module in (("ours", bp), ("ccl", ccl)):
+        p = module.Pk2D(a_arr=A, lk_arr=np.log(K), pk_arr=np.log(P), is_logp=True)
+        same = module.Pk2D(a_arr=A, lk_arr=np.log(K), pk_arr=np.log(0.5 * P), is_logp=True)
+        other = module.Pk2D(a_arr=a2, lk_arr=np.log(k2), is_logp=True,
+                            pk_arr=np.log(np.asarray(COSMO.linear_matter_power(k2, a2))))
+        tables[name] = (p, same, other)
+    for q_index, tolerance in ((1, 1e-10), (2, 1e-10)):
+        results = {}
+        for name, (p, *rest) in tables.items():
+            q = rest[q_index - 1]
+            results[name] = [2 * p + q, p * q + 0.5, p / q, p**0.5, -1 * p, p / q + 1.0]
+        for ours, theirs in zip(results["ours"], results["ccl"]):
+            mine, reference = np.asarray(ours.get_spline_arrays()[2]), theirs.get_spline_arrays()[2]
+            assert np.max(np.abs(mine / reference - 1)) < tolerance
+            assert ours.is_logp == bool(np.all(reference > 0))
+    p, same, other = tables["ours"]
+    with pytest.raises(ValueError, match="smaller range"):
+        other + p
+    total = p
+    total += same
+    assert np.allclose(total.get_spline_arrays()[2], 1.5 * P, rtol=1e-12, atol=0)
+
+
+def test_arithmetic_keeps_the_sign_of_a_halo_model_table():
+    # a negative halo-model spectrum (the shear of satellites) keeps its sign through CCL's arithmetic
+    negative = -np.asarray(P)
+    table = bp.halos.HaloModelPk2D(a_arr=A, lk_arr=np.log(K), pk_arr=negative)
+    total = table + 0.5 * table
+    assert np.allclose(np.asarray(total.get_spline_arrays()[2]), 1.5 * negative, rtol=1e-12, atol=0)
+    assert np.allclose(np.asarray(table.get_spline_arrays()[2]), negative, rtol=1e-12, atol=0)

@@ -339,6 +339,10 @@ class HaloModelPk2D(Pk2D):
     def _power(self, ln_k, a, cosmo):
         return jnp.where(self.positive, super()._power(ln_k, a, cosmo), self.direct._power(ln_k, a, cosmo))
 
+    def get_spline_arrays(self):
+        r"""CCL's: (a, $\ln k$, $P$), $P$ with its sign (the logarithmic table holds $\ln|P|$)."""
+        return self.direct.get_spline_arrays()
+
 
 def halomod_Pk2D(cosmo, hmc, prof, *, prof2=None, prof_2pt=None, p_of_k_a=None, get_1h=True, get_2h=True,  # noqa: N802
                  lk_arr=None, a_arr=None, smooth_transition=None, suppress_1h=None, extrap_order_lok=1,

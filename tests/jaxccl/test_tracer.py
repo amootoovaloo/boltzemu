@@ -159,3 +159,19 @@ def test_accessors(setup):
     assert power_law == bp.ZPower(amplitude=2.0, alpha=1.5, z_min=0.1, z_max=4.0)
     with pytest.raises(ValueError):
         bp.Tracer().add_tracer(cosmo, kernel=density, der_bessel=3)
+
+
+def test_number_counts_without_density():
+    # CCL's bias=None: a tracer of redshift-space distortions or magnification alone. A spectrum is linear in each
+    # tracer, so the full tracer is the sum of its parts
+    cosmo = cosmology()
+    s = 0.4 * np.ones_like(Z)
+    parts = [bp.NumberCountsTracer(cosmo, dndz=(Z, NZ), bias=(Z, 1.5 * np.ones_like(Z)), has_rsd=False),
+             bp.NumberCountsTracer(cosmo, dndz=(Z, NZ), bias=None, has_rsd=True),
+             bp.NumberCountsTracer(cosmo, dndz=(Z, NZ), bias=None, mag_bias=(Z, s), has_rsd=False)]
+    full = bp.NumberCountsTracer(cosmo, dndz=(Z, NZ), bias=(Z, 1.5 * np.ones_like(Z)), mag_bias=(Z, s), has_rsd=True)
+    shear = bp.WeakLensingTracer(cosmo, dndz=(Z, NZ))
+    total = sum(np.asarray(bp.angular_cl(cosmo, part, shear, ELL)) for part in parts)
+    assert np.allclose(bp.angular_cl(cosmo, full, shear, ELL), total, rtol=1e-10, atol=0)
+    with pytest.raises(ValueError, match="at least one"):
+        bp.NumberCountsTracer(cosmo, dndz=(Z, NZ), bias=None, has_rsd=False)

@@ -40,10 +40,11 @@ def _rhs(x, y, expansion, clustering="matter"):
 
 
 @compiled.jit
-def trajectory(omega_m, omega_r, expansion=None, clustering="matter"):
+def trajectory(omega_m, omega_r, expansion=None, clustering="matter", ccl_start=False):
     """D and dD/dln a on the grid _X (flat LCDM from omega_m and omega_r, or a general expansion); clustering
     "cb" (cold dark matter and baryons) or "matter" (with the massive neutrinos). Compiled once for each kind of
-    expansion (`boltzemu.compiled`), so that the integration is not compiled again for each new cosmology."""
+    expansion (`boltzemu.compiled`), so that the integration is not compiled again for each new cosmology. With
+    `ccl_start`, CCL's initial conditions in place of the growing mode: D = a and dD/da = 1 at the same a."""
     if clustering not in CLUSTERING:
         raise ValueError(f"clustering must be one of {CLUSTERING}")
     expansion = Expansion(omega_cb=omega_m, omega_r=omega_r) if expansion is None else expansion
@@ -51,7 +52,7 @@ def trajectory(omega_m, omega_r, expansion=None, clustering="matter"):
     # at a0 massive neutrinos are still relativistic: they count as radiation for the initial growing mode
     relativistic = expansion.omega_r + expansion.omega_nu(a0) * a0**4
     a_eq = relativistic / expansion.omega_cb
-    y0 = jnp.stack([a0 + 2 * a_eq / 3, a0])
+    y0 = jnp.stack([a0, a0]) if ccl_start else jnp.stack([a0 + 2 * a_eq / 3, a0])
     step = _X[1] - _X[0]
 
     def rk4(y, x):
@@ -157,6 +158,20 @@ def superhorizon_growth_today(expansion):
 
     y, _ = jax.lax.scan(rk4, y0, x[:-1])
     return y[0]
+
+
+def ccl_normalisation(cosmo, clustering="matter"):
+    r"""The constant that turns boltzemu's growth into CCL's `growth_factor_unnorm`.
+
+    boltzemu's growth starts on the growing mode, so that $D = a$ deep in matter domination. CCL starts the same
+    equation at $a_i = 10^{-6}$ (`GROWTH.ode_a_initial`, CCL's `EPS_SCALEFAC_GROWTH`) with $D = a_i$ and $dD/da = 1$,
+    the conditions of matter domination, deep in radiation domination: its growth is boltzemu's times a constant
+    smaller than one (1/37 for $\Omega_m = 0.3$), and equals $a$ only at $a_i$.
+    """
+    clustering = clustering if cosmo.n_massive_nu else "cb"
+    ours = trajectory(None, None, cosmo.expansion, clustering)
+    theirs = trajectory(None, None, cosmo.expansion, clustering, ccl_start=True)
+    return theirs[-1, 0] / ours[-1, 0]
 
 
 def growth(cosmo, z, clustering="matter"):

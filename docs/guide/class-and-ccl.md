@@ -33,7 +33,7 @@ boltzemu's.
 
 | | boltzemu `Cosmology` | CCL `pyccl.Cosmology` |
 |---|---|---|
-| Linear $P(k)$ | `transfer_function="emulator"` | `transfer_function="boltzmann_class"` |
+| Linear $P(k)$ | `transfer_function="emulator"`, the default (CCL's `"boltzmann_class"` means the same) | `transfer_function="boltzmann_class"` |
 | Nonlinear $P(k)$ | halofit, the default; HMcode-2020 in JAX, with CCL's options ([the cosmology](cosmology.md)) | HMcode from CAMB, the same options |
 | Densities | `omega_cdm`, `omega_b` | `Omega_c` $= \omega_c / h^2$, `Omega_b` $= \omega_b / h^2$ |
 | Hubble parameter | `h` | `h` |

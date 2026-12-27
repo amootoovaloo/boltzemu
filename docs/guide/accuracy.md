@@ -14,7 +14,7 @@ the observables with CCL given the same input, or with an exact calculation.
 | Growth factor and growth rate | CCL | 0.001% |
 | HMcode-2020, $10^{-3} \le k \le 10$ Mpc$^{-1}$, $0 \le z \le 2$ | CCL with CAMB | 0.13% (ΛCDM, with feedback); 0.21% (massive neutrinos) |
 | BBKS and Eisenstein & Hu without wiggles | CCL | 0.0001% |
-| `CosmologyCalculator` on the same tables | CCL | 0.06% |
+| `CosmologyCalculator` and `Pk2D` on the same tables | CCL | $10^{-10}$% (the same splines) |
 | CosmicEmu (Mira-Titan II and IV) | CCL | 0.07% |
 | Mira-Titan mass function | CCL | $10^{-7}$% |
 | Baccoemu: linear and nonlinear $P(k)$; baryonic boost | CCL | 0.02%; $10^{-7}$% |

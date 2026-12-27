@@ -11,7 +11,8 @@ pk(k, a, cosmo)                                                # (2)!
    the cosmology is optional. A spectrum of one's own passed as `p_of_k_a` (or `power=`) may also be any function
    of the same form, `(k, a, cosmo) -> P(k, a)`.
 
-Within the table the interpolation is cubic in $a$ and in $\ln k$ (through the four nearest points). Beyond its
+Within the table the interpolation is a natural cubic spline in $a$ and then in $\ln k$, close to CCL's bicubic
+spline (GSL's): accurate between the nodes of a coarse table, around the baryon oscillations. Beyond its
 wavenumbers, $\ln P$ (or $P$, if not `is_logp`) continues as a polynomial in $\ln k$ of order `extrap_order_lok`
 below and `extrap_order_hik` above, 0, 1 or 2, from the derivatives at the end of a natural cubic spline, as CCL's
 (GSL's) spline does: order 1 in $\ln P$ is a power law. A natural spline has no curvature at its ends, so order 2 is
@@ -29,6 +30,33 @@ from boltzemu.cosmology import of_scale_factors  # noqa: F401 (the CCL port impo
 from boltzemu.interpolation import cubic
 
 ORDERS = (0, 1, 2)
+
+
+def _natural_second(x, y):
+    """The second derivatives of the natural cubic splines through y (n, ...) along its first axis, at the nodes x
+    (n,): zero at both ends."""
+    h = jnp.diff(x)
+    delta = jnp.diff(y, axis=0) / h.reshape((-1,) + (1,) * (y.ndim - 1))
+    lower = jnp.concatenate([jnp.zeros(1), h[1:-1]])
+    diagonal = 2 * (h[:-1] + h[1:])
+    upper = jnp.concatenate([h[1:-1], jnp.zeros(1)])
+    right = 6 * jnp.diff(delta, axis=0).reshape(len(x) - 2, -1)
+    inner = jax.lax.linalg.tridiagonal_solve(lower, diagonal, upper, right).reshape((len(x) - 2,) + y.shape[1:])
+    zero = jnp.zeros((1,) + y.shape[1:])
+    return jnp.concatenate([zero, inner, zero])
+
+
+def _spline_along(x, y, x_new):
+    """The natural cubic splines through y (n, ...) along its first axis at x_new (n_new,), within [x[0], x[-1]];
+    the cubic through the nearest points for fewer than three nodes."""
+    if len(x) < 3:
+        return cubic(x_new, x, y)
+    m = _natural_second(x, y)
+    j = jnp.clip(jnp.searchsorted(x, x_new) - 1, 0, len(x) - 2)
+    shape = (-1,) + (1,) * (y.ndim - 1)
+    h, left, right = (v.reshape(shape) for v in (x[j + 1] - x[j], x[j + 1] - x_new, x_new - x[j]))
+    return ((m[j] * left**3 + m[j + 1] * right**3) / (6 * h) + (y[j] / h - m[j] * h / 6) * left
+            + (y[j + 1] / h - m[j + 1] * h / 6) * right)
 
 
 def _natural_end_slopes(xp, rows):
@@ -98,8 +126,8 @@ class Pk2D(eqx.Module):
 
     def _at(self, ln_k, a):
         """The table at a (n_a,) and ln k (n,), shape (n_a, n): interpolated, extrapolated in ln k."""
-        rows = cubic(jnp.clip(a, self.a[0], self.a[-1]), self.a, self.values)              # (n_a, n_k_table)
-        result = cubic(ln_k, self.ln_k, rows.T).T
+        rows = _spline_along(self.a, self.values, jnp.clip(a, self.a[0], self.a[-1]))      # (n_a, n_k_table)
+        result = _spline_along(self.ln_k, rows.T, jnp.clip(ln_k, self.ln_k[0], self.ln_k[-1])).T
         slopes = _natural_end_slopes(self.ln_k, rows)
         for end, order in ((0, self.extrap_order_lok), (-1, self.extrap_order_hik)):
             beyond = ln_k < self.ln_k[0] if end == 0 else ln_k > self.ln_k[-1]
@@ -145,6 +173,73 @@ class Pk2D(eqx.Module):
     def copy(self):
         """CCL's: a copy (tables are immutable here: the same object serves)."""
         return self
+
+    # CCL's arithmetic: the result on the first operand's grid, interpolated in ln P where it is positive. A second
+    # table must cover the first's range (CCL forbids extrapolating it); on another grid it is evaluated on the
+    # first's.
+
+    def _operands(self, other):
+        a, ln_k, p = self.get_spline_arrays()
+        if isinstance(other, Pk2D):
+            if (other.a[0] > self.a[0] or other.a[-1] < self.a[-1] or other.ln_k[0] > self.ln_k[0]
+                    or other.ln_k[-1] < self.ln_k[-1]):
+                raise ValueError("The 2nd operand has its data defined over a smaller range than the 1st operand. "
+                                 "To avoid extrapolation, this operation is forbidden (as in CCL): swap the operands.")
+            same = (other.a.shape == a.shape and other.ln_k.shape == ln_k.shape and bool(jnp.allclose(other.a, a))
+                    and bool(jnp.allclose(other.ln_k, ln_k)))
+            return a, ln_k, p, other.get_spline_arrays()[2] if same else other.eval(jnp.exp(ln_k), a)
+        if np.ndim(other) == 0:
+            return a, ln_k, p, other
+        return None
+
+    def _table(self, a, ln_k, p):
+        try:
+            logp = bool(jnp.all(p > 0))
+        except (jax.errors.ConcretizationTypeError, jax.errors.TracerBoolConversionError):
+            logp = False                                    # traced: interpolated in P
+        return Pk2D(a_arr=a, lk_arr=ln_k, pk_arr=jnp.log(p) if logp else p, is_logp=logp,
+                    extrap_order_lok=self.extrap_order_lok, extrap_order_hik=self.extrap_order_hik)
+
+    def __add__(self, other):
+        """CCL's: the sum with a number or another `Pk2D`, on this table's grid."""
+        operands = self._operands(other)
+        if operands is None:
+            return NotImplemented
+        a, ln_k, p, q = operands
+        return self._table(a, ln_k, p + q)
+
+    def __mul__(self, other):
+        """CCL's: the product with a number or another `Pk2D`, on this table's grid."""
+        operands = self._operands(other)
+        if operands is None:
+            return NotImplemented
+        a, ln_k, p, q = operands
+        return self._table(a, ln_k, p * q)
+
+    def __pow__(self, exponent):
+        """CCL's: the table to a power (a number)."""
+        if np.ndim(exponent) != 0 or isinstance(exponent, Pk2D):
+            raise TypeError("Exponentiation of Pk2D is only defined for floats and ints.")
+        a, ln_k, p = self.get_spline_arrays()
+        return self._table(a, ln_k, p**exponent)
+
+    __radd__ = __add__
+    __rmul__ = __mul__
+
+    def __neg__(self):
+        return self * -1
+
+    def __sub__(self, other):
+        return self + (-1) * other
+
+    def __rsub__(self, other):
+        return other + (-1) * self
+
+    def __truediv__(self, other):
+        return self * other ** (-1)
+
+    def __rtruediv__(self, other):
+        return other * self ** (-1)
 
     def apply_halofit(self, cosmo):
         r"""CCL's: halofit applied to this table as the linear spectrum of `cosmo`, on the same grid."""

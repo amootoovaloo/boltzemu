@@ -181,10 +181,14 @@ Baryons = _Baryons                                    # CCL's name of the base c
 
 
 def __getattr__(name):
-    """CCL's `baryons.BaccoemuBaryons` and its older name `BaryonsBaccoemu` (in `jaxccl.baccoemu`, which imports this
-    module)."""
+    """CCL's names in `pyccl.baryons`: `BaccoemuBaryons` and its older name `BaryonsBaccoemu` (in `jaxccl.baccoemu`),
+    `BaryonsSchneider15` and `BaryonsvanDaalen19` (in `jaxccl.names`); those modules import this one."""
     if name in ("BaccoemuBaryons", "BaryonsBaccoemu"):
         from boltzemu.jaxccl import baccoemu  # noqa: PLC0415
 
         return getattr(baccoemu, name)
+    if name in ("BaryonsSchneider15", "BaryonsvanDaalen19"):
+        from boltzemu.jaxccl import names  # noqa: PLC0415
+
+        return getattr(names, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

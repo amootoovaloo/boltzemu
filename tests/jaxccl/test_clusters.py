@@ -80,22 +80,22 @@ def test_projection_by_direct_integration(profile):
         reach = np.sqrt(edge**2 - r_t**2)
         depth, dl = panels(np.concatenate([[0], np.geomspace(1e-4 * r_t, reach, 60)]))
         r = np.minimum(np.sqrt(depth**2 + r_t**2), edge * (1 - 1e-12))
-        surface.append(2 * np.sum(dl * np.asarray(profile.real(cosmo, r, m, A_LENS)[0])))
-    assert np.allclose(profile.projected(cosmo, radii, m, A_LENS)[0], surface, rtol=1e-8, atol=0)
+        surface.append(2 * np.sum(dl * np.asarray(profile.real(cosmo, r, m, A_LENS))))
+    assert np.allclose(profile.projected(cosmo, radii, m, A_LENS), surface, rtol=1e-8, atol=0)
 
     mean = []
     for r_t in radii:                                                   # the mean over the disc, R' = R t^2
         t, dt = panels(np.linspace(0, 1, 6))
-        inner = np.asarray(profile.projected(cosmo, r_t * t**2, m, A_LENS)[0])
+        inner = np.asarray(profile.projected(cosmo, r_t * t**2, m, A_LENS))
         mean.append(np.sum(dt * 4 * t**3 * inner))
-    assert np.allclose(profile.cumul2d(cosmo, radii, m, A_LENS)[0], mean, rtol=1e-8, atol=0)
+    assert np.allclose(profile.cumul2d(cosmo, radii, m, A_LENS), mean, rtol=1e-8, atol=0)
 
 
 def test_a_truncated_halo_contains_its_mass():
     cosmo = cosmology()
     for profile in (halos.HaloProfileNFW, halos.HaloProfileHernquist):
         halo = profile(mass_def="200c", concentration=DUFFY)
-        assert np.allclose(halo.cumul2d(cosmo, 20.0, M, 1.0)[:, 0] * np.pi * 20.0**2, M, rtol=1e-10, atol=0)
+        assert np.allclose(halo.cumul2d(cosmo, 20.0, M, 1.0) * np.pi * 20.0**2, M, rtol=1e-10, atol=0)
         assert np.all(np.asarray(halo.projected(cosmo, 20.0, M, 1.0)) == 0)
 
 

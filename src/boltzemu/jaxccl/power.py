@@ -115,9 +115,9 @@ def k_nl(cosmo, a, power=None):
 
 
 def growth_factor_unnorm(cosmo, a):
-    r"""The growth factor as CCL defines it (the massive neutrinos cluster, `Cosmology.growth_factor`), normalised to
-    $D = a$ deep in matter domination."""
-    return cosmo._growth(_z(a))
+    r"""The growth factor as CCL defines it (the massive neutrinos cluster), with CCL's normalisation
+    (`Cosmology.growth_factor_unnorm`)."""
+    return cosmo.growth_factor_unnorm(jnp.atleast_1d(jnp.asarray(a, dtype=float)))
 
 
 def growth_factor(cosmo, a):

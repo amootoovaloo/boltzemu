@@ -8,7 +8,7 @@ import numpy as np
 
 from boltzemu.constants import HALOS, PHYSICS
 from boltzemu.jaxccl.halos.massdef import MassDef, _mass_def
-from boltzemu.jaxccl.halos.profiles.base import HaloProfileCIB
+from boltzemu.jaxccl.halos.profiles.base import HaloProfileCIB, ccl_shaped
 from boltzemu.jaxccl.halos.profiles.matter import HaloProfileNFW
 
 _CIB_X, _CIB_W = np.polynomial.legendre.leggauss(HALOS.cib_gauss_nodes)
@@ -100,11 +100,13 @@ class HaloProfileCIBShang12(HaloProfileCIB):
         u = nfw.fourier(cosmo, k, m, a) / m[:, None]
         return self.central_luminosity(m, a)[:, None], self.satellite_luminosity(m, a)[:, None] * u
 
+    @ccl_shaped
     def fourier(self, cosmo, k, M, a):  # noqa: N803 (CCL's names)
         m = M
         centrals, satellites = self._parts(cosmo, k, m, a)
         return (centrals + satellites) * self.spectrum(self.nu_GHz / a, a) / (4 * np.pi)
 
+    @ccl_shaped
     def fourier_variance(self, cosmo, k, M, a, nu_other=None):  # noqa: N803 (CCL's names)
         r"""The pairs of emitters of one halo, without the centrals' self-pairs, between this frequency and `nu_other`
         (CCL's

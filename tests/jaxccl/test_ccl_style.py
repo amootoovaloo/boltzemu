@@ -71,7 +71,7 @@ def test_tracers_as_in_ccl():
     for ccl_style, own in pairs:
         assert np.allclose(bp.angular_cl(cosmo, ccl_style, ccl_style, ell), bp.angular_cl(cosmo, own, own, ell),
                            rtol=1e-10, atol=0)
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(ValueError, match="at least one"):                # no term at all
         bp.NumberCountsTracer(cosmo, has_rsd=False, dndz=(Z, NZ))
 
 

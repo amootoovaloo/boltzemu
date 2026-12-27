@@ -113,14 +113,14 @@ class NumberCounts(_Averaged):
     Attributes:
         z: Redshifts of the arrays.
         nz: Redshift distribution $n(z)$ (normalised inside).
-        bias: Linear galaxy bias $b(z)$.
+        bias: Linear galaxy bias $b(z)$, or None for no density term (CCL's `bias=None`).
         magnification: Magnification bias $s(z) = d\log_{10} N / dm$, or None.
         rsd: Whether to include redshift-space distortions.
     """
 
     z: jax.Array
     nz: jax.Array
-    bias: jax.Array
+    bias: Optional[jax.Array]
     magnification: Optional[jax.Array] = None
     rsd: bool = eqx.field(static=True, default=False)
 
@@ -528,8 +528,10 @@ def tracer_terms(tracer, grid, cosmo):
             terms.append(("ia", kernel, _shear_prefactor, "total"))
         return terms
     if isinstance(tracer, NumberCounts):
-        bias = _on_grid(tracer.z, tracer.bias, grid)
-        terms = [("density", bias * nz * grid.hubble, _unit_prefactor, cosmo.matter)]   # galaxies: cosmo.matter
+        terms = []
+        if tracer.bias is not None:
+            bias = _on_grid(tracer.z, tracer.bias, grid)
+            terms.append(("density", bias * nz * grid.hubble, _unit_prefactor, cosmo.matter))  # cosmo.matter
         if tracer.rsd:
             terms.append(("rsd", grid.rate * grid.growth * nz * grid.hubble, _unit_prefactor, cosmo.matter))
         if tracer.magnification is not None:

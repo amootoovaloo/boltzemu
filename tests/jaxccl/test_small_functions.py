@@ -75,15 +75,13 @@ def test_displacement_and_growth_against_ccl(setup):
     for a in (1.0, 0.5):
         assert np.allclose(bp.sigmaV(cosmo, radius, a), ccl.sigmaV(calc, radius, a), rtol=5e-5, atol=0)
         assert np.isclose(bp.kNL(cosmo, a), ccl.kNL(calc, a), rtol=5e-5)
-    # CCL's unnormalised growth is its normalised one times a constant of its own: compare shapes; boltzemu's
-    # is normalised to D = a deep in matter domination
+    # CCL's unnormalised growth: D = a at a = 1e-6 with the initial conditions of matter domination
     lcdm = bp.Cosmology(omega_cdm=0.12, omega_b=0.0224, h=H, n_s=0.965, sigma8=0.81)
     lcdm_c = ccl.Cosmology(Omega_c=0.12 / H**2, Omega_b=0.0224 / H**2, h=H, n_s=0.965, sigma8=0.81, T_CMB=PHYSICS.t_cmb,
                            Neff=PHYSICS.n_eff, transfer_function="eisenstein_hu")
     a = np.array([1.0, 0.5, 0.1, 0.01])
     ours, theirs = np.asarray(bp.growth_factor_unnorm(lcdm, a)), ccl.growth_factor_unnorm(lcdm_c, a)
-    assert np.allclose(ours / ours[0], theirs / theirs[0], rtol=2e-5, atol=0)
-    assert np.isclose(float(bp.growth_factor_unnorm(lcdm, 1e-3)), 1e-3, rtol=0.25)     # ~ a early on (radiation)
+    assert np.allclose(ours, theirs, rtol=1e-4, atol=0)
 
 
 def test_kernels_against_ccl(setup):

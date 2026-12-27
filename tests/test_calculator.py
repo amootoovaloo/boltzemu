@@ -141,13 +141,15 @@ def test_to_dict_and_yaml():
     stream.seek(0)
     again = bp.Cosmology.read_yaml(stream)
     assert np.allclose(again.nonlin_matter_power(k, 1.0), cosmo.nonlin_matter_power(k, 1.0), rtol=1e-14, atol=0)
-    # a file written by CCL, its Boltzmann code replaced by the emulator of CLASS
+    # a file written by CCL with CLASS: CLASS is boltzemu's emulator of CLASS; CAMB is refused
     stream = io.StringIO()
     ccl.Cosmology(**CCL_PARAMS, transfer_function="boltzmann_class").write_yaml(stream)
     stream.seek(0)
+    assert bp.Cosmology.read_yaml(stream).transfer_function == "emulator"
+    stream = io.StringIO()
+    ccl.Cosmology(**CCL_PARAMS, transfer_function="boltzmann_camb").write_yaml(stream)
+    stream.seek(0)
     with pytest.raises(ValueError, match="runs a Boltzmann code"):
         bp.Cosmology.read_yaml(stream)
-    stream.seek(0)
-    assert bp.Cosmology.read_yaml(stream, transfer_function="emulator").transfer_function == "emulator"
     with pytest.raises(TypeError, match="objects"):
         bp.Cosmology(**PARAMS, baryonic_effects=bp.BaryonsvanDaalen19(fbar=0.7)).write_yaml(io.StringIO())

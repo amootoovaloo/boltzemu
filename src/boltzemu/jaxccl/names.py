@@ -173,10 +173,11 @@ def WeakLensingTracer(cosmo, *, dndz, has_shear=True, ia_bias=None, use_A_ia=Tru
 
 def NumberCountsTracer(cosmo, *, dndz, bias=None, mag_bias=None, has_rsd, n_samples=256):
     """Galaxy clustering of a sample with dndz = (z, n(z)), linear bias = (z, b(z)), optional
-    magnification bias mag_bias = (z, s(z)) and redshift-space distortions. n_samples (CCL's sampling of the
+    magnification bias mag_bias = (z, s(z)) and redshift-space distortions. As in CCL, bias=None leaves the density
+    term out (a tracer of redshift-space distortions or magnification alone). n_samples (CCL's sampling of the
     kernel) has no effect, as in `CMBLensingTracer`."""
-    if bias is None:
-        raise NotImplementedError("a bias (z, b(z)) is required: tracers without a density term are not supported")
+    if bias is None and mag_bias is None and not has_rsd:
+        raise ValueError("a number-counts tracer needs at least one of bias, mag_bias and has_rsd")
     z, nz = _array(dndz[0]), jnp.asarray(dndz[1], dtype=float)
     return cells.NumberCounts(z, nz, _on(z, bias), _on(z, mag_bias), rsd=has_rsd)
 
