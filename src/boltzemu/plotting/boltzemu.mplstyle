@@ -1,4 +1,4 @@
-# boltzemu figure style: white, paper-like, serif text that matches the LaTeX maths.
+# boltzemu figure style: paper-like, serif text that matches the LaTeX maths.
 # Use:  from boltzemu.plotting import use_style; use_style()
 
 # Text: STIX serif for both text and maths (bundled with matplotlib, no LaTeX needed)
@@ -14,13 +14,13 @@ ytick.labelsize     : 11
 # Figure
 figure.figsize      : 7, 4.6
 figure.dpi          : 110
-figure.facecolor    : white
+figure.facecolor    : none   # transparent in notebooks and on the site, so a figure sits on the page in either theme
 savefig.dpi         : 220
 savefig.bbox        : tight
-savefig.facecolor   : white
+savefig.facecolor   : white  # files saved to disk keep a white background
 
 # Axes: full thin frame, ticks inside on all four sides (astronomy convention)
-axes.facecolor      : white
+axes.facecolor      : none
 axes.edgecolor      : 3a3a3a
 axes.linewidth      : 0.8
 axes.labelcolor     : 191919
