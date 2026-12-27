@@ -11,7 +11,7 @@ import dataclasses
 import enum
 import warnings as warnings_builtin
 
-from boltzemu.constants import CCL_GSL_PARAMS, CCL_PHYSICAL_CONSTANTS, CCL_SPLINE_PARAMS
+from boltzemu.constants import CCL_DEFAULT_PARAMS, CCL_GSL_PARAMS, CCL_PHYSICAL_CONSTANTS, CCL_SPLINE_PARAMS
 
 
 class CorrelationMethods(str, enum.Enum):
@@ -102,6 +102,14 @@ class NzTracer(abc.ABC):  # noqa: B024 (an abstract class for isinstance only, a
 
 class EmulatorPk(abc.ABC):  # noqa: B024
     """CCL's abstract emulated spectrum: CosmicEmu and Baccoemu's are registered."""
+
+
+class DefaultParams:
+    """CCL's `DefaultParams`: its default CMB temperature and that of the massive neutrinos, in units of it.
+    boltzemu's `Cosmology` defaults to CLASS's neutrino temperature (`PHYSICS`), which the emulators were trained on."""
+
+    T_CMB = CCL_DEFAULT_PARAMS.T_CMB  # noqa: N815 (CCL's names)
+    T_ncdm = CCL_DEFAULT_PARAMS.T_ncdm  # noqa: N815
 
 
 class CCLError(RuntimeError):

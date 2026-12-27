@@ -597,6 +597,15 @@ class CCLPhysicalConstants:
 
 
 @dataclass(frozen=True)
+class CCLDefaultParams:
+    """CCL's `DefaultParams` (CCL 3.3): its default CMB temperature (K) and massive-neutrino temperature (in units of
+    it), for scripts that read them (`jaxccl.compat`). boltzemu's defaults are `PHYSICS`'s, CLASS's."""
+
+    T_CMB: float = 2.7255
+    T_ncdm: float = 0.71611
+
+
+@dataclass(frozen=True)
 class CCLGSLParams:
     """CCL's `gsl_params` (CCL 3.3): the tolerances of its GSL integrals and root finders, with CCL's defaults.
     boltzemu integrates on fixed grids, so they have no effect (`jaxccl.compat`)."""
@@ -670,9 +679,12 @@ FFTLOG = FFTLog()
 PERTURBATION = PerturbationTheory()
 LPT = LagrangianPT()
 CCL_PHYSICAL_CONSTANTS = CCLPhysicalConstants()
+CCL_DEFAULT_PARAMS = CCLDefaultParams()
 CCL_GSL_PARAMS = CCLGSLParams()
 CCL_SPLINE_PARAMS = CCLSplineParams()
 
-__all__ = ["BACKGROUND", "CCL_GSL_PARAMS", "CCL_PHYSICAL_CONSTANTS", "CCL_SPLINE_PARAMS", "CLASS", "COVARIANCES",
-           "EMULATORS", "FFTLOG", "GROWTH", "HALOFIT", "HALOS", "HMCODE", "LIMBER", "LPT", "NONLIMBER", "PERTURBATION",
-           "PHYSICS", "SET_BUILD", "SIGMA8", "TRISPECTRUM"]
+__all__ = [
+    "BACKGROUND", "CCL_DEFAULT_PARAMS", "CCL_GSL_PARAMS", "CCL_PHYSICAL_CONSTANTS", "CCL_SPLINE_PARAMS", "CLASS",
+    "COVARIANCES", "EMULATORS", "FFTLOG", "GROWTH", "HALOFIT", "HALOS", "HMCODE", "LIMBER", "LPT", "NONLIMBER",
+    "PERTURBATION", "PHYSICS", "SET_BUILD", "SIGMA8", "TRISPECTRUM"
+]

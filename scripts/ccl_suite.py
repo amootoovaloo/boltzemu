@@ -29,7 +29,8 @@ from pathlib import Path
 
 REPOSITORY = "https://github.com/LSSTDESC/CCL.git"
 EMULATED = ("test_power_nu.py", "test_power_mg.py", "test_sz.py", "test_timing.py", "test_correlation_3drsd.py",
-            "test_correlation_MG.py", "test_camb_class_consistent.py")
+            "test_correlation_MG.py", "test_camb_class_consistent.py", "test_ptpk_lpt.py",
+            "test_cosmicemu.py")
 
 SHIM = '''"""Runs CCL's tests with boltzemu in pyccl's place: `pyccl` and its submodules resolve to boltzemu's."""
 import sys

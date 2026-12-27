@@ -53,6 +53,7 @@ from boltzemu.jaxccl.compat import (
     CCLWarning,
     CorrelationMethods,
     CorrelationTypes,
+    DefaultParams,
     EmulatorPk,
     ExtrapolationMethods,
     IntegrationMethods,
@@ -165,7 +166,8 @@ __all__ = [
     "CorrelationTypes", "EmulatorPk", "ExtrapolationMethods", "IntegrationMethods", "MatterPowerSpectra",
     "NeutrinoMassSplits", "NzTracer", "Species", "TransferFunctions", "check", "debug_mode",
     "update_warning_verbosity", "warnings", "compute_distances", "get_camb_pk_lin", "get_class_pk_lin",
-    "get_isitgr_pk_lin", "parse_pk", "parse_pk2d", "gsl_params", "physical_constants", "spline_params", "CCLParameters",
+    "get_isitgr_pk_lin", "parse_pk", "parse_pk2d", "gsl_params", "physical_constants", "spline_params",
+    "CCLParameters", "DefaultParams",
 ]
 
 Baryons = baryons.Baryons

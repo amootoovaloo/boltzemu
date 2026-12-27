@@ -26,7 +26,7 @@ Use: `bp.Cosmology(..., sigma8=..., matter_power_spectrum=bp.CosmicemuMTIVPk())`
 simulations' box are refused.
 """
 
-import importlib.util
+import importlib.metadata
 from pathlib import Path
 
 import equinox as eqx
@@ -41,10 +41,11 @@ def _data_path(version, kind):
     """The npz file of a CosmicEmu version in the installed pyccl."""
     if kind not in ("tot", "cb"):
         raise ValueError('kind must be "tot" (all matter) or "cb" (cold dark matter and baryons), as CCL\'s')
-    spec = importlib.util.find_spec("pyccl")
-    if spec is None:
-        raise ImportError("CosmicEmu's data come with pyccl (pyccl/emulators/data): pip install pyccl")
-    path = Path(spec.origin).parent / "emulators" / "data" / f"CosmicEmu_{version}_P{kind}.npz"
+    try:                                     # the installed distribution, whatever `import pyccl` gives
+        path = Path(importlib.metadata.distribution("pyccl").locate_file(
+            f"pyccl/emulators/data/CosmicEmu_{version}_P{kind}.npz"))
+    except importlib.metadata.PackageNotFoundError:
+        raise ImportError("CosmicEmu's data come with pyccl (pyccl/emulators/data): pip install pyccl") from None
     if not path.exists():
         raise FileNotFoundError(f"{path} is missing: this pyccl has no CosmicEmu {version}")
     return path

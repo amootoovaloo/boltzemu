@@ -59,8 +59,8 @@ def _interp(table, a):
     """Cubic Hermite interpolation in ln a of (values, derivatives) on _LN_A."""
     values, slopes = table
     x = jnp.log(jnp.asarray(a, dtype=float))
-    step = _LN_A[1] - _LN_A[0]
-    i = jnp.clip(((x - _LN_A[0]) / step).astype(int), 0, len(_LN_A) - 2)
+    i = jnp.clip(((x - _LN_A[0]) / (_LN_A[1] - _LN_A[0])).astype(int), 0, len(_LN_A) - 2)
+    step = _LN_A[i + 1] - _LN_A[i]                 # the cell's own width: t is exactly 1 at its right node (a = 1)
     t = (x - _LN_A[i]) / step
     return ((2 * t**3 - 3 * t**2 + 1) * values[i] + (t**3 - 2 * t**2 + t) * step * slopes[i]
             + (-2 * t**3 + 3 * t**2) * values[i + 1] + (t**3 - t**2) * step * slopes[i + 1])
