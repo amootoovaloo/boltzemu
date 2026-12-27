@@ -14,6 +14,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from boltzemu import shapes
 from boltzemu.backends.growth import ode as growth_ode
 from boltzemu.backends.nonlinear import halofit, hmcode
 from boltzemu.backends.transfer import bbks, eisenstein_hu, emulator as transfer_emulator
@@ -113,11 +114,6 @@ def _massive_species(m_nu, mass_split):
 def _redshift(a):
     """The redshifts of scale factors, with a leading axis always."""
     return 1 / jnp.atleast_1d(jnp.asarray(a, dtype=float)) - 1
-
-
-def _ccl_shape(values, a):
-    """CCL's shape: without the leading axis of the scale factors when a is a number."""
-    return values[0] if np.ndim(a) == 0 else values
 
 
 NONLINEAR_BACKENDS = ("halofit", "hmcode2020", "linear")
@@ -501,7 +497,7 @@ class Cosmology(eqx.Module):
 
             with $k_\mathrm{pivot} = 0.05\ \mathrm{Mpc}^{-1}$; an emulator of $P(k, z)$ itself is used as it is.
         """
-        return _ccl_shape(self._linear_power(k, _redshift(a)), a)
+        return shapes.of_a(self._linear_power(k, _redshift(a)), a)
 
     def nonlin_matter_power(self, k, a):
         r"""The nonlinear matter power spectrum of `matter`, from `matter_power_spectrum`, CCL's
@@ -517,7 +513,7 @@ class Cosmology(eqx.Module):
         Returns:
             $P_\mathrm{NL}(k, a)$ in $\mathrm{Mpc}^3$, shaped as `linear_matter_power`.
         """
-        return _ccl_shape(self._nonlinear_power(k, _redshift(a)), a)
+        return shapes.of_a(self._nonlinear_power(k, _redshift(a)), a)
 
     def growth_factor(self, a):
         r"""The growth factor normalised today, $D(a)/D(1)$: CCL's `growth_factor`.
@@ -532,7 +528,7 @@ class Cosmology(eqx.Module):
         Returns:
             $D(a)/D(1)$, shaped like `a`.
         """
-        return _ccl_shape(self._growth(_redshift(a)) / self._growth(jnp.zeros(1))[0], a)
+        return shapes.of_a(self._growth(_redshift(a)) / self._growth(jnp.zeros(1))[0], a)
 
     def growth_factor_unnorm(self, a):
         r"""CCL's `growth_factor_unnorm`: the growth factor with CCL's normalisation, $D = a$ at $a = 10^{-6}$ with
@@ -548,7 +544,7 @@ class Cosmology(eqx.Module):
         growth = self._growth(_redshift(a))
         if self.growth_table is None:
             growth = growth * growth_ode.ccl_normalisation(self)
-        return _ccl_shape(growth, a)
+        return shapes.of_a(growth, a)
 
     def growth_rate(self, a):
         r"""The growth rate $f(a) = d\ln D / d\ln a$, CCL's `growth_rate`, by automatic differentiation of the growth
@@ -570,7 +566,7 @@ class Cosmology(eqx.Module):
             table = self.growth_table
             inside = tabulated(table.a, table.growth_rate, a_flat)
             rate = jnp.where(a_flat < table.a[0], rate, inside)
-        return _ccl_shape(rate, a)
+        return shapes.of_a(rate, a)
 
     def transfer(self, k, a=1.0):
         r"""The transfer function of the selected backend (CCL has no counterpart).
@@ -585,7 +581,7 @@ class Cosmology(eqx.Module):
         Returns:
             $T(k, a)$, shaped as `linear_matter_power`.
         """
-        return _ccl_shape(self._transfer(k, _redshift(a)), a)
+        return shapes.of_a(self._transfer(k, _redshift(a)), a)
 
     # --------------------------------------------------------------------------------------------------------
     # the same, of the redshift, with a leading axis always: what the backends and the CCL port use

@@ -2,8 +2,6 @@
 public base classes (CCL's `HaloProfile`, `HaloProfileMatter`, `HaloProfilePressure`, `HaloProfileCIB`). See the
 `halos` package docstring."""
 
-import functools
-import inspect
 from functools import lru_cache
 
 import equinox as eqx
@@ -12,6 +10,7 @@ import jax.numpy as jnp
 import numpy as np
 from scipy.special import loggamma
 
+from boltzemu import shapes
 from boltzemu.constants import HALOS
 from boltzemu.interpolation import cubic
 from boltzemu.jaxccl import distances
@@ -19,28 +18,6 @@ from boltzemu.jaxccl.halos.massdef import MassDef, _mass_def, rho_m
 
 _GAUSS_T, _GAUSS_V = np.polynomial.legendre.leggauss(HALOS.projection_gauss_nodes)
 _GAUSS_T, _GAUSS_V = 0.5 * (_GAUSS_T + 1), 0.5 * _GAUSS_V  # on [0, 1]
-
-
-def ccl_shaped(method):
-    """CCL's shapes for a profile's method(cosmo, x, M, ...), x the radii or wavenumbers: (n_M, n_x), the axis of a
-    number dropped (both for two numbers)."""
-    signature = inspect.signature(method)
-    x_name = list(signature.parameters)[2]
-
-    @functools.wraps(method)
-    def shaped(self, *args, **kwargs):
-        # the method is given arrays, so that the shaped methods it calls keep both axes; the axes are dropped here
-        bound = signature.bind(self, *args, **kwargs)
-        x, mass = bound.arguments[x_name], bound.arguments["M"]
-        bound.arguments[x_name], bound.arguments["M"] = (jnp.atleast_1d(jnp.asarray(v)) for v in (x, mass))
-        values = method(*bound.args, **bound.kwargs)
-        if np.ndim(x) == 0:
-            values = values[:, 0]
-        if np.ndim(mass) == 0:
-            values = values[0]
-        return values
-
-    return shaped
 
 
 class _Spherical(eqx.Module):
@@ -52,7 +29,7 @@ class _Spherical(eqx.Module):
         radius = self.mass_def.get_radius(cosmo, m, a) / a
         return radius if getattr(self, "truncated", False) else HALOS.projection_reach * radius
 
-    @ccl_shaped
+    @shapes.profile_method
     def real(self, cosmo, r, M, a):
         r"""The profile at radius $r$ (zero beyond its edge)."""
         m = M
@@ -68,7 +45,7 @@ class _Spherical(eqx.Module):
         u = reach[..., None] * _GAUSS_T
         return r_t[None, :, None] * jnp.cosh(u), u, jnp.where(inside, reach, 0.0)[..., None] * _GAUSS_V
 
-    @ccl_shaped
+    @shapes.profile_method
     def projected(self, cosmo, r_t, M, a):
         r"""The profile projected along the line of sight at transverse radius $R$ (for matter, in
         $M_\odot\,\mathrm{Mpc}^{-2}$,
@@ -83,7 +60,7 @@ class _Spherical(eqx.Module):
         r, _, weights = self._beyond(cosmo, r_t, m, a)
         return 2 * jnp.sum(weights * r * self._real_at(cosmo, r, m, a), axis=-1)
 
-    @ccl_shaped
+    @shapes.profile_method
     def cumul2d(self, cosmo, r_t, M, a):
         r"""The mean of the projected profile within $R$, $\bar\Sigma(<R)$: what the cylinder of radius $R$ contains,
         over $\pi R^2$."""
@@ -106,13 +83,13 @@ class _Lens(_Spherical):
     def _over_critical(self, cosmo, surface_density, a_lens, a_source):
         return surface_density / a_lens**2 / distances.sigma_critical(cosmo, a_lens, a_source)
 
-    @ccl_shaped
+    @shapes.profile_method
     def convergence(self, cosmo, r, M, *, a_lens, a_source):
         r"""The convergence, $\kappa = \Sigma / \Sigma_\mathrm{crit}$."""
         m = M
         return self._over_critical(cosmo, self.projected(cosmo, r, m, a_lens), a_lens, a_source)
 
-    @ccl_shaped
+    @shapes.profile_method
     def shear(self, cosmo, r, M, *, a_lens, a_source):
         r"""The tangential shear,
 
@@ -124,14 +101,14 @@ class _Lens(_Spherical):
         excess = self.cumul2d(cosmo, r, m, a_lens) - self.projected(cosmo, r, m, a_lens)
         return self._over_critical(cosmo, excess, a_lens, a_source)
 
-    @ccl_shaped
+    @shapes.profile_method
     def reduced_shear(self, cosmo, r, M, *, a_lens, a_source):
         r"""The reduced shear, $g = \gamma / (1 - \kappa)$, what the shapes of galaxies measure."""
         m = M
         where = dict(a_lens=a_lens, a_source=a_source)
         return self.shear(cosmo, r, m, **where) / (1 - self.convergence(cosmo, r, m, **where))
 
-    @ccl_shaped
+    @shapes.profile_method
     def magnification(self, cosmo, r, M, *, a_lens, a_source):
         r"""The magnification, $\mu = 1 / [(1 - \kappa)^2 - \gamma^2]$."""
         m = M
@@ -206,7 +183,7 @@ class HaloProfile(_Lens):
     concentration: object = eqx.field(static=True, default=None, kw_only=True)  # CCL's: for profiles that use one
     is_number_counts: bool = eqx.field(static=True, default=False, kw_only=True)  # CCL's: True for galaxies
 
-    @ccl_shaped
+    @shapes.profile_method
     def fourier_variance(self, cosmo, k, M, a):
         r"""$\langle u^2 \rangle(k|M)$, CCL's default: the square of the profile (galaxy profiles have their own)."""
         return self.fourier(cosmo, k, M, a) ** 2
@@ -251,7 +228,7 @@ class HaloProfile(_Lens):
         c = self.concentration(cosmo, m, a)
         return m, radius, c, radius / c
 
-    @ccl_shaped
+    @shapes.profile_method
     def fourier(self, cosmo, k, M, a):
         r"""The Fourier transform of the profile, shape (n_M, n_k): `_fourier` if defined, else by FFTLog."""
         m = jnp.atleast_1d(jnp.asarray(M, dtype=float))

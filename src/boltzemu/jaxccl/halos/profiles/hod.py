@@ -11,10 +11,11 @@ import numpy as np
 from jax.scipy.special import erf, sici
 from scipy import special
 
+from boltzemu import shapes
 from boltzemu.constants import HALOS
 from boltzemu.jaxccl.halos.concentration import _nfw_mass
 from boltzemu.jaxccl.halos.massdef import MassDef, _mass_def
-from boltzemu.jaxccl.halos.profiles.base import HaloProfile, ccl_shaped
+from boltzemu.jaxccl.halos.profiles.base import HaloProfile
 
 
 class HaloProfileHOD(HaloProfile):
@@ -98,27 +99,27 @@ class HaloProfileHOD(HaloProfile):
         x = r_use[None, :] / (r_s * bg)[:, None]
         norm = 1 / (4 * np.pi * (bg * r_s) ** 3 * _nfw_mass(c * bmax / bg))
         prof = jnp.where(r_use[None, :] > (radius * bmax)[:, None], 0.0, norm[:, None] / (x * (1 + x) ** 2))
-        return _ccl_shape(prof, r, M)
+        return shapes.of_profile(prof, r, M)
 
     def _real(self, cosmo, r, M, a):
         r"""CCL's: the galaxy profile in real space, the centrals' fraction a constant term as in CCL."""
         n_c, n_s, fc = self._occupation(M, a)
         u = self._usat_real(cosmo, jnp.atleast_1d(jnp.asarray(r, dtype=float)), jnp.atleast_1d(M), a)
         prof = n_c * fc + n_s * u if self.ns_independent else n_c * (fc + n_s * u)
-        return _ccl_shape(prof, r, M)
+        return shapes.of_profile(prof, r, M)
 
     def _usat_fourier(self, cosmo, k, M, a):
         r"""CCL's: the Fourier transform of the satellites' profile, shape (n_M, n_k) (CCL's shapes for numbers)."""
-        return _ccl_shape(self._satellite_fourier(cosmo, k, M, a), k, M)
+        return shapes.of_profile(self._satellite_fourier(cosmo, k, M, a), k, M)
 
-    @ccl_shaped
+    @shapes.profile_method
     def fourier(self, cosmo, k, M, a):
         m = M
         n_c, n_s, fc = self._occupation(m, a)
         u = self._satellite_fourier(cosmo, k, m, a)
         return n_c * fc + n_s * u if self.ns_independent else n_c * (fc + n_s * u)
 
-    @ccl_shaped
+    @shapes.profile_method
     def fourier_variance(self, cosmo, k, M, a):
         r"""$\langle N_g (N_g - 1)\rangle u^2$: the galaxy pairs of one halo (CCL's `Profile2ptHOD`), shape (n_m,
         n_k)."""
@@ -139,15 +140,6 @@ class HaloProfileHOD(HaloProfile):
             return n_c * fc + n_s if self.ns_independent else n_c * (fc + n_s)
 
         return hmc.integrate_over_massfunc(mean_number, cosmo, a)
-
-
-def _ccl_shape(values, x, m):
-    """CCL's shapes: the axis of a number (mass or radius) dropped."""
-    if np.ndim(x) == 0:
-        values = values[:, 0]
-    if np.ndim(m) == 0:
-        values = values[0]
-    return values
 
 
 @functools.lru_cache(maxsize=32)
@@ -239,7 +231,7 @@ class SatelliteShearHOD(HaloProfileHOD):
         m, radius, _, _ = self._scale(cosmo, M, a)
         r_use = jnp.atleast_1d(jnp.asarray(r, dtype=float))
         u = self._usat_real(cosmo, r_use, m, a)
-        return _ccl_shape(self.gamma_I(r_use[None, :], radius[:, None]) * u, r, M)
+        return shapes.of_profile(self.gamma_I(r_use[None, :], radius[:, None]) * u, r, M)
 
     def _satellite_fourier(self, cosmo, k, m, a):
         m, radius, c, r_s = self._scale(cosmo, m, a)

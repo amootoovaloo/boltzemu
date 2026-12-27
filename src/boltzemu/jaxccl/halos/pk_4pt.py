@@ -34,9 +34,10 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from boltzemu import shapes
 from boltzemu.constants import PERTURBATION, TRISPECTRUM
 from boltzemu.jaxccl import covariances
-from boltzemu.jaxccl.halos.pk import _each_a, _spectrum, _tk3d_grids, ccl_shape
+from boltzemu.jaxccl.halos.pk import _each_a, _spectrum, _tk3d_grids
 from boltzemu.jaxccl.halos.profiles import Profile2pt
 
 # ------------------------------------------------------------------------------------------------------------
@@ -213,7 +214,7 @@ def _term_2h_22(profiles, correlations):
     return _two_halo_22, (profiles, correlations)
 
 
-@ccl_shape(2)
+@shapes.of_k(2)
 def halomod_trispectrum_2h_22(
     cosmo,
     hmc,
@@ -253,7 +254,7 @@ def _term_2h_13(profiles, prof12_2pt, prof34_2pt):
     return _two_halo_13, (profiles, prof12_2pt, prof34_2pt)
 
 
-@ccl_shape(2)
+@shapes.of_k(2)
 def halomod_trispectrum_2h_13(
     cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, prof4=None, prof12_2pt=None, prof34_2pt=None, p_of_k_a=None
 ):
@@ -278,7 +279,7 @@ def _term_3h(profiles, correlations):
     return _three_halo, (profiles, correlations)
 
 
-@ccl_shape(2)
+@shapes.of_k(2)
 def halomod_trispectrum_3h(
     cosmo,
     hmc,
@@ -318,7 +319,7 @@ def _term_4h(profiles):
     return _four_halo, (profiles,)
 
 
-@ccl_shape(2)
+@shapes.of_k(2)
 def halomod_trispectrum_4h(
     cosmo, hmc, k, a, prof, *, prof2=None, prof3=None, prof4=None, p_of_k_a=None, separable_growth=False
 ):

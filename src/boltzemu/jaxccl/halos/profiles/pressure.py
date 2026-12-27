@@ -5,11 +5,12 @@ import jax.numpy as jnp
 import numpy as np
 from scipy import integrate
 
+from boltzemu import shapes
 from boltzemu.constants import HALOS
 from boltzemu.interpolation import linear_extrapolated
 from boltzemu.jaxccl import distances
 from boltzemu.jaxccl.halos.massdef import MassDef, _mass_def
-from boltzemu.jaxccl.halos.profiles.base import HaloProfilePressure, _trailing, ccl_shaped
+from boltzemu.jaxccl.halos.profiles.base import HaloProfilePressure, _trailing
 
 
 def _gnfw_fourier_table(c500, alpha, beta, gamma, q_min, q_max, n_q, x_out):
@@ -79,7 +80,7 @@ class HaloProfilePressureGNFW(HaloProfilePressure):
     def _real_at(self, cosmo, r, m, a):
         return _trailing(self._norm(cosmo, m, a), r) * self.form_factor(r / _trailing(self._radius(cosmo, m, a), r))
 
-    @ccl_shaped
+    @shapes.profile_method
     def fourier(self, cosmo, k, M, a):
         m = M
         m = jnp.atleast_1d(jnp.asarray(m, dtype=float))
