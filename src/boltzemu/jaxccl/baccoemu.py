@@ -62,10 +62,9 @@ import jax.numpy as jnp
 import numpy as np
 
 from boltzemu.constants import BACCOEMU, PHYSICS
-from boltzemu.interpolation import cubic
+from boltzemu.interpolation import cubic, natural_end_slopes
 from boltzemu.jaxccl.baryons import _Baryons
 from boltzemu.jaxccl.compat import get_pk_spline_a
-from boltzemu.jaxccl.pk2d import _natural_end_slopes
 
 SOURCE = "https://bacco.dipc.org"
 INTERMEDIATE = Path(__file__).with_name("certificates") / "sectigo_public_server_dv_r36.pem"
@@ -331,7 +330,7 @@ def _at(spectrum_on_grid, k_grid, cosmo, k, a, a_min, growth_before=True):
         early = aa < a_min
         values = jnp.log(spectrum_on_grid(p, jnp.maximum(aa, a_min)) / h**3)
         inside = cubic(jnp.clip(lk, lk_grid[0], lk_grid[-1]), lk_grid, values)
-        slopes = _natural_end_slopes(lk_grid, values[None, :])[:, 0]  # CCL's Pk2D extrapolates with these
+        slopes = natural_end_slopes(lk_grid, values[None, :])[:, 0]  # CCL's Pk2D extrapolates with these
         result = jnp.where(
             lk < lk_grid[0],
             values[0] + slopes[0] * (lk - lk_grid[0]),

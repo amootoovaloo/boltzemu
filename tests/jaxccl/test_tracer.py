@@ -129,8 +129,7 @@ def test_rsd_limber_against_exact(setup):
 
 
 def test_exact_integral(setup):
-    """Without Limber, a tracer of one's own gives the shipped tracer's exact C_ell; a term that depends on k is
-    refused there."""
+    """Without Limber, a tracer of one's own gives the shipped tracer's exact C_ell, also through a term of k."""
     _, cosmo, _, density, _ = setup
     ell = np.array([5.0, 20.0, 60.0])
     mine = bp.Tracer().add_tracer(cosmo, kernel=density, transfer_a=(A, (1 + Z)[::-1]))
@@ -142,9 +141,16 @@ def test_exact_integral(setup):
         ).max()
         < 0.05
     )
+    # a term of k (here T = 1) goes through CCL's approximation, exact for a transfer that separates in k and a
+    plain = bp.Tracer().add_tracer(cosmo, kernel=density)
     k_dependent = bp.Tracer().add_tracer(cosmo, kernel=density, transfer_k=(LN_K, np.ones_like(LN_K)))
-    with pytest.raises(NotImplementedError):
-        bp.angular_cl(cosmo, k_dependent, k_dependent, ell, l_limber=100)
+    assert (
+        percent(
+            bp.angular_cl(cosmo, k_dependent, k_dependent, ell, l_limber=100),
+            bp.angular_cl(cosmo, plain, plain, ell, l_limber=100),
+        ).max()
+        < 1e-10
+    )
 
 
 def test_jit_and_grad():

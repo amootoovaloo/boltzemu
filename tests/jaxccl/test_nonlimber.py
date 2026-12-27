@@ -149,6 +149,70 @@ def test_against_ccl():
 
 
 @pytest.mark.slow
+def test_curved_universes_and_tracers_of_ones_own_against_ccl():
+    # as CCL: j_ell(k chi) in a curved universe, CCL's approximation for a transfer of k and a, and der_bessel = 1
+    ccl = pytest.importorskip("pyccl")
+    ell = np.array([5.0, 10.0, 30.0, 80.0])
+    z, k = np.linspace(0, 10, 300)[::-1], np.logspace(-5, 3, 600)
+
+    def both(omega_k):
+        cosmo = cosmology(Omega_k=omega_k)
+        cc = ccl.Cosmology(
+            Omega_c=0.12 / H**2,
+            Omega_b=0.0224 / H**2,
+            h=H,
+            n_s=0.965,
+            sigma8=0.81,
+            Omega_k=omega_k,
+            T_CMB=PHYSICS.t_cmb,
+            Neff=PHYSICS.n_eff,
+            transfer_function="eisenstein_hu",
+        )
+
+        def table(p):
+            return ccl.Pk2D(a_arr=1 / (1 + z), lk_arr=np.log(k), pk_arr=np.log(np.asarray(p)), is_logp=True)
+
+        spectra = dict(
+            p_of_k_a_lin=table(cosmo.linear_matter_power(k, 1 / (1 + z))),
+            p_of_k_a=table(cosmo.nonlin_matter_power(k, 1 / (1 + z))),
+        )
+        return cosmo, cc, spectra
+
+    def percent(cosmo, cc, spectra, ours, theirs):
+        expected = ccl.angular_cl(cc, theirs, theirs, ell, l_limber=100, fkem_Nchi=4000, fkem_chi_min=0.45, **spectra)
+        return 100 * np.max(np.abs(np.asarray(bp.angular_cl(cosmo, ours, ours, ell, l_limber=100)) / expected - 1))
+
+    cosmo, cc, spectra = both(0.05)
+    counts = (bp.NumberCountsTracer, ccl.NumberCountsTracer)
+    assert (
+        percent(
+            cosmo,
+            cc,
+            spectra,
+            *(t(c, dndz=(Z, N_LENS), bias=(Z, ONES), has_rsd=False) for t, c in zip(counts, (cosmo, cc))),
+        )
+        < 0.05
+    )
+    # shear carries boltzemu's k^2 / (k^2 - 3K) of the curved Poisson equation, which CCL leaves out: 0.1% in Limber
+    shear = (bp.WeakLensingTracer, ccl.WeakLensingTracer)
+    assert percent(cosmo, cc, spectra, *(t(c, dndz=(Z, N_SOURCE)) for t, c in zip(shear, (cosmo, cc)))) < 0.3
+
+    cosmo, cc, spectra = both(0.0)
+    a = 1 / (1 + Z)
+    hubble = np.asarray(cosmo.H0 * bp.h_over_h0(cosmo, a))
+    kernel = (np.asarray(bp.comoving_radial_distance(cosmo, a)), N_LENS / np.trapezoid(N_LENS, Z) * hubble)
+    ln_k, a_arr = np.log(np.logspace(-5, 3, 400)), np.linspace(0.2, 1.0, 40)
+    for extra in (
+        dict(transfer_k=(ln_k, np.exp(-((np.exp(ln_k) / 0.3) ** 2)))),
+        dict(transfer_ka=(a_arr, ln_k, 1 / (1 + (np.exp(ln_k)[None, :] / 0.05) ** 2 * a_arr[:, None] ** 2))),
+        dict(der_bessel=1),
+    ):
+        theirs = ccl.Tracer()
+        theirs.add_tracer(cc, kernel=kernel, **extra)
+        assert percent(cosmo, cc, spectra, bp.Tracer().add_tracer(cosmo, kernel=kernel, **extra), theirs) < 0.1
+
+
+@pytest.mark.slow
 def test_options():
     cosmo = cosmology()
     counts = bp.NumberCounts(Z, N_LENS, ONES, rsd=True)

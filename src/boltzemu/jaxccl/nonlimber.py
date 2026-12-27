@@ -15,6 +15,11 @@ enter through their Mellin transforms, without sampling their oscillations. CCL 
 same at every k; here sqrt(P(k, z) / P(k, z_0)) keeps its dependence on k (near the horizon, and with massive
 neutrinos): it is transformed at NONLIMBER.n_growth wavenumbers and interpolated between them (cubic in ln k).
 
+As in CCL, a tracer of one's own may carry j_ell' (der_bessel = 1) and a transfer of k: one that separates in k and a
+is exact, and one that does not is CCL's approximation, T(k, a) ~ T(k_low, a) T(k, a_mean) / T(k_low, a_mean), with
+a_mean the term's kernel-weighted scale factor (NONLIMBER.k_low_transfer). In a curved universe the Bessel functions
+are those of flat space, as in CCL.
+
 The nonlinear part of the spectrum lives on small scales, where Limber is accurate: cells.angular_cl_matrix adds
 the Limber integral of P - P_linear. ell must be known when compiling (it sets the transforms); everything else,
 the cosmology and the tracers, is differentiable.
@@ -39,13 +44,13 @@ _KEPT = np.flatnonzero((_K_ALL >= NONLIMBER.k_min) & (_K_ALL <= NONLIMBER.k_max)
 K = _K_ALL[_KEPT]  # 1/Mpc
 GROWTH_K = np.geomspace(NONLIMBER.growth_k_min, NONLIMBER.growth_k_max, NONLIMBER.n_growth)
 
-DENSITY, LENSING, RSD = 0, 1, 2  # which B_ell
+DENSITY, LENSING, RSD, FIRST_DERIVATIVE = 0, 1, 2, 3  # which B_ell
 
 
 @lru_cache(maxsize=16)
 def _mellin(ell):
     """int dx x^(s - 1) B_ell(x) for the three B_ell, at s = NONLIMBER.bias + 2 pi i m / (SIZE STEP) in FFT order,
-    times the phase of the reciprocal grids: shape (n_ell, 3, SIZE). ell a tuple."""
+    times the phase of the reciprocal grids: shape (n_ell, 4, SIZE). ell a tuple."""
     m = np.fft.fftfreq(SIZE) * SIZE
     s = NONLIMBER.bias + 2j * np.pi * m / (SIZE * STEP)
     order = np.asarray(ell, dtype=float)[:, None]
@@ -58,7 +63,8 @@ def _mellin(ell):
         )
 
     shifted = bessel(s - 2)  # j_ell / x^2; and j_ell'' integrated by parts twice
-    transforms = np.stack([bessel(s), shifted, (s - 1) * (s - 2) * shifted], axis=1)
+    # j_ell' by parts: int x^(s - 1) j_ell'(x) dx = -(s - 1) int x^(s - 2) j_ell(x) dx
+    transforms = np.stack([bessel(s), shifted, (s - 1) * (s - 2) * shifted, -(s - 1) * bessel(s - 1)], axis=1)
     transforms = transforms * np.exp(-2j * np.pi * m / (SIZE * STEP) * np.log(_CHI_0 * _K_ALL[0]))
     transforms[..., SIZE // 2] = transforms[..., SIZE // 2].real  # Nyquist term
     return transforms
@@ -75,22 +81,23 @@ def linear_cl(ell, chi, terms, growth, power):
     """C_ell for every pair of tracers: shape (n_tracers, n_tracers, n_ell).
 
     ell: concrete numbers. chi: (n_z,) distances the kernels are given at, terms: for each tracer a list of (B_ell
-    (DENSITY, LENSING or RSD), W (n_z,), f_ell (n_ell,), species). growth: {species: growth_on_chi}, power:
-    {species: P(K, z_0)}."""
+    (DENSITY, LENSING, RSD or FIRST_DERIVATIVE), W (n_z,), f_ell (n_ell,), species), and optionally a factor of $k$
+    on K (n_k,) applied after the transform over chi. growth: {species: growth_on_chi}, power: {species: P(K, z_0)}."""
     ell = tuple(np.atleast_1d(np.asarray(ell, dtype=float)).tolist())
     flat = [(i, *term) for i, tracer in enumerate(terms) for term in tracer]
     grid = jnp.asarray(CHI)
-    kernels = cubic(grid, chi, jnp.stack([w for _, _, w, _, _ in flat], axis=1)).T  # (n_terms, n_chi)
+    kernels = cubic(grid, chi, jnp.stack([term[2] for term in flat], axis=1)).T  # (n_terms, n_chi)
     kernels = jnp.where((grid >= chi[0]) & (grid <= chi[-1]), kernels, 0.0)
-    growths = jnp.stack([growth[species] for *_, species in flat])  # (n_terms, n_growth, n_chi)
+    growths = jnp.stack([growth[term[4]] for term in flat])  # (n_terms, n_growth, n_chi)
     values = kernels[:, None, :] * growths * grid ** (1 - NONLIMBER.bias)
     coefficients = jnp.fft.fft(jnp.pad(values, ((0, 0), (0, 0), (PAD, PAD))), axis=-1) / SIZE
     # between the wavenumbers of growth: cubic weights, (n_growth, n_k)
     weights = cubic(jnp.log(jnp.asarray(K)), jnp.log(jnp.asarray(GROWTH_K)), jnp.eye(len(GROWTH_K))).T
-    amplitude = jnp.stack([jnp.sqrt(power[species]) for *_, species in flat]) * jnp.asarray(K) ** -NONLIMBER.bias
-    factors = jnp.stack([jnp.asarray(f) for _, _, _, f, _ in flat], axis=1)  # (n_ell, n_terms)
-    kinds = np.array([kind for _, kind, *_ in flat])
-    owner = jnp.asarray(np.eye(len(terms))[:, [i for i, *_ in flat]])  # (n_tracers, n_terms)
+    in_k = jnp.stack([term[5] if len(term) > 5 else jnp.ones(len(K)) for term in flat])  # (n_terms, n_k)
+    amplitude = jnp.stack([jnp.sqrt(power[term[4]]) for term in flat]) * jnp.asarray(K) ** -NONLIMBER.bias * in_k
+    factors = jnp.stack([jnp.asarray(term[3]) for term in flat], axis=1)  # (n_ell, n_terms)
+    kinds = np.array([term[1] for term in flat])
+    owner = jnp.asarray(np.eye(len(terms))[:, [term[0] for term in flat]])  # (n_tracers, n_terms)
     measure = 2 / np.pi * STEP * jnp.asarray(K) ** 3
 
     def one(at_ell):

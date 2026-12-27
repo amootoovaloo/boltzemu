@@ -30,7 +30,7 @@ import numpy as np
 from jax.typing import ArrayLike
 
 from boltzemu.cosmology import of_scale_factors  # noqa: F401 (the CCL port imports it from here)
-from boltzemu.interpolation import cubic
+from boltzemu.interpolation import cubic, natural_end_slopes
 from boltzemu.jaxccl.compat import get_pk_spline_a, get_pk_spline_lk
 
 ORDERS = (0, 1, 2)
@@ -64,24 +64,6 @@ def _spline_along(x, y, x_new):
         + (y[j] / h - m[j] * h / 6) * left
         + (y[j + 1] / h - m[j + 1] * h / 6) * right
     )
-
-
-def _natural_end_slopes(xp, rows):
-    """The slopes at both ends of the natural cubic spline through rows (n, n_xp) at xp: what CCL's spline (GSL)
-    extrapolates with. Shape (2, n): at xp[0], at xp[-1]."""
-    h = jnp.diff(xp)
-    delta = jnp.diff(rows, axis=1) / h  # (n, n_xp - 1)
-    if len(xp) < 3:
-        return jnp.stack([delta[:, 0], delta[:, -1]])
-    # second derivatives M at the interior nodes; M = 0 at both ends (natural)
-    lower = jnp.concatenate([jnp.zeros(1), h[1:-1]])
-    diagonal = 2 * (h[:-1] + h[1:])
-    upper = jnp.concatenate([h[1:-1], jnp.zeros(1)])
-    right = 6 * jnp.diff(delta, axis=1).T  # (n_xp - 2, n)
-    m = jax.lax.linalg.tridiagonal_solve(lower, diagonal, upper, right)  # (n_xp - 2, n)
-    low = delta[:, 0] - h[0] * m[0] / 6
-    high = delta[:, -1] + h[-1] * m[-1] / 6
-    return jnp.stack([low, high])
 
 
 class Pk2D(eqx.Module):
@@ -146,7 +128,7 @@ class Pk2D(eqx.Module):
         """The table at a (n_a,) and ln k (n,), shape (n_a, n): interpolated, extrapolated in ln k."""
         rows = _spline_along(self.a, self.values, jnp.clip(a, self.a[0], self.a[-1]))  # (n_a, n_k_table)
         result = _spline_along(self.ln_k, rows.T, jnp.clip(ln_k, self.ln_k[0], self.ln_k[-1])).T
-        slopes = _natural_end_slopes(self.ln_k, rows)
+        slopes = natural_end_slopes(self.ln_k, rows)
         for end, order in ((0, self.extrap_order_lok), (-1, self.extrap_order_hik)):
             beyond = ln_k < self.ln_k[0] if end == 0 else ln_k > self.ln_k[-1]
             step = jnp.where(beyond, ln_k - self.ln_k[end], 0.0)[None, :]

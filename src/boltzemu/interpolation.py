@@ -1,5 +1,6 @@
 """Interpolation on grids of any spacing, in JAX: shared by the backends, the emulators and the CCL port."""
 
+import jax
 import jax.numpy as jnp
 
 
@@ -89,3 +90,21 @@ def akima(x, y, x_new):
         + (-2 * t**3 + 3 * t**2) * y[j + 1]
         + (t**3 - t**2) * h[j] * slopes[j + 1]
     )
+
+
+def natural_end_slopes(xp, rows):
+    """The slopes at both ends of the natural cubic spline through rows (n, n_xp) at xp: what CCL's spline (GSL)
+    extrapolates with. Shape (2, n): at xp[0], at xp[-1]."""
+    h = jnp.diff(xp)
+    delta = jnp.diff(rows, axis=1) / h  # (n, n_xp - 1)
+    if len(xp) < 3:
+        return jnp.stack([delta[:, 0], delta[:, -1]])
+    # second derivatives M at the interior nodes; M = 0 at both ends (natural)
+    lower = jnp.concatenate([jnp.zeros(1), h[1:-1]])
+    diagonal = 2 * (h[:-1] + h[1:])
+    upper = jnp.concatenate([h[1:-1], jnp.zeros(1)])
+    right = 6 * jnp.diff(delta, axis=1).T  # (n_xp - 2, n)
+    m = jax.lax.linalg.tridiagonal_solve(lower, diagonal, upper, right)  # (n_xp - 2, n)
+    low = delta[:, 0] - h[0] * m[0] / 6
+    high = delta[:, -1] + h[-1] * m[-1] / 6
+    return jnp.stack([low, high])

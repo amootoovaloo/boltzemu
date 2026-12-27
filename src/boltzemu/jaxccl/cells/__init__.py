@@ -75,7 +75,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.constants import LIMBER
+from boltzemu.constants import LIMBER, NONLIMBER
 from boltzemu.jaxccl import nonlimber
 from boltzemu.jaxccl.cells.grid import K_LIMBER, _extent, _Grid, _on_grid, grid_redshifts, limber_grid  # noqa: F401
 from boltzemu.jaxccl.cells.kernels import (  # noqa: F401
@@ -232,12 +232,19 @@ def _exact(cosmo, terms, tables, ell, grid, power):
         return bessel, kernel, prefactor(jnp.asarray(ell)), matter
 
     def custom_term(term, radial, prefactor, matter):
-        if term.depends_on_k or term.der_bessel == 1:
-            raise NotImplementedError("without Limber, a Tracer's terms cannot depend on k, nor carry der_bessel=1")
-        bessel = {-1: nonlimber.LENSING, 0: nonlimber.DENSITY, 2: nonlimber.RSD}[term.der_bessel]
-        kernel = radial * term.transfer(jnp.zeros_like(grid.z), 1 / (1 + grid.z))
+        bessel = {-1: nonlimber.LENSING, 0: nonlimber.DENSITY, 1: nonlimber.FIRST_DERIVATIVE, 2: nonlimber.RSD}[
+            term.der_bessel
+        ]
         factor = prefactor(jnp.asarray(ell)) * ((ell + 0.5) ** 2 if term.der_bessel == -1 else 1.0)
-        return bessel, kernel, factor, matter
+        a = 1 / (1 + grid.z)
+        if not term.depends_on_k:
+            return bessel, radial * term.transfer(jnp.zeros_like(grid.z), a), factor, matter
+        # CCL's approximation for T(k, a): T(k_low, a) under the transform over chi, T(k, a_mean) / T(k_low, a_mean)
+        # after it, with a_mean the term's kernel-weighted scale factor; exact when T separates in k and a
+        low = jnp.log(NONLIMBER.k_low_transfer)
+        a_mean = _mean_a(a, radial)
+        in_k = term.transfer(jnp.log(jnp.asarray(nonlimber.K)), a_mean) / term.transfer(low, a_mean)
+        return bessel, radial * term.transfer(jnp.full_like(grid.z, low), a), factor, matter, in_k
 
     exact_terms = [[exact_term(*term) for term in tracer] for tracer in terms]
     return nonlimber.linear_cl(ell, grid.chi, exact_terms, growth, today)
@@ -255,7 +262,8 @@ def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True, power=None, l_limber=
             `(k, a, cosmo) -> P(k, a)` with CCL's shapes.
         l_limber: For $\ell \le$ `l_limber` the linear part of the spectrum is integrated without the Limber
             approximation
-            (jaxccl.nonlimber), and ell must be concrete; -1: Limber everywhere. Needs a flat universe.
+            (jaxccl.nonlimber), and ell must be concrete; -1: Limber everywhere. In a curved universe, as in CCL, the
+            Bessel functions are those of flat space, $j_\ell(k\chi)$.
         power_linear: That linear part: the linear matter spectrum, unless power is given (then it is required: what
             power tends to on large scales).
 
@@ -284,8 +292,6 @@ def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True, power=None, l_limber=
             "without Limber, a spectrum of one's own needs its linear part too (p_of_k_a_lin): what it "
             "tends to on large scales, for example its two-halo term"
         )
-    if not cosmo.is_flat():
-        raise NotImplementedError("angular spectra without the Limber approximation need a flat universe")
     if isinstance(ell, jax.core.Tracer):
         raise ValueError("without Limber, ell must be known when compiling: do not pass it as a traced argument")
     ell = np.asarray(ell, dtype=float)

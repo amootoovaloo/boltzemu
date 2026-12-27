@@ -185,8 +185,8 @@ def test_what_is_refused():
         cosmology(m_nu=0.1, mass_split="degenerate")
     curved = cosmology(Omega_k=0.02)
     tracer = bp.NumberCounts(np.linspace(0, 1, 50), np.ones(50), np.ones(50))
-    with pytest.raises(NotImplementedError, match="flat"):
-        bp.angular_cl(curved, tracer, tracer, np.array([10.0]), l_limber=50)
+    # without Limber a curved universe is computed as CCL computes it (tests/jaxccl/test_nonlimber.py)
+    assert np.all(np.isfinite(np.asarray(bp.angular_cl(curved, tracer, tracer, np.array([10.0]), l_limber=50))))
 
 
 def test_neutrino_masses():

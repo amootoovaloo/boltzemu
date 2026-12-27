@@ -90,6 +90,9 @@ class NonLimber:
         growth_k_min: Smallest wavenumber of the scale-dependent linear growth, $\mathrm{Mpc}^{-1}$.
         growth_k_max: Largest one, $\mathrm{Mpc}^{-1}$.
         n_growth: Log-spaced wavenumbers of that growth.
+        k_low_transfer: The large-scale wavenumber of CCL's approximation for a transfer that depends on $k$ and $a$
+            together, $T(k, a) \approx T(k_\mathrm{low}, a)\, T(k, \bar a) / T(k_\mathrm{low}, \bar a)$, in
+            $\mathrm{Mpc}^{-1}$.
     """
 
     chi_min: float = 0.3
@@ -101,6 +104,7 @@ class NonLimber:
     growth_k_min: float = 3e-5
     growth_k_max: float = 3.0
     n_growth: int = 16
+    k_low_transfer: float = 1e-5
 
 
 @dataclass(frozen=True)

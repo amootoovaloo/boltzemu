@@ -56,7 +56,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from boltzemu.constants import HALOFIT
-from boltzemu.jaxccl.pk2d import _natural_end_slopes
+from boltzemu.interpolation import natural_end_slopes
 
 K_GRID = jnp.logspace(np.log10(HALOFIT.k_min), np.log10(HALOFIT.k_max), HALOFIT.n_k)  # 1/Mpc
 _LN_K = jnp.log(K_GRID)
@@ -76,7 +76,7 @@ def _extended(delta2):
     tail = delta2[-_TAIL:]
     positive = jnp.all(tail > 0)
     ln_tail = jnp.log(jnp.where(positive, tail, 1.0))
-    slope = _natural_end_slopes(_LN_K[-_TAIL:], ln_tail[None, :])[1, 0]
+    slope = natural_end_slopes(_LN_K[-_TAIL:], ln_tail[None, :])[1, 0]
     x = jnp.asarray(_LN_K_EXT) - _LN_K[-1]
     beyond = jnp.where(positive, jnp.exp(ln_tail[-1] + slope * x), 0.0)
     return jnp.concatenate([delta2, beyond])
