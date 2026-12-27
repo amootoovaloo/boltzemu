@@ -118,6 +118,51 @@ class Pk2D(eqx.Module):
         growth = cosmo._growth(1 / a - 1) / cosmo._growth(jnp.atleast_1d(1 / self.a[0] - 1))[0]   # CCL's
         return p * jnp.where(early, growth**2, 1.0)[:, None]
 
+    @classmethod
+    def from_function(cls, pkfunc, *, is_logp=True, spline_params=None, extrap_order_lok=1, extrap_order_hik=2):
+        r"""CCL's: a table of `pkfunc(k, a)` (k in $\mathrm{Mpc}^{-1}$, a number a, $\mathrm{Mpc}^3$) on CCL's
+        sampling of $a$ and $\ln k$ (`get_pk_spline_a`, `get_pk_spline_lk`)."""
+        from boltzemu.jaxccl.names import get_pk_spline_a, get_pk_spline_lk  # noqa: PLC0415
+
+        a, lk = get_pk_spline_a(spline_params=spline_params), get_pk_spline_lk(spline_params=spline_params)
+        p = jnp.stack([jnp.asarray(pkfunc(k=np.exp(lk), a=x), dtype=float) for x in a])       # by keyword, as CCL
+        return cls(a_arr=a, lk_arr=lk, pk_arr=jnp.log(p) if is_logp else p, is_logp=is_logp,
+                   extrap_order_lok=extrap_order_lok, extrap_order_hik=extrap_order_hik)
+
+    @classmethod
+    def from_model(cls, cosmo, model):
+        r"""CCL's: the linear spectrum of `cosmo` with the transfer function `model` (`"bbks"`, `"eisenstein_hu"`,
+        `"eisenstein_hu_nowiggles"`, `"emulator"`), as a table on CCL's sampling."""
+        from boltzemu.cosmology import Cosmology  # noqa: PLC0415
+
+        other = Cosmology(**{**cosmo.to_dict(), "transfer_function": model})
+        return cls.from_function(lambda k, a: other.linear_matter_power(k, a))
+
+    def get_spline_arrays(self):
+        r"""CCL's: (a, $\ln k$, $P$), the spectrum itself (not its logarithm)."""
+        return self.a, self.ln_k, jnp.exp(self.values) if self.is_logp else self.values
+
+    def copy(self):
+        """CCL's: a copy (tables are immutable here: the same object serves)."""
+        return self
+
+    def apply_halofit(self, cosmo):
+        r"""CCL's: halofit applied to this table as the linear spectrum of `cosmo`, on the same grid."""
+        import warnings  # noqa: PLC0415
+
+        from boltzemu.backends.nonlinear import halofit  # noqa: PLC0415
+        from boltzemu.jaxccl.calculator import TabulatedPower  # noqa: PLC0415
+
+        with warnings.catch_warnings():                       # the table in a static field: fine (jaxccl.calculator)
+            warnings.filterwarnings("ignore", message="A JAX array is being set as static")
+            linear = cosmo._with(transfer_function=TabulatedPower(self), matter="total")
+        z = 1 / self.a - 1
+        k = jnp.exp(self.ln_k)
+        one = jax.jit(lambda zz: halofit.nonlinear_power(linear, k, zz[None])[0])          # one redshift, compiled once
+        p = jnp.stack([one(zz) for zz in jnp.asarray(z)])
+        return Pk2D(a_arr=self.a, lk_arr=self.ln_k, pk_arr=jnp.log(p), is_logp=True,
+                    extrap_order_lok=self.extrap_order_lok, extrap_order_hik=self.extrap_order_hik)
+
     def eval(self, k, a, cosmo=None):
         r"""$P(k, a)$ in $\mathrm{Mpc}^3$, CCL's way round; shape (n_a, *k.shape) for arrays.
 

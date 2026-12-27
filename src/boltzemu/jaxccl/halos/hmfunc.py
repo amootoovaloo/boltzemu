@@ -45,6 +45,9 @@ class MassFunc(HMIngredients):
         ```
     """
 
+    mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def, kw_only=True)
+    mass_def_strict: bool = eqx.field(static=True, default=True, kw_only=True)   # CCL's: False lets any definition
+
     def _get_fsigma(self, cosmo, sigM, a, lnM):  # noqa: N803 (CCL's names)
         raise NotImplementedError(f"{type(self).__name__} defines no _get_fsigma")
 
@@ -71,7 +74,7 @@ class MassFuncTinker08(MassFunc):
     with $A$, $a$, $b$ and $c$ interpolated in $\log_{10}\Delta_m$ and evolving with redshift, as in the paper.
     """
 
-    mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
+    mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def, kw_only=True)
 
     def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
         ld = jnp.log10(self.mass_def.delta_m(cosmo, a))
@@ -88,7 +91,7 @@ class MassFuncTinker10(MassFunc):
     redshift.
     """
 
-    mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
+    mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def, kw_only=True)
     norm_all_z: bool = eqx.field(static=True, default=False)
 
     def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
@@ -109,12 +112,12 @@ class MassFuncTinker10(MassFunc):
 
 
 
-class MassFuncSheth99(MassFunc):
+class MassFuncSheth99(MassFunc):  # default FoF masses, as CCL
     r"""The mass function of Sheth & Tormen (1999); `use_delta_c_fit` takes the threshold $\delta_c$ of Nakamura & Suto
     (1997).
     """
 
-    mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
+    mass_def: MassDef = eqx.field(static=True, default=MassDefFof, converter=_mass_def, kw_only=True)
     use_delta_c_fit: bool = eqx.field(static=True, default=False)
 
     def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
@@ -122,7 +125,7 @@ class MassFuncSheth99(MassFunc):
         return nu * 0.21615998645 * (1 + (0.707 * nu**2) ** -0.3) * jnp.exp(-0.707 * nu**2 / 2)
 
 
-class MassFuncPress74(MassFunc):
+class MassFuncPress74(MassFunc):  # default FoF masses, as CCL
     r"""The mass function of Press & Schechter (1974):
 
     $$
@@ -130,7 +133,7 @@ class MassFuncPress74(MassFunc):
     $$
     """
 
-    mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
+    mass_def: MassDef = eqx.field(static=True, default=MassDefFof, converter=_mass_def, kw_only=True)
 
     def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
         nu = PHYSICS.delta_c_eds / sigma
@@ -140,7 +143,7 @@ class MassFuncPress74(MassFunc):
 class MassFuncWatson13(MassFunc):
     r"""The mass function of Watson et al. (2013): friends-of-friends (`mass_def=\"fof\"`) or spherical overdensity."""
 
-    mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
+    mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def, kw_only=True)
 
     def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
         if self.mass_def.delta == "fof":
@@ -168,7 +171,7 @@ class MassFuncDespali16(MassFunc):
     halo finding.
     """
 
-    mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
+    mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def, kw_only=True)
     ellipsoidal: bool = eqx.field(static=True, default=False)
 
     def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
@@ -192,11 +195,11 @@ class MassFuncBocquet16(MassFunc):
     simulations.
     """
 
-    mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
+    mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def, kw_only=True)
     hydro: bool = eqx.field(static=True, default=True)
 
     def __check_init__(self):
-        if self.mass_def.name not in ("200m", "200c", "500c"):
+        if self.mass_def_strict and self.mass_def.name not in ("200m", "200c", "500c"):
             raise ValueError("Bocquet et al. (2016) is defined for 200m, 200c and 500c masses only")
 
     def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
@@ -219,7 +222,7 @@ class MassFuncBocquet16(MassFunc):
 class MassFuncAngulo12(MassFunc):
     r"""The mass function of Angulo et al. (2012), for friends-of-friends masses."""
 
-    mass_def: MassDef = eqx.field(static=True, default=MassDefFof, converter=_mass_def)
+    mass_def: MassDef = eqx.field(static=True, default=MassDefFof, converter=_mass_def, kw_only=True)
 
     def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
         return 0.201 * ((2.08 / sigma) ** 1.7 + 1.0) * jnp.exp(-1.172 / sigma**2)
@@ -228,7 +231,7 @@ class MassFuncAngulo12(MassFunc):
 class MassFuncJenkins01(MassFunc):
     r"""The mass function of Jenkins et al. (2001), for friends-of-friends masses."""
 
-    mass_def: MassDef = eqx.field(static=True, default=MassDefFof, converter=_mass_def)
+    mass_def: MassDef = eqx.field(static=True, default=MassDefFof, converter=_mass_def, kw_only=True)
 
     def _get_fsigma(self, cosmo, sigma, a, ln_m=None):
         return 0.315 * jnp.exp(-jnp.abs(0.61 - jnp.log(sigma)) ** 3.8)

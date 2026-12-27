@@ -80,7 +80,8 @@ class HaloProfilePressureGNFW(HaloProfilePressure):
     def _real_at(self, cosmo, r, m, a):
         return _trailing(self._norm(cosmo, m, a), r) * self.form_factor(r / _trailing(self._radius(cosmo, m, a), r))
 
-    def fourier(self, cosmo, k, m, a):
+    def fourier(self, cosmo, k, M, a):  # noqa: N803 (CCL's names)
+        m = M
         m = jnp.atleast_1d(jnp.asarray(m, dtype=float))
         k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
         ln_q, table = _gnfw_fourier_table(self.c500, self.alpha, self.beta, self.gamma, *self.qrange, self.nq,

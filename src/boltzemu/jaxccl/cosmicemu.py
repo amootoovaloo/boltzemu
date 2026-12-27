@@ -128,6 +128,23 @@ class _CosmicEmu(eqx.Module):
         return Pk2D(a_arr=1 / (1 + z[order]), lk_arr=np.log(ks), pk_arr=jnp.log(p[order]), is_logp=True,
                     extrap_order_lok=1, extrap_order_hik=2)
 
+    def get_pk2d(self, cosmo):
+        """CCL's name for `pk2d`."""
+        return self.pk2d(cosmo)
+
+    def get_pk_at_a(self, cosmo, a):
+        r"""CCL's: (k, P) on the emulator's wavenumbers, k in $\mathrm{Mpc}^{-1}$ (n_k,), P in $\mathrm{Mpc}^3$
+        (n_a, n_k), or (n_k,) for a number a; between its redshifts, CCL's not-a-knot cubic spline of $P$ in $z$."""
+        from boltzemu.jaxccl.lpt import _second_derivatives, _spline  # noqa: PLC0415
+
+        z, ks, p = self.table(cosmo)
+        order = np.argsort(z)
+        z, p = jnp.asarray(z[order]), p[order]
+        z_new = jnp.atleast_1d(1 / jnp.asarray(a, dtype=float) - 1)
+        values = jax.vmap(lambda column: _spline(z, column, _second_derivatives(z, column, "not-a-knot"), z_new),
+                          in_axes=1, out_axes=1)(p)
+        return ks, values[0] if np.ndim(a) == 0 else values
+
     def __call__(self, k, a, cosmo):
         return self.pk2d(cosmo)(k, a, cosmo)
 

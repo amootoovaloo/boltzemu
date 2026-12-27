@@ -21,9 +21,12 @@ import sys
 from boltzemu.backends.nonlinear import halofit
 from boltzemu.cosmology import Cosmology
 from boltzemu.jaxccl import (
+    baccoemu,
     baryons,
     cells,
+    compat,
     correlations,
+    cosmicemu,
     covariances,
     distances,
     halos,
@@ -42,6 +45,25 @@ from boltzemu.jaxccl.cells import (
     WeakLensing,
     ZPower,
     angular_cl_matrix,
+)
+from boltzemu.jaxccl.compat import (
+    CCLDeprecationWarning,
+    CCLError,
+    CCLWarning,
+    CorrelationMethods,
+    CorrelationTypes,
+    EmulatorPk,
+    ExtrapolationMethods,
+    IntegrationMethods,
+    MatterPowerSpectra,
+    NeutrinoMassSplits,
+    NzTracer,
+    Species,
+    TransferFunctions,
+    check,
+    debug_mode,
+    update_warning_verbosity,
+    warnings,
 )
 from boltzemu.jaxccl.cosmicemu import CosmicemuMTIIPk, CosmicemuMTIVPk
 from boltzemu.jaxccl.covariances import (
@@ -65,6 +87,14 @@ from boltzemu.jaxccl.distances import (
     luminosity_distance,
     scale_factor_of_chi,
 )
+from boltzemu.jaxccl.methods import (
+    compute_distances,
+    get_camb_pk_lin,
+    get_class_pk_lin,
+    get_isitgr_pk_lin,
+    parse_pk,
+    parse_pk2d,
+)
 from boltzemu.jaxccl.names import (
     DEFAULT_POWER_SPECTRUM,
     BaryonsSchneider15,
@@ -85,6 +115,8 @@ from boltzemu.jaxccl.names import (
     get_density_kernel,
     get_kappa_kernel,
     get_lensing_kernel,
+    get_pk_spline_a,
+    get_pk_spline_lk,
     growth_factor,
     growth_factor_unnorm,
     growth_rate,
@@ -123,5 +155,14 @@ __all__ = [
     "DEFAULT_POWER_SPECTRUM", "CosmologyVanillaLCDM", "CosmologyCalculator", "CosmicemuMTIIPk", "CosmicemuMTIVPk",
     "BaccoemuLinear",
     "BaccoemuNonlinear", "BaccoemuBaryons",
-    "linear_power", "nonlin_power",
+    "linear_power", "nonlin_power", "get_pk_spline_a", "get_pk_spline_lk",
+    "Baryons", "BaryonsBaccoemu", "CCLDeprecationWarning", "CCLError", "CCLWarning", "CorrelationMethods",
+    "CorrelationTypes", "EmulatorPk", "ExtrapolationMethods", "IntegrationMethods", "MatterPowerSpectra",
+    "NeutrinoMassSplits", "NzTracer", "Species", "TransferFunctions", "check", "debug_mode",
+    "update_warning_verbosity", "warnings", "compute_distances", "get_camb_pk_lin", "get_class_pk_lin",
+    "get_isitgr_pk_lin", "parse_pk", "parse_pk2d",
 ]
+
+Baryons = baryons.Baryons
+BaryonsBaccoemu = baccoemu.BaryonsBaccoemu
+compat.register(cells, cosmicemu, baccoemu)

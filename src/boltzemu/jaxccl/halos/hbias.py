@@ -25,6 +25,9 @@ class HaloBias(HMIngredients):
         ```
     """
 
+    mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def, kw_only=True)
+    mass_def_strict: bool = eqx.field(static=True, default=True, kw_only=True)   # CCL's
+
     def _get_bsigma(self, cosmo, sigM, a):  # noqa: N803 (CCL's names)
         raise NotImplementedError(f"{type(self).__name__} defines no _get_bsigma")
 
@@ -35,7 +38,7 @@ class HaloBias(HMIngredients):
 class HaloBiasTinker10(HaloBias):
     r"""The halo bias of Tinker et al. (2010)."""
 
-    mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
+    mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def, kw_only=True)
 
     def _get_bsigma(self, cosmo, sigma, a):
         nu = PHYSICS.delta_c_eds / sigma
@@ -48,10 +51,10 @@ class HaloBiasTinker10(HaloBias):
         return 1 - big_a * nupa / (nupa + PHYSICS.delta_c_eds**small_a) + 0.183 * nu**1.5 + big_c * nu**2.4
 
 
-class HaloBiasSheth99(HaloBias):
+class HaloBiasSheth99(HaloBias):  # default FoF masses, as CCL
     r"""The halo bias of Sheth & Tormen (1999)."""
 
-    mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
+    mass_def: MassDef = eqx.field(static=True, default=MassDefFof, converter=_mass_def, kw_only=True)
     use_delta_c_fit: bool = eqx.field(static=True, default=False)
 
     def _get_bsigma(self, cosmo, sigma, a):
@@ -63,7 +66,7 @@ class HaloBiasSheth99(HaloBias):
 class HaloBiasSheth01(HaloBias):
     r"""The halo bias of Sheth, Mo & Tormen (2001), for friends-of-friends masses."""
 
-    mass_def: MassDef = eqx.field(static=True, default=MassDefFof, converter=_mass_def)
+    mass_def: MassDef = eqx.field(static=True, default=MassDefFof, converter=_mass_def, kw_only=True)
 
     def _get_bsigma(self, cosmo, sigma, a):
         anu2 = 0.707 * (PHYSICS.delta_c_eds / sigma) ** 2
@@ -76,7 +79,7 @@ class HaloBiasSheth01(HaloBias):
 class HaloBiasBhattacharya11(HaloBias):
     r"""The halo bias of Bhattacharya et al. (2011), for friends-of-friends masses."""
 
-    mass_def: MassDef = eqx.field(static=True, default=MassDefFof, converter=_mass_def)
+    mass_def: MassDef = eqx.field(static=True, default=MassDefFof, converter=_mass_def, kw_only=True)
 
     def _get_bsigma(self, cosmo, sigma, a):
         anu2 = 0.788 * a**0.01 * (PHYSICS.delta_c_eds / sigma) ** 2

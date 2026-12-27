@@ -46,6 +46,25 @@ class _Baryons(eqx.Module):
     def _boost(self, cosmo, k, z):
         raise NotImplementedError
 
+    @classmethod
+    def from_name(cls, name):
+        """CCL's: the model called `name` ("Schneider15", "vanDaalen19", "BaccoemuBaryons"), as a constructor that
+        takes CCL's arguments."""
+        from boltzemu.jaxccl import baccoemu, names  # noqa: PLC0415 (they import this module)
+
+        models = {"Schneider15": names.BaryonsSchneider15, "vanDaalen19": names.BaryonsvanDaalen19,
+                  "BaccoemuBaryons": baccoemu.BaccoemuBaryons, "BaryonsBaccoemu": baccoemu.BaryonsBaccoemu}
+        if name not in models:
+            raise KeyError(f"no baryonic model called {name!r}; known: {sorted(models)}")
+        return models[name]
+
+    @classmethod
+    def create_instance(cls, input_, **kwargs):
+        """CCL's: a model from its name or its constructor, with CCL's arguments; a model is returned as it is."""
+        if isinstance(input_, _Baryons):
+            return input_
+        return (cls.from_name(input_) if isinstance(input_, str) else input_)(**kwargs)
+
     def boost_factor(self, cosmo, k, a):
         r"""The boost $f(k, a)$, CCL's `boost_factor`: shaped like `k` for a number `a`, (n_a, *k.shape) for an
         array."""
@@ -133,3 +152,16 @@ class Schneider15(_Baryons):
         k_g = 0.7 * (1 - b) ** 4 * self.eta_b ** (-1.6)
         gas = b / (1 + (kh / k_g) ** 3) + 1 - b
         return gas * (1 + (kh / self.k_s) ** 2)
+
+
+Baryons = _Baryons                                    # CCL's name of the base class
+
+
+def __getattr__(name):
+    """CCL's `baryons.BaccoemuBaryons` and its older name `BaryonsBaccoemu` (in `jaxccl.baccoemu`, which imports this
+    module)."""
+    if name in ("BaccoemuBaryons", "BaryonsBaccoemu"):
+        from boltzemu.jaxccl import baccoemu  # noqa: PLC0415
+
+        return getattr(baccoemu, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

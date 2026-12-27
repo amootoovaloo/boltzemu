@@ -18,7 +18,36 @@ from boltzemu.jaxccl import distances, power
 
 class HMIngredients(eqx.Module):
     """The base of the ingredients of the halo model (CCL's `HMIngredients`): `MassFunc`, `HaloBias` and
-    `Concentration`."""
+    `Concentration`. `from_name` and `create_instance` are CCL's: a model's class from its name (`"Tinker08"`), and
+    an instance from a name, a class or an instance."""
+
+    @classmethod
+    def _registry(cls):
+        names, stack = {}, list(cls.__subclasses__())
+        while stack:
+            sub = stack.pop()
+            stack.extend(sub.__subclasses__())
+            for prefix in ("MassFunc", "HaloBias", "Concentration"):
+                if sub.__name__.startswith(prefix) and sub.__name__ != prefix:
+                    names[sub.__name__[len(prefix):]] = sub
+        return names
+
+    @classmethod
+    def from_name(cls, name):
+        """CCL's: the class of the model called `name` (such as `"Tinker08"` for `MassFuncTinker08`)."""
+        registry = cls._registry()
+        if name not in registry:
+            raise KeyError(f"no {cls.__name__} called {name!r}; known: {sorted(registry)}")
+        return registry[name]
+
+    @classmethod
+    def create_instance(cls, input_, **kwargs):
+        """CCL's: an instance from a name, a class or an instance (returned as it is)."""
+        if isinstance(input_, HMIngredients):
+            return input_
+        if isinstance(input_, str):
+            input_ = cls.from_name(input_)
+        return input_(**kwargs)
 
 
 # ------------------------------------------------------------------------------------------------------------
@@ -59,6 +88,38 @@ class MassDef(eqx.Module):
     delta: Union[float, str] = eqx.field(static=True)
     rho_type: str = eqx.field(static=True)
 
+    def __init__(self, Delta=None, rho_type="critical", *, delta=None):  # noqa: N803 (CCL's name)
+        """CCL's arguments, `MassDef(Delta, rho_type)` (also `delta=`)."""
+        self.delta = Delta if delta is None else delta
+        self.rho_type = rho_type
+
+    @classmethod
+    def from_name(cls, name):
+        """CCL's: a mass definition from its name, such as `"200m"`, `"500c"`, `"vir"` or `"fof"`."""
+        return _mass_def(name)
+
+    @classmethod
+    def create_instance(cls, input_):
+        """CCL's: a mass definition from itself or its name."""
+        return _mass_def(input_)
+
+    @classmethod
+    def from_specs(cls, mass_def=None, *, mass_function=None, halo_bias=None, concentration=None):
+        """CCL's: the mass definition given (or that of the ingredients), checking that the ingredients agree."""
+        defs = [x.mass_def for x in (mass_function, halo_bias, concentration) if x is not None]
+        chosen = _mass_def(mass_def) if mass_def is not None else (defs[0] if defs else None)
+        if chosen is not None and any(d.name != chosen.name for d in defs):
+            raise ValueError("the halo-model ingredients use different mass definitions")
+        return chosen
+
+    def get_Delta(self, cosmo, a):  # noqa: N802 (CCL's name)
+        r"""CCL's name for `get_delta`: $\Delta$ with respect to this definition's density."""
+        return self.get_delta(cosmo, a)
+
+    def get_Delta_vir(self, cosmo, a):  # noqa: N802 (CCL's name)
+        r"""CCL's name for `get_delta_vir`."""
+        return self.get_delta_vir(cosmo, a)
+
     def __check_init__(self):
         if self.rho_type not in ("critical", "matter"):
             raise ValueError("rho_type must be 'critical' or 'matter'")
@@ -95,13 +156,13 @@ class MassDef(eqx.Module):
             return PHYSICS.rho_critical_h2 * cosmo.h**2 * cosmo.expansion.hubble_ratio(a) ** 2
         return rho_m(cosmo) * a**-3
 
-    def get_radius(self, cosmo, m, a):
-        r"""The physical radius (Mpc) that encloses a mass $m$ ($M_\odot$) at $a$."""
-        return (jnp.asarray(m) / (4 / 3 * np.pi * self.get_delta(cosmo, a) * self.density(cosmo, a))) ** (1 / 3)
+    def get_radius(self, cosmo, M, a):  # noqa: N803 (CCL's names)
+        r"""The physical radius (Mpc) that encloses a mass $M$ ($M_\odot$) at $a$."""
+        return (jnp.asarray(M) / (4 / 3 * np.pi * self.get_delta(cosmo, a) * self.density(cosmo, a))) ** (1 / 3)
 
-    def get_mass(self, cosmo, r, a):
-        r"""The mass ($M_\odot$) within a physical radius $r$ (Mpc) at $a$."""
-        return 4 / 3 * np.pi * self.get_delta(cosmo, a) * self.density(cosmo, a) * jnp.asarray(r) ** 3
+    def get_mass(self, cosmo, R, a):  # noqa: N803 (CCL's names)
+        r"""The mass ($M_\odot$) within a physical radius $R$ (Mpc) at $a$."""
+        return 4 / 3 * np.pi * self.get_delta(cosmo, a) * self.density(cosmo, a) * jnp.asarray(R) ** 3
 
 
 MassDef200m = MassDef(200.0, "matter")
@@ -116,9 +177,15 @@ def _mass_def(value):
     if isinstance(value, MassDef):
         return value
     names = {"200m": MassDef200m, "200c": MassDef200c, "500c": MassDef500c, "vir": MassDefVir, "fof": MassDefFof}
-    if value not in names:
-        raise ValueError(f"unknown mass definition {value!r}; use one of {tuple(names)} or a MassDef")
-    return names[value]
+    if value in names:
+        return names[value]
+    import re  # noqa: PLC0415
+
+    match = re.fullmatch(r"(\d+(?:\.\d+)?)([mc])", str(value))                # any "<Delta>m" or "<Delta>c", as CCL
+    if match is None:
+        raise ValueError(f"unknown mass definition {value!r}; use one of {tuple(names)}, '<Delta>m', '<Delta>c' or "
+                         "a MassDef")
+    return MassDef(float(match.group(1)), "matter" if match.group(2) == "m" else "critical")
 
 
 # ------------------------------------------------------------------------------------------------------------

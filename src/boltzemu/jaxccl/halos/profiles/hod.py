@@ -60,8 +60,7 @@ class HaloProfileHOD(HaloProfile):
     bmax_p: float = 0.0
     a_pivot: float = 1.0
     ns_independent: bool = eqx.field(static=True, default=False)
-
-    is_number_counts = True
+    is_number_counts: bool = eqx.field(static=True, default=True, kw_only=True)
 
     def _at(self, name, a):
         return getattr(self, name + "_0") + getattr(self, name + "_p") * (a - self.a_pivot)
@@ -90,14 +89,16 @@ class HaloProfileHOD(HaloProfile):
         m = jnp.atleast_1d(jnp.asarray(m, dtype=float))
         return self.n_centrals(m, a)[:, None], self.n_satellites(m, a)[:, None], self._at("fc", a)
 
-    def fourier(self, cosmo, k, m, a):
+    def fourier(self, cosmo, k, M, a):  # noqa: N803 (CCL's names)
+        m = M
         n_c, n_s, fc = self._occupation(m, a)
         u = self._satellite_fourier(cosmo, k, m, a)
         return n_c * fc + n_s * u if self.ns_independent else n_c * (fc + n_s * u)
 
-    def fourier_variance(self, cosmo, k, m, a):
+    def fourier_variance(self, cosmo, k, M, a):  # noqa: N803 (CCL's names)
         r"""$\langle N_g (N_g - 1)\rangle u^2$: the galaxy pairs of one halo (CCL's `Profile2ptHOD`), shape (n_m,
         n_k)."""
+        m = M
         n_c, n_s, fc = self._occupation(m, a)
         satellites = n_s * self._satellite_fourier(cosmo, k, m, a)
         if self.ns_independent:
@@ -159,21 +160,29 @@ class SatelliteShearHOD(HaloProfileHOD):
     centre. The HOD parameters are those of `HaloProfileHOD` (centrals do not contribute, `fc` = 0), normalised by the
     density of all galaxies. Use its spectra with `WeakLensingTracer(..., has_shear=False, ia_bias=(z, 1),
     use_A_ia=False)`.
+
+    CCL's numerical settings (`integration_method`, `rmin`, `N_r`, `N_jn`) are accepted and have no effect: the
+    radial integral is a Gauss-Legendre sum over the halo, on tabulated kernels (`HALOS.satellite_shear_*`).
     """
 
     fc_0: float = 0.0
     a1h: float = 0.001
     b: float = eqx.field(static=True, default=-2)
     lmax: int = eqx.field(static=True, default=6)
+    integration_method: str = eqx.field(static=True, default="FFTLog", kw_only=True)
+    rmin: float = eqx.field(static=True, default=0.001, kw_only=True)
+    N_r: int = eqx.field(static=True, default=512, kw_only=True)  # noqa: N815 (CCL's names)
+    N_jn: int = eqx.field(static=True, default=10000, kw_only=True)  # noqa: N815
 
     def __check_init__(self):
         if not 2 <= self.lmax <= 12:
             raise ValueError("lmax must be between 2 and 12")
 
-    def gamma_I(self, r, r_halo):  # noqa: N802 (CCL's name)
+    def gamma_I(self, r, r_vir):  # noqa: N802 (CCL's name)
+        r"""$\gamma(r)$ at radii r (Mpc) of halos of radius `r_vir` (class docstring)."""
         if self.b == 0:
             return self.a1h * jnp.ones_like(r)
-        return jnp.minimum(self.a1h * (jnp.maximum(r, 0.06) / r_halo) ** self.b, 0.3)
+        return jnp.minimum(self.a1h * (jnp.maximum(r, 0.06) / r_vir) ** self.b, 0.3)
 
     def _satellite_fourier(self, cosmo, k, m, a):
         m, radius, c, r_s = self._scale(cosmo, m, a)

@@ -59,3 +59,18 @@ def test_cosmicemu_derivatives_and_jit():
     cosmo = bp.Cosmology(**PARAMS, matter_power_spectrum=emulator)
     assert np.allclose(jax.jit(lambda c: c.nonlin_matter_power(K, 1.0))(cosmo), cosmo.nonlin_matter_power(K, 1.0),
                        rtol=1e-12, atol=0)
+
+
+def test_cosmicemu_methods_as_ccl():
+    # CCL's EmulatorPk methods: the spectrum on the emulator's wavenumbers, between its redshifts by CCL's own spline
+    # (not-a-knot, cubic in z), and the table as a Pk2D
+    mine = bp.Cosmology(**PARAMS)
+    theirs = ccl.Cosmology(**PARAMS, T_ncdm=float(mine.T_ncdm), transfer_function="eisenstein_hu")
+    emulator, reference = bp.CosmicemuMTIVPk(), ccl.CosmicemuMTIVPk()
+    for a in (1.0, 0.63, np.array([0.9, 0.5])):
+        (k, p), (k_ccl, p_ccl) = emulator.get_pk_at_a(mine, a), reference.get_pk_at_a(theirs, a)
+        assert np.array_equal(k, k_ccl) and np.shape(p) == np.shape(p_ccl)
+        assert np.allclose(p, p_ccl, rtol=TABLE_RTOL, atol=0)
+    k = K[K < 4.0]
+    assert np.allclose(emulator.get_pk2d(mine)(k, 0.7), reference.get_pk2d(theirs)(k, 0.7, theirs),
+                       rtol=SPECTRUM_RTOL, atol=0)

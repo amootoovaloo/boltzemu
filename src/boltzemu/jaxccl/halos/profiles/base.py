@@ -29,8 +29,9 @@ class _Spherical(eqx.Module):
         radius = self.mass_def.get_radius(cosmo, m, a) / a
         return radius if getattr(self, "truncated", False) else HALOS.projection_reach * radius
 
-    def real(self, cosmo, r, m, a):
+    def real(self, cosmo, r, M, a):  # noqa: N803 (CCL's names)
         r"""The profile at radius $r$ (zero beyond its edge)."""
+        m = M
         m, r = (jnp.atleast_1d(jnp.asarray(v, dtype=float)) for v in (m, r))
         values = self._real_at(cosmo, jnp.broadcast_to(r, (len(m), len(r))), m, a)
         return jnp.where(r[None, :] <= self._edge(cosmo, m, a)[:, None], values, 0.0)
@@ -43,7 +44,7 @@ class _Spherical(eqx.Module):
         u = reach[..., None] * _GAUSS_T
         return r_t[None, :, None] * jnp.cosh(u), u, jnp.where(inside, reach, 0.0)[..., None] * _GAUSS_V
 
-    def projected(self, cosmo, r_t, m, a):
+    def projected(self, cosmo, r_t, M, a):  # noqa: N803 (CCL's names)
         r"""The profile projected along the line of sight at transverse radius $R$ (for matter, in
         $M_\odot\,\mathrm{Mpc}^{-2}$,
         comoving):
@@ -52,13 +53,15 @@ class _Spherical(eqx.Module):
         \Sigma(R) = 2 \int_R^\infty \frac{r\, \rho(r)}{\sqrt{r^2 - R^2}}\, dr.
         $$
         """
+        m = M
         m, r_t = (jnp.atleast_1d(jnp.asarray(v, dtype=float)) for v in (m, r_t))
         r, _, weights = self._beyond(cosmo, r_t, m, a)
         return 2 * jnp.sum(weights * r * self._real_at(cosmo, r, m, a), axis=-1)
 
-    def cumul2d(self, cosmo, r_t, m, a):
+    def cumul2d(self, cosmo, r_t, M, a):  # noqa: N803 (CCL's names)
         r"""The mean of the projected profile within $R$, $\bar\Sigma(<R)$: what the cylinder of radius $R$ contains,
         over $\pi R^2$."""
+        m = M
         m, r_t = (jnp.atleast_1d(jnp.asarray(v, dtype=float)) for v in (m, r_t))
         sphere = jnp.minimum(r_t[None, :], self._edge(cosmo, m, a)[:, None])[..., None]
         inner = sphere * _GAUSS_T**2                                    # dense at the centre, where profiles are steep
@@ -76,27 +79,31 @@ class _Lens(_Spherical):
     def _over_critical(self, cosmo, surface_density, a_lens, a_source):
         return surface_density / a_lens**2 / distances.sigma_critical(cosmo, a_lens, a_source)
 
-    def convergence(self, cosmo, r, m, *, a_lens, a_source):
+    def convergence(self, cosmo, r, M, *, a_lens, a_source):  # noqa: N803 (CCL's names)
         r"""The convergence, $\kappa = \Sigma / \Sigma_\mathrm{crit}$."""
+        m = M
         return self._over_critical(cosmo, self.projected(cosmo, r, m, a_lens), a_lens, a_source)
 
-    def shear(self, cosmo, r, m, *, a_lens, a_source):
+    def shear(self, cosmo, r, M, *, a_lens, a_source):  # noqa: N803 (CCL's names)
         r"""The tangential shear,
 
         $$
         \gamma(r) = \frac{\bar\Sigma(<r) - \Sigma(r)}{\Sigma_\mathrm{crit}}.
         $$
         """
+        m = M
         excess = self.cumul2d(cosmo, r, m, a_lens) - self.projected(cosmo, r, m, a_lens)
         return self._over_critical(cosmo, excess, a_lens, a_source)
 
-    def reduced_shear(self, cosmo, r, m, *, a_lens, a_source):
+    def reduced_shear(self, cosmo, r, M, *, a_lens, a_source):  # noqa: N803 (CCL's names)
         r"""The reduced shear, $g = \gamma / (1 - \kappa)$, what the shapes of galaxies measure."""
+        m = M
         where = dict(a_lens=a_lens, a_source=a_source)
         return self.shear(cosmo, r, m, **where) / (1 - self.convergence(cosmo, r, m, **where))
 
-    def magnification(self, cosmo, r, m, *, a_lens, a_source):
+    def magnification(self, cosmo, r, M, *, a_lens, a_source):  # noqa: N803 (CCL's names)
         r"""The magnification, $\mu = 1 / [(1 - \kappa)^2 - \gamma^2]$."""
+        m = M
         where = dict(a_lens=a_lens, a_source=a_source)
         return 1 / ((1 - self.convergence(cosmo, r, m, **where)) ** 2 - self.shear(cosmo, r, m, **where) ** 2)
 
@@ -130,7 +137,7 @@ def _fftlog(reach):
     return ln_x, ln_q, factors, weights
 
 
-class HaloProfile(_Spherical):
+class HaloProfile(_Lens):
     r"""A halo profile of one's own, CCL's `HaloProfile`: subclass it and define `_real`, `_fourier`, or both.
 
     `_real(cosmo, r, M, a)` gives the profile at comoving radii $r$ (Mpc, shape (n_r,)) for masses $M$ ($M_\odot$,
@@ -165,8 +172,13 @@ class HaloProfile(_Spherical):
     """
 
     mass_def: MassDef = eqx.field(static=True, converter=_mass_def)
+    concentration: object = eqx.field(static=True, default=None, kw_only=True)     # CCL's: for profiles that use one
+    is_number_counts: bool = eqx.field(static=True, default=False, kw_only=True)   # CCL's: True for galaxies
 
-    is_number_counts = False
+    def update_precision_fftlog(self, **kwargs):
+        """CCL's settings of its FFTLog: boltzemu's transforms take theirs from `HALOS` (constants), so these have no
+        effect; the profile itself is returned."""
+        return self
 
     def get_normalization(self, cosmo, a, hmc=None):
         r"""What turns the profile into the field it traces: one, as CCL's."""
@@ -207,7 +219,7 @@ class HaloProfile(_Spherical):
         return 4 * np.pi * radius[:, None] ** 3 * at_k
 
 
-class HaloProfileMatter(_Lens, HaloProfile):
+class HaloProfileMatter(HaloProfile):
     r"""A profile of matter, CCL's `HaloProfileMatter`: `fourier` in $M_\odot$, normalised by the matter density
     $\bar\rho_m$ into a density contrast, and lensing by the halo (`convergence`, `shear`, `reduced_shear`,
     `magnification`). Subclass it as `HaloProfile`."""

@@ -128,8 +128,50 @@ class Tk3D(eqx.Module):
     pk2: jax.Array = None
     is_log: bool = eqx.field(static=True, default=False)
 
-    def __call__(self, k1, k2, a):
-        r"""$T$ at k1 (n_a', n1), k2 (n_a', n2) and a (n_a',): shape (n_a', n1, n2)."""
+    def __init__(self, *, a=None, ln_k=None, table=None, pk1=None, pk2=None, is_log=False, a_arr=None, lk_arr=None,
+                 tkk_arr=None, pk1_arr=None, pk2_arr=None, is_logt=None, extrap_order_lok=1, extrap_order_hik=1):
+        r"""Build the trispectrum, with boltzemu's arguments or CCL's.
+
+        Args:
+            a: Scale factors (boltzemu's name; CCL's: `a_arr`).
+            ln_k: $\ln k$ (CCL's: `lk_arr`).
+            table: The full table (CCL's: `tkk_arr`), (n_a, n_k, n_k).
+            pk1: The first factor of a separable trispectrum (CCL's: `pk1_arr`).
+            pk2: The second (CCL's: `pk2_arr`).
+            is_log: Whether the arrays hold logarithms (CCL's: `is_logt`, True by default when CCL's arguments are
+                used).
+            a_arr: See `a`.
+            lk_arr: See `ln_k`.
+            tkk_arr: See `table`.
+            pk1_arr: See `pk1`.
+            pk2_arr: See `pk2`.
+            is_logt: See `is_log`.
+            extrap_order_lok: CCL's extrapolation below the table; boltzemu takes the nearest value.
+            extrap_order_hik: The same above it.
+        """
+        ccl_style = a_arr is not None or lk_arr is not None
+        self.a = jnp.asarray(a_arr if a is None else a, dtype=float)
+        self.ln_k = jnp.asarray(lk_arr if ln_k is None else ln_k, dtype=float)
+        self.table = tkk_arr if table is None else table
+        self.pk1 = pk1_arr if pk1 is None else pk1
+        self.pk2 = pk2_arr if pk2 is None else pk2
+        self.is_log = bool(is_logt if is_logt is not None else (True if ccl_style else is_log))
+
+    def get_spline_arrays(self):
+        r"""CCL's: (a, $\ln k$, $\ln k$, the arrays), the arrays [T] or [$p_1$, $p_2$], not logarithms."""
+        out = [self.table] if self.table is not None else [self.pk1, self.pk2 if self.pk2 is not None else self.pk1]
+        out = [jnp.exp(x) if self.is_log else x for x in out]
+        return self.a, self.ln_k, self.ln_k, out
+
+    def __call__(self, k1, k2=None, a=None):
+        r"""$T$ at k1 (n_a', n1), k2 (n_a', n2) and a (n_a',): shape (n_a', n1, n2). Or CCL's call, `tk(k, a)`: at
+        k (n_k,) on both sides, (n_k, n_k) for a number a, (n_a, n_k, n_k) for an array."""
+        if a is None:                                                  # CCL's tk(k, a)
+            k, a_ccl = jnp.atleast_1d(jnp.asarray(k1, dtype=float)), jnp.asarray(k2, dtype=float)
+            a_flat = jnp.atleast_1d(a_ccl)
+            values = self(jnp.broadcast_to(k, a_flat.shape + k.shape), jnp.broadcast_to(k, a_flat.shape + k.shape),
+                          a_flat)
+            return values[0] if a_ccl.ndim == 0 else values
         a = jnp.atleast_1d(jnp.asarray(a, dtype=float))
         if self.table is None:
             first = self._factor(self.pk1, k1, a)
@@ -175,13 +217,34 @@ _DISC_X = np.exp(_DISC_LN_X)
 _DISC_WINDOW2 = (2 * special.j1(_DISC_X) / _DISC_X) ** 2          # independent of cosmology: computed once
 
 
-def sigma2_B_disc(cosmo, a, fsky=1.0):  # noqa: N802 (CCL's name)
+def _scale_factors(a_arr):
+    """CCL's a_arr: the given scale factors, or CCL's sampling of P(k, a) (get_pk_spline_a) when None."""
+    from boltzemu.jaxccl.names import get_pk_spline_a  # noqa: PLC0415
+
+    return jnp.atleast_1d(jnp.asarray(get_pk_spline_a() if a_arr is None else a_arr, dtype=float))
+
+
+def _matter_power(cosmo, k, a, p_of_k_a):
+    """The linear matter spectrum, or CCL's p_of_k_a: (n_a, n_k)."""
+    from boltzemu.jaxccl.names import _power_function  # noqa: PLC0415
+
+    own = _power_function(p_of_k_a)
+    a = jnp.atleast_1d(jnp.asarray(a, dtype=float))
+    if own is None:
+        return cosmo.linear_matter_power(k, a)
+    from boltzemu.cosmology import of_scale_factors  # noqa: PLC0415
+
+    return of_scale_factors(own, cosmo, k, a)
+
+
+def sigma2_B_disc(cosmo, a_arr=None, *, fsky=1.0, p_of_k_a="delta_matter:delta_matter"):  # noqa: N802 (CCL's name)
     r"""The variance of the linear density in a disc of the survey's area, seen at distance $\chi(a)$.
 
     Args:
         cosmo: The cosmology.
-        a: Scale factors.
+        a_arr: Scale factors (CCL's sampling of $P(k, a)$ if None).
         fsky: Fraction of the sky the disc covers.
+        p_of_k_a: The spectrum, CCL's way: the linear matter spectrum by default, or a `Pk2D` or function.
 
     Returns:
         $\sigma_B^2(a)$.
@@ -196,21 +259,22 @@ def sigma2_B_disc(cosmo, a, fsky=1.0):  # noqa: N802 (CCL's name)
 
         with $D_M$ the transverse comoving distance.
     """
-    a = jnp.atleast_1d(jnp.asarray(a, dtype=float))
+    a = _scale_factors(a_arr)
     radius = distances.comoving_angular_distance(cosmo, a) * np.arccos(1 - 2 * fsky)
     k = cells.K_LIMBER
-    p = cosmo.linear_matter_power(k, a)                                        # (n_a, n_K)
+    p = _matter_power(cosmo, k, a, p_of_k_a)                                   # (n_a, n_K)
     ln_x = jnp.log(k)[None, :] + jnp.log(jnp.maximum(radius, 1e-30))[:, None]
     window2 = jnp.interp(ln_x, jnp.asarray(_DISC_LN_X), jnp.asarray(_DISC_WINDOW2), left=1.0, right=0.0)
     return jnp.trapezoid(k**2 * p * window2, jnp.log(k), axis=1) / (2 * np.pi)
 
 
-def sigma2_B_from_mask(cosmo, a, *, mask_wl):  # noqa: N802 (CCL's name)
+def sigma2_B_from_mask(cosmo, a_arr=None, *, mask_wl=None, p_of_k_a="delta_matter:delta_matter"):  # noqa: N802
     r"""The variance of the projected linear density over a survey footprint, from the power spectrum of its mask.
 
     Args:
         cosmo: The cosmology.
-        a: Scale factors.
+        a_arr: Scale factors (CCL's sampling of $P(k, a)$ if None).
+        p_of_k_a: The spectrum, as `sigma2_B_disc`.
         mask_wl: The mask's angular power spectrum at every integer $\ell$ from zero, normalised as
             $\sum_m W_{\ell m} W^*_{\ell m}$ (Lacasa & Grain 2019; eq. E.10 of arXiv:2007.01844).
 
@@ -224,14 +288,16 @@ def sigma2_B_from_mask(cosmo, a, *, mask_wl):  # noqa: N802 (CCL's name)
 
         At $a = 1$ ($\chi = 0$) it does not depend on the footprint, and the disc's value is used, as in CCL.
     """
-    a = jnp.atleast_1d(jnp.asarray(a, dtype=float))
+    if mask_wl is None:
+        raise ValueError("sigma2_B_from_mask needs mask_wl, the mask's angular power spectrum")
+    a = _scale_factors(a_arr)
     mask_wl = jnp.asarray(mask_wl, dtype=float)
     ell = jnp.arange(mask_wl.size, dtype=float)
     today = 1 - a < 1e-6
     chi = jnp.where(today, 1.0, distances.comoving_angular_distance(cosmo, a))       # 1: any value, unused
-    power = jax.vmap(lambda chi_i, a_i: cosmo.linear_matter_power((ell + 0.5) / chi_i, a_i))(chi, a)
+    power = jax.vmap(lambda chi_i, a_i: _matter_power(cosmo, (ell + 0.5) / chi_i, a_i, p_of_k_a)[0])(chi, a)
     projected = jnp.sum(power * mask_wl, axis=1) / chi**2
-    return jnp.where(today, sigma2_B_disc(cosmo, a), projected)
+    return jnp.where(today, sigma2_B_disc(cosmo, a, p_of_k_a=p_of_k_a), projected)
 
 
 # ------------------------------------------------------------------------------------------------------------
@@ -264,8 +330,10 @@ def _projected(cosmo, tracers, ell, ell2, chi_power, weight_of_a, t_of_kk_a):
 
 
 def angular_cl_cov_cNG(cosmo, tracer1, tracer2, *, ell, t_of_kk_a, tracer3=None, tracer4=None, ell2=None,  # noqa: N802
-                       fsky=1.0):
+                       fsky=1.0, integration_method="qag_quad"):
     r"""The connected non-Gaussian covariance of $C_\ell^{12}$ and $C_{\ell'}^{34}$ (module docstring).
+
+    `integration_method` is CCL's choice of quadrature; boltzemu integrates on its own grid, so it has no effect.
 
     Args:
         cosmo: The cosmology.
@@ -290,8 +358,10 @@ def angular_cl_cov_cNG(cosmo, tracer1, tracer2, *, ell, t_of_kk_a, tracer3=None,
 
 
 def angular_cl_cov_SSC(cosmo, tracer1, tracer2, *, ell, t_of_kk_a, tracer3=None, tracer4=None, ell2=None,  # noqa: N802
-                       sigma2_B=None, fsky=1.0):  # noqa: N803
+                       sigma2_B=None, fsky=1.0, integration_method="qag_quad"):  # noqa: N803
     r"""The super-sample covariance of $C_\ell^{12}$ and $C_{\ell'}^{34}$ (module docstring).
+
+    `integration_method` is CCL's choice of quadrature; no effect, as in `angular_cl_cov_cNG`.
 
     Args:
         cosmo: The cosmology.
@@ -311,7 +381,7 @@ def angular_cl_cov_SSC(cosmo, tracer1, tracer2, *, ell, t_of_kk_a, tracer3=None,
     tracers = (tracer1, tracer2, tracer1 if tracer3 is None else tracer3, tracer2 if tracer4 is None else tracer4)
     def variance(a):
         if sigma2_B is None:
-            return sigma2_B_disc(cosmo, a, fsky)
+            return sigma2_B_disc(cosmo, a, fsky=fsky)
         a_table, values = (jnp.asarray(v, dtype=float) for v in sigma2_B)
         return jnp.interp(a, a_table, values)
 

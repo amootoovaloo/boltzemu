@@ -43,8 +43,8 @@ def _tables(cosmo):
     the derivatives are those of the integrals from ln a to 0, i.e. minus the integrands)."""
     a = jnp.exp(_LN_A)
     e = cosmo.expansion.hubble_ratio(a)
-    hubble_distance = 1 / cosmo.H0                         # c / H0, Mpc
-    chi_rate = hubble_distance / (a * e)                               # d chi = c da / (a^2 H) = c dlna / (a H)
+    hubble_radius = 1 / cosmo.H0                           # c / H0, Mpc
+    chi_rate = hubble_radius / (a * e)                               # d chi = c da / (a^2 H) = c dlna / (a H)
     time_rate = PHYSICS.hubble_time_gyr / cosmo.h / e                          # dt = da / (a H) = dlna / H
     return (_cumulative_from_today(chi_rate), -chi_rate), (_cumulative_from_today(time_rate), -time_rate)
 
@@ -73,9 +73,14 @@ def h_over_h0(cosmo, a):
     return cosmo.expansion.hubble_ratio(jnp.asarray(a, dtype=float))
 
 
-def hubble_distance(cosmo):
-    r"""The Hubble distance $c/H_0$, in Mpc."""
+def _hubble_radius(cosmo):
+    r"""$c/H_0$, in Mpc."""
     return 1 / cosmo.H0
+
+
+def hubble_distance(cosmo, a):
+    r"""CCL's Hubble distance, $D_H = cz/H_0$ (the distance of Hubble's law), in Mpc."""
+    return (1 / jnp.asarray(a, dtype=float) - 1) * _hubble_radius(cosmo)
 
 
 def comoving_radial_distance(cosmo, a):
@@ -143,17 +148,18 @@ def comoving_angular_distance(cosmo, a):
     return transverse_distance(cosmo, comoving_radial_distance(cosmo, a))
 
 
-def angular_diameter_distance(cosmo, a, a2=None):
-    r"""The angular diameter distance, in Mpc.
+def angular_diameter_distance(cosmo, a1, a2=None):
+    r"""The angular diameter distance, in Mpc (CCL's arguments).
 
     Args:
         cosmo: The cosmology.
-        a: Scale factor.
-        a2: Optional scale factor behind `a` ($a_2 \le a$).
+        a1: Scale factor.
+        a2: Optional scale factor behind `a1` ($a_2 \le a_1$).
 
     Returns:
         $D_A = a\, r(\chi(a))$; with `a2`, the distance from `a` to `a2`, $a_2\, r(\chi(a_2) - \chi(a))$.
     """
+    a = a1
     if a2 is None:
         return jnp.asarray(a, dtype=float) * comoving_angular_distance(cosmo, a)
     a2 = jnp.asarray(a2, dtype=float)
@@ -180,7 +186,7 @@ def comoving_volume_element(cosmo, a):
     """
     a = jnp.asarray(a, dtype=float)
     chi = comoving_angular_distance(cosmo, a)
-    return chi**2 * hubble_distance(cosmo) / (h_over_h0(cosmo, a) * a**2)
+    return chi**2 * _hubble_radius(cosmo) / (h_over_h0(cosmo, a) * a**2)
 
 
 def comoving_volume(cosmo, a, solid_angle=4 * np.pi):
@@ -236,7 +242,7 @@ def scale_factor_of_chi(cosmo, chi):
     ln_a = jnp.interp(jnp.asarray(chi, dtype=float), values[::-1], _LN_A[::-1])
     a = jnp.exp(ln_a)
     # one Newton step on the Hermite interpolant: exact to its accuracy, and differentiable
-    dchi_dln_a = -hubble_distance(cosmo) / (a * h_over_h0(cosmo, a))
+    dchi_dln_a = -_hubble_radius(cosmo) / (a * h_over_h0(cosmo, a))
     return a * jnp.exp(-(comoving_radial_distance(cosmo, a) - chi) / dchi_dln_a)
 
 

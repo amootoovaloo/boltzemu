@@ -260,26 +260,72 @@ def _at(spectrum_on_grid, k_grid, cosmo, k, a, a_min, growth_before=True):
     return jax.vmap(one)(a).reshape(a.shape + k.shape)
 
 
-class BaccoemuLinear(eqx.Module):
+class _Tabulated(eqx.Module):
+    """CCL's `EmulatorPk` methods of the two spectra: the network's own wavenumbers, and a `Pk2D` of them."""
+
+    def _network(self):
+        raise NotImplementedError
+
+    def _a_min(self):
+        return float(_emulators()[self._network()[0]].bounds[-1][0])
+
+    def get_pk_at_a(self, cosmo, a):
+        r"""CCL's: (k, P) on the network's wavenumbers, k in $\mathrm{Mpc}^{-1}$ (n_k,), P in $\mathrm{Mpc}^3$,
+        (n_a, n_k), or (n_k,) for a number a."""
+        name, spectrum = self._network()
+        p, h = parameters(cosmo), cosmo.h
+        values = jax.vmap(lambda aa: spectrum(p, aa))(jnp.atleast_1d(jnp.asarray(a, dtype=float))) / h**3
+        return jnp.asarray(_emulators()[name].k) * h, values[0] if np.ndim(a) == 0 else values
+
+    def get_pk2d(self, cosmo):
+        r"""CCL's: the spectrum on `n_sampling_a` scale factors from the network's first to 1, as a `Pk2D` of
+        $\ln P$ (orders 1 and 2 beyond the wavenumbers), as CCL's."""
+        from boltzemu.jaxccl.pk2d import Pk2D  # noqa: PLC0415
+
+        a = np.linspace(self._a_min(), 1.0, self.n_sampling_a)
+        k, p = self.get_pk_at_a(cosmo, a)
+        return Pk2D(a_arr=a, lk_arr=jnp.log(k), pk_arr=jnp.log(p), is_logp=True, extrap_order_lok=1,
+                    extrap_order_hik=2)
+
+    def __call__(self, k, a, cosmo):
+        name, spectrum = self._network()
+        values = _at(spectrum, _emulators()[name].k, cosmo, k, a, self._a_min())
+        return values[0] if np.ndim(a) == 0 else values
+
+
+def _no_path(path, details):
+    if path is not None or details is not None:
+        raise NotImplementedError("boltzemu reads baccoemu's own weights (module docstring); networks of one's own "
+                                  "are not supported")
+
+
+class BaccoemuLinear(_Tabulated):
     r"""Baccoemu's linear $P(k)$ of all matter, as CCL's `BaccoemuLinear`: `transfer_function=bp.BaccoemuLinear()`
-    (module docstring). Called as `(k, a, cosmo)`, in $\mathrm{Mpc}^{-1}$ and $\mathrm{Mpc}^3$."""
+    (module docstring). Called as `(k, a, cosmo)`, in $\mathrm{Mpc}^{-1}$ and $\mathrm{Mpc}^3$, at any scale factor:
+    `get_pk2d` gives CCL's table of `n_sampling_a` scale factors."""
 
     kind: str = eqx.field(static=True, default="linear_power")
+    n_sampling_a: int = eqx.field(static=True, default=100)
 
-    def __call__(self, k, a, cosmo):
-        a_min = float(_emulators()["linear_total"].bounds[-1][0])
-        values = _at(lambda p, aa: linear(p, aa, False), _emulators()["linear_total"].k, cosmo, k, a, a_min)
-        return values[0] if np.ndim(a) == 0 else values
+    def _network(self):
+        return "linear_total", lambda p, aa: linear(p, aa, False)
 
 
-class BaccoemuNonlinear(eqx.Module):
+class BaccoemuNonlinear(_Tabulated):
     r"""Baccoemu's nonlinear $P(k)$ of all matter, as CCL's `BaccoemuNonlinear`:
-    `matter_power_spectrum=bp.BaccoemuNonlinear()` (module docstring). Called as `(k, a, cosmo)`."""
+    `matter_power_spectrum=bp.BaccoemuNonlinear()` (module docstring). Called as `(k, a, cosmo)` at any scale
+    factor; `get_pk2d` gives CCL's table of `n_sampling_a` scale factors. `nonlinear_emu_path` and
+    `nonlinear_emu_details` (networks of one's own) must be None."""
 
-    def __call__(self, k, a, cosmo):
-        a_min = float(_emulators()["nonlinear"].bounds[-1][0])
-        values = _at(nonlinear, _emulators()["nonlinear"].k, cosmo, k, a, a_min)
-        return values[0] if np.ndim(a) == 0 else values
+    nonlinear_emu_path: object = eqx.field(static=True, default=None)
+    nonlinear_emu_details: object = eqx.field(static=True, default=None)
+    n_sampling_a: int = eqx.field(static=True, default=100)
+
+    def __check_init__(self):
+        _no_path(self.nonlinear_emu_path, self.nonlinear_emu_details)
+
+    def _network(self):
+        return "nonlinear", nonlinear
 
 
 class BaccoemuBaryons(_Baryons):
@@ -326,6 +372,14 @@ _BIAS_KEYS = KEYS["nonlinear"]
 
 
 @functools.cache
+def BaryonsBaccoemu(log10_M_c=14.174, log10_eta=-0.3, log10_beta=-0.22, log10_M1_z0_cen=10.674,  # noqa: N802, N803
+                    log10_theta_out=0.25, log10_theta_inn=-0.86, log10_M_inn=13.574, verbose=False):  # noqa: N803
+    """CCL's older name of `BaccoemuBaryons`, with its arguments (`verbose`, baccoemu's messages, has no effect)."""
+    return BaccoemuBaryons(log10_M_c=log10_M_c, log10_eta=log10_eta, log10_beta=log10_beta,
+                           log10_M1_z0_cen=log10_M1_z0_cen, log10_theta_out=log10_theta_out,
+                           log10_theta_inn=log10_theta_inn, log10_M_inn=log10_M_inn)
+
+
 def _bias_emulators():
     """The three networks of the bias expansion, loaded once."""
     lpt_folder = _folder(BIAS_VERSIONS["lpt"], "lpt_emu_field0/lpt_emu_field0.h5")
@@ -401,17 +455,26 @@ def _inputs_from(p, a):
     return jnp.stack([jnp.asarray(p[key] if key != "expfactor" else a, dtype=float) for key in _BIAS_KEYS])
 
 
+# CCL's templates: name -> (index of the fifteen spectra, factor); None: zero (no b3nl in this expansion)
+_BACCO_TEMPLATES = {
+    "m:m": (0, 1.0), "m:b1": (1, 1.0), "m:b2": (2, 0.5), "m:b3nl": None, "m:bs": (3, 0.5), "m:bk2": (4, 0.5),
+    "b1:b1": (5, 1.0), "b1:b2": (6, 0.5), "b1:b3nl": None, "b1:bs": (7, 0.5), "b1:bk2": (8, 0.5),
+    "b2:b2": (9, 0.25), "b2:b3nl": None, "b2:bs": (10, 0.25), "b2:bk2": (11, 0.25), "b3nl:b3nl": None,
+    "b3nl:bs": None, "b3nl:bk2": None, "bs:bs": (12, 0.25), "bs:bk2": (13, 0.25), "bk2:bk2": (14, 0.25)}
+
+
 class BaccoLbiasCalculator(eqx.Module):
     r"""Baccoemu's hybrid Lagrangian bias expansion (Zennaro et al. 2021), as CCL's `BaccoLbiasCalculator`: the
     second-order Lagrangian bias expansion, $w_g = 1 + b_1\delta + \frac{b_2}{2}\delta^2 + \frac{b_s}{2}s^2 +
     \frac{b_{k^2}}{2}\nabla^2\delta$, advected by the displacements of N-body simulations, emulated as fifteen
     spectra; the galaxy spectra combine them as CCL does, with $b_1^L = b_1 - 1$ (no $b_{3\mathrm{nl}}$).
 
-    Like CCL: wavenumbers up to $0.75\ h\,\mathrm{Mpc}^{-1}$ (`log10k_max=-0.47` in $\mathrm{Mpc}^{-1}$); scale factors
-    from 0.4 (the emulator's); the fifteen spectra interpolated by cubic splines in $\ln k$ of $P$ itself (baccoemu
-    means $\ln P$ for some, but its test `np.any(...) is False` is never true); with `extrap_lin`, joined to the linear
-    cold-matter spectrum below $k_t = 0.01\,h\,\mathrm{Mpc}^{-1}$ by $e^{-(k/k_t)^5}$. In JAX: compiled and
-    differentiated in the cosmology and the biases. Calculators are immutable: `update_ingredients` returns a new one.
+    Like CCL: wavenumbers up to $0.75\ h\,\mathrm{Mpc}^{-1}$ (`log10k_max=-0.47` in $\mathrm{Mpc}^{-1}$); CCL's
+    sampling of the scale factor (`get_pk_spline_a`) from 0.4, the emulator's first; the fifteen spectra interpolated
+    by cubic splines in $\ln k$ of $P$ itself (baccoemu means $\ln P$ for some, but its test `np.any(...) is False` is
+    never true); with `extrap_lin`, joined to the linear cold-matter spectrum below $k_t = 0.01\,h\,\mathrm{Mpc}^{-1}$
+    by $e^{-(k/k_t)^5}$. In JAX: compiled and differentiated in the cosmology and the biases. Calculators are
+    immutable: `update_ingredients` returns a new one.
     """
 
     k_s: np.ndarray
@@ -427,7 +490,11 @@ class BaccoLbiasCalculator(eqx.Module):
                  n_exp_cutoff=4, extrap_lin=True):
         self.k_s = np.logspace(log10k_min, log10k_max, int((log10k_max - log10k_min) * nk_per_decade))
         a_min = float(_bias_emulators().nonlinear.bounds[-1][0])
-        a = np.linspace(a_min, 1.0, 48) if a_arr is None else np.asarray(a_arr, dtype=float)
+        if a_arr is None:                                                   # CCL's: its spline's, from the network's
+            from boltzemu.jaxccl.names import get_pk_spline_a  # noqa: PLC0415
+
+            a_arr = get_pk_spline_a()
+        a = np.asarray(a_arr, dtype=float)
         self.a_s = a[a >= a_min]
         self.k_cutoff, self.n_exp_cutoff, self.extrap_lin = k_cutoff, n_exp_cutoff, extrap_lin
         self.table, self.linear, self.transition = None, None, None
@@ -487,6 +554,23 @@ class BaccoLbiasCalculator(eqx.Module):
         total = (t[0] + (b1 - 1)[:, None] * t[1] + b2[:, None] * 0.5 * t[2] + bs[:, None] * 0.5 * t[3]
                  + bk2[:, None] * 0.5 * t[4])
         return self._smooth(total, b1[:, None])
+
+    def get_pk2d_template(self, kind, *, extrap_order_lok=1, extrap_order_hik=2):
+        r"""The spectrum multiplying a pair of biases, such as "b1:bs", as a `Pk2D` of $P$ (CCL's templates); None for
+        a pair with $b_{3\mathrm{nl}}$, which this expansion lacks. "m:m" is joined to the linear spectrum at low k
+        and cut off as in `get_biased_pk2d`; the others are the networks' spectra, as in CCL."""
+        from boltzemu.jaxccl.lpt import _template_name  # noqa: PLC0415
+        from boltzemu.jaxccl.pk2d import Pk2D  # noqa: PLC0415
+
+        name = _template_name(kind, _BACCO_TEMPLATES)
+        if name is None:
+            return None
+        if self.table is None:
+            raise ValueError("no cosmology yet: give cosmo=, or use update_ingredients(cosmo)")
+        index, factor = _BACCO_TEMPLATES[name]
+        p = self._smooth(self.table[0], 1.0) if name == "m:m" else factor * self.table[index]
+        return Pk2D(a_arr=self.a_s, lk_arr=jnp.log(self.k_s), pk_arr=p, is_logp=False,
+                    extrap_order_lok=extrap_order_lok, extrap_order_hik=extrap_order_hik)
 
     def get_biased_pk2d(self, tracer1, *, tracer2=None, extrap_order_lok=1, extrap_order_hik=2):
         r"""$P(k, a)$ of two tracers (`PTNumberCountsTracer` or `PTMatterTracer`) as a `Pk2D`, as CCL's."""

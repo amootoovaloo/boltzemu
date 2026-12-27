@@ -40,6 +40,8 @@ class Concentration(HMIngredients):
         ```
     """
 
+    mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def, kw_only=True)
+
     def _concentration(self, cosmo, M, a):  # noqa: N803 (CCL's names)
         raise NotImplementedError(f"{type(self).__name__} defines no _concentration")
 
@@ -59,7 +61,7 @@ class ConcentrationDuffy08(Concentration):
     with CCL's correction factor `fc_bar` applied to $A$.
     """
 
-    mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def)
+    mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def, kw_only=True)
     fc_bar: float = 1.0
 
     def __check_init__(self):
@@ -143,7 +145,7 @@ class ConcentrationConstant(Concentration):
     r"""A constant concentration, $c(M) = c$."""
 
     c: float = 1.0
-    mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def)
+    mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def, kw_only=True)
 
     def __call__(self, cosmo, m, a):
         return jnp.full_like(jnp.asarray(m, dtype=float), self.c)
@@ -157,7 +159,7 @@ class ConcentrationKlypin11(Concentration):
     $$
     """
 
-    mass_def: MassDef = eqx.field(static=True, default=MassDefVir, converter=_mass_def)
+    mass_def: MassDef = eqx.field(static=True, default=MassDefVir, converter=_mass_def, kw_only=True)
 
     def __check_init__(self):
         if self.mass_def.name != "vir":
@@ -175,7 +177,7 @@ class ConcentrationBhattacharya13(Concentration):
     `"vir"`, `"200m"` or `"200c"` masses.
     """
 
-    mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def)
+    mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def, kw_only=True)
 
     def __check_init__(self):
         if self.mass_def.name not in _BHATTACHARYA_13:
@@ -190,7 +192,7 @@ class ConcentrationBhattacharya13(Concentration):
 class ConcentrationPrada12(Concentration):
     r"""The concentration of Prada et al. (2012), for 200c masses."""
 
-    mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def)
+    mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def, kw_only=True)
 
     def __check_init__(self):
         if self.mass_def.name != "200c":
@@ -218,7 +220,7 @@ class ConcentrationDiemer15(Concentration):
     at $k = 2\pi / R_L$, with $R_L$ the Lagrangian radius.
     """
 
-    mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def)
+    mass_def: MassDef = eqx.field(static=True, default=MassDef200c, converter=_mass_def, kw_only=True)
 
     def __check_init__(self):
         if self.mass_def.name != "200c":
@@ -250,7 +252,7 @@ class ConcentrationIshiyama21(Concentration):
     For relaxed halos only, or from the maximum circular velocity (`Vmax`, not with 500c), as in CCL.
     """
 
-    mass_def: MassDef = eqx.field(static=True, default=MassDef500c, converter=_mass_def)
+    mass_def: MassDef = eqx.field(static=True, default=MassDef500c, converter=_mass_def, kw_only=True)
     relaxed: bool = eqx.field(static=True, default=False)
     Vmax: bool = eqx.field(static=True, default=False)  # noqa: N815 (CCL's name)
 

@@ -110,7 +110,8 @@ def test_profile_derivatives_and_halo_model():
 
     hmc = bp.halos.HMCalculator(mass_function=PressSchechter(), halo_bias=ShethTormen(), mass_def="200m")
     k = np.geomspace(1e-3, 10, 20)
-    shipped = bp.halos.HMCalculator(mass_function=bp.halos.MassFuncPress74(), halo_bias=bp.halos.HaloBiasSheth99(),
+    shipped = bp.halos.HMCalculator(mass_function=bp.halos.MassFuncPress74(mass_def="200m", mass_def_strict=False),
+                                    halo_bias=bp.halos.HaloBiasSheth99(mass_def="200m", mass_def_strict=False),
                                     mass_def="200m")
     p_mine = bp.halos.halomod_power_spectrum(cosmo, hmc, k, 0.7, mine)
     p_ref = bp.halos.halomod_power_spectrum(cosmo, shipped, k, 0.7, reference)

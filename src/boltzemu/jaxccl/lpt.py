@@ -357,6 +357,24 @@ def lpt_table(k, p, growth):
 # CCL's calculator
 
 
+# CCL's templates: name -> (column of lpt_table, factor, power of k^2); None: zero
+_LPT_TEMPLATES = {
+    "m:m": (1, 1.0, 0), "m:b1": (2, 0.5, 0), "m:b2": (4, 0.5, 0), "m:b3nl": (11, 0.25, 0), "m:bs": (7, 0.25, 0),
+    "m:bk2": (1, 0.5, 1), "b1:b1": (3, 1.0, 0), "b1:b2": (5, 0.5, 0), "b1:b3nl": (12, 0.25, 0),
+    "b1:bs": (8, 0.25, 0), "b1:bk2": (2, 0.25, 1), "b2:b2": (6, 1.0, 0), "b2:b3nl": None, "b2:bs": (9, 0.25, 0),
+    "b2:bk2": (4, 0.25, 1), "b3nl:b3nl": None, "b3nl:bs": None, "b3nl:bk2": None, "bs:bs": (10, 0.25, 0),
+    "bs:bk2": (7, 0.25, 1), "bk2:bk2": (1, 0.25, 2)}
+
+
+def _template_name(kind, templates):
+    """CCL's name of a template, either order; None for one that vanishes; a ValueError for an unknown one."""
+    if kind not in templates:
+        kind = ":".join(kind.split(":")[::-1])
+        if kind not in templates:
+            raise ValueError(f"Pk template {kind} not valid")
+    return None if templates[kind] is None else kind
+
+
 class LagrangianPTCalculator(eqx.Module):
     r"""Lagrangian one-loop spectra of galaxies and matter, as CCL's `LagrangianPTCalculator` (module docstring).
 
@@ -458,6 +476,23 @@ class LagrangianPTCalculator(eqx.Module):
         pdmk2 = 0.5 * (c(1) if self.bk2_pk_kind == "pt" else self.leading[self.bk2_pk_kind]) * self.k_s**2
         return pgm + (b2[:, None] * 0.5 * c(4) + bs[:, None] * 0.25 * c(7) + b3nl[:, None] * 0.25 * c(11)
                       + bk2[:, None] * pdmk2)
+
+    def get_pk2d_template(self, kind, *, extrap_order_lok=1, extrap_order_hik=2):
+        r"""The spectrum multiplying a pair of biases, such as "b1:b2", as a `Pk2D` of $P$ (CCL's templates, from
+        CCL's columns and factors); None for a pair that vanishes ("b2:b3nl", "b3nl:b3nl", ...). The cutoff applies
+        to "m:m" only, as in CCL."""
+        name = _template_name(kind, _LPT_TEMPLATES)
+        if name is None:
+            return None
+        self._check()
+        c, k2 = self._column, self.k_s**2
+        if name == "m:m":
+            p = c(1) * (1.0 if self.k_cutoff is None else jnp.exp(-((self.k_s / self.k_cutoff) ** self.n_exp_cutoff)))
+        else:
+            column, factor, power_k2 = _LPT_TEMPLATES[name]
+            p = factor * c(column) * k2**power_k2
+        return Pk2D(a_arr=self.a_s, lk_arr=jnp.log(self.k_s), pk_arr=p, is_logp=False,
+                    extrap_order_lok=extrap_order_lok, extrap_order_hik=extrap_order_hik)
 
     def get_biased_pk2d(self, tracer1, *, tracer2=None, extrap_order_lok=1, extrap_order_hik=2):
         r"""$P(k, a)$ of two tracers (`PTNumberCountsTracer` or `PTMatterTracer`) as a `Pk2D`, as CCL's."""

@@ -33,8 +33,14 @@ FUNCTIONS = (
     "halomod_Tk3D_SSC_linear_bias", "halomod_Tk3D_cNG", "halomod_bias_1pt", "halomod_mean_profile_1pt",
     "halomod_power_spectrum", "halomod_trispectrum_1h", "halomod_trispectrum_2h_13", "halomod_trispectrum_2h_22",
     "halomod_trispectrum_3h", "halomod_trispectrum_4h",
-    "translate_IA_norm",
+    "translate_IA_norm", "get_pk_spline_a", "get_pk_spline_lk",
 )
+
+# CCL's methods that compute and store something inside its cosmology; boltzemu computes on demand
+COMPUTE = ("compute_distances", "compute_growth", "compute_linear_power", "compute_nonlin_power", "compute_sigma")
+
+# CCL's methods that run its Boltzmann codes, which boltzemu does not have (it emulates CLASS instead)
+BOLTZMANN = ("get_camb_pk_lin", "get_class_pk_lin", "get_isitgr_pk_lin")
 
 
 def _method(function):
@@ -61,6 +67,14 @@ def attach(cosmology, *modules):
     cosmology.write_yaml = write_yaml
     cosmology.read_yaml = classmethod(read_yaml)
     cosmology.update_parameters = update_parameters
+    cosmology.get_linear_power = get_linear_power
+    cosmology.get_nonlin_power = get_nonlin_power
+    cosmology.parse_pk = parse_pk
+    cosmology.parse_pk2d = parse_pk2d
+    for name in COMPUTE:
+        setattr(cosmology, name, _nothing_to_compute)
+    for name in BOLTZMANN:
+        setattr(cosmology, name, _no_boltzmann_code)
 
 
 def parameter(cosmo, name):
@@ -176,3 +190,93 @@ def update_parameters(cosmo, **kwargs):
     `bp.Cosmology(**{**cosmo.to_dict(), **changes})`."""
     raise NotImplementedError("Cosmology objects are immutable, as in CCL: build another one, "
                               "bp.Cosmology(**{**cosmo.to_dict(), **changes})")
+
+
+def _nothing_to_compute(cosmo):
+    """CCL's `compute_*`, which fill CCL's tables in place: boltzemu computes everything when it is asked for, so
+    there is nothing to do."""
+
+
+def _no_boltzmann_code(cosmo, *args, **kwargs):
+    """CCL's calls to CAMB, CLASS and ISiTGR: not available (boltzemu emulates CLASS: transfer_function="emulator")."""
+    raise NotImplementedError("boltzemu runs no Boltzmann code: its linear spectrum is the CLASS emulator "
+                              '(transfer_function="emulator")')
+
+
+def _table(cosmo, function):
+    r"""`function(k, a)` on CCL's sampling of $\ln k$ and $a$ (`get_pk_spline_lk`, `get_pk_spline_a`, from $a = 0.01$).
+    Where the model stops at `LIMBER.z_power` = 10 (the emulators), $P(k, a) = P(k, a_p)\, [D(a) / D(a_p)]^2$ above
+    it, with $a_p = 1/11$, as in `cells`."""
+    from boltzemu.constants import LIMBER  # noqa: PLC0415
+    from boltzemu.jaxccl.names import get_pk_spline_a, get_pk_spline_lk  # noqa: PLC0415
+    from boltzemu.jaxccl.pk2d import Pk2D  # noqa: PLC0415
+
+    a, ln_k = np.asarray(get_pk_spline_a()), np.asarray(get_pk_spline_lk())
+    k = np.exp(ln_k)
+    try:
+        p = function(k, a)
+    except ValueError:                                                   # outside the emulator's redshifts
+        a_p = 1 / (1 + LIMBER.z_power)
+        early = a < a_p * (1 - 1e-12)
+        late = function(k, np.concatenate([[a_p], a[~early]]))           # (1 + n_late, n_k)
+        growth = cosmo._growth(1 / np.concatenate([[a_p], a[early]]) - 1)
+        p = jnp.concatenate([late[0] * (growth[1:] / growth[0])[:, None] ** 2, late[1:]])
+    return Pk2D(a_arr=a, lk_arr=ln_k, pk_arr=jnp.log(p), is_logp=True)
+
+
+def _named(name):
+    if name != "delta_matter:delta_matter":
+        raise KeyError(f"Power spectrum {name} does not exist: boltzemu's cosmology holds the matter spectrum, "
+                       '"delta_matter:delta_matter"')
+
+
+def get_linear_power(cosmo, name="delta_matter:delta_matter"):
+    """CCL's: the linear matter spectrum as a `Pk2D`, a table of `linear_matter_power` (see `_table`)."""
+    _named(name)
+    return _table(cosmo, cosmo.linear_matter_power)
+
+
+def get_nonlin_power(cosmo, name="delta_matter:delta_matter"):
+    """CCL's: the nonlinear matter spectrum (the cosmology's `matter_power_spectrum`) as a `Pk2D`."""
+    _named(name)
+    return _table(cosmo, cosmo.nonlin_matter_power)
+
+
+def parse_pk(cosmo, p_of_k_a=None):
+    """CCL's: a `Pk2D` (or function) as it is, the linear spectrum for None or "linear", the nonlinear one for
+    "nonlinear"."""
+    if p_of_k_a is None or p_of_k_a == "linear":
+        return get_linear_power(cosmo)
+    if p_of_k_a == "nonlinear":
+        return get_nonlin_power(cosmo)
+    if callable(p_of_k_a):
+        return p_of_k_a
+    raise TypeError("p_of_k_a must be None, 'linear', 'nonlinear' or a Pk2D")
+
+
+def parse_pk2d(cosmo, p_of_k_a="delta_matter:delta_matter", *, is_linear=False):
+    """CCL's, which returns the C spline of a spectrum: here the `Pk2D` itself, or the cosmology's linear
+    (`is_linear`) or nonlinear spectrum for its name."""
+    if callable(p_of_k_a):
+        return p_of_k_a
+    _named("delta_matter:delta_matter" if p_of_k_a is None else p_of_k_a)
+    return get_linear_power(cosmo) if is_linear else get_nonlin_power(cosmo)
+
+
+def compute_distances(cosmo):
+    """CCL's function form of `cosmo.compute_distances()`: nothing to compute."""
+
+
+def get_camb_pk_lin(cosmo, *, nonlin=False):
+    """CCL's call to CAMB: not available."""
+    _no_boltzmann_code(cosmo)
+
+
+def get_class_pk_lin(cosmo):
+    """CCL's call to CLASS: not available (boltzemu's emulator stands in for it)."""
+    _no_boltzmann_code(cosmo)
+
+
+def get_isitgr_pk_lin(cosmo):
+    """CCL's call to ISiTGR: not available."""
+    _no_boltzmann_code(cosmo)

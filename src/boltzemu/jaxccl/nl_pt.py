@@ -215,6 +215,12 @@ class PTTracer(eqx.Module):
 
     biases: dict
 
+    def get_bias(self, bias_name, z):
+        """CCL's: one of the tracer's biases at redshifts z; a KeyError for one it was not given."""
+        if self.biases.get(bias_name) is None:
+            raise KeyError(f"Bias {bias_name} not included in this tracer")
+        return self.bias(bias_name, jnp.asarray(z, dtype=float))
+
     def bias(self, name, z):
         value = self.biases.get(name)
         if value is None:
@@ -304,6 +310,10 @@ class EulerianPTCalculator(eqx.Module):
     `"pt"` (linear and one loop). `k_cutoff` multiplies every spectrum by $\exp[-(k/k_\mathrm{cutoff})^{n}]$, $n$ =
     `n_exp_cutoff`. `sub_lowk` subtracts the white noise $b_2$ and $b_s$ create on large scales. The $k$ grid has 50
     points per decade by default (CCL: 20), to resolve the acoustic oscillations.
+
+    CCL's settings of FAST-PT (`pad_factor`, `low_extrap`, `high_extrap`, `P_window`, `C_window`) and
+    `with_matter_1loop` are accepted and have no effect: boltzemu computes the loops with its own transforms (module
+    docstring), the matter loop always.
     """
 
     with_NC: bool = eqx.field(static=True)  # noqa: N815 (CCL's names)
@@ -321,7 +331,8 @@ class EulerianPTCalculator(eqx.Module):
 
     def __init__(self, *, with_NC=False, with_IA=False, cosmo=None, log10k_min=-4, log10k_max=2,  # noqa: N803
                  nk_per_decade=50, a_arr=None, k_cutoff=None, n_exp_cutoff=4, b1_pk_kind="nonlinear",
-                 bk2_pk_kind="nonlinear", sub_lowk=False):
+                 bk2_pk_kind="nonlinear", sub_lowk=False, with_matter_1loop=True, pad_factor=1.0, low_extrap=-5.0,
+                 high_extrap=3.0, P_window=None, C_window=0.75):  # noqa: N803 (CCL's names)
         for kind in (b1_pk_kind, bk2_pk_kind):
             if kind not in _KINDS:
                 raise ValueError(f"Unknown P(k) prescription {kind}: one of {_KINDS}")
@@ -371,11 +382,12 @@ class EulerianPTCalculator(eqx.Module):
                       "cdelta:cdelta": self._loop("a0b0b" if bb else "a0e0e")})
         return t
 
-    def _pk2d(self, p):
+    def _pk2d(self, p, extrap_order_lok=1, extrap_order_hik=2):
         if self.k_cutoff is not None:
             p = p * jnp.exp(-((self.k_s / self.k_cutoff) ** self.n_exp_cutoff))
         return PTPk2D(a_arr=self.a_s, lk_arr=jnp.log(self.k_s), pk_arr=jnp.broadcast_to(
-            p, (len(self.a_s), len(self.k_s))), is_logp=False)
+            p, (len(self.a_s), len(self.k_s))), is_logp=False, extrap_order_lok=extrap_order_lok,
+            extrap_order_hik=extrap_order_hik)
 
     def _check(self, *tracers):
         if self.growth4 is None:
@@ -386,8 +398,9 @@ class EulerianPTCalculator(eqx.Module):
         if "IA" in types and not self.with_IA:
             raise ValueError("an intrinsic-alignment tracer needs a calculator with with_IA=True")
 
-    def get_biased_pk2d(self, tracer1, *, tracer2=None, return_ia_bb=False):
-        r"""$P(k, a)$ of two tracers as a `PTPk2D`; with `return_ia_bb`, the B modes, for two alignment tracers.
+    def get_biased_pk2d(self, tracer1, *, tracer2=None, return_ia_bb=False, extrap_order_lok=1, extrap_order_hik=2):
+        r"""$P(k, a)$ of two tracers as a `PTPk2D`, with CCL's orders of extrapolation in $\ln k$; with
+        `return_ia_bb`, the B modes, for two alignment tracers.
 
         As in CCL, galaxies are linearly biased ($b_1$ only) in their spectrum with alignments.
         """
@@ -395,7 +408,7 @@ class EulerianPTCalculator(eqx.Module):
         self._check(tracer1, tracer2)
         z, both = jnp.asarray(1 / self.a_s - 1), {tracer1.type, tracer2.type}
         if both == {"M"} and self.b1_pk_kind == "linear":
-            return self._pk2d(self.leading["linear"] + self._loop("one_loop"))
+            return self._pk2d(self.leading["linear"] + self._loop("one_loop"), extrap_order_lok, extrap_order_hik)
         if both == {"NC", "IA"}:
             galaxies = tracer1 if tracer1.type == "NC" else tracer2
             if any(galaxies.biases[name] is not None for name in ("b2", "bs", "b3nl", "bk2")):
@@ -417,9 +430,9 @@ class EulerianPTCalculator(eqx.Module):
                     continue
                 biases = [jnp.ones_like(z) if b == "m" else t.bias(b, z) for t, b in ((tracer1, one), (tracer2, two))]
                 total = total + (biases[0] * biases[1])[:, None] * templates[name]
-        return self._pk2d(total)
+        return self._pk2d(total, extrap_order_lok, extrap_order_hik)
 
-    def get_pk2d_template(self, kind, *, return_ia_bb=False):
+    def get_pk2d_template(self, kind, *, return_ia_bb=False, extrap_order_lok=1, extrap_order_hik=2):
         r"""The spectrum multiplying a pair of biases, such as "b1:b2" or "c1:cdelta", as a `PTPk2D` (CCL's templates);
         None
         for a pair that is neglected.
@@ -435,7 +448,7 @@ class EulerianPTCalculator(eqx.Module):
         templates = self._templates(return_ia_bb)
         if name not in templates:
             raise ValueError(f"template {kind} needs a calculator with with_NC=True or with_IA=True")
-        return self._pk2d(templates[name])
+        return self._pk2d(templates[name], extrap_order_lok, extrap_order_hik)
 
 
 from boltzemu.jaxccl.baccoemu import BaccoLbiasCalculator  # noqa: E402, F401 (as in CCL's nl_pt)

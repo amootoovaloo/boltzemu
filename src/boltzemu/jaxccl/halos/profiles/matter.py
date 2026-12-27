@@ -32,13 +32,17 @@ class HaloProfileNFW(HaloProfileMatter):
     mass_def: MassDef = eqx.field(static=True, converter=_mass_def)
     concentration: Callable = eqx.field(static=True)
     truncated: bool = eqx.field(static=True, default=True)
+    fourier_analytic: bool = eqx.field(static=True, default=True, kw_only=True)        # CCL's choices of method:
+    projected_analytic: bool = eqx.field(static=True, default=False, kw_only=True)     # boltzemu uses the exact
+    cumul2d_analytic: bool = eqx.field(static=True, default=False, kw_only=True)       # forms where they exist
 
     def _real_at(self, cosmo, r, m, a):
         m, _, c, r_s = self._scale(cosmo, m, a)
         x = r / _trailing(r_s, r)
         return _trailing(m / (4 * np.pi * r_s**3 * _nfw_mass(c)), r) / (x * (1 + x) ** 2)
 
-    def fourier(self, cosmo, k, m, a):
+    def fourier(self, cosmo, k, M, a):  # noqa: N803 (CCL's names)
+        m = M
         m = jnp.atleast_1d(jnp.asarray(m, dtype=float))
         k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
         radius = self.mass_def.get_radius(cosmo, m, a) / a                     # comoving
@@ -70,13 +74,17 @@ class HaloProfileHernquist(HaloProfileMatter):
     mass_def: MassDef = eqx.field(static=True, converter=_mass_def)
     concentration: Callable = eqx.field(static=True)
     truncated: bool = eqx.field(static=True, default=True)
+    fourier_analytic: bool = eqx.field(static=True, default=False, kw_only=True)        # CCL's choices of method:
+    projected_analytic: bool = eqx.field(static=True, default=False, kw_only=True)     # boltzemu uses the exact
+    cumul2d_analytic: bool = eqx.field(static=True, default=False, kw_only=True)       # forms where they exist
 
     def _real_at(self, cosmo, r, m, a):
         m, _, c, r_s = self._scale(cosmo, m, a)
         x = r / _trailing(r_s, r)
         return _trailing(m / (2 * np.pi * r_s**3 * (c / (1 + c)) ** 2), r) / (x * (1 + x) ** 3)
 
-    def fourier(self, cosmo, k, m, a):
+    def fourier(self, cosmo, k, M, a):  # noqa: N803 (CCL's names)
+        m = M
         m, _, c, r_s = self._scale(cosmo, m, a)
         k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
         x = k[None, :] * r_s[:, None]
@@ -116,6 +124,7 @@ class HaloProfileEinasto(HaloProfileMatter):
     concentration: Callable = eqx.field(static=True)
     truncated: bool = eqx.field(static=True, default=False)
     alpha: Union[float, str] = eqx.field(static=True, default="cosmo")
+    projected_quad: bool = eqx.field(static=True, default=False, kw_only=True)         # CCL's choice of method
 
     def get_alpha(self, cosmo, m, a):
         m = jnp.atleast_1d(jnp.asarray(m, dtype=float))
@@ -139,7 +148,8 @@ class HaloProfileEinasto(HaloProfileMatter):
         x = r / _trailing(r_s, r)
         return _trailing(m / r_s**3 / self._mass_within(c, alpha), r) * jnp.exp(-2 * (x**slope - 1) / slope)
 
-    def fourier(self, cosmo, k, m, a):
+    def fourier(self, cosmo, k, M, a):  # noqa: N803 (CCL's names)
+        m = M
         m, _, c, r_s = self._scale(cosmo, m, a)
         k = jnp.atleast_1d(jnp.asarray(k, dtype=float))
         alpha = self.get_alpha(cosmo, m, a)

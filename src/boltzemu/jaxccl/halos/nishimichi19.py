@@ -165,7 +165,7 @@ class MassFuncNishimichi19(MassFunc):
     `MassFuncNishimichi19` (module docstring). $A_s$ must be given; with `extrapolate`, masses below
     $10^{12}\,h^{-1}M_\odot$ follow a power law (refused otherwise, as in CCL)."""
 
-    mass_def: MassDef = eqx.field(static=True, converter=_mass_def, default="200m")
+    mass_def: MassDef = eqx.field(static=True, converter=_mass_def, default="200m", kw_only=True)
     mass_def_strict: bool = eqx.field(static=True, default=True)
     extrapolate: bool = eqx.field(static=True, default=False)
 

@@ -15,3 +15,7 @@
 ::: boltzemu.backends.transfer.bbks
 
 ::: boltzemu.backends.transfer.eisenstein_hu
+
+## CCL's options, errors and abstract classes
+
+::: boltzemu.jaxccl.compat

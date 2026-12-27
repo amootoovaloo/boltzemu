@@ -55,7 +55,7 @@ def halomod_bias_1pt(cosmo, hmc, k, a, prof):
 
 
 def halomod_power_spectrum(cosmo, hmc, k, a, prof, *, prof2=None, prof_2pt=None, p_of_k_a=None, get_1h=True,
-                           get_2h=True, smooth_transition=None, suppress_1h=None):
+                           get_2h=True, smooth_transition=None, suppress_1h=None, extrap_pk=False):
     r"""The halo-model power spectrum.
 
     Args:
@@ -71,6 +71,8 @@ def halomod_power_spectrum(cosmo, hmc, k, a, prof, *, prof2=None, prof_2pt=None,
         get_2h: Include the two-halo term.
         smooth_transition: CCL's $\alpha(a)$, a function of the scale factor, or None.
         suppress_1h: CCL's $k_*(a)$, a function of the scale factor, or None.
+        extrap_pk: CCL's choice to extrapolate `p_of_k_a` beyond its wavenumbers; no effect, boltzemu's spectra hold
+            at every k.
 
     Returns:
         $P(k, a)$ in $\mathrm{Mpc}^3$, shape (n_a, n_k), or (n_k,) for a number `a`.
@@ -179,22 +181,31 @@ def _tk3d_grids(lk_arr, a_arr):
 
 
 def halomod_Tk3D_1h(cosmo, hmc, prof, *, prof2=None, prof3=None, prof4=None, prof12_2pt=None,  # noqa: N802
-                    prof34_2pt=None, lk_arr=None, a_arr=None):
-    r"""The one-halo trispectrum as a `Tk3D` (for `angular_cl_cov_cNG`), interpolated in $\ln T$."""
+                    prof34_2pt=None, lk_arr=None, a_arr=None, extrap_order_lok=1, extrap_order_hik=1, use_log=None):
+    r"""The one-halo trispectrum as a `Tk3D` (for `angular_cl_cov_cNG`).
+
+    Interpolated in $\ln T$ by default (`use_log=None`; the one-halo trispectrum is positive), or as `use_log` says.
+    The table takes the nearest value beyond its wavenumbers, whatever `extrap_order_lok` and `extrap_order_hik`.
+    """
     a, ln_k = _tk3d_grids(lk_arr, a_arr)
     table = halomod_trispectrum_1h(cosmo, hmc, np.exp(ln_k), a, prof, prof2=prof2, prof3=prof3, prof4=prof4,
                                    prof12_2pt=prof12_2pt, prof34_2pt=prof34_2pt)
-    return covariances.Tk3D(a=jnp.asarray(a), ln_k=jnp.asarray(ln_k), table=jnp.log(jnp.swapaxes(table, 1, 2)),
-                            is_log=True)
+    use_log = True if use_log is None else bool(use_log)
+    table = jnp.swapaxes(table, 1, 2)
+    return covariances.Tk3D(a=jnp.asarray(a), ln_k=jnp.asarray(ln_k), table=jnp.log(table) if use_log else table,
+                            is_log=use_log)
 
 
 def halomod_Tk3D_SSC(cosmo, hmc, prof, *, prof2=None, prof3=None, prof4=None, prof12_2pt=None,  # noqa: N802
-                     prof34_2pt=None, p_of_k_a=None, lk_arr=None, a_arr=None):
+                     prof34_2pt=None, p_of_k_a=None, lk_arr=None, a_arr=None, extrap_order_lok=1, extrap_order_hik=1,
+                     use_log=None, extrap_pk=False):
     r"""The product of super-sample responses, $\frac{dP_{12}}{d\delta_b} \frac{dP_{34}}{d\delta_b}$, as a factorised
     `Tk3D`.
 
     For `angular_cl_cov_SSC`. Interpolated in $\ln(dP/d\delta_b)$ for matter profiles, whose response is positive;
-    linearly when a profile counts galaxies (with the counterterm the response changes sign).
+    linearly when a profile counts galaxies (with the counterterm the response changes sign). That is the default,
+    `use_log=None`; True or False chooses. The table takes the nearest value beyond its wavenumbers, whatever
+    `extrap_order_lok` and `extrap_order_hik`; `extrap_pk` has no effect (boltzemu's spectra hold at every k).
     """
     a, ln_k = _tk3d_grids(lk_arr, a_arr)
     k = np.exp(ln_k)
@@ -206,7 +217,7 @@ def halomod_Tk3D_SSC(cosmo, hmc, prof, *, prof2=None, prof3=None, prof4=None, pr
     response34 = response12 if same and prof34_2pt is None else halomod_ssc_response(
         cosmo, hmc, k, a, prof3, prof2=prof4, prof_2pt=two34, p_of_k_a=p_of_k_a)
     counts = any(p is not None and p.is_number_counts for p in (prof, prof2, prof3, prof4))
-    if counts:
+    if (counts if use_log is None else not use_log):
         return covariances.Tk3D(a=jnp.asarray(a), ln_k=jnp.asarray(ln_k), pk1=response12, pk2=response34)
     return covariances.Tk3D(a=jnp.asarray(a), ln_k=jnp.asarray(ln_k), pk1=jnp.log(response12),
                             pk2=jnp.log(response34), is_log=True)
@@ -229,12 +240,14 @@ class HaloModelPk2D(Pk2D):
     direct: Pk2D
     positive: jax.Array
 
-    def __init__(self, *, a_arr, lk_arr, pk_arr, extrap_order_lok=1, extrap_order_hik=1):
-        r"""Build the table from $P$ (not $\ln P$), (n_a, n_k), with the orders of the logarithmic one."""
+    def __init__(self, *, a_arr, lk_arr, pk_arr, extrap_order_lok=1, extrap_order_hik=1, direct_orders=(1, 2)):
+        r"""Build the table from $P$ (not $\ln P$), (n_a, n_k), with the orders of the logarithmic one and those of
+        the table of $P$ (`direct_orders`)."""
         p = jnp.asarray(pk_arr, dtype=float)
         super().__init__(a_arr=a_arr, lk_arr=lk_arr, pk_arr=jnp.log(jnp.abs(p)), is_logp=True,
                          extrap_order_lok=extrap_order_lok, extrap_order_hik=extrap_order_hik)
-        self.direct = Pk2D(a_arr=a_arr, lk_arr=lk_arr, pk_arr=p, is_logp=False)
+        self.direct = Pk2D(a_arr=a_arr, lk_arr=lk_arr, pk_arr=p, is_logp=False, extrap_order_lok=direct_orders[0],
+                           extrap_order_hik=direct_orders[1])
         self.positive = jnp.all(p > 0)
 
     def _power(self, ln_k, a, cosmo):
@@ -242,13 +255,16 @@ class HaloModelPk2D(Pk2D):
 
 
 def halomod_Pk2D(cosmo, hmc, prof, *, prof2=None, prof_2pt=None, p_of_k_a=None, get_1h=True, get_2h=True,  # noqa: N802
-                 lk_arr=None, a_arr=None, smooth_transition=None, suppress_1h=None):
+                 lk_arr=None, a_arr=None, smooth_transition=None, suppress_1h=None, extrap_order_lok=1,
+                 extrap_order_hik=2, extrap_pk=False):
     r"""The halo-model $P(k, a)$ of `halomod_power_spectrum` as a `HaloModelPk2D` (CCL's `halomod_Pk2D`).
 
-    On the grids of the `Tk3D` tables unless given.
+    On the grids of the `Tk3D` tables unless given. `extrap_order_lok` and `extrap_order_hik` are the orders of a
+    spectrum that changes sign, interpolated in $P$ as CCL's; a positive one continues as a power law. `extrap_pk` has
+    no effect.
     """
     a, ln_k = _tk3d_grids(lk_arr, a_arr)
     p = halomod_power_spectrum(cosmo, hmc, np.exp(ln_k), a, prof, prof2=prof2, prof_2pt=prof_2pt, p_of_k_a=p_of_k_a,
                                get_1h=get_1h,
                                get_2h=get_2h, smooth_transition=smooth_transition, suppress_1h=suppress_1h)
-    return HaloModelPk2D(a_arr=a, lk_arr=ln_k, pk_arr=p)
+    return HaloModelPk2D(a_arr=a, lk_arr=ln_k, pk_arr=p, direct_orders=(extrap_order_lok, extrap_order_hik))

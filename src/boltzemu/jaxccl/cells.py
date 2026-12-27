@@ -80,7 +80,16 @@ from boltzemu.jaxccl.pk2d import of_scale_factors
 K_LIMBER = jnp.logspace(np.log10(LIMBER.k_min), np.log10(LIMBER.k_max), LIMBER.n_k)
 
 
-class WeakLensing(eqx.Module):
+class _Averaged(eqx.Module):
+    """CCL's `get_avg_weighted_a`, for every tracer."""
+
+    def get_avg_weighted_a(self, cosmo):
+        r"""The scale factor averaged over the radial kernel of each term (CCL's, which needs no cosmology: CCL's
+        tracers hold one): shape (n_terms,). See `avg_weighted_a`."""
+        return avg_weighted_a(cosmo, self)
+
+
+class WeakLensing(_Averaged):
     r"""Cosmic shear of sources, with optional intrinsic alignments (NLA).
 
     Attributes:
@@ -98,7 +107,7 @@ class WeakLensing(eqx.Module):
     use_A_ia: bool = eqx.field(static=True, default=True)  # noqa: N815 (CCL's name)
 
 
-class NumberCounts(eqx.Module):
+class NumberCounts(_Averaged):
     r"""Galaxy clustering, with optional magnification and redshift-space distortions.
 
     Attributes:
@@ -116,7 +125,7 @@ class NumberCounts(eqx.Module):
     rsd: bool = eqx.field(static=True, default=False)
 
 
-class CMBLensing(eqx.Module):
+class CMBLensing(_Averaged):
     r"""The lensing convergence of the CMB, or of any single source plane.
 
     Attributes:
@@ -126,7 +135,7 @@ class CMBLensing(eqx.Module):
     z_source: float = eqx.field(static=True, default=LIMBER.z_cmb_source)
 
 
-class ISW(eqx.Module):
+class ISW(_Averaged):
     r"""The integrated Sachs-Wolfe temperature anisotropy, in kelvin.
 
     Attributes:
@@ -136,7 +145,7 @@ class ISW(eqx.Module):
     z_max: float = eqx.field(static=True, default=LIMBER.isw_z_max)
 
 
-class ZPower(eqx.Module):
+class ZPower(_Averaged):
     r"""A tracer with the radial kernel $W = A (1 + z)^{-\alpha}$ for $z_\mathrm{min} \le z \le z_\mathrm{max}$.
 
     CCL's `Tracer.from_z_power`. The thermal SZ effect ($A = \sigma_T / m_e c^2$, with the electron-pressure
@@ -344,6 +353,10 @@ class Tracer:
     def get_bessel_derivative(self):
         return np.array([term.der_bessel for term in self.terms])
 
+    def get_avg_weighted_a(self, cosmo):
+        r"""The scale factor averaged over each term's kernel (CCL's): shape (n_terms,). See `avg_weighted_a`."""
+        return avg_weighted_a(cosmo, self)
+
     def get_angles_derivative(self):
         return np.array([term.der_angles for term in self.terms])
 
@@ -515,6 +528,41 @@ def tracer_terms(tracer, grid, cosmo):
             terms.append(("magnification", kernel, _magnification_prefactor, "total"))
         return terms
     raise TypeError(f"unknown tracer {type(tracer).__name__}")
+
+
+_CCL_KERNEL_IS_NZ_H = ("ia", "density", "rsd")      # CCL keeps their amplitudes in the transfer function
+
+
+def _mean_a(a, kernel):
+    weight = jnp.trapezoid(kernel, a)
+    return jnp.where(weight != 0, jnp.trapezoid(a * kernel, a) / jnp.where(weight != 0, weight, 1.0), 1.0)
+
+
+def avg_weighted_a(cosmo, tracer):
+    r"""The scale factor averaged over the radial kernel of each term of a tracer, CCL's `get_avg_weighted_a`:
+
+    $$
+    \bar a = \frac{\int a\, W(\chi(a))\, da}{\int W(\chi(a))\, da},
+    $$
+
+    1 where the kernel integrates to zero or a term has none. As in CCL, $W$ is the kernel without the amplitudes CCL
+    keeps in the transfer function: $n(z) H(z)$ for galaxy density, redshift-space distortions and intrinsic
+    alignments.
+    """
+    if isinstance(tracer, Tracer):
+        out = []
+        for term in tracer.terms:
+            if term.chi is None:
+                out.append(jnp.asarray(1.0))
+                continue
+            a = distances.scale_factor_of_chi(cosmo, term.chi)
+            out.append(_mean_a(a, term.kernel))
+        return jnp.stack(out)
+    grid = limber_grid(cosmo, jnp.asarray(grid_redshifts([tracer])))
+    a = 1 / (1 + grid.z)
+    nz_h = _normalised(tracer, grid) * grid.hubble if isinstance(tracer, (WeakLensing, NumberCounts)) else None
+    return jnp.stack([_mean_a(a, nz_h if kind in _CCL_KERNEL_IS_NZ_H else kernel)
+                      for kind, kernel, _, _ in tracer_terms(tracer, grid, cosmo)])
 
 
 def _second_derivative(at, ell):

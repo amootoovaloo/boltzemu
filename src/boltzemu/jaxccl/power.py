@@ -44,7 +44,16 @@ def nonlinear_power(cosmo, k, a):
     return cosmo._nonlinear_power(k, _z(a))
 
 
-def sigma_r(cosmo, radius, a=1.0):
+def _spectrum(cosmo, k, a, power):
+    """The linear spectrum (power None) or a spectrum of one's own `(k, a, cosmo)` at (k, a): (n_a, n_k)."""
+    if power is None:
+        return linear_power(cosmo, k, a)
+    from boltzemu.cosmology import of_scale_factors  # noqa: PLC0415
+
+    return of_scale_factors(power, cosmo, k, a)
+
+
+def sigma_r(cosmo, radius, a=1.0, power=None):
     r"""The rms of the linear density field in a top-hat sphere.
 
     Args:
@@ -65,18 +74,18 @@ def sigma_r(cosmo, radius, a=1.0):
     """
     k = jnp.asarray(SIGMA8.k_grid)
     radius = jnp.asarray(radius, dtype=float)
-    p = linear_power(cosmo, k, a)                                            # (n_a, n_k)
+    p = _spectrum(cosmo, k, a, power)                                        # (n_a, n_k)
     window = top_hat(k * radius[..., None]) ** 2                             # (*R.shape, n_k)
     integrand = k**3 / (2 * jnp.pi**2) * p.reshape((p.shape[0],) + (1,) * radius.ndim + (-1,)) * window
     return jnp.sqrt(jnp.trapezoid(integrand, jnp.log(k), axis=-1))
 
 
-def sigma8(cosmo, a=1.0):
-    r"""$\sigma_8(a) = \sigma(8\, h^{-1}\mathrm{Mpc}, a)$ of the linear spectrum, shaped (n_a,)."""
-    return sigma_r(cosmo, SIGMA8.radius / cosmo.h, a)
+def sigma8(cosmo, a=1.0, power=None):
+    r"""$\sigma_8(a) = \sigma(8\, h^{-1}\mathrm{Mpc}, a)$ of the linear spectrum (or `power`), shaped (n_a,)."""
+    return sigma_r(cosmo, SIGMA8.radius / cosmo.h, a, power)
 
 
-def sigma_v(cosmo, radius, a=1.0):
+def sigma_v(cosmo, radius, a=1.0, power=None):
     r"""The rms of the linear displacement in a top-hat sphere of radius $R$ (Mpc), in Mpc.
 
     Notes:
@@ -86,13 +95,13 @@ def sigma_v(cosmo, radius, a=1.0):
     """
     k = jnp.asarray(SIGMA8.k_grid)
     radius = jnp.asarray(radius, dtype=float)
-    p = linear_power(cosmo, k, a)
+    p = _spectrum(cosmo, k, a, power)
     window = top_hat(k * radius[..., None]) ** 2
     integrand = k / (6 * jnp.pi**2) * p.reshape((p.shape[0],) + (1,) * radius.ndim + (-1,)) * window
     return jnp.sqrt(jnp.trapezoid(integrand, jnp.log(k), axis=-1))
 
 
-def k_nl(cosmo, a):
+def k_nl(cosmo, a, power=None):
     r"""The nonlinear scale of Lagrangian perturbation theory, the inverse rms displacement, in $\mathrm{Mpc}^{-1}$.
 
     Notes:
@@ -101,7 +110,7 @@ def k_nl(cosmo, a):
         $$
     """
     k = jnp.asarray(SIGMA8.k_grid)
-    p = linear_power(cosmo, k, a)
+    p = _spectrum(cosmo, k, a, power)
     return jnp.trapezoid(k * p / (6 * jnp.pi**2), jnp.log(k), axis=-1) ** -0.5
 
 

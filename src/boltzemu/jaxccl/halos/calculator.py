@@ -38,10 +38,26 @@ class HMCalculator(eqx.Module):
 
     mass_function: Callable = eqx.field(static=True)
     halo_bias: Callable = eqx.field(static=True)
-    mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def)
+    mass_def: MassDef = eqx.field(static=True, default=None,
+                                  converter=lambda value: value if value is None else _mass_def(value))
     log10M_min: float = eqx.field(static=True, default=HALOS.log10_m_min)  # noqa: N815 (CCL's name)
     log10M_max: float = eqx.field(static=True, default=HALOS.log10_m_max)  # noqa: N815 (CCL's name)
     nM: int = eqx.field(static=True, default=HALOS.n_m)  # noqa: N815 (CCL's name)
+    integration_method_M: str = eqx.field(static=True, default="simpson", kw_only=True)  # noqa: N815 (CCL's name)
+
+    def __post_init__(self):
+        """CCL's: the mass definition given or that of the ingredients, which must agree (200m if none has one)."""
+        ingredients = [x for x in (self.mass_function, self.halo_bias) if hasattr(x, "mass_def")]
+        defs = [_mass_def(x.mass_def) for x in ingredients]
+        chosen = _mass_def(self.mass_def) if self.mass_def is not None else (defs[0] if defs else MassDef200m)
+        if any(d.name != chosen.name for d in defs):
+            raise ValueError("Inconsistent mass definitions: the mass function, the halo bias and mass_def must "
+                             "agree")
+        self.mass_def = chosen
+
+    def __check_init__(self):
+        if self.integration_method_M != "simpson":
+            raise NotImplementedError("only Simpson's rule in log10 M is available (CCL's default)")
 
     @property
     def log10_mass(self):
@@ -114,15 +130,37 @@ class HMCalculator(eqx.Module):
         mf, mf0, _, _ = self.ingredients(cosmo, a)
         return self._over_mf(self._product(cosmo, k, a, prof, prof2, prof_2pt), mf, mf0)
 
-    def I_1_2(self, cosmo, k, a, prof, prof2=None, prof_2pt=None):  # noqa: N802
+    def I_1_2(self, cosmo, k, a, prof, prof2=None, prof_2pt=None, diag=True):  # noqa: N802
         r"""The bias-weighted integral of two profiles:
 
         $$
         I_{1,2}(k) = \int n(M)\, b(M) \langle u_1 u_2\rangle(k|M)\, d\log_{10} M.
         $$
+
+        With `diag=False`, the two profiles are taken at two wavenumbers, $u_1(k)$ and $u_2(k')$: the result has shape
+        (n_k', n_k), as CCL's.
         """
         mf, _, bf, mbf0 = self.ingredients(cosmo, a)
-        return self._over_mf(self._product(cosmo, k, a, prof, prof2, prof_2pt), mf * bf, mbf0)
+        if diag:
+            return self._over_mf(self._product(cosmo, k, a, prof, prof2, prof_2pt), mf * bf, mbf0)
+        pairs = self._two_point(prof, prof2, prof_2pt).fourier_2pt(cosmo, k, self.mass, a, prof, prof2, diag=False)
+        return self._over_mf(jnp.moveaxis(pairs, 0, -1), mf * bf, mbf0)
+
+    def I_1_3(self, cosmo, k, a, prof, *, prof2=None, prof_2pt, prof3=None):  # noqa: N802
+        r"""The bias-weighted integral of three profiles, of shape (n_k', n_k) as in CCL:
+
+        $$
+        I_{1,3}(k, k') = \int n(M)\, b(M)\, u_1(k|M) \langle u_2 u_3\rangle(k'|M)\, d\log_{10} M,
+        $$
+
+        where `prof2` defaults to `prof` and `prof3` to `prof2`, and `prof_2pt` gives $\langle u_2 u_3\rangle$.
+        """
+        prof2 = prof if prof2 is None else prof2
+        prof3 = prof2 if prof3 is None else prof3
+        mf, _, bf, mbf0 = self.ingredients(cosmo, a)
+        u1 = prof.fourier(cosmo, k, self.mass, a).T                                     # (n_k, n_M)
+        u23 = prof_2pt.fourier_2pt(cosmo, k, self.mass, a, prof2, prof3).T              # (n_k', n_M)
+        return self._over_mf(u1[None, :, :] * u23[:, None, :], mf * bf, mbf0)
 
     def I_0_22(self, cosmo, k, a, prof, prof2=None, prof3=None, prof4=None, prof12_2pt=None,  # noqa: N802
                prof34_2pt=None):
@@ -176,6 +214,12 @@ class HMCalculator(eqx.Module):
         """<u1 u2>(k|M), shape (n_k, n_M): prof_2pt's, or by default the HOD's variance for a galaxy profile with
         itself and the plain product otherwise."""
         prof2 = prof if prof2 is None else prof2
-        if prof_2pt is None:
-            prof_2pt = Profile2ptHOD() if prof2 is prof and hasattr(prof, "fourier_variance") else Profile2pt()
-        return prof_2pt.fourier_2pt(cosmo, k, self.mass, a, prof, prof2).T
+        return self._two_point(prof, prof2, prof_2pt).fourier_2pt(cosmo, k, self.mass, a, prof, prof2).T
+
+    @staticmethod
+    def _two_point(prof, prof2, prof_2pt):
+        """prof_2pt, or by default the HOD's variance for a galaxy profile with itself and the plain product."""
+        if prof_2pt is not None:
+            return prof_2pt
+        prof2 = prof if prof2 is None else prof2
+        return Profile2ptHOD() if prof2 is prof and hasattr(prof, "fourier_variance") else Profile2pt()

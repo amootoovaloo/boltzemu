@@ -123,3 +123,40 @@ def test_lbias_derivatives():
         shift = jnp.zeros(2).at[i].set(1e-3)
         finite = np.asarray(ln_power(point + shift) - ln_power(point - shift)) / 2e-3
         assert np.allclose(exact[:, i], finite, rtol=0, atol=2e-2 * np.abs(finite).max())      # ReLU networks
+
+
+def test_emulator_methods_as_ccl():
+    # CCL's EmulatorPk methods: the networks' wavenumbers and spectra, and CCL's table of n_sampling_a scale factors
+    mine = bp.Cosmology(**PARAMS, sigma8=0.81)
+    theirs = ccl.Cosmology(**PARAMS, sigma8=0.81, T_ncdm=float(mine.T_ncdm), transfer_function="eisenstein_hu")
+    for name in ("BaccoemuLinear", "BaccoemuNonlinear"):
+        emulator, reference = getattr(bp, name)(), getattr(ccl, name)()
+        for a in (1.0, 0.63):
+            (k, p), (k_ccl, p_ccl) = emulator.get_pk_at_a(mine, a), reference.get_pk_at_a(theirs, a)
+            assert np.allclose(k, k_ccl, rtol=1e-12, atol=0)
+            assert np.allclose(p, p_ccl, rtol=RTOL, atol=0)
+        k = K[(K > 1e-2) & (K < 1.0)]
+        assert np.allclose(emulator.get_pk2d(mine)(k, 0.7), reference.get_pk2d(theirs)(k, 0.7, theirs), rtol=RTOL,
+                           atol=0)
+    with pytest.raises(NotImplementedError):
+        bp.BaccoemuNonlinear(nonlinear_emu_path="elsewhere")
+
+
+def test_lbias_templates_as_ccl():
+    # CCL's templates, at the calculator's wavenumbers and scale factors (CCL's spline grid from a = 0.4, as CCL's),
+    # above 0.01 h/Mpc: below it the networks extrapolate, and the two codes differ (0.13% of the largest at 1e-3/Mpc;
+    # the galaxy spectra take the linear spectrum there)
+    if not all((Path(spec.origin).parent / v).exists() for v in baccoemu.BIAS_VERSIONS.values()):
+        pytest.skip("baccoemu's bias weights are not on disk")
+    params = {**PARAMS, "sigma8": 0.81}
+    mine = bp.Cosmology(**params)
+    theirs = ccl.Cosmology(**params, T_ncdm=float(mine.T_ncdm), transfer_function="eisenstein_hu")
+    calculator = bp.nl_pt.BaccoLbiasCalculator(cosmo=mine)
+    reference = ccl.nl_pt.BaccoLbiasCalculator(cosmo=theirs)
+    assert np.allclose(calculator.a_s, reference.a_s, rtol=1e-14, atol=0)
+    k, a = calculator.k_s[calculator.k_s > 0.01 * params["h"]], float(calculator.a_s[3])
+    for kind in ("m:m", "m:b1", "m:b2", "m:bs", "m:bk2", "b1:b1", "b1:b2", "b1:bs", "b1:bk2", "b2:b2", "b2:bs",
+                 "b2:bk2", "bs:bs", "bs:bk2", "bk2:bk2"):
+        values, expected = calculator.get_pk2d_template(kind)(k, a), reference.get_pk2d_template(kind)(k, a, theirs)
+        assert np.abs(np.asarray(values) - expected).max() < 5e-5 * np.abs(expected).max(), kind
+    assert calculator.get_pk2d_template("b3nl:b1") is None

@@ -67,6 +67,16 @@ class HaloProfileCIBShang12(HaloProfileCIB):
     def central_luminosity(self, m, a):
         return jnp.where(m >= self.Mmin, self.luminosity(jnp.log10(m), a), 0.0)
 
+    def dNsub_dlnM_TinkerWetzel10(self, Msub, Mparent):  # noqa: N802, N803 (CCL's names)
+        r"""The subhalo mass function of Tinker & Wetzel (2010), per $\ln m_s$ (CCL's), masses in $M_\odot$:
+
+        $$
+        \frac{dN}{d\ln m_s} = 0.30\, x^{-0.7} e^{-9.9 x^{2.5}}, \qquad x = m_s / M.
+        $$
+        """
+        ratio = jnp.asarray(Msub, dtype=float) / Mparent
+        return 0.3 * ratio**-0.7 * jnp.exp(-9.9 * ratio**2.5)
+
     def satellite_luminosity(self, m, a):
         r"""The luminosity of the satellites of a halo of mass $m$:
 
@@ -79,8 +89,7 @@ class HaloProfileCIBShang12(HaloProfileCIB):
         low, high = np.log10(self.Mmin), jnp.log10(m) + np.log10(2.5)
         half = 0.5 * jnp.maximum(high - low, 0.0)[:, None]
         log10_sub = low + half * (jnp.asarray(_CIB_X)[None, :] + 1)
-        ratio = 10.0**log10_sub / m[:, None]
-        subhalos = 0.3 * ratio**-0.7 * jnp.exp(-9.9 * ratio**2.5)
+        subhalos = self.dNsub_dlnM_TinkerWetzel10(10.0**log10_sub, m[:, None])
         integral = jnp.sum(jnp.asarray(_CIB_W) * subhalos * self.luminosity(log10_sub, a), axis=1)
         return jnp.where(m >= self.Mmin, half[:, 0] * np.log(10) * integral, 0.0)
 
@@ -91,15 +100,17 @@ class HaloProfileCIBShang12(HaloProfileCIB):
         u = nfw.fourier(cosmo, k, m, a) / m[:, None]
         return self.central_luminosity(m, a)[:, None], self.satellite_luminosity(m, a)[:, None] * u
 
-    def fourier(self, cosmo, k, m, a):
+    def fourier(self, cosmo, k, M, a):  # noqa: N803 (CCL's names)
+        m = M
         centrals, satellites = self._parts(cosmo, k, m, a)
         return (centrals + satellites) * self.spectrum(self.nu_GHz / a, a) / (4 * np.pi)
 
-    def fourier_variance(self, cosmo, k, m, a, nu_other=None):
+    def fourier_variance(self, cosmo, k, M, a, nu_other=None):  # noqa: N803 (CCL's names)
         r"""The pairs of emitters of one halo, without the centrals' self-pairs, between this frequency and `nu_other`
         (CCL's
         `Profile2ptCIB`): $2 L_c L_s u + (L_s u)^2$.
         """
+        m = M
         centrals, satellites = self._parts(cosmo, k, m, a)
         nu_other = self.nu_GHz if nu_other is None else nu_other
         spectra = self.spectrum(self.nu_GHz / a, a) * self.spectrum(nu_other / a, a)

@@ -84,9 +84,14 @@ def CosmologyVanillaLCDM(**kwargs):  # noqa: N802 (CCL's name)
     return Cosmology(**_VANILLA, **kwargs)
 
 
-def sigmaR(cosmo, R, a=1.0):
-    """sigma(R, a) of the linear spectrum, top-hat radius R in Mpc."""
-    return _at_a(power.sigma_r(cosmo, R, a), a)
+def _linear_or_own(p_of_k_a):
+    """CCL's p_of_k_a where the default is the linear spectrum: None for it, or the spectrum of one's own."""
+    return _power_function(p_of_k_a)
+
+
+def sigmaR(cosmo, R, a=1.0, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):  # noqa: N802, N803 (CCL's names)
+    """sigma(R, a) of the linear spectrum (or p_of_k_a), top-hat radius R in Mpc."""
+    return _at_a(power.sigma_r(cosmo, R, a, _linear_or_own(p_of_k_a)), a)
 
 
 def sigmaM(cosmo, M, a):  # noqa: N802 (CCL's names)
@@ -95,9 +100,9 @@ def sigmaM(cosmo, M, a):  # noqa: N802 (CCL's names)
     return values[0] if np.ndim(M) == 0 else values
 
 
-def sigma8(cosmo):
-    """sigma8 today, of the linear spectrum of cosmo.matter."""
-    return power.sigma8(cosmo)[0]
+def sigma8(cosmo, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):
+    """sigma8 today, of the linear spectrum of cosmo.matter (or p_of_k_a)."""
+    return power.sigma8(cosmo, 1.0, _linear_or_own(p_of_k_a))[0]
 
 
 def growth_factor(cosmo, a):
@@ -110,13 +115,15 @@ def growth_rate(cosmo, a):
     return _at_a(power.growth_rate(cosmo, a), a)
 
 
-def CMBLensingTracer(cosmo, *, z_source=LIMBER.z_cmb_source):  # CCL's name
-    """Lensing convergence of a source plane at z_source (the CMB by default)."""
+def CMBLensingTracer(cosmo, *, z_source=LIMBER.z_cmb_source, n_samples=100):  # CCL's name
+    """Lensing convergence of a source plane at z_source (the CMB by default). n_samples is CCL's sampling of the
+    kernel; boltzemu samples it on the grid of the Limber integral, so it has no effect."""
     return cells.CMBLensing(z_source=float(z_source))
 
 
-def ISWTracer(cosmo, *, z_max=LIMBER.isw_z_max):  # CCL's name
-    """The integrated Sachs-Wolfe temperature anisotropy (kelvin) from structure at z <= z_max."""
+def ISWTracer(cosmo, *, z_max=LIMBER.isw_z_max, n_chi=1024):  # CCL's name
+    """The integrated Sachs-Wolfe temperature anisotropy (kelvin) from structure at z <= z_max. n_chi is CCL's
+    sampling of the kernel; no effect, as n_samples of `CMBLensingTracer`."""
     return cells.ISW(z_max=float(z_max))
 
 
@@ -148,19 +155,21 @@ def _on(z, pair):
     return jnp.interp(z, z_values, values)
 
 
-def WeakLensingTracer(cosmo, *, dndz, has_shear=True, ia_bias=None, use_A_ia=True):
+def WeakLensingTracer(cosmo, *, dndz, has_shear=True, ia_bias=None, use_A_ia=True, n_samples=256):
     """Cosmic shear of sources with dndz = (z, n(z)); ia_bias = (z, A_IA(z)) for NLA intrinsic alignments, or, with
     use_A_ia=False, the raw amplitude that multiplies an alignment spectrum of one's own (p_of_k_a, for example
-    that of bp.halos.SatelliteShearHOD). has_shear=False leaves the lensing out."""
+    that of bp.halos.SatelliteShearHOD). has_shear=False leaves the lensing out. n_samples (CCL's sampling of the
+    kernel) has no effect, as in `CMBLensingTracer`."""
     if not has_shear and ia_bias is None:
         raise ValueError("a tracer without shear needs ia_bias")
     z, nz = _array(dndz[0]), jnp.asarray(dndz[1], dtype=float)
     return cells.WeakLensing(z, nz, _on(z, ia_bias), has_shear=has_shear, use_A_ia=use_A_ia)
 
 
-def NumberCountsTracer(cosmo, *, dndz, bias=None, mag_bias=None, has_rsd):
+def NumberCountsTracer(cosmo, *, dndz, bias=None, mag_bias=None, has_rsd, n_samples=256):
     """Galaxy clustering of a sample with dndz = (z, n(z)), linear bias = (z, b(z)), optional
-    magnification bias mag_bias = (z, s(z)) and redshift-space distortions."""
+    magnification bias mag_bias = (z, s(z)) and redshift-space distortions. n_samples (CCL's sampling of the
+    kernel) has no effect, as in `CMBLensingTracer`."""
     if bias is None:
         raise NotImplementedError("a bias (z, b(z)) is required: tracers without a density term are not supported")
     z, nz = _array(dndz[0]), jnp.asarray(dndz[1], dtype=float)
@@ -176,16 +185,25 @@ def _power_function(p_of_k_a):
     raise ValueError("p_of_k_a must be 'delta_matter:delta_matter', a Pk2D or a function `(k, a, cosmo) -> P(k, a)`")
 
 
-def angular_cl(cosmo, tracer1, tracer2, ell, *, p_of_k_a=None, l_limber=-1, p_of_k_a_lin=None, nonlinear=True):
+def angular_cl(cosmo, tracer1, tracer2, ell, *, p_of_k_a=None, l_limber=-1, limber_max_error=0.01,
+               limber_integration_method="qag_quad", non_limber_integration_method="FKEM", fkem_chi_min=None,
+               fkem_Nchi=None, p_of_k_a_lin=None, return_meta=False, nonlinear=True):  # noqa: N803 (CCL's names)
     """C_ell of two tracers; p_of_k_a replaces halofit (see the module docstring), and nonlinear=False (boltzemu's own
     option) gives the linear spectrum instead. Limber, except at ell <= l_limber, where the linear part of the
     spectrum is integrated exactly (jaxccl.nonlimber; CCL's FKEM); a p_of_k_a of one's own then needs its linear
-    part, p_of_k_a_lin ("delta_matter:delta_matter" for the linear matter spectrum)."""
+    part, p_of_k_a_lin ("delta_matter:delta_matter" for the linear matter spectrum).
+
+    CCL's numerical choices are accepted: limber_integration_method (boltzemu integrates on its own grid, see
+    `cells`), fkem_chi_min and fkem_Nchi (the distances of `NONLIMBER`) have no effect; limber_max_error only serves
+    CCL's l_limber="auto", which boltzemu does not have. return_meta also returns CCL's {"l_limber": ...}."""
     if isinstance(l_limber, str):
         raise NotImplementedError("l_limber must be a number: choose it by comparing with Limber (~ 100 to 200)")
+    if non_limber_integration_method != "FKEM":
+        raise NotImplementedError("only CCL's FKEM non-Limber method is available")
     linear = cells.default_power(False) if p_of_k_a_lin == "delta_matter:delta_matter" else p_of_k_a_lin
-    return cells.angular_cl(cosmo, tracer1, tracer2, ell, nonlinear, power=_power_function(p_of_k_a),
-                            l_limber=l_limber, power_linear=linear)
+    cl = cells.angular_cl(cosmo, tracer1, tracer2, ell, nonlinear, power=_power_function(p_of_k_a),
+                          l_limber=l_limber, power_linear=linear)
+    return (cl, {"l_limber": l_limber}) if return_meta else cl
 
 
 def BaryonsvanDaalen19(fbar=baryons.FBAR, mass_def="500c"):  # CCL's name
@@ -218,14 +236,14 @@ def correlation_multipole(cosmo, *, r, a, beta, ell, p_of_k_a=None):
 # small functions of CCL's background, power, tracers and correlations modules
 
 
-def sigmaV(cosmo, R, a=1.0):  # noqa: N802
-    """rms linear displacement in a top-hat sphere of radius R (Mpc), in Mpc."""
-    return _at_a(power.sigma_v(cosmo, R, a), a)
+def sigmaV(cosmo, R, a=1.0, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):  # noqa: N802, N803
+    """rms linear displacement in a top-hat sphere of radius R (Mpc), in Mpc (of p_of_k_a if given)."""
+    return _at_a(power.sigma_v(cosmo, R, a, _linear_or_own(p_of_k_a)), a)
 
 
-def kNL(cosmo, a):  # noqa: N802
-    """Nonlinear scale k_NL of Lagrangian perturbation theory, 1/Mpc."""
-    return _at_a(power.k_nl(cosmo, a), a)
+def kNL(cosmo, a, *, p_of_k_a=DEFAULT_POWER_SPECTRUM):  # noqa: N802
+    """Nonlinear scale k_NL of Lagrangian perturbation theory, 1/Mpc (of p_of_k_a if given)."""
+    return _at_a(power.k_nl(cosmo, a, _linear_or_own(p_of_k_a)), a)
 
 
 def growth_factor_unnorm(cosmo, a):
@@ -273,8 +291,9 @@ def get_kappa_kernel(cosmo, *, z_source, n_samples=100):
     return _resampled(*cells.kappa_kernel(cosmo, z_source), n_samples)
 
 
-def correlation_3dRsd(cosmo, *, r, a, mu, beta, p_of_k_a=None):  # noqa: N802
-    """xi(r, mu) of the Kaiser model from its multipoles."""
+def correlation_3dRsd(cosmo, *, r, a, mu, beta, p_of_k_a=None, use_spline=True):  # noqa: N802
+    """xi(r, mu) of the Kaiser model from its multipoles. use_spline (CCL's: interpolate the multipoles, or
+    compute them at each r) has no effect: they are computed at each r."""
     return _at_a(correlations.correlation_3d_rsd(cosmo, r, a, mu, beta, power=_power_function(p_of_k_a)), a)
 
 
@@ -283,6 +302,26 @@ def correlation_3dRsd_avgmu(cosmo, *, r, a, beta, p_of_k_a=None):  # noqa: N802
     return _at_a(correlations.correlation_3d_rsd_avgmu(cosmo, r, a, beta, power=_power_function(p_of_k_a)), a)
 
 
-def correlation_pi_sigma(cosmo, *, pi, sigma, a, beta, p_of_k_a=None):
-    """xi(pi, sigma) of the Kaiser model."""
+def correlation_pi_sigma(cosmo, *, pi, sigma, a, beta, use_spline=True, p_of_k_a=None):
+    """xi(pi, sigma) of the Kaiser model. use_spline has no effect (see `correlation_3dRsd`)."""
     return _at_a(correlations.correlation_pi_sigma(cosmo, pi, sigma, a, beta, power=_power_function(p_of_k_a)), a)
+
+
+def get_pk_spline_a(cosmo=None, spline_params=None):
+    """CCL's sampling of the scale factor for P(k, a) tables: 11 points log-spaced from 0.01 to 0.1, then 40
+    linear from 0.1 to 1 (CCL's A_SPLINE_* defaults), the first of the linear ones dropped."""
+    p = {**_SPLINE_A, **(spline_params or {})}
+    log_part = np.logspace(np.log10(p["A_SPLINE_MINLOG_PK"]), np.log10(p["A_SPLINE_MIN_PK"]), p["A_SPLINE_NLOG_PK"])
+    lin_part = np.linspace(p["A_SPLINE_MIN_PK"], p["A_SPLINE_MAX"], p["A_SPLINE_NA_PK"])
+    return np.concatenate([log_part[:-1], lin_part])
+
+
+def get_pk_spline_lk(cosmo=None, spline_params=None):
+    """CCL's sampling of ln k for P(k, a) tables: from K_MIN to K_MAX, N_K points per decade (CCL's defaults)."""
+    p = {**_SPLINE_A, **(spline_params or {})}
+    n = int(np.ceil(np.log10(p["K_MAX"] / p["K_MIN"]) * p["N_K"]))
+    return np.log(np.logspace(np.log10(p["K_MIN"]), np.log10(p["K_MAX"]), n))
+
+
+_SPLINE_A = dict(A_SPLINE_MINLOG_PK=0.01, A_SPLINE_MIN_PK=0.1, A_SPLINE_MAX=1.0, A_SPLINE_NLOG_PK=11, A_SPLINE_NA_PK=40,
+                 K_MIN=5e-5, K_MAX=1000.0, N_K=167)

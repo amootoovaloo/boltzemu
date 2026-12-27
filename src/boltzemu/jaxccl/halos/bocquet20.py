@@ -86,7 +86,7 @@ class MassFuncBocquet20(MassFunc):
         mass_def_strict: If False, any mass definition is accepted (and treated as 200c), as CCL's.
     """
 
-    mass_def: MassDef = eqx.field(static=True, converter=_mass_def, default="200c")
+    mass_def: MassDef = eqx.field(static=True, converter=_mass_def, default="200c", kw_only=True)
     mass_def_strict: bool = eqx.field(static=True, default=True)
     emulator: _Arrays = eqx.field(static=True, default=None)
 
