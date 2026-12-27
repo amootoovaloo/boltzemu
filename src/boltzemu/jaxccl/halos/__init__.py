@@ -24,8 +24,13 @@ $$
 \frac{dn}{d\log_{10} M} = f(\sigma) \frac{\bar\rho_m}{M} \left|\frac{d\ln\sigma}{d\log_{10} M}\right|,
 $$
 
-with $\sigma(M)$ of the linear spectrum at the Lagrangian radius $R = (3M / 4\pi\bar\rho_m)^{1/3}$ and $\bar\rho_m$
-the comoving matter density today. Integrals over mass run over $\log_{10} M$ on `HALOS.n_m` points from
+with $\sigma(M)$ of the linear spectrum at the Lagrangian radius
+
+$$
+R = \left(\frac{3M}{4\pi\bar\rho_m}\right)^{1/3},
+$$
+
+$\bar\rho_m$ the comoving matter density today. Integrals over mass run over $\log_{10} M$ on `HALOS.n_m` points from
 `HALOS.log10_m_min` to `HALOS.log10_m_max` (Simpson's rule, as CCL), plus CCL's low-mass correction: the mass, and
 mass-weighted bias, the grid misses is assigned to halos at the lowest mass, so that
 $\int n M\, d\log_{10} M = \bar\rho_m$ and $\int n b M\, d\log_{10} M = \bar\rho_m$.

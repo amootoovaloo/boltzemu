@@ -33,7 +33,7 @@ class HMcode:
     JAX calculation. The fitted coefficients of HMcode-2020 are written in its formulas.
 
     Attributes:
-        newton_g: Newton's constant, m^3 kg^-1 s^-2 (the reference's value).
+        newton_g: Newton's constant, $\mathrm{m^3\,kg^{-1}\,s^{-2}}$ (the reference's value).
         solar_mass: The Sun's mass, kg (the reference's value).
         mpc: A megaparsec, m (the reference's value).
         log10_mass_min: Smallest halo mass, $\log_{10}$ of $h^{-1} M_\odot$.

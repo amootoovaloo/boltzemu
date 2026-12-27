@@ -157,9 +157,12 @@ def _check_one(case, folder):
 
 
 def check(config, folder, n_per_model=SET_BUILD.check_per_model, n_combinations=SET_BUILD.check_combinations):
-    """The final check of a set: fresh CLASS runs of the full linear spectrum, base emulator and corrections
-    together, inside the prior, for every model and for combinations of the splits and lists with N_eff, T_ncdm and
-    dark energy. Returns {label: largest error}, the largest of all, and whether it is within config.tolerance."""
+    r"""The final check of a set against fresh CLASS runs of the full linear spectrum.
+
+    The base emulators and their corrections are checked together, inside the prior, for every model and for
+    combinations of the splits and lists with $N_\mathrm{eff}$, $T_\mathrm{ncdm}$ and dark energy. Returns
+    `{label: largest error}`, the largest of all, and whether it is within `config.tolerance`.
+    """
     cases = _check_cases(config, n_per_model, n_combinations)
     results = {}
     for case in progress(cases, f"{config.name}: final check against CLASS", total=len(cases), logger=logger):

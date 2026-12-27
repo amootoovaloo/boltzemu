@@ -171,8 +171,11 @@ class SetConfig(Settings):
         return {name: self.range_of(name) for name in MODEL_INPUTS[model]}
 
     def corrections(self):
-        """Every correction the set's models need, in a fixed order: N_eff without massive neutrinos for "lcdm";
-        for the models with them, N_eff and T_ncdm, the hierarchies, the single species and lists of masses."""
+        r"""Every correction the set's models need, in a fixed order.
+
+        $N_\mathrm{eff}$ without massive neutrinos for `"lcdm"`; for the models with them, $N_\mathrm{eff}$ and
+        $T_\mathrm{ncdm}$, the hierarchies, the single species and lists of masses.
+        """
         needed = []
         if "lcdm" in self.models:
             needed.append("neff")
@@ -197,8 +200,14 @@ class SetConfig(Settings):
         return ranges
 
     def massless_range(self, n_massive):
-        r"""The range of the massless species, $N_\mathrm{rel} = N_\mathrm{eff} - n (T_\mathrm{ncdm}/T_0)^4$, over the
-        training box of $N_\mathrm{eff}$ and $T_\mathrm{ncdm}$, from zero (CCL's rule) up."""
+        r"""The range of the massless species over the training box of $N_\mathrm{eff}$ and $T_\mathrm{ncdm}$.
+
+        It starts from zero (CCL's rule), with
+
+        $$
+        N_\mathrm{rel} = N_\mathrm{eff} - n \left(\frac{T_\mathrm{ncdm}}{T_0}\right)^4.
+        $$
+        """
         from boltzemu.background import massless_species  # noqa: PLC0415
 
         (neff_low, neff_high), (t_low, t_high) = self.range_of("Neff"), self.range_of("T_ncdm")
@@ -234,8 +243,11 @@ class SetConfig(Settings):
 
 
 def reference():
-    """The universe the base emulators learn: three equal masses (with massive neutrinos), N_eff = 3.044, the
-    neutrino temperature derived from it, T_CMB = 2.7255 K."""
+    r"""The universe the base emulators learn.
+
+    Three equal masses (with massive neutrinos), $N_\mathrm{eff} = 3.044$, the neutrino temperature derived from it, and
+    $T_\mathrm{CMB} = 2.7255$ K.
+    """
     return {
         "n_massive_nu": 3,
         "mass_split": "equal",

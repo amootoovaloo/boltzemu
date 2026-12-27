@@ -45,7 +45,11 @@ def _spectrum(p_of_k_a):
 
 @shapes.of_k(1)
 def halomod_mean_profile_1pt(cosmo, hmc, k, a, prof):
-    r"""The mean of the field: $\int n(M)\, u(k|M)\, d\log_{10} M$ over the profile's normalisation.
+    r"""The mean of the field, over the profile's normalisation:
+
+    $$
+    \int n(M)\, u(k|M)\, d\log_{10} M.
+    $$
 
     At $k \to 0$, for example, the mean electron pressure. Shape (n_a, n_k), or (n_k,) for a number `a`.
     """
@@ -289,8 +293,11 @@ def halomod_Tk3D_SSC(
     use_log=None,
     extrap_pk=False,
 ):
-    r"""The product of super-sample responses, $\frac{dP_{12}}{d\delta_b} \frac{dP_{34}}{d\delta_b}$, as a factorised
-    `Tk3D`.
+    r"""The product of super-sample responses as a factorised `Tk3D`:
+
+    $$
+    \frac{dP_{12}}{d\delta_b} \frac{dP_{34}}{d\delta_b}.
+    $$
 
     For `angular_cl_cov_SSC`. Interpolated in $\ln(dP/d\delta_b)$ for matter profiles, whose response is positive;
     linearly when a profile counts galaxies (with the counterterm the response changes sign). That is the default,

@@ -58,7 +58,12 @@ TRANSFER_BACKENDS = {
 
 
 def top_hat(x):
-    r"""The Fourier transform of a spherical top hat, $W(x) = 3(\sin x - x\cos x)/x^3$."""
+    r"""The Fourier transform of a spherical top hat:
+
+    $$
+    W(x) = \frac{3(\sin x - x\cos x)}{x^3}.
+    $$
+    """
     return 3 * (jnp.sin(x) - x * jnp.cos(x)) / x**3
 
 

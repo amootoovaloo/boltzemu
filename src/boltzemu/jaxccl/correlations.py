@@ -26,7 +26,12 @@ $$
 $$
 
 for $\ell = 0, 2, 4$ of the Kaiser spectrum $(1 + \beta\mu^2)^2 P(k)$:
-$P_0 = (1 + 2\beta/3 + \beta^2/5) P$, $P_2 = (4\beta/3 + 4\beta^2/7) P$ and $P_4 = 8\beta^2 P/35$.
+
+$$
+P_0 = \left(1 + \frac{2\beta}{3} + \frac{\beta^2}{5}\right) P, \qquad
+P_2 = \left(\frac{4\beta}{3} + \frac{4\beta^2}{7}\right) P, \qquad
+P_4 = \frac{8\beta^2}{35} P.
+$$
 
 The $k$ integrals use FFTLog (Hamilton 2000): $k^3 P(k)\, k^{-q}$ on `FFTLOG.n` log-spaced $k$, zero-padded on both
 sides, is expanded in powers $k^{i\eta_m}$, each of which has the exact transform
@@ -123,7 +128,12 @@ def _fftlog_kernel(order, q, n, step):
 
 
 def hankel(p, r: ArrayLike, order):
-    r"""$\int k^2 dk / 2\pi^2\; p(k)\, j_n(kr)$ by FFTLog, for $p$ on the FFTLog grid, (n_a, n_k): (n_a, n_r)."""
+    r"""The Hankel transform by FFTLog, for $p$ on the FFTLog grid, (n_a, n_k): (n_a, n_r).
+
+    $$
+    \int \frac{k^2\, dk}{2\pi^2}\, p(k)\, j_n(kr).
+    $$
+    """
     n, pad = FFTLOG.n, FFTLOG.n // 2
     step = float(np.log(_K[1] / _K[0]))
     a = (_K**3 / (2 * jnp.pi**2))[None, :] * p * _K[None, :] ** -FFTLOG.bias

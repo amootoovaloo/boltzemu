@@ -19,8 +19,12 @@ This module follows velocileptors step by step, in JAX, so that the spectra are 
    $10^{-3} < k < 10\ h\,\mathrm{Mpc}^{-1}$, as in velocileptors;
 3. the functions of $q$ (the generalised correlation functions $\xi_\ell^n$, $X$, $Y$, $U$, the shear terms) and the
    one-loop kernels $Q_n(k)$, $R_n(k)$ by FFTLog spherical Bessel transforms;
-4. the twelve spectra at $D = 1$, $P = D^2 P_\mathrm{lin} + D^4 P_\mathrm{1loop}$, for the spectrum and its no-wiggle
-   form, combined with the BAO damping $e^{-k^2 D^2 \Sigma^2/2}$.
+4. the twelve spectra at $D = 1$, for the spectrum and its no-wiggle form, combined with the BAO damping
+    $e^{-k^2 D^2 \Sigma^2/2}$, and at any $D$
+
+    $$
+    P = D^2 P_\mathrm{lin} + D^4 P_\mathrm{1loop}.
+    $$
 
 The positions of the BAO bump in the sine transform are found on the host (`scipy`); they are integers, so their
 derivative is zero, and the rest is differentiable. velocileptors' spectra step where an edge moves by one (between

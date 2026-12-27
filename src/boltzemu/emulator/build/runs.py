@@ -143,8 +143,12 @@ def generate_model_data(config, model, split):
 
 
 def load_model_data(model, split, config=None):
-    """One split of a base emulator's CLASS runs: params (n, n_inputs), k, z, ln_t (n, n_species, n_z, n_k), the
-    parameter and species names, and transfer = exp(ln_t). config: the set's (the shipped default's when None)."""
+    r"""One split of a base emulator's CLASS runs.
+
+    Returns the parameters, shape (n, n_inputs), `k`, `z`, $\ln T$ (`ln_t`, shape (n, n_species, n_z, n_k)), the
+    parameter and species names, and $T$ itself (`transfer`). `config` is the set's (the shipped default's when
+    `None`).
+    """
     from boltzemu.emulator.core.setconfig import load_set_config  # noqa: PLC0415
 
     stored = dict(np.load(model_data_path(config or load_set_config(), model, split)))
@@ -164,23 +168,34 @@ def generate_all_model_data(config):
 
 
 def correction_design(config, name, split):
-    """The points of one split of a correction: scrambled Sobol over its box (every point valid: with massive
-    neutrinos, N_eff enters through the massless species N_rel >= 0, CCL's rule)."""
+    r"""The points of one split of a correction: a scrambled Sobol design over its box.
+
+    Every point is valid: with massive neutrinos, $N_\mathrm{eff}$ enters through the massless species,
+    $N_\mathrm{rel} \ge 0$, CCL's rule.
+    """
     index = SPLITS.index(split)
     n, seed = config.correction_sizes[name][index], config.correction_seeds[index]
     return sobol(config.correction_ranges(name), n, seed)
 
 
 def effective_species(n_rel, n_massive, t_ncdm):
-    r"""$N_\mathrm{eff} = N_\mathrm{rel} + n (T_\mathrm{ncdm}/T_0)^4$: the inverse of `background.massless_species`."""
+    r"""The inverse of `background.massless_species`:
+
+    $$
+    N_\mathrm{eff} = N_\mathrm{rel} + n \left(\frac{T_\mathrm{ncdm}}{T_0}\right)^4.
+    $$
+    """
     from boltzemu.background import massive_weight  # noqa: PLC0415
 
     return n_rel + n_massive * massive_weight(t_ncdm)
 
 
 def pair_options(name, values):
-    """The `class_runs.settings` options of the extended cosmology of a correction and of its reference (three equal
-    masses with massive neutrinos, N_eff = 3.044, the default neutrino temperature)."""
+    r"""The `class_runs.settings` options of a correction's extended cosmology and of its reference.
+
+    The reference has three equal masses with massive neutrinos, $N_\mathrm{eff} = 3.044$ and the default neutrino
+    temperature.
+    """
     from boltzemu.neutrinos import masses_from_shares  # noqa: PLC0415
 
     values = dict(values)

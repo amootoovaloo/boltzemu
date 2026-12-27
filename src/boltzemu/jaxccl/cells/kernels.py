@@ -204,7 +204,11 @@ def effective_kernel(kind, kernel, ell, grid):
 
 
 def lensing_kernel(cosmo, z, nz, mag_bias=None):
-    r"""The lensing kernel, $W(\chi) = q[n (1 - 5s/2)](\chi)$, on the distances of the Limber integral.
+    r"""The lensing kernel on the distances of the Limber integral.
+
+    $$
+    W(\chi) = q\left[n \left(1 - \frac{5s}{2}\right)\right](\chi).
+    $$
 
     Args:
         cosmo: The cosmology.

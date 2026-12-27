@@ -6,9 +6,13 @@ from boltzemu.jaxccl.halos.profiles.cib import HaloProfileCIBShang12
 
 
 class Profile2pt(eqx.Module):
-    r"""The one-halo two-point profile, $\langle u_1 u_2\rangle = (1 + r_\mathrm{corr})\, u_1 u_2$ (CCL's `Profile2pt`).
+    r"""The one-halo two-point profile (CCL's `Profile2pt`).
 
-    `r_corr` correlates the scatter of the two profiles at fixed mass.
+    $$
+    \langle u_1 u_2\rangle = (1 + r_\mathrm{corr})\, u_1 u_2,
+    $$
+
+    where `r_corr` correlates the scatter of the two profiles at fixed mass.
     """
 
     r_corr: float = 0.0

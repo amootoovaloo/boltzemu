@@ -229,13 +229,24 @@ def _mass_def(value):
 
 
 def lagrangian_radius(cosmo, m):
-    r"""The Lagrangian radius, $R = (3m / 4\pi\bar\rho_m)^{1/3}$, comoving Mpc."""
+    r"""The Lagrangian radius in comoving Mpc:
+
+    $$
+    R = \left(\frac{3m}{4\pi\bar\rho_m}\right)^{1/3}.
+    $$
+    """
     return (3 * jnp.asarray(m) / (4 * np.pi * rho_m(cosmo))) ** (1 / 3)
 
 
 def mass2radius_lagrangian(cosmo, M):
-    r"""CCL's name for `lagrangian_radius`: $R = (3M / 4\pi\bar\rho_m)^{1/3}$, comoving Mpc, for $M$ in
-    $M_\odot$. $\bar\rho_m$ is that of `cosmo.matter`; CCL's includes the massive neutrinos (`matter="total"`)."""
+    r"""CCL's name for `lagrangian_radius`: the radius in comoving Mpc, for $M$ in $M_\odot$.
+
+    $$
+    R = \left(\frac{3M}{4\pi\bar\rho_m}\right)^{1/3}.
+    $$
+
+    $\bar\rho_m$ is that of `cosmo.matter`; CCL's includes the massive neutrinos (`matter="total"`).
+    """
     return lagrangian_radius(cosmo, M)
 
 

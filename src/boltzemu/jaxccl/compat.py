@@ -231,9 +231,11 @@ def register_updates(*classes):
 
 
 def get_pk_spline_a(cosmo=None, spline_params=None):
-    """CCL's sampling of the scale factor for P(k, a) tables: 11 points log-spaced from 0.01 to 0.1, then 40
-    linear from 0.1 to 1 (CCL's A_SPLINE_* defaults, or the current `spline_params`), the first of the linear ones
-    dropped."""
+    r"""CCL's sampling of the scale factor for $P(k, a)$ tables.
+
+    11 points log-spaced from 0.01 to 0.1, then 40 linear from 0.1 to 1, the first of the linear ones dropped: CCL's
+    `A_SPLINE_*` defaults, or the current `spline_params`.
+    """
     p = _spline_settings(spline_params)
     log_part = np.logspace(np.log10(p["A_SPLINE_MINLOG_PK"]), np.log10(p["A_SPLINE_MIN_PK"]), p["A_SPLINE_NLOG_PK"])
     lin_part = np.linspace(p["A_SPLINE_MIN_PK"], p["A_SPLINE_MAX"], p["A_SPLINE_NA_PK"])
@@ -241,7 +243,7 @@ def get_pk_spline_a(cosmo=None, spline_params=None):
 
 
 def get_pk_spline_lk(cosmo=None, spline_params=None):
-    """CCL's sampling of ln k for P(k, a) tables: from K_MIN to K_MAX, N_K points per decade (CCL's defaults)."""
+    r"""CCL's sampling of $\ln k$ for $P(k, a)$ tables: from `K_MIN` to `K_MAX`, `N_K` points per decade."""
     p = _spline_settings(spline_params)
     n = int(np.ceil(np.log10(p["K_MAX"] / p["K_MIN"]) * p["N_K"]))
     return np.log(np.logspace(np.log10(p["K_MIN"]), np.log10(p["K_MAX"]), n))
@@ -253,7 +255,9 @@ def _spline_settings(given):
 
 
 def power_function(p_of_k_a):
-    """CCL's p_of_k_a: None or "delta_matter:delta_matter" (halofit), or a Pk2D or function `(k, a, cosmo) -> P`."""
+    r"""CCL's `p_of_k_a`: `None` or `"delta_matter:delta_matter"` (halofit), or a `Pk2D` or a function
+    `(k, a, cosmo) -> P`.
+    """
     if p_of_k_a is None or p_of_k_a == "delta_matter:delta_matter":
         return None
     if callable(p_of_k_a):

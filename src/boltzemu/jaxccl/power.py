@@ -82,7 +82,10 @@ def sigma_r(cosmo, radius, a: ArrayLike = 1.0, power=None):
 
 
 def sigma8(cosmo, a: ArrayLike = 1.0, power=None):
-    r"""$\sigma_8(a) = \sigma(8\, h^{-1}\mathrm{Mpc}, a)$ of the linear spectrum (or `power`), shaped (n_a,)."""
+    r"""$\sigma_8$ of the linear spectrum (or `power`) at $a$, shaped (n_a,).
+
+    It is $\sigma(R, a)$ at $R = 8\, h^{-1}\mathrm{Mpc}$.
+    """
     return sigma_r(cosmo, SIGMA8.radius / cosmo.h, a, power)
 
 

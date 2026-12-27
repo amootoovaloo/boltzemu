@@ -108,7 +108,7 @@ class MassFuncBocquet20(MassFunc):
         return mass_def.name != "200c"
 
     def parameters(self, cosmo):
-        """The emulator's eight parameters, CCL's way (omega_m and omega_nu with the massive neutrinos)."""
+        r"""The emulator's eight parameters, CCL's way ($\omega_m$ and $\omega_\nu$ with the massive neutrinos)."""
         from boltzemu.jaxccl import omega_x  # noqa: PLC0415 (the CCL port imports the halos package)
 
         if cosmo.sigma8 is None:

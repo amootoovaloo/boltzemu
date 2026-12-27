@@ -214,7 +214,11 @@ def comoving_volume(cosmo, a: ArrayLike, solid_angle=4 * np.pi):
         solid_angle: Solid angle in steradians (the whole sky by default).
 
     Returns:
-        $V = \Omega \int_0^\chi r^2(\chi')\, d\chi'$.
+        The volume,
+
+        $$
+        V = \Omega \int_0^\chi r^2(\chi')\, d\chi'.
+        $$
 
     Notes:
         In closed form,
@@ -293,7 +297,7 @@ def _density(cosmo, a, species):
 
 
 def omega_x(cosmo, a: ArrayLike, species):
-    r"""The density parameter of one species at $a$, $\Omega_x(a) = \rho_x(a) / \rho_\mathrm{crit}(a)$.
+    r"""The density parameter of one species at $a$, $\Omega_x(a) = \rho_x(a) / \rho_\mathrm{crit}(a)$, as CCL's.
 
     Args:
         cosmo: The cosmology.

@@ -195,7 +195,11 @@ def one_loop_terms(k, linear, n_mu=PERTURBATION.n_mu, per_octave=PERTURBATION.no
 
     `one_loop` is $P^{(22)} + P^{(13)}$; `d1d2` to `s2s2` and `sig3nl` serve galaxy bias; `a00e`, `c00e`, `a0e0e` and
     `a0b0b` ($\delta s$), `ae2e2` and `ab2b2` ($s s$), and `a0e2`, `b0e2`, `d0ee2` and `d0bb2` (mixed) serve the
-    alignments; and $\sigma_4 = \int q^2 P^2(q)\, dq / 2\pi^2$.
+    alignments; and
+
+    $$
+    \sigma_4 = \int \frac{q^2 P^2(q)}{2\pi^2}\, dq.
+    $$
     """
     r, other, kernels = _second_order(n_mu, per_octave)
     third = jnp.asarray(_third_order(per_octave))

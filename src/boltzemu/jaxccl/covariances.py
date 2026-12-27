@@ -17,7 +17,7 @@ Fisher matrix $F = J^T \mathrm{Cov}^{-1} J$ follows from $J$ = `jax.jacfwd` of t
 
 **Non-Gaussian**, in the Limber approximation, from a trispectrum $T(k_1, k_2, a)$ tabulated as a `Tk3D` (the halo
 model's: `halos.halomod_Tk3D_1h`, `halos.halomod_Tk3D_SSC`, `halos.halomod_Tk3D_cNG`). With $K_a(\ell, \chi)$ the
-full kernel of tracer $a$ (every term, its $\ell$ prefactor included) and $k_i = (\ell_i + 1/2)/r(\chi)$,
+full kernel of tracer $a$ (every term, its $\ell$ prefactor included) and $k_i = (\ell_i + \tfrac{1}{2})/r(\chi)$,
 
 $$
 \mathrm{Cov}^\mathrm{cNG} = \frac{1}{4\pi f_\mathrm{sky}} \int \frac{d\chi}{r^6(\chi)}\, K_a K_b(\ell)\,

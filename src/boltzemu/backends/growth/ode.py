@@ -109,9 +109,9 @@ def _neutrino_w(x, expansion):
 
 
 def _superhorizon_rhs(x, y, expansion):
-    """The k -> 0 equation: each species sources the growth with (1 + 3 c_a^2)(1 + w), its adiabatic density
+    r"""The $k \to 0$ equation: each species sources the growth with $(1 + 3 c_a^2)(1 + w)$, its adiabatic density
     contrast over that of matter (synchronous gauge) and the pressure perturbation, with the adiabatic sound speed
-    c_a^2 = w - w' / (3 (1 + w)): 1 for matter, 8/3 for radiation."""
+    $c_a^2 = w - w' / [3 (1 + w)]$: 1 for matter, 8/3 for radiation."""
     a = jnp.exp(x)
     growth, growth_prime = y
     e2 = expansion.hubble_ratio(a) ** 2
@@ -136,11 +136,20 @@ def superhorizon_growth_today(expansion):
     D'' + \left(2 + \frac{d\ln H}{d\ln a}\right) D' = \frac{3}{2} \sum_x \Omega_x(a)\, (1 + 3 c_{a,x}^2)(1 + w_x)\, D,
     $$
 
-    with the adiabatic sound speed $c_a^2 = w - (dw/d\ln a) / [3 (1 + w)]$ of each species (it differs from $w$ while
-    the massive neutrinos become non-relativistic),
+    with the adiabatic sound speed of each species,
 
-    which differs from the growth inside the horizon at order $a_\mathrm{eq}$ (0.1% today). Its growing mode in
-    radiation domination, $f = y^2 (1 - 0.7 y + \dots)$ with $y = a / a_\mathrm{eq}$, tends to $\tfrac{8}{5} y$ in
+    $$
+    c_a^2 = w - \frac{dw/d\ln a}{3 (1 + w)},
+    $$
+
+    which differs from $w$ while the massive neutrinos become non-relativistic. This growth differs from the growth
+    inside the horizon at order $a_\mathrm{eq}$ (0.1% today). Its growing mode in radiation domination,
+
+    $$
+    f = y^2 (1 - 0.7 y + \dots), \qquad y = \frac{a}{a_\mathrm{eq}},
+    $$
+
+    tends to $\tfrac{8}{5} y$ in
     matter domination: it starts at $D = \tfrac{5}{8} a_\mathrm{eq} f$. Dark energy is taken to be smooth: with
     $w \neq -1$ CLASS's perturbations of the fluid (PPF) change the amplitude outside the horizon by a few tenths of
     a percent (0.7% for $w_0 = -0.9$), which normalising by $\sigma_8$ avoids.

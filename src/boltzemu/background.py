@@ -13,8 +13,12 @@ where
 - $\Omega_\nu(a)$ is the massive neutrinos, of equal masses $\sum m_\nu / n$ or of the masses of a hierarchy, from
   the full Fermi-Dirac integral: radiation-like early, matter-like late;
 - $\Omega_k$ is curvature, positive for an open universe (zero by default);
-- $\Omega_{de}(a)$ is dark energy with $w(a) = w_0 + w_a (1 - a)$ (CPL), whose density today is what the others
-  leave: the densities add up to one.
+- $\Omega_{de}(a)$ is dark energy, whose density today is what the others leave, so that the densities add up to
+    one; its equation of state is CPL's,
+
+    $$
+    w(a) = w_0 + w_a (1 - a).
+    $$
 
 Massive and massless neutrinos together make $N_\mathrm{eff}$, as in CCL. The massive species have the temperature
 $T_\mathrm{ncdm}\, T_\mathrm{CMB}$ (`T_ncdm`, 0.71637 by default: the value of three species sharing
@@ -167,7 +171,7 @@ class Expansion(eqx.Module):
         h: Dimensionless Hubble constant (needed only for massive neutrinos).
         m_nu: Sum of the neutrino masses, eV.
         w0: Dark-energy equation of state today.
-        wa: Its rate of change, $w(a) = w_0 + w_a (1 - a)$.
+        wa: Its rate of change, $w_a$, in $w(a) = w_0 + w_a (1 - a)$.
         n_massive: Number of massive neutrino species.
         mu_0: Modified gravity: strength of the extra source of the growth (see `modified_gravity`).
         omega_k: Curvature density parameter today, $\Omega_k$.
@@ -236,7 +240,12 @@ class Expansion(eqx.Module):
         return self._over_species(lambda y: fermi_dirac_ratio(y) - fermi_dirac_pressure_ratio(y), a)
 
     def w(self, a):
-        r"""Dark-energy equation of state, $w(a) = w_0 + w_a (1 - a)$."""
+        r"""Dark-energy equation of state,
+
+        $$
+        w(a) = w_0 + w_a (1 - a).
+        $$
+        """
         return self.w0 + self.wa * (1 - a)
 
     def omega_de(self, a):
@@ -298,7 +307,12 @@ def hubble_ratio(a, omega_m, omega_r=0.0):
 
 
 def omega_m_of_a(a, omega_m, omega_r=0.0):
-    r"""$\Omega_m(a) = \Omega_m a^{-3} / E^2(a)$, flat ΛCDM with radiation."""
+    r"""The matter density parameter at $a$, flat ΛCDM with radiation:
+
+    $$
+    \Omega_m(a) = \frac{\Omega_m a^{-3}}{E^2(a)}.
+    $$
+    """
     return omega_m * a**-3 / hubble_ratio(a, omega_m, omega_r) ** 2
 
 

@@ -200,9 +200,14 @@ class Tracer:
     \Delta_\ell(\chi) = f_\ell\, W(\chi)\, T(k, a(\chi)),
     $$
 
-    and the spectrum of two tracers is $\int d\chi\, \Delta^1_\ell \Delta^2_\ell\, P(k, z) / r^2$. For
-    `der_bessel` $= 1$ and $2$ the kernel is evaluated at the distances of $j_{\ell \pm 1}$ and $j_{\ell \pm 2}$ (the
-    recurrences of the Bessel functions, as for redshift-space distortions), scaled by the growth between the two
+    and the spectrum of two tracers is
+
+    $$
+    \int d\chi\, \Delta^1_\ell \Delta^2_\ell\, P(k, z) / r^2.
+    $$
+
+    For `der_bessel` $= 1$ and $2$ the kernel is evaluated at the distances of $j_{\ell \pm 1}$ and $j_{\ell \pm 2}$
+    (the recurrences of the Bessel functions, as for redshift-space distortions), scaled by the growth between the two
     distances. A tracer of one's own can be mixed with the shipped ones in `angular_cl` and in the covariances.
 
     Unlike CCL's, the transfer function is not multiplied into $\sqrt{P}$: $P$ is the cosmology's spectrum of the
@@ -301,8 +306,10 @@ class Tracer:
 
     @classmethod
     def from_z_power(cls, cosmo, *, A, alpha, z_min=0.0, z_max=6.0, n_chi=1024):
-        r"""CCL's `Tracer.from_z_power`: the kernel $A (1 + z)^{-\alpha}$ for $z_\mathrm{min} \le z \le
-        z_\mathrm{max}$, as a `ZPower` (n_chi is CCL's sampling, not needed here)."""
+        r"""CCL's `Tracer.from_z_power`: the kernel $A (1 + z)^{-\alpha}$ for $z_\mathrm{min} \le z \le z_\mathrm{max}$.
+
+        A `ZPower`; `n_chi` is CCL's sampling, not needed here.
+        """
         return ZPower(amplitude=A, alpha=float(alpha), z_min=float(z_min), z_max=float(z_max))
 
     def get_kernel(self, chi):

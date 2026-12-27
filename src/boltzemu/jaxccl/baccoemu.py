@@ -16,10 +16,15 @@ evaluates its networks:
   $\sigma_8$ (all matter) becomes $A_s$, and $A_s$ becomes baccoemu's $\sigma_{8,\mathrm{cold}}$;
 - the linear spectrum of cold matter and of all matter at $A_s = 10^{-9}$, $n_s = 1$ (two networks), rescaled by
   $A_s / 10^{-9}\, (k h / 0.05)^{n_s - 1}$;
-- the nonlinear spectrum: a network gives $Q = P_\mathrm{NL} / P_\mathrm{smeared}$ for cold matter, where the smeared
-  spectrum damps the BAO of the linear one, $G P_\mathrm{L} + (1 - G) P_\mathrm{nw}$, $G = e^{-k^2\sigma_*^2/2}$,
-  $\sigma_*^2 = \int k P_\mathrm{L}\, d\ln k / 3\pi^2$, with the no-wiggle spectrum from a fourth network; the
-  massive neutrinos are added linearly,
+- the nonlinear spectrum: a network gives $Q = P_\mathrm{NL} / P_\mathrm{smeared}$ for cold matter. The smeared
+    spectrum damps the BAO of the linear one, with the no-wiggle spectrum $P_\mathrm{nw}$ from a fourth network:
+
+    $$
+    P_\mathrm{smeared} = G P_\mathrm{L} + (1 - G) P_\mathrm{nw}, \qquad G = e^{-k^2\sigma_*^2/2}, \qquad
+    \sigma_*^2 = \frac{1}{3\pi^2} \int k P_\mathrm{L}\, d\ln k.
+    $$
+
+    The massive neutrinos are added linearly,
 
     $$
     P_\mathrm{NL} = (1 - f_\nu)^2 Q P_\mathrm{smeared} + P_\mathrm{L,tot} - (1 - f_\nu)^2 P_\mathrm{L,cold};

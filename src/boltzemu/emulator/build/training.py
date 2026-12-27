@@ -73,7 +73,10 @@ def _batched(function, params, size=EMULATORS.baseline_batch):
 
 
 def model_baseline(model, k, z, params):
-    """ln T_EH(k) + ln[D(z)/D(0)] of each cosmology of a base emulator (its reference universe): (n, n_z, n_k)."""
+    r"""$\ln T_\mathrm{EH}(k) + \ln[D(z)/D(0)]$ of each cosmology of a base emulator (its reference universe).
+
+    Shape (n, n_z, n_k).
+    """
 
     from boltzemu.backends.transfer.eisenstein_hu import transfer_of_k  # noqa: PLC0415
 
@@ -127,14 +130,24 @@ def correction_growth(name, z, params):
 
 
 def model_targets(config, model, split):
-    """y = ln T - ln T_EH - ln[D/D(0)] of one split of a base emulator, flattened over (species, z, k): (n, ...)."""
+    r"""The target of one split of a base emulator, flattened over (species, $z$, $k$): shape (n, ...).
+
+    $$
+    y = \ln T - \ln T_\mathrm{EH} - \ln\frac{D(z)}{D(0)}.
+    $$
+    """
     stored = np.load(model_data_path(config, model, split))
     y = stored["ln_t"] - model_baseline(model, stored["k"], stored["z"], stored["params"])[:, None].astype(np.float32)
     return stored["params"], y.reshape(len(y), -1).astype(float), stored
 
 
 def correction_targets(config, name, split):
-    """delta = (ln T - ln D)_extended - (ln T - ln D)_reference of one split of a correction, flattened: (n, ...)."""
+    r"""The target of one split of a correction, flattened: shape (n, ...).
+
+    $$
+    \delta = (\ln T - \ln D)_\mathrm{extended} - (\ln T - \ln D)_\mathrm{reference}.
+    $$
+    """
     stored = np.load(correction_data_path(config, name, split))
     delta = stored["delta"] - correction_growth(name, stored["z"], stored["params"])[:, None, :, None]
     return stored["params"], delta.reshape(len(delta), -1).astype(float), stored

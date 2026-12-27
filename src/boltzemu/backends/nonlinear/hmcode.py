@@ -20,8 +20,15 @@ masses in $h^{-1} M_\odot$, radii in $h^{-1}\mathrm{Mpc}$):
 - the haloes: a Sheth & Tormen (1999) mass function, NFW profiles with the concentration of Bullock et al. (2001)
   ($B = 5.196$), corrected as Dolag et al. (2004) suggest, bloated by $\nu^\eta$; 256 masses from 1 to $10^{18}$
   $h^{-1}M_\odot$, the integrals over $\nu$ by the trapezoid rule;
-- $P = [P_\mathrm{2h}^\alpha + P_\mathrm{1h}^\alpha]^{1/\alpha}$, with the two-halo term the linear spectrum with its
-  wiggle damped by $\sigma_v$ and suppressed by $f$, $k_d$, $n_d$, and the one-halo term damped below $k_*$;
+- the spectrum combines the two terms,
+
+    $$
+    P = \left[P_\mathrm{2h}^\alpha + P_\mathrm{1h}^\alpha\right]^{1/\alpha},
+    $$
+
+    with the two-halo term the linear spectrum with its wiggle damped by $\sigma_v$ and suppressed by $f$, $k_d$,
+    $n_d$, and the one-halo term damped below $k_*$;
+
 - feedback multiplies this by the ratio of two vanilla halo models, with and without the gas and stars of
   $T_\mathrm{AGN}$.
 
@@ -142,7 +149,9 @@ def _top_hat(x):
 
 
 def sigma_r(radius, power_grid):
-    """sigma(R) of a spectrum on K_GRID (h/Mpc, (Mpc/h)^3), for radii in Mpc/h (any shape)."""
+    r"""$\sigma(R)$ of a spectrum on `K_GRID` ($k$ in $h\,\mathrm{Mpc}^{-1}$, $P$ in $h^{-3}\mathrm{Mpc}^3$), for radii
+    in $h^{-1}\mathrm{Mpc}$ (any shape).
+    """
     ln_k = jnp.log(K_GRID)
     delta2 = K_GRID**3 * power_grid / (2 * jnp.pi**2)
     integrand = delta2 * _top_hat(K_GRID * jnp.asarray(radius)[..., None]) ** 2
@@ -150,7 +159,7 @@ def sigma_r(radius, power_grid):
 
 
 def sigma_v(power_grid):
-    """The rms one-dimensional linear displacement, Mpc/h."""
+    r"""The rms one-dimensional linear displacement, $h^{-1}\mathrm{Mpc}$."""
     return jnp.sqrt(jnp.trapezoid(power_grid * K_GRID, jnp.log(K_GRID)) / (2 * jnp.pi**2) / 3)
 
 
@@ -171,7 +180,9 @@ def _nonlinear_radius(target, power_grid, low, high):
 
 
 def no_wiggle(k, h, omega_m, omega_b, t_cmb, n_s):
-    """k^n_s T_EH,nw(k)^2, Eisenstein & Hu (1998) without wiggles, as the reference has it (k in h/Mpc)."""
+    r"""$k^{n_s}\, T_\mathrm{EH,nw}^2(k)$: Eisenstein & Hu (1998) without wiggles, as the reference has it ($k$ in
+    $h\,\mathrm{Mpc}^{-1}$).
+    """
     rb = omega_b / omega_m
     s = 44.5 * jnp.log(9.83 / omega_m) / jnp.sqrt(1 + 10 * omega_b**0.75)
     alpha = 1 - 0.328 * jnp.log(431 * omega_m) * rb + 0.38 * jnp.log(22.3 * omega_m) * rb**2
@@ -229,7 +240,7 @@ def _one_halo(window2, nu, rhom):
 
 
 def feedback_parameters(log10_t_agn):
-    """Table 5 of Mead et al. (2021): the six baryonic parameters of one T_AGN."""
+    r"""Table 5 of Mead et al. (2021): the six baryonic parameters at one $\log_{10} T_\mathrm{AGN}$."""
     theta = log10_t_agn - 7.8
     return dict(
         B0=3.44 - 0.496 * theta,
@@ -339,9 +350,14 @@ def _one_redshift(
 
 
 def nonlinear_power(cosmo, k, z, version="mead2020", log10_t_agn=HMCODE.log10_t_agn):
-    """HMcode-2020's P(k, z) of all matter in Mpc^3, for k in 1/Mpc: (n_z, *k.shape). version "mead2020" or
-    "mead2020_feedback" (with log10_t_agn). For many redshifts (more than HMCODE.direct_redshifts), the boost
-    P_NL / P_L is computed at HMCODE.redshift_nodes of them and interpolated, the linear spectrum exact."""
+    r"""HMcode-2020's $P(k, z)$ of all matter in $\mathrm{Mpc}^3$, for $k$ in $\mathrm{Mpc}^{-1}$.
+
+    Shape (n_z, *k.shape).
+
+    `version` is `"mead2020"`, or `"mead2020_feedback"` with `log10_t_agn`. For many redshifts (more than
+    `HMCODE.direct_redshifts`), the boost $P_\mathrm{NL} / P_\mathrm{L}$ is computed at `HMCODE.redshift_nodes` of them
+    and interpolated, with the linear spectrum exact.
+    """
     if version not in VERSIONS:
         raise ValueError(f"halofit_version must be one of {VERSIONS} for HMcode-2020")
     k = jnp.asarray(k, dtype=float)

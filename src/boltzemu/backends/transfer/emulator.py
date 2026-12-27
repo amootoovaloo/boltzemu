@@ -192,8 +192,10 @@ class TransferEmulators:
         return guard_box(result, checks, self.outside_box)
 
     def corrections(self, cosmo):
-        """The corrections a `Cosmology` needs: its neutrino split or list of masses, and N_eff (with the massive
-        neutrinos' temperature, in a set built by `emulator.build`)."""
+        r"""The corrections a `Cosmology` needs: its neutrino split or list of masses, and $N_\mathrm{eff}$.
+
+        In a set built by `emulator.build`, $N_\mathrm{eff}$ comes with the massive neutrinos' temperature.
+        """
         split = cosmo.mass_split in ("normal", "inverted", "single") and cosmo.n_massive_nu
         needed = [cosmo.mass_split] if split else []
         if cosmo.mass_split == "list":  # any list: a general correction

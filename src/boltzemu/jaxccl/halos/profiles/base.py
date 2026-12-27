@@ -110,7 +110,12 @@ class _Lens(_Spherical):
 
     @shapes.profile_method
     def magnification(self, cosmo, r, M, *, a_lens, a_source):
-        r"""The magnification, $\mu = 1 / [(1 - \kappa)^2 - \gamma^2]$."""
+        r"""The magnification:
+
+        $$
+        \mu = \frac{1}{(1 - \kappa)^2 - \gamma^2}.
+        $$
+        """
         m = M
         where = dict(a_lens=a_lens, a_source=a_source)
         return 1 / ((1 - self.convergence(cosmo, r, m, **where)) ** 2 - self.shear(cosmo, r, m, **where) ** 2)
