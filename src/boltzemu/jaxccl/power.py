@@ -54,13 +54,15 @@ def _spectrum(cosmo, k, a, power):
     return of_scale_factors(power, cosmo, k, a)
 
 
-def sigma_r(cosmo, radius, a: ArrayLike = 1.0, power=None):
+def sigma_r(cosmo, radius, a: ArrayLike = 1.0, power=None, k=None):
     r"""The rms of the linear density field in a top-hat sphere.
 
     Args:
         cosmo: The cosmology.
         radius: Radius $R$ of the sphere, Mpc.
         a: Scale factors.
+        power: A spectrum of one's own in place of the linear one.
+        k: The wavenumbers of the integral, $\mathrm{Mpc}^{-1}$ (`SIGMA8.k_grid` by default).
 
     Returns:
         $\sigma(R, a)$, shaped (n_a, *R.shape).
@@ -73,7 +75,7 @@ def sigma_r(cosmo, radius, a: ArrayLike = 1.0, power=None):
         \end{gathered}
         $$
     """
-    k = jnp.asarray(SIGMA8.k_grid)
+    k = jnp.asarray(SIGMA8.k_grid if k is None else k)
     radius = jnp.asarray(radius, dtype=float)
     p = _spectrum(cosmo, k, a, power)  # (n_a, n_k)
     window = top_hat(k * radius[..., None]) ** 2  # (*R.shape, n_k)

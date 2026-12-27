@@ -10,7 +10,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu.constants import PHYSICS
+from boltzemu.constants import HALOS, PHYSICS, SIGMA8
 from boltzemu.jaxccl import distances, power
 
 # ------------------------------------------------------------------------------------------------------------
@@ -250,9 +250,13 @@ def mass2radius_lagrangian(cosmo, M):
     return lagrangian_radius(cosmo, M)
 
 
+# the wavenumbers of sigma(M): coarser than sigma8's, as the halo model needs (HALOS.sigma_n_k)
+_SIGMA_K = np.logspace(np.log10(SIGMA8.k_min), np.log10(SIGMA8.k_max), HALOS.sigma_n_k)
+
+
 def sigma_m(cosmo, m, a):
     r"""$\sigma(M, a)$ of the linear spectrum of `cosmo.matter`, for an array of masses at one scale factor."""
-    return power.sigma_r(cosmo, lagrangian_radius(cosmo, m), a)[0]
+    return power.sigma_r(cosmo, lagrangian_radius(cosmo, m), a, k=_SIGMA_K)[0]
 
 
 def _sigma_and_slope(cosmo, m, a):
