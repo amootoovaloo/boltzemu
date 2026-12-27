@@ -95,7 +95,7 @@ checked, and unpacks them with Python's safe archive filter.
 
 | Tutorials | Needs |
 |---|---|
-| [Getting started](tutorials/00_getting_started.ipynb) | nothing more; with `classy`, the comparison with CLASS |
+| [Getting started](tutorials/getting_started.ipynb) | nothing more; with `classy`, the comparison with CLASS |
 | [Emulation 01, 02](tutorials/emulation/01_emulator.ipynb) | the CLASS runs of the default set in `data/sets/default/` (`boltzemu-emulator set build`) |
 | [Emulation 03, 04](tutorials/emulation/03_train_your_own.ipynb) | `class` |
 | [Emulation 05](tutorials/emulation/05_neutrino_masses.ipynb) | `class`, `dev` |

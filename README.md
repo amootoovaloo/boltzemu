@@ -48,7 +48,7 @@ uv sync --extra docs
 uv run mkdocs serve
 ```
 
-The tutorials are also in [`tutorials/`](tutorials/), starting with `00_getting_started.ipynb`.
+The tutorials are also in [`tutorials/`](tutorials/), starting with `getting_started.ipynb`.
 
 ## Development
 

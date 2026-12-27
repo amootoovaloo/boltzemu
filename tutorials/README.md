@@ -1,6 +1,6 @@
 # Tutorials
 
-Start with [Getting started](00_getting_started.ipynb): it needs only boltzemu (and `classy`, to compare with
+Start with [Getting started](getting_started.ipynb): it needs only boltzemu (and `classy`, to compare with
 CLASS) and runs in under a minute. The others go deeper, each checked against a reference. Run them from a clone of the
 repository:
 
@@ -19,7 +19,7 @@ explains the terms.
 
 | Notebook | What it shows | Needs |
 |---|---|---|
-| [Getting started](00_getting_started.ipynb) | a first tour | nothing more; with `classy`, also the comparison with CLASS |
+| [Getting started](getting_started.ipynb) | a first tour | nothing more; with `classy`, also the comparison with CLASS |
 
 ## CCL's examples
 

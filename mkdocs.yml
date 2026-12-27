@@ -97,7 +97,7 @@ nav:
       - Glossary: guide/glossary.md
   - Tutorials:
       - tutorials/README.md
-      - Start here: tutorials/00_getting_started.ipynb
+      - Start here: tutorials/getting_started.ipynb
       - CCL's examples:
           - 01 · Distances: tutorials/ccl_examples/01_distances.ipynb
           - 02 · Matter power spectra: tutorials/ccl_examples/02_power_spectrum.ipynb
