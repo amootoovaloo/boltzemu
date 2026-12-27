@@ -18,11 +18,14 @@
   -webkit-hyphens: auto;
 }
 
-/* long lines of code wrap instead of scrolling */
+/* code keeps its indentation: a line too long scrolls rather than wraps; printed output wraps */
 .md-typeset pre > code,
 .jp-InputArea pre,
-.jp-OutputArea pre,
 .highlight-ipynb pre {
+  white-space: pre;
+  overflow-x: auto;
+}
+.jp-OutputArea pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
