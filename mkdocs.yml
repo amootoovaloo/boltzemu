@@ -49,6 +49,8 @@ extra_javascript:
   - javascripts/alt.js
   - javascripts/download.js
   - https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-mml-chtml.js
+hooks:
+  - overrides/hooks/notebook_links.py
 plugins:
   - search
   - mkdocs-jupyter:

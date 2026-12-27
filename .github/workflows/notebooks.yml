@@ -1,0 +1,41 @@
+name: Notebooks
+
+# Every tutorial run from start to end, once a week and on demand. Left out: emulation/01 and 02, which read the
+# default set's CLASS runs (made locally by boltzemu-emulator set build), and observables/12, which downloads
+# Baccoemu's weights.
+
+on:
+  schedule:
+    - cron: "0 4 * * 0"          # Sundays
+  workflow_dispatch:
+
+jobs:
+  notebooks:
+    name: ${{ matrix.folder }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        folder: [".", ccl_examples, checks, emulation, observables, inference]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync --extra dev --extra class
+      - name: run the notebooks
+        working-directory: tutorials/${{ matrix.folder }}
+        run: |
+          status=0
+          for nb in *.ipynb; do
+            case "${{ matrix.folder }}/$nb" in
+              emulation/01_*|emulation/02_*|observables/12_*) echo "skipped $nb"; continue ;;
+            esac
+            echo "::group::$nb"
+            uv run jupyter nbconvert --to notebook --execute --output-dir "$RUNNER_TEMP" \
+              --ExecutePreprocessor.timeout=3600 "$nb" || status=1
+            echo "::endgroup::"
+          done
+          exit $status
