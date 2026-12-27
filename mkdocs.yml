@@ -93,6 +93,7 @@ nav:
       - CLASS, emulators and CCL: guide/class-and-ccl.md
       - Observables: guide/observables.md
       - Accuracy: guide/accuracy.md
+      - Compiling and speed: guide/speed.md
       - Differences from CCL: guide/differences.md
       - Glossary: guide/glossary.md
   - Tutorials:

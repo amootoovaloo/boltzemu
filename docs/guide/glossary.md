@@ -102,7 +102,7 @@ Eulerian and Lagrangian perturbation theory
 ## JAX
 
 `jit`
-:   Compiles a function on its first call, so the next calls are fast.
+:   Compiles a function on its first call, so the next calls are fast ([compiling and speed](speed.md)).
 
 `grad`, `jacfwd`
 :   Exact derivatives of a function, with no step size to choose. `jacfwd` gives the derivatives in all the
