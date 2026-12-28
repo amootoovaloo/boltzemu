@@ -58,6 +58,7 @@ dev = [
     "dark-emulator>=1.2.3",
 ]
 docs = [
+    "mkdocs-git-revision-date-localized-plugin>=1.2",
     "mkdocs-jupyter>=0.26.3",
     "mkdocs-material>=9.8.3",
     "mkdocstrings[python]>=1.0.8",

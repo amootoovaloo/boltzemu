@@ -20,8 +20,11 @@ document$.subscribe(() => {
   const parts = location.pathname.replace(/\/(index\.html)?$/, "").split("/");
   const name = parts[parts.length - 1];
   // the page's path from the site's root: the notebook's path in the repository, without .ipynb
+  // the site's root: Material's __md_scope, set on the first page; the config's base is relative to that first page,
+  // which instant navigation (navigation.instant) keeps
   const config = JSON.parse(document.getElementById("__config").textContent);
-  const root = new URL(config.base, location.href).pathname.replace(/\/?$/, "/");
+  const scope = typeof __md_scope !== "undefined" ? __md_scope : new URL(config.base, location.href);
+  const root = scope.pathname.replace(/\/?$/, "/");
   const page = location.pathname.replace(/\/(index\.html)?$/, "").slice(root.length);
   const source = document.querySelector("a.md-source");
   const repository = source && new URL(source.href).pathname.replace(/^\/|\.git$|\/$/g, "");

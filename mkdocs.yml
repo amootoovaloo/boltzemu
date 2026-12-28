@@ -11,9 +11,17 @@ theme:
     - navigation.sections
     - navigation.top
     - navigation.indexes
+    - navigation.instant
+    - navigation.instant.progress
+    - navigation.tracking
+    - navigation.footer
+    - toc.follow
     - content.code.copy
     - content.code.annotate
+    - content.tooltips
     - search.highlight
+    - search.suggest
+    - search.share
   palette:
     - scheme: default
       primary: indigo
@@ -53,6 +61,9 @@ hooks:
   - overrides/hooks/notebook_links.py
 plugins:
   - search
+  - git-revision-date-localized:
+      type: date
+      fallback_to_build_date: true
   - mkdocs-jupyter:
       execute: false
       include: ["tutorials/*.ipynb", "tutorials/**/*.ipynb"]

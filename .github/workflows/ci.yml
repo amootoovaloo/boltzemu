@@ -34,6 +34,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # each page's "last updated" date comes from its git history
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.13"
