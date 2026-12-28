@@ -641,3 +641,8 @@
 [data-md-color-scheme="slate"] .gslide-image img {
   filter: invert(0.9) hue-rotate(180deg) saturate(1.15);
 }
+
+/* a name in code linked to its API entry (overrides/hooks/api_links.py): the code keeps its look, the link colour */
+.md-typeset a.bz-api-link code {
+  color: var(--md-typeset-a-color);
+}
