@@ -57,6 +57,15 @@ cl = bp.angular_cl(cosmo, shear, shear, ell)  # (2)!
 <figcaption>The linear power spectrum at four redshifts: boltzemu, dotted, over a fresh CLASS run.</figcaption>
 </figure>
 
+## Try it
+
+Move the sliders to see boltzemu's power spectrum today, linear and with halofit, for a cosmology of your choice at
+fixed $\sigma_8 = 0.81$. The dashed curves are the fiducial cosmology: $\omega_\mathrm{cdm} = 0.12$,
+$\sum m_\nu = 0.06$ eV and $w_0 = -1$. The spectra were computed with boltzemu on a grid of the three parameters, and
+the page interpolates between its points.
+
+<div class="bz-explorer"></div>
+
 ## What is in it
 
 <div class="grid cards bz-cards bz-links" markdown>

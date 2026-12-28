@@ -85,10 +85,12 @@ from boltzemu.constants.scripts import (
     BANNER,
     COVER_SIMULATION,
     GLANCE_FIGURE,
+    PK_EXPLORER,
     TRAIN_YOUR_OWN,
     Banner,
     CoverSimulation,
     GlanceFigure,
+    PkExplorer,
     TrainYourOwn,
 )
 
@@ -145,10 +147,12 @@ __all__ = [
     "BACCOEMU",
     "CoverSimulation",
     "GlanceFigure",
+    "PkExplorer",
     "Banner",
     "TrainYourOwn",
     "COVER_SIMULATION",
     "GLANCE_FIGURE",
+    "PK_EXPLORER",
     "BANNER",
     "TRAIN_YOUR_OWN",
 ]

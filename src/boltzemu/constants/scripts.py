@@ -89,6 +89,42 @@ class GlanceFigure:
 
 
 @dataclass(frozen=True)
+class PkExplorer:
+    r"""The interactive power spectrum of the Quick glance page (`scripts/make_pk_explorer.py`): spectra on a grid
+    of three parameters, between which the page interpolates as the sliders move.
+
+    Attributes:
+        omega_cdm: The grid in $\omega_\mathrm{cdm}$ (inside the emulators' box, 0.096 to 0.144).
+        m_nu: The grid in $\sum m_\nu$, eV, from the normal hierarchy's smallest sum (dark energy other than
+            $\Lambda$ comes with massive neutrinos only).
+        w0: The grid in $w_0$ (the box of `nu_w`, $-1.36$ to $-0.64$), with $w_a = 0$.
+        omega_b: $\omega_b$.
+        h: $h$.
+        n_s: $n_s$.
+        sigma8: $\sigma_8$, held fixed, so that the sliders change the shape of the spectrum (normalising by $A_s$
+            with $w_0 \neq -1$ is less accurate).
+        fiducial: The cosmology drawn for reference, ($\omega_\mathrm{cdm}$, $\sum m_\nu$, $w_0$), on the grid.
+        k_min: Smallest wavenumber, $\mathrm{Mpc}^{-1}$.
+        k_max: Largest wavenumber, $\mathrm{Mpc}^{-1}$.
+        n_k: Log-spaced wavenumbers.
+        digits: Decimals of $\log_{10} P$ kept in the data file (4: $10^{-2}$% in $P$).
+    """
+
+    omega_cdm: tuple = (0.10, 0.11, 0.12, 0.13, 0.14)
+    m_nu: tuple = (0.06, 0.15, 0.3, 0.5)
+    w0: tuple = (-1.3, -1.15, -1.0, -0.85, -0.7)
+    omega_b: float = 0.0224
+    h: float = 0.67
+    n_s: float = 0.965
+    sigma8: float = 0.81
+    fiducial: tuple = (0.12, 0.06, -1.0)
+    k_min: float = 1e-4
+    k_max: float = 10.0
+    n_k: int = 120
+    digits: int = 4
+
+
+@dataclass(frozen=True)
 class Banner:
     """The banner of the README (`scripts/make_banner.py`), laid out as the cover.
 
@@ -140,5 +176,6 @@ class TrainYourOwn:
 
 COVER_SIMULATION = CoverSimulation()
 GLANCE_FIGURE = GlanceFigure()
+PK_EXPLORER = PkExplorer()
 BANNER = Banner()
 TRAIN_YOUR_OWN = TrainYourOwn()
