@@ -64,6 +64,7 @@ hooks:
   - overrides/hooks/glossary.py
   - overrides/hooks/api_links.py
   - overrides/hooks/gallery.py
+  - overrides/hooks/figures.py
 plugins:
   - search
   - git-revision-date-localized:
