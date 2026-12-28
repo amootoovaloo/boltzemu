@@ -93,7 +93,7 @@ class Physics:
 
     @property
     def neutrino_temperature_ratio(self):
-        r"""$T_\nu / T_\mathrm{CMB}$ of every species at `n_eff`, $(4/11)^{1/3} (N_\mathrm{eff}/3)^{1/4}$ (CLASS\'s
+        r"""$T_\nu / T_\mathrm{CMB}$ of every species at `n_eff`, $(4/11)^{1/3} (N_\mathrm{eff}/3)^{1/4}$ (CLASS's
         `T_ncdm`)."""
         return (4 / 11) ** (1 / 3) * (self.n_eff / 3) ** 0.25
 

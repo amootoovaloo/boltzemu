@@ -151,7 +151,7 @@ class MassFuncPress74(MassFunc):  # default FoF masses, as CCL
 
 
 class MassFuncWatson13(MassFunc):
-    r"""The mass function of Watson et al. (2013): friends-of-friends (`mass_def=\"fof\"`) or spherical overdensity."""
+    r"""The mass function of Watson et al. (2013): friends-of-friends (`mass_def="fof"`) or spherical overdensity."""
 
     mass_def: MassDef = eqx.field(static=True, default=MassDef200m, converter=_mass_def, kw_only=True)
 
