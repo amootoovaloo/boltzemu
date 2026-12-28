@@ -1,5 +1,15 @@
 # Cite
 
+<p class="bz-badges">
+  <a href="https://github.com/amootoovaloo/boltzemu/actions/workflows/ci.yml"><img class="bz-badge" alt="Tests"
+    src="https://github.com/amootoovaloo/boltzemu/actions/workflows/ci.yml/badge.svg" height="20"
+    onerror="this.parentElement.remove()"></a>
+  <a href="../installation/"><img class="bz-badge" alt="Python 3.11 or later"
+    src="https://img.shields.io/badge/python-%E2%89%A5%203.11-3f51b5" height="20"></a>
+  <a href="https://github.com/amootoovaloo/boltzemu/blob/main/LICENSE"><img class="bz-badge"
+    alt="Licence: BSD-3-Clause" src="https://img.shields.io/badge/licence-BSD--3--Clause-3f51b5" height="20"></a>
+</p>
+
 If boltzemu helps your work, please cite it, together with the codes it builds on: CLASS, whose runs train the
 emulators, and CCL, whose library it follows.
 

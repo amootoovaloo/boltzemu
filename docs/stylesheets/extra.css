@@ -807,14 +807,13 @@
   stroke-dasharray: 5 4;
 }
 
-/* the cover's badges: tests, Python, licence */
-.bz-hero .bz-hero__badges {
+/* the badges of the Cite page: tests, Python, licence */
+.md-typeset .bz-badges {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
-  margin: 1.1rem 0 0;
-  text-align: left;
+  margin: 0 0 1.2rem;
 }
-.bz-hero__badges img {
+.md-typeset .bz-badges img {
   display: block;
 }

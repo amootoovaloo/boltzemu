@@ -78,7 +78,7 @@ plugins:
       loop: false
       zoomable: true
       draggable: true
-      skip_classes: [bz-hero__logo]
+      skip_classes: [bz-hero__logo, bz-badge]
   - mkdocs-jupyter:
       execute: false
       include: ["tutorials/*.ipynb", "tutorials/**/*.ipynb"]
