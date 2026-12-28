@@ -536,3 +536,12 @@
   text-align: left;
   white-space: nowrap;  /* one line per bullet: a table too wide for the screen scrolls */
 }
+
+/* the notebooks' theme (mkdocs-jupyter) unsets box-sizing on every element, which misplaces MathJax's stretched
+   delimiters (the brace of a cases environment): its math keeps the border-box of the rest of the site */
+.jupyter-wrapper mjx-container,
+.jupyter-wrapper mjx-container *,
+.jupyter-wrapper mjx-container ::before,
+.jupyter-wrapper mjx-container ::after {
+  box-sizing: border-box;
+}
