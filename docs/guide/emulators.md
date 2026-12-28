@@ -1,5 +1,74 @@
 # Emulators
 
+The emulators reproduce CLASS's transfer function, run with the settings below, on a box of parameters for each
+model. They come in sets: the shipped set, `default`, and any set you build.
+
+## The CLASS runs
+
+<div class="bz-nowrap" markdown>
+
+| | CLASS setting of the training runs |
+|---|---|
+| Version, precision | classy 3.4.5, CLASS's default precision |
+| Spectrum | `output="mPk"`, `P_k_max_1/Mpc=60`, `z_max_pk=10` |
+| Densities, Hubble | `omega_cdm`, `omega_b`, `h` |
+| Primordial spectrum | `A_s` $= 2.1 \times 10^{-9}$, `n_s` $= 0.965$ |
+| Massive neutrinos | `N_ncdm=3`, `m_ncdm` $= \sum m_\nu / 3$ each, `T_ncdm` $= 0.71637$ |
+| Light species | `N_ur` $= N_\mathrm{rel}$ (below), with $N_\mathrm{eff} = 3.044$ (none left) |
+| CMB temperature | `T_cmb` $= 2.7255$ K |
+| Dark energy | `Omega_Lambda=0`, `w0_fld`, `wa_fld` |
+| Spectra kept | all matter, and cold dark matter with baryons (`cdmbar=True`) |
+
+</div>
+
+The amplitude and $n_s$ are fixed in the training runs because the emulators learn the transfer function, which
+depends on neither: boltzemu multiplies it by the primordial spectrum of the cosmology at hand. Curvature and
+$T_\mathrm{CMB}$ need no emulator of their own ([how extensions work](cosmology.md#how-extensions-work)).
+
+## The training boxes
+
+The model is chosen from the cosmology. Outside its box an emulator refuses with the range, also inside `jit`;
+loaded with `outside_box="nan"`, it gives NaN there instead, for a sampler. A box of your own takes a set of your
+own ([sets](#sets)).
+
+<div class="bz-nowrap" markdown>
+
+| Model | Used when | Parameters and ranges |
+|---|---|---|
+| `lcdm` | $\sum m_\nu = 0$, $w_0 = -1$, $w_a = 0$ | $\omega_c \in [0.096, 0.144]$, $\omega_b \in [0.0195, 0.0255]$, $h \in [0.58, 0.82]$ |
+| `nu` | $\sum m_\nu > 0$, $w_0 = -1$, $w_a = 0$ | the above, and $\sum m_\nu \in [0.016, 0.544]$ eV |
+| `nu_w` | $w_a = 0$ | the above, and $w_0 \in [-1.36, -0.64]$ |
+| `nu_w0wa` | otherwise | the above, and $w_a \in [-1.68, 0.48]$ |
+
+</div>
+
+<div class="bz-nowrap" markdown>
+
+| Correction | Used when | Range |
+|---|---|---|
+| `normal`, `inverted` | `mass_split="normal"` (default), `"inverted"` | $\sum m_\nu \ge 0.0593$, $0.0995$ eV |
+| `single` | `mass_split="single"` (one massive species) | as `nu` |
+| `masses`, `two_masses` | a list of three, or two, masses | as `nu`, any shares of the sum |
+| `neff` | $N_\mathrm{eff} \ne 3.044$, no massive neutrinos | $N_\mathrm{eff} \in [1.75, 4.75]$ |
+| `neff_nu` | other $N_\mathrm{eff}$ or `T_ncdm`, three massive species | $N_\mathrm{rel} \in [0, 2.21]$, `T_ncdm` $\in [0.685, 0.745]$ |
+| `neff_single` | the same, one massive species | $N_\mathrm{rel} \in [0.56, 3.90]$, `T_ncdm` as above |
+| `neff_two_masses` | the same, a list of two masses | $N_\mathrm{rel} \in [0, 3.05]$, any share of the sum |
+
+</div>
+
+$N_\mathrm{rel}$ is the number of massless species, with $N_\mathrm{ncdm}$ massive ones (three, one or two):
+
+$$
+N_\mathrm{rel} = N_\mathrm{eff} - N_\mathrm{ncdm} \left(\frac{T_\mathrm{ncdm}}{T_0}\right)^4 .
+$$
+
+Dark energy other than $\Lambda$ comes with massive neutrinos only. The command line lists the same, from each
+emulator's `description.json`:
+
+```bash
+uv run boltzemu-emulator describe default
+```
+
 ## Sets
 
 An emulator set is configured, built and used as a whole. Its configuration, one TOML file, holds only what you
@@ -51,9 +120,7 @@ cosmo = bp.Cosmology(..., transfer_function=bp.emulator.load("wide/transfer"))
 
 A set is used as a whole: the corrections come from the same set as the base emulators, never from another. When it
 is loaded, every component is checked against today's conventions (the physical constants, the growth and the
-settings of the growth equation); a set built with other conventions is refused. Outside its training box a
-set raises an error, also inside `jit`; load it with `outside_box="nan"` to get NaN instead, for a sampler. A folder
-without a manifest is refused: build a set.
+settings of the growth equation); a set built with other conventions is refused, as is a folder without a manifest.
 
 The shipped set, `default`, is one such set, built from `default.toml`, with the four models and all their
 corrections:
@@ -62,8 +129,6 @@ corrections:
 # what each component covers, and its test error
 uv run boltzemu-emulator describe default
 ```
-
-The CLASS settings, the boxes, and the same universe in CCL are in [CLASS, the emulators and CCL](class-and-ccl.md).
 
 ## Emulating $P(k, z)$
 

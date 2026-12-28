@@ -148,10 +148,9 @@ def ccl_calculator(cosmo, nonlinear="boltzemu", k=None, z=None):
         A `pyccl.CosmologyCalculator`.
 
     Notes:
-        The spectrum is that of `cosmo.matter` (`"cb"` by default); for CCL's convention, all matter, pass
-        `cosmo.with_matter("total")`. CCL's own growth factor approximates the effect of massive neutrinos (about 1%
-        off CLASS's at $\sum m_\nu = 0.15$ eV, where boltzemu's agrees with CLASS); it enters only CCL's functions of
-        the growth (`growth_factor`, `growth_rate`, intrinsic alignments), not the spectra it is given.
+        The spectrum is that of `cosmo.matter`: all matter by default, as in CCL, or cold dark matter and baryons
+        with `cosmo.with_matter("cb")`. CCL's functions of the growth (`growth_factor`, `growth_rate`, intrinsic
+        alignments) use CCL's growth factor, which is boltzemu's too.
     """
     import pyccl  # noqa: PLC0415 (optional dependency)
 

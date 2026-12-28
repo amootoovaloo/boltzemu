@@ -7,7 +7,7 @@ Short answers to the questions that come up first, each with a link to the full 
 The emulators cover a box of parameters, and a cosmology outside it is refused rather than extrapolated; the message
 gives the range. Three ways on:
 
-- stay inside the box, which the [emulators' boxes](class-and-ccl.md) list for each model;
+- stay inside the box, which the [training boxes](emulators.md#the-training-boxes) list for each model;
 - for a sampler, load the emulators with `outside_box="nan"`, so that only the points outside become NaN and the
   sampler rejects them:
 
@@ -37,7 +37,7 @@ Keep them fixed (a NumPy array outside the function) and pass the values of $n(z
 
 Two settings differ by default: CCL's neutrino temperature, and CCL's CLASS run in place of the emulator.
 `bp.to_ccl(cosmo)` gives pyccl the same universe as boltzemu, every parameter passed, and the two then agree to the
-emulators' accuracy ([coming from CCL](from-ccl.md), [CLASS, emulators and CCL](class-and-ccl.md)).
+emulators' accuracy ([the same universe in pyccl](from-ccl.md#the-same-universe-in-pyccl)).
 
 ## Units with $h$
 
@@ -70,7 +70,7 @@ says what it adds; without one, the functions that need it say what to install.
 ## Many cosmologies at once
 
 As many as fit in memory: `jax.vmap` over a function of the parameters evaluates them in one call, 100 linear spectra
-of 1000 wavenumbers in about 60 ms on one CPU ([compiling and speed](speed.md)).
+of 1000 wavenumbers in about 55 ms on one CPU ([compiling and speed](speed.md)).
 
 ## Running without installing
 

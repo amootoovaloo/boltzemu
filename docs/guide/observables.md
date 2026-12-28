@@ -63,10 +63,3 @@ pk = bp.halos.halomod_power_spectrum(
     cosmo, hmc, k, a, Isothermal(mass_def="200m")
 )
 ```
-
-## Using pyccl itself
-
-`bp.to_ccl(cosmo)` gives the same universe as a `pyccl.Cosmology`, with every parameter passed explicitly: CCL's
-default neutrino temperature differs from boltzemu's. `bp.ccl_calculator(cosmo)` gives a `pyccl.CosmologyCalculator` on boltzemu's own linear and nonlinear
-$P(k, z)$, so that any function of CCL runs on the emulators
-([the emulators in CCL](../tutorials/observables/07_emulators_in_ccl.ipynb)).

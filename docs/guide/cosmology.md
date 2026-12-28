@@ -47,19 +47,6 @@ the dependence on scale lives in $T(k, z)$). Give either `sigma8` or `A_s`.
 | | `"linear"` | the linear spectrum, as CCL's |
 | | an emulator, or `(k, a, cosmo) -> P` | your own, a `Pk2D` included, as in CCL |
 
-## CCL's other ways in
-
-- **Methods.** Every function of the CCL port is also a method, as in CCL: `cosmo.angular_cl(t1, t2, ell)` is
-  `bp.angular_cl(cosmo, t1, t2, ell)`, `cosmo.WeakLensingTracer(dndz=...)` is `bp.WeakLensingTracer(cosmo, ...)`.
-- **Parameters by name.** `cosmo["Omega_m"]`, `cosmo["Omega_nu_mass"]`, `cosmo["H0"]`... with CCL's names and
-  meanings.
-- **Files.** `cosmo.to_dict()`, `cosmo.write_yaml(filename)`, `bp.Cosmology.read_yaml(filename)`; a file written by
-  CCL is read with `transfer_function="emulator"` in place of its Boltzmann code.
-- **Tables.** `bp.CosmologyCalculator` builds a cosmology on tabulated spectra, background and growth, as CCL's
-  calculator, with CCL's dictionaries; or halofit or HMcode on the linear table (`nonlinear_model=`).
-
-Tutorial [CCL's other ways in](../tutorials/observables/09_ccl_conveniences.ipynb) shows each against CCL.
-
 ## How extensions work
 
 - **Curvature.** On scales well inside the curvature radius the transfer function is that of the flat universe:
