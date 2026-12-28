@@ -61,7 +61,8 @@ docs = [
     "mkdocs-git-revision-date-localized-plugin>=1.2",
     "mkdocs-glightbox>=0.4",
     "mkdocs-jupyter>=0.26.3",
-    "mkdocs-material>=9.8.3",
+    # the social cards of the pages (Pillow, CairoSVG; needs the Cairo library)
+    "mkdocs-material[imaging]>=9.8.3",
     "mkdocstrings[python]>=1.0.8",
     # wraps long signatures on the API pages (mkdocstrings' line_length)
     "ruff>=0.8",
