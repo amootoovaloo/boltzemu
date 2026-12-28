@@ -17,6 +17,16 @@
           <a href="{{ 'tutorials/' | url }}" class="bz-button">Tutorials</a>
           <a href="{{ 'api/' | url }}" class="bz-button">API</a>
         </nav>
+        <p class="bz-hero__badges">
+          {# the status of the tests, from GitHub; until the repository is public it does not load, and goes #}
+          <a href="{{ config.repo_url }}/actions/workflows/ci.yml"><img alt="Tests"
+            src="{{ config.repo_url }}/actions/workflows/ci.yml/badge.svg" height="20"
+            onerror="this.parentElement.remove()"></a>
+          <a href="{{ 'installation/' | url }}"><img alt="Python 3.11 or later"
+            src="https://img.shields.io/badge/python-%E2%89%A5%203.11-3f51b5" height="20"></a>
+          <a href="{{ config.repo_url }}/blob/main/LICENSE"><img alt="Licence: BSD-3-Clause"
+            src="https://img.shields.io/badge/licence-BSD--3--Clause-3f51b5" height="20"></a>
+        </p>
       </div>
       <figure class="bz-hero__panel" aria-hidden="true">
         <video id="bz-hero-video" muted loop playsinline preload="auto"
