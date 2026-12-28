@@ -74,7 +74,7 @@ plugins:
             members_order: source
             separate_signature: true
             show_signature_annotations: false
-            line_length: 88
+            line_length: 80
             merge_init_into_class: true
             filters: ["!^_", "!^tree_(un)?flatten$"]
             show_symbol_type_heading: true
