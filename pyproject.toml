@@ -29,8 +29,8 @@ dependencies = [
 ]
 
 [project.urls]
-Repository = "https://github.com/Harry45/boltzemu"
-Issues = "https://github.com/Harry45/boltzemu/issues"
+Repository = "https://github.com/amootoovaloo/boltzemu"
+Issues = "https://github.com/amootoovaloo/boltzemu/issues"
 
 [project.scripts]
 boltzemu-emulator = "boltzemu.emulator.cli:main"

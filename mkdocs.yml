@@ -1,6 +1,6 @@
 site_name: boltzemu
 site_description: "Differentiable cosmology in JAX: neural emulators of the matter power spectrum and a port of CCL"
-repo_url: https://github.com/Harry45/boltzemu
+repo_url: https://github.com/amootoovaloo/boltzemu
 docs_dir: docs
 theme:
   name: material

@@ -10,7 +10,7 @@ emulators, and CCL, whose library it follows.
   author  = {{The boltzemu developers}},
   year    = {2026},
   version = {0.0.1},
-  url     = {https://github.com/Harry45/boltzemu}
+  url     = {https://github.com/amootoovaloo/boltzemu}
 }
 
 @article{CLASS,

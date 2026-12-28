@@ -12,7 +12,7 @@
 boltzemu needs Python 3.11 or later. From a clone of the repository, with [uv](https://docs.astral.sh/uv/):
 
 ```bash
-git clone https://github.com/Harry45/boltzemu
+git clone https://github.com/amootoovaloo/boltzemu
 cd boltzemu
 uv sync                  # or: pip install -e .
 ```
