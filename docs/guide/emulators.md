@@ -47,9 +47,9 @@ own ([sets](#sets)).
 | Correction | Used when | Range |
 |---|---|---|
 | `normal`, `inverted` | `mass_split="normal"` (default), `"inverted"` | <ul><li>$\sum m_\nu \ge 0.0593$ eV (normal)</li><li>$\sum m_\nu \ge 0.0995$ eV (inverted)</li></ul> |
-| `single` | `mass_split="single"` (one massive species) | those of `nu` |
+| `single` | `mass_split="single"` (one massive species) | <ul><li>those of `nu`</li></ul> |
 | `masses`, `two_masses` | a list of three, or two, masses | <ul><li>those of `nu`</li><li>any shares of the sum</li></ul> |
-| `neff` | $N_\mathrm{eff} \ne 3.044$, no massive neutrinos | $N_\mathrm{eff} \in [1.75, 4.75]$ |
+| `neff` | $N_\mathrm{eff} \ne 3.044$, no massive neutrinos | <ul><li>$N_\mathrm{eff} \in [1.75, 4.75]$</li></ul> |
 | `neff_nu` | other $N_\mathrm{eff}$ or `T_ncdm`, three massive species | <ul><li>$N_\mathrm{rel} \in [0, 2.21]$</li><li>`T_ncdm` $\in [0.685, 0.745]$</li></ul> |
 | `neff_single` | the same, one massive species | <ul><li>$N_\mathrm{rel} \in [0.56, 3.90]$</li><li>`T_ncdm` as `neff_nu`</li></ul> |
 | `neff_two_masses` | the same, a list of two masses | <ul><li>$N_\mathrm{rel} \in [0, 3.05]$</li><li>any share of the sum</li></ul> |

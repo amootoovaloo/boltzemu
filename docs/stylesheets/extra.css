@@ -525,12 +525,13 @@
   white-space: nowrap;
 }
 
-/* a list inside a table cell (the ranges of the training boxes): compact, one item per line */
-.md-typeset td ul {
+/* a list inside a table cell (the ranges of the training boxes): its bullets at the cell's left edge, one item per line */
+[dir] .md-typeset td ul {
   margin: 0;
-  padding-left: 1.1em;
+  padding: 0;
+  list-style-position: inside;
 }
-.md-typeset td ul li {
+[dir] .md-typeset td ul li {
   margin: 0;
   text-align: left;
 }
