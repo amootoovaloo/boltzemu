@@ -33,19 +33,28 @@ the dependence on scale lives in $T(k, z)$). Give either `sigma8` or `A_s`.
 
 ## Backends
 
-| | Name | Covers |
-|---|---|---|
-| Transfer&nbsp;function | `"emulator"` (default) | the shipped emulator set of CLASS: everything above |
-| | `"eisenstein_hu"`, `"eisenstein_hu_nowiggles"`, `"bbks"` | CCL's analytic fits, for any cosmology as in CCL: the massive neutrinos count in $\Omega_m$ today, and the rest acts through the growth factor |
-| | `bp.emulator.load(...)` | another emulator set, or an emulator of $P(k, z)$ itself |
-| | a function `(k, a, cosmo) -> T` | your own, called as CCL's spectra are |
-| Growth&nbsp;factor | always | CCL's: the growth equation with the full background, massive neutrinos clustering |
-| Nonlinear&nbsp;$P(k)$ | `"halofit"` | Takahashi et al. (2012) on the linear spectrum, as CCL has it: Bird et al.'s neutrino terms, $w = w_0$ at every redshift |
-| | `"hmcode2020"` | HMcode-2020 in JAX, with its baryonic feedback (`extra_parameters`, CCL's keys) |
-| | `bp.CosmicemuMTIIPk()`, `bp.CosmicemuMTIVPk()` | CCL's CosmicEmu (Mira-Titan II and IV), in JAX; needs pyccl for its data |
-| | `bp.BaccoemuNonlinear()` | CCL's Baccoemu, in JAX (`transfer_function=bp.BaccoemuLinear()` for its linear spectrum, `baryonic_effects=bp.BaccoemuBaryons()` for its baryons) |
-| | `"linear"` | the linear spectrum, as CCL's |
-| | an emulator, or `(k, a, cosmo) -> P` | your own, a `Pk2D` included, as in CCL |
+The linear spectrum comes from `transfer_function=`, the nonlinear one from `matter_power_spectrum=`. The growth
+factor is always CCL's: the growth equation with the full background, massive neutrinos clustering.
+
+### Linear spectrum
+
+- `"emulator"`, the default: the shipped emulator set of CLASS, for every parameter above.
+- `"eisenstein_hu"`, `"eisenstein_hu_nowiggles"`, `"bbks"`: CCL's analytic fits, for any cosmology as in CCL. The
+  massive neutrinos count in $\Omega_m$ today, and the rest acts through the growth factor.
+- `bp.emulator.load(...)`: another emulator set, or an emulator of $P(k, z)$ itself.
+- A function `(k, a, cosmo) -> T`: your own, called as CCL's spectra are.
+
+### Nonlinear spectrum
+
+- `"halofit"`, the default: Takahashi et al. (2012) on the linear spectrum, as CCL has it, with Bird et al.'s
+  neutrino terms and $w = w_0$ at every redshift.
+- `"hmcode2020"`: HMcode-2020 in JAX, with its baryonic feedback set through `extra_parameters`, under CCL's keys.
+- `bp.CosmicemuMTIIPk()`, `bp.CosmicemuMTIVPk()`: CCL's CosmicEmu (Mira-Titan II and IV) in JAX. Its data comes
+  from pyccl.
+- `bp.BaccoemuNonlinear()`: CCL's Baccoemu in JAX, whose linear spectrum is `bp.BaccoemuLinear()` and whose
+  baryons are `bp.BaccoemuBaryons()`.
+- `"linear"`: the linear spectrum, as in CCL.
+- An emulator, or a function `(k, a, cosmo) -> P`: your own, a `Pk2D` included.
 
 ## How extensions work
 
