@@ -1,9 +1,10 @@
-// Notebook cells tagged "plot" draw a figure, cells tagged "helper" define helpers: on the site their code is
-// folded under a "Plotting code" or "Helper code" bar, their output shown. A button and a container rather than
+// Notebook cells tagged "plot" draw a figure, "helper" define helpers, "calculation" compute what a table shows: on
+// the site their code is folded under a "Plotting code", "Helper code" or "Calculation code" bar, their output
+// shown. A button and a container rather than
 // <details>, which Material styles as an admonition.
 (function () {
   const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.7 16.6 4.1 12l4.6-4.6L7.3 6l-6 6 6 6 1.4-1.4Zm6.6 0 4.6-4.6-4.6-4.6L16.7 6l6 6-6 6-1.4-1.4Z"/></svg>';
-  const LABELS = { plot: "Plotting code", helper: "Helper code" };
+  const LABELS = { plot: "Plotting code", helper: "Helper code", calculation: "Calculation code" };
   let count = 0;
   function fold() {
     Object.entries(LABELS).forEach(([tag, label]) => document.querySelectorAll(`.celltag_${tag}`).forEach((cell) => {

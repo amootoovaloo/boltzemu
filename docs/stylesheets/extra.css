@@ -560,3 +560,58 @@
 .jp-Cell:not(:first-child) .jp-MarkdownOutput > h1 {
   margin-top: 1.6em;
 }
+
+/* column titles on one line, on every page and in the notebooks' tables */
+.md-typeset th,
+.jp-RenderedHTMLCommon th {
+  white-space: nowrap;
+}
+
+/* the notebooks' tables justified as the others: JupyterLab's theme aligns their cells right (a column aligned in
+   the markdown, :---: or ---:, keeps its own alignment, set on the cell itself) */
+.jupyter-wrapper .jp-RenderedHTMLCommon td,
+.jupyter-wrapper .jp-RenderedHTMLCommon th {
+  text-align: justify;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
+/* a column aligned left in the markdown (:---, as boltzemu.plotting.table writes text columns) is justified too;
+   numbers, aligned right, stay right */
+.md-typeset td[style*="text-align:left"],
+.md-typeset td[style*="text-align: left"],
+.jupyter-wrapper td[style*="text-align:left"],
+.jupyter-wrapper td[style*="text-align: left"] {
+  text-align: justify !important;
+}
+
+/* the same lists in the notebooks' tables, whose theme indents lists and lets cells wrap */
+.jupyter-wrapper .jp-RenderedHTMLCommon td ul {
+  margin: 0;
+  padding: 0;
+  list-style-position: inside;
+}
+.jupyter-wrapper .jp-RenderedHTMLCommon td ul li {
+  margin: 0;
+  text-align: left;
+  white-space: nowrap;
+}
+
+/* the notebooks' tables use the width of their output: no inset of the table's frame, and cells a little closer */
+.jupyter-wrapper .md-typeset__table {
+  padding: 0;
+}
+.jupyter-wrapper .jp-RenderedHTMLCommon th,
+.jupyter-wrapper .jp-RenderedHTMLCommon td {
+  padding-left: 0.85em;
+  padding-right: 0.85em;
+}
+.jupyter-wrapper .md-typeset__table table,
+.jupyter-wrapper .md-typeset__table {
+  box-sizing: border-box;  /* the theme's unset box-sizing made a full-width table 2 px wider than its frame */
+}
+
+/* a column is as wide as its title and cells (the titles stay on one line), not Material's 5rem at least: nine
+   short columns made a table wider than the page */
+.md-typeset table:not([class]) th {
+  min-width: 0;
+}

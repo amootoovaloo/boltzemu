@@ -6,7 +6,8 @@
     .flatMap((block) => [`${block} code`, `${block} a`]).join(", ");
   const AFTER = /([._(,=/])/;
   function breakable(element) {
-    if (element.dataset.bzBreaks || element.closest("pre, mjx-container, .arithmatex")) return;
+    // not in code blocks or maths, nor in a bullet of a table cell, which stays on one line
+    if (element.dataset.bzBreaks || element.closest("pre, mjx-container, .arithmatex, td li")) return;
     const text = element.textContent;
     if (text.length < 16 || /\s/.test(text.trim())) return;               // short, or words that break already
     element.dataset.bzBreaks = "1";
