@@ -615,3 +615,12 @@
 .md-typeset table:not([class]) th {
   min-width: 0;
 }
+
+/* a term of the glossary (overrides/hooks/glossary.py): dotted underline, its definition on hover */
+.md-typeset abbr.bz-term {
+  text-decoration: underline dotted;
+  text-decoration-color: var(--md-default-fg-color--light);
+  text-underline-offset: 0.2em;
+  cursor: help;
+  border-bottom: none;
+}

@@ -68,7 +68,7 @@ Angular power spectrum $C_\ell$
 :   The spectrum of two tracers on the sky at multipole $\ell$, an integral of $P(k, z)$ along the line of sight.
 
 Limber approximation
-:   The usual fast form of that integral, accurate when $\ell$ is large. Each multipole then uses a single
+:   The usual fast form of the angular power spectrum's integral, accurate when $\ell$ is large. Each multipole then uses a single
     wavenumber at each distance, $k = (\ell + 1/2)/\chi$.
 
 FKEM

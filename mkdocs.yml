@@ -59,6 +59,7 @@ extra_javascript:
   - https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-mml-chtml.js
 hooks:
   - overrides/hooks/notebook_links.py
+  - overrides/hooks/glossary.py
 plugins:
   - search
   - git-revision-date-localized:
