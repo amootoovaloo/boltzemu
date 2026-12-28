@@ -545,3 +545,18 @@
 .jupyter-wrapper mjx-container ::after {
   box-sizing: border-box;
 }
+
+/* a notebook cell that ends with a heading (a cell holding only a title): no space below it, so that the next
+   cell's heading or text sets the gap, as on the other pages where the two margins collapse into one */
+.jp-MarkdownOutput > h1:last-child,
+.jp-MarkdownOutput > h2:last-child,
+.jp-MarkdownOutput > h3:last-child,
+.jp-MarkdownOutput > h4:last-child {
+  margin-bottom: 0;
+}
+
+/* a notebook's later level-one headings are section titles: space above them as above a section (Material gives
+   h1, a page title elsewhere, none); the first cell's heading stays the page title */
+.jp-Cell:not(:first-child) .jp-MarkdownOutput > h1 {
+  margin-top: 1.6em;
+}
