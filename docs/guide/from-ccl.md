@@ -19,10 +19,10 @@ exact method.
 
 | | CCL | boltzemu |
 |---|---|---|
-| Language | C and NumPy | JAX: `jit`, `grad` and `vmap` on every parameter, tracers' included |
-| Speed | every call computed anew | compiled once with `jax.jit`, then milliseconds ([compiling and speed](speed.md)) |
+| Language | C and NumPy | JAX: `jit`, `grad`, `vmap` on every parameter |
+| Speed | every call computed anew | [compiled](speed.md) once with `jax.jit`, then milliseconds |
 | Derivatives | finite differences | exact, with `jax.grad` and `jax.jacfwd` |
-| Linear spectrum | CLASS, CAMB or a fit | the emulators of CLASS, `"emulator"` by default; the fits are there too |
+| Linear spectrum | CLASS, CAMB or a fit | the emulators of CLASS by default, and the fits |
 | Nonlinear spectrum | halofit, or HMcode from CAMB | halofit and HMcode-2020, both in JAX, at every $k$ |
 | Parameters | any value | inside the emulators' training box |
 | Neutrino temperature | `T_ncdm` = 0.71611 | `T_ncdm` = 0.71637, from $N_\mathrm{eff} = 3.044$ |
@@ -86,12 +86,13 @@ Tutorial [CCL's other ways in](../tutorials/observables/09_ccl_conveniences.ipyn
 
 | Where | boltzemu |
 |---|---|
-| Redshift-space distortions in Limber | within 3% of the exact integral at $\ell \ge 100$, with the recurrence of Padmanabhan et al. (2007) |
+| Redshift-space distortions in Limber | 3% of the exact integral at $\ell \ge 100$ (Padmanabhan et al. 2007) |
 | Exact integral beyond Limber | correct from $\ell = 2$, with a growth that depends on $k$ |
 | Comoving volume of a curved universe | its closed form, 0.0002% from the direct integral |
 | Trispectrum of two and three halos | each profile in its place: 0.002% from brute force |
 | Diagonal of the cNG covariance | 0.2% from the trispectrum projected without a table |
-| Fourier transforms of halo profiles | Einasto from its exact transform; FFTLog for a profile of one's own, 0.1% from the analytic NFW |
+| Einasto profile in Fourier space | its exact transform |
+| Profiles of one's own in Fourier space | FFTLog, 0.1% from the analytic NFW |
 | One-loop perturbation theory | direct integrals, 0.1% at any sampling |
 | Angular spectra of tSZ and CIB | a redshift grid that resolves $z = 0$: 0.01% at $\ell = 10$ |
 | Halo-model spectra beyond their table | a power law in $\ln P$: 0.02% from the extended table |

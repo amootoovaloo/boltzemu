@@ -624,3 +624,10 @@
   cursor: help;
   border-bottom: none;
 }
+
+/* table cells a little closer on every page, as in the notebooks: rows on one line fit a 1280 px window */
+.md-typeset table:not([class]) th,
+.md-typeset table:not([class]) td {
+  padding-left: 0.85em;
+  padding-right: 0.85em;
+}
