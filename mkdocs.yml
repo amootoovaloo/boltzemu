@@ -65,6 +65,12 @@ plugins:
   - git-revision-date-localized:
       type: date
       fallback_to_build_date: true
+  - glightbox:
+      touchNavigation: true
+      loop: false
+      zoomable: true
+      draggable: true
+      skip_classes: [bz-hero__logo]
   - mkdocs-jupyter:
       execute: false
       include: ["tutorials/*.ipynb", "tutorials/**/*.ipynb"]

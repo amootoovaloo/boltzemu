@@ -631,3 +631,13 @@
   padding-left: 0.85em;
   padding-right: 0.85em;
 }
+
+/* a figure opened full size (glightbox): drawn on white, as on the page; in the dark scheme inverted as on the
+   page, so its background turns dark and its lines light */
+.gslide-image img {
+  background: #fff;
+  border-radius: 0.3rem;
+}
+[data-md-color-scheme="slate"] .gslide-image img {
+  filter: invert(0.9) hue-rotate(180deg) saturate(1.15);
+}
