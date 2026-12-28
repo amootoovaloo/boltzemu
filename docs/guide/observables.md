@@ -9,6 +9,8 @@
   passes any spectrum of one's own;
 - angular spectra use the Limber approximation unless `l_limber=` is given.
 
+<div class="bz-ends" markdown>
+
 | Topic | Functions | Tutorial |
 |---|---|---|
 | Distances, growth, densities | `comoving_radial_distance`, `angular_diameter_distance`, `growth_factor`, `omega_x`... | [distances](../tutorials/ccl_examples/01_distances.ipynb) |
@@ -22,6 +24,8 @@
 | Baryons, modified gravity | `BaryonsvanDaalen19`, `BaryonsSchneider15`, `MuSigmaMG` | [modified gravity](../tutorials/observables/03_modified_gravity.ipynb) |
 | Nonlinear $P(k)$ | halofit; HMcode-2020 and its baryonic feedback | [HMcode-2020](../tutorials/observables/08_hmcode.ipynb) |
 | Others' emulators | CosmicEmu, Baccoemu (linear, nonlinear, baryons), the Mira-Titan and Dark Emulator mass functions | [Mira-Titan](../tutorials/observables/10_mira_titan.ipynb), [Baccoemu, Dark Emulator](../tutorials/observables/12_baccoemu_dark_emulator.ipynb) |
+
+</div>
 
 ## Ingredients of one's own
 

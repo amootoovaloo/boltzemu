@@ -4,6 +4,8 @@ Generated from the docstrings. `import boltzemu as bp` exposes the `Cosmology`, 
 (`bp.angular_cl`, `bp.halos`, ...) and the emulators (`bp.emulator`). The names are CCL's, so a call that works
 in CCL works here with `bp` in place of `ccl`.
 
+<div class="bz-first" markdown>
+
 | Page | What it covers | Start with |
 |---|---|---|
 | [Cosmology](cosmology.md) | The parameters, CCL's methods and the tabulated mode | `bp.Cosmology`, `bp.CosmologyCalculator` |
@@ -21,5 +23,7 @@ in CCL works here with `bp` in place of `ccl`.
 | [Halo model](jaxccl/halos.md) | Mass functions, biases, profiles and halo-model spectra | `bp.halos.HMCalculator` |
 | [Perturbation theory](jaxccl/nl_pt.md) | Eulerian and Lagrangian one-loop spectra | `bp.nl_pt.EulerianPTCalculator` |
 | [Baryons and modified gravity](jaxccl/other.md) | Baryonic feedback and the $\mu$–$\Sigma$ model | `bp.baryons.BaryonsSchneider15` |
+
+</div>
 
 Each page opens with a table of its classes and functions, each with its one-line summary.

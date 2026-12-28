@@ -7,12 +7,14 @@
   max-width: 1440px;
 }
 
-/* justified prose (not code, tables or headings) */
+/* justified prose and table cells (not code or headings); a cell's last line, and so a one-line cell, stays left */
 .md-typeset p,
 .md-typeset li,
 .md-typeset dd,
+.md-typeset td,
 .jp-RenderedMarkdown p,
-.jp-RenderedMarkdown li {
+.jp-RenderedMarkdown li,
+.jp-RenderedMarkdown td {
   text-align: justify;
   hyphens: auto;
   -webkit-hyphens: auto;
@@ -514,4 +516,11 @@
 .jupyter-wrapper .jp-Notebook .jp-Cell {
   padding-left: 0;
   padding-right: 0;
+}
+
+/* tables whose first column (bz-first), or first and last (bz-ends), stay on one line; the middle wraps */
+.md-typeset .bz-first td:first-child,
+.md-typeset .bz-ends td:first-child,
+.md-typeset .bz-ends td:last-child {
+  white-space: nowrap;
 }

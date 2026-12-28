@@ -22,7 +22,7 @@ the observables with CCL given the same input, or with an exact calculation.
 | Dark Emulator mass function | CCL | 0.005% |
 | Lagrangian perturbation theory | velocileptors; CCL | $10^{-6}$%; $7 \times 10^{-4}$% |
 | $C_\ell$ of shear, clustering and magnification, $10 \le \ell \le 3000$ | CCL | 0.07% |
-| $C_\ell$ with redshift-space distortions, $20 \le \ell \le 300$ | CCL's exact calculation | 0.4% |
+| $C_\ell$ with redshift-space distortions, $20 \le \ell \le 300$ | CCL's&nbsp;exact&nbsp;calculation | 0.4% |
 | Correlation functions | exact integral | 0.03% of the largest value |
 | Trispectrum of two to four halos | exact integral | 0.002% |
 | Connected covariance | exact calculation | 0.2% |

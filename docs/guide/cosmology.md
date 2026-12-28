@@ -17,15 +17,15 @@ the dependence on scale lives in $T(k, z)$). Give either `sigma8` or `A_s`.
 |---|---|---|
 | `omega_cdm`, `omega_b` | physical densities $\Omega h^2$ (or CCL's `Omega_c`, `Omega_b`) | required |
 | `h`, `n_s` | Hubble parameter, spectral index | required |
-| `sigma8` or `A_s` | amplitude | one of the two |
+| `sigma8` or `A_s` | amplitude | either |
 | `m_nu` | sum of the neutrino masses, eV, or a list of masses (as in CCL) | 0 |
-| `mass_split` | `"normal"`, `"inverted"` (three masses with the measured splittings), `"equal"` (three equal masses), `"single"` (one massive species), `"list"` (`m_nu=[m1, m2, m3]`): CCL's values and meanings | `"normal"`, as in CCL |
+| `mass_split` | `"normal"`, `"inverted"` (three masses with the measured splittings), `"equal"` (three equal masses), `"single"` (one massive species), `"list"` (`m_nu=[m1, m2, m3]`): CCL's values and meanings | `"normal"` |
 | `w0`, `wa` | dark energy, $w(a) = w_0 + w_a (1 - a)$ | $-1$, 0 |
 | `Omega_k` | curvature, positive for an open universe | 0 |
 | `Neff` | effective number of neutrino species, the massive ones included | 3.044 |
 | `T_CMB` | CMB temperature today, K | 2.7255 |
 | `T_ncdm` | temperature of the massive neutrinos, in units of $T_\mathrm{CMB}$ (as in CCL; massless species make up `Neff`) | 0.71637 |
-| `Omega_g` | photon density today, in place of $T_\mathrm{CMB}$'s (as in CCL; background only) | from `T_CMB` |
+| `Omega_g` | photon density today, in place of $T_\mathrm{CMB}$'s (as in CCL; background only) | from&nbsp;`T_CMB` |
 | `matter` | `"total"` (all matter, as in CCL) or `"cb"` (cold dark matter and baryons) | `"total"` |
 | `baryonic_effects` | a baryon model applied to the nonlinear spectrum, as in CCL | none |
 | `extra_parameters` | CCL's dictionary: HMcode-2020's version and $\log_{10} T_\mathrm{AGN}$ | none |
@@ -35,12 +35,12 @@ the dependence on scale lives in $T(k, z)$). Give either `sigma8` or `A_s`.
 
 | | Name | Covers |
 |---|---|---|
-| Transfer function | `"emulator"` (default) | the shipped emulator set of CLASS: everything above |
+| Transfer&nbsp;function | `"emulator"` (default) | the shipped emulator set of CLASS: everything above |
 | | `"eisenstein_hu"`, `"eisenstein_hu_nowiggles"`, `"bbks"` | CCL's analytic fits, for any cosmology as in CCL: the massive neutrinos count in $\Omega_m$ today, and the rest acts through the growth factor |
 | | `bp.emulator.load(...)` | another emulator set, or an emulator of $P(k, z)$ itself |
 | | a function `(k, a, cosmo) -> T` | your own, called as CCL's spectra are |
-| Growth factor | always | CCL's: the growth equation with the full background, massive neutrinos clustering |
-| Nonlinear $P(k)$ | `"halofit"` | Takahashi et al. (2012) on the linear spectrum, as CCL has it: Bird et al.'s neutrino terms, $w = w_0$ at every redshift |
+| Growth&nbsp;factor | always | CCL's: the growth equation with the full background, massive neutrinos clustering |
+| Nonlinear&nbsp;$P(k)$ | `"halofit"` | Takahashi et al. (2012) on the linear spectrum, as CCL has it: Bird et al.'s neutrino terms, $w = w_0$ at every redshift |
 | | `"hmcode2020"` | HMcode-2020 in JAX, with its baryonic feedback (`extra_parameters`, CCL's keys) |
 | | `bp.CosmicemuMTIIPk()`, `bp.CosmicemuMTIVPk()` | CCL's CosmicEmu (Mira-Titan II and IV), in JAX; needs pyccl for its data |
 | | `bp.BaccoemuNonlinear()` | CCL's Baccoemu, in JAX (`transfer_function=bp.BaccoemuLinear()` for its linear spectrum, `baryonic_effects=bp.BaccoemuBaryons()` for its baryons) |
