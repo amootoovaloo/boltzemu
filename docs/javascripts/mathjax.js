@@ -7,6 +7,8 @@ window.MathJax = {
     processEscapes: true,
     processEnvironments: true
   },
+  // an inline equation moves to the next line whole, rather than breaking at = or \in (MathJax 4's default)
+  output: {linebreaks: {inline: false}},
   // pymdownx.arithmatex marks the math of the pages and docstrings; the notebooks' markdown cells hold raw $...$,
   // and the table of contents the raw \(...\) of headings with math
   options: {ignoreHtmlClass: ".*|", processHtmlClass: "arithmatex|jp-RenderedMarkdown|jp-MarkdownOutput|md-nav__link|md-ellipsis"}

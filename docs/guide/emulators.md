@@ -31,30 +31,27 @@ The model is chosen from the cosmology. Outside its box an emulator refuses with
 loaded with `outside_box="nan"`, it gives NaN there instead, for a sampler. A box of your own takes a set of your
 own ([sets](#sets)).
 
-<div class="bz-nowrap" markdown>
+Four base models, each used for the cosmologies below and trained on these ranges:
 
-| Model | Used when | Parameters and ranges |
-|---|---|---|
-| `lcdm` | $\sum m_\nu = 0$, $w_0 = -1$, $w_a = 0$ | $\omega_c \in [0.096, 0.144]$, $\omega_b \in [0.0195, 0.0255]$, $h \in [0.58, 0.82]$ |
-| `nu` | $\sum m_\nu > 0$, $w_0 = -1$, $w_a = 0$ | the above, and $\sum m_\nu \in [0.016, 0.544]$ eV |
-| `nu_w` | $w_a = 0$ | the above, and $w_0 \in [-1.36, -0.64]$ |
-| `nu_w0wa` | otherwise | the above, and $w_a \in [-1.68, 0.48]$ |
+- `lcdm`, for $\sum m_\nu = 0$, $w_0 = -1$ and $w_a = 0$: $\omega_c \in [0.096, 0.144]$,
+  $\omega_b \in [0.0195, 0.0255]$ and $h \in [0.58, 0.82]$.
+- `nu`, for $\sum m_\nu > 0$, $w_0 = -1$ and $w_a = 0$: the above, and $\sum m_\nu \in [0.016, 0.544]$ eV.
+- `nu_w`, for $w_a = 0$: the above, and $w_0 \in [-1.36, -0.64]$.
+- `nu_w0wa`, otherwise: the above, and $w_a \in [-1.68, 0.48]$.
 
-</div>
+Corrections on top of them, each used for the case below and trained on these ranges:
 
-<div class="bz-nowrap" markdown>
-
-| Correction | Used when | Range |
-|---|---|---|
-| `normal`, `inverted` | `mass_split="normal"` (default), `"inverted"` | $\sum m_\nu \ge 0.0593$, $0.0995$ eV |
-| `single` | `mass_split="single"` (one massive species) | as `nu` |
-| `masses`, `two_masses` | a list of three, or two, masses | as `nu`, any shares of the sum |
-| `neff` | $N_\mathrm{eff} \ne 3.044$, no massive neutrinos | $N_\mathrm{eff} \in [1.75, 4.75]$ |
-| `neff_nu` | other $N_\mathrm{eff}$ or `T_ncdm`, three massive species | $N_\mathrm{rel} \in [0, 2.21]$, `T_ncdm` $\in [0.685, 0.745]$ |
-| `neff_single` | the same, one massive species | $N_\mathrm{rel} \in [0.56, 3.90]$, `T_ncdm` as above |
-| `neff_two_masses` | the same, a list of two masses | $N_\mathrm{rel} \in [0, 3.05]$, any share of the sum |
-
-</div>
+- `normal` and `inverted`, for `mass_split="normal"` (the default) and `"inverted"`: $\sum m_\nu \ge 0.0593$ eV
+  and $\sum m_\nu \ge 0.0995$ eV.
+- `single`, for `mass_split="single"`, one massive species: the range of `nu`.
+- `masses` and `two_masses`, for a list of three or two masses: the range of `nu`, with any shares of the sum.
+- `neff`, for $N_\mathrm{eff} \ne 3.044$ without massive neutrinos: $N_\mathrm{eff} \in [1.75, 4.75]$.
+- `neff_nu`, for another $N_\mathrm{eff}$ or `T_ncdm` with three massive species: $N_\mathrm{rel} \in [0, 2.21]$
+  and `T_ncdm` $\in [0.685, 0.745]$.
+- `neff_single`, the same with one massive species, in place of `single` plus `neff_nu`:
+  $N_\mathrm{rel} \in [0.56, 3.90]$, with `T_ncdm` as above.
+- `neff_two_masses`, the same with a list of two masses, in place of `two_masses` plus `neff_nu`:
+  $N_\mathrm{rel} \in [0, 3.05]$, with any share of the sum.
 
 $N_\mathrm{rel}$ is the number of massless species, with $N_\mathrm{ncdm}$ massive ones (three, one or two):
 
