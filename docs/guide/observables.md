@@ -9,21 +9,21 @@
   passes any spectrum of one's own;
 - angular spectra use the Limber approximation unless `l_limber=` is given.
 
-<div class="bz-ends" markdown>
+<div class="bz-first" markdown>
 
 | Topic | Functions | Tutorial |
 |---|---|---|
-| Distances, growth, densities | `comoving_radial_distance`, `angular_diameter_distance`, `growth_factor`, `omega_x`... | [distances](../tutorials/ccl_examples/01_distances.ipynb) |
-| Angular spectra | `WeakLensingTracer`, `NumberCountsTracer`, `CMBLensingTracer`, `ISWTracer`, `tSZTracer`, `CIBTracer`, `angular_cl` | [angular spectra](../tutorials/ccl_examples/03_cells_correlations.ipynb), [beyond Limber](../tutorials/observables/04_beyond_limber.ipynb) |
-| Tracers of one's own | `Tracer` and `add_tracer`, with CCL's arguments | below |
-| Spectra of one's own | `Pk2D` (CCL's signature, from tables of $P(k, a)$), or any function `(k, a, cosmo) -> P`, as CCL's `Pk2D` is called; `linear_power`, `nonlin_power` evaluate either | [the emulators in CCL](../tutorials/observables/07_emulators_in_ccl.ipynb) |
-| Correlation functions | `correlation`, `correlation_3d`, `correlation_multipole`, `correlation_pi_sigma` | [angular spectra and correlations](../tutorials/ccl_examples/03_cells_correlations.ipynb) |
-| Halo model | `bp.halos`: mass functions, bias, concentrations, profiles, `halomod_power_spectrum`, trispectra, cluster counts and lensing; `get_delta_c`, `mass2radius_lagrangian` | [against CCL](../tutorials/observables/01_ccl_comparison.ipynb), [clusters](../tutorials/observables/06_clusters.ipynb) |
-| Covariances | `angular_cl_cov_cNG`, `angular_cl_cov_SSC`, `sigma2_B_disc`, Gaussian covariances | [clusters](../tutorials/observables/06_clusters.ipynb) |
-| Nonlinear bias, alignments | `bp.nl_pt.EulerianPTCalculator`, `bp.nl_pt.LagrangianPTCalculator`, `bp.nl_pt.BaccoLbiasCalculator` | [perturbation theory](../tutorials/observables/05_perturbation_theory.ipynb), [Lagrangian](../tutorials/observables/11_lagrangian_pt.ipynb), [Baccoemu](../tutorials/observables/12_baccoemu_dark_emulator.ipynb) |
-| Baryons, modified gravity | `BaryonsvanDaalen19`, `BaryonsSchneider15`, `MuSigmaMG` | [modified gravity](../tutorials/observables/03_modified_gravity.ipynb) |
-| Nonlinear $P(k)$ | halofit; HMcode-2020 and its baryonic feedback | [HMcode-2020](../tutorials/observables/08_hmcode.ipynb) |
-| Others' emulators | CosmicEmu, Baccoemu (linear, nonlinear, baryons), the Mira-Titan and Dark Emulator mass functions | [Mira-Titan](../tutorials/observables/10_mira_titan.ipynb), [Baccoemu, Dark Emulator](../tutorials/observables/12_baccoemu_dark_emulator.ipynb) |
+| Distances, growth, densities | <ul><li>`comoving_radial_distance`</li><li>`angular_diameter_distance`</li><li>`growth_factor`</li><li>`omega_x`</li><li>and CCL's others</li></ul> | <ul><li>[distances](../tutorials/ccl_examples/01_distances.ipynb)</li></ul> |
+| Angular spectra | <ul><li>`WeakLensingTracer`</li><li>`NumberCountsTracer`</li><li>`CMBLensingTracer`</li><li>`ISWTracer`</li><li>`tSZTracer`</li><li>`CIBTracer`</li><li>`angular_cl`</li></ul> | <ul><li>[angular spectra](../tutorials/ccl_examples/03_cells_correlations.ipynb)</li><li>[beyond Limber](../tutorials/observables/04_beyond_limber.ipynb)</li></ul> |
+| Tracers of one's own | <ul><li>`Tracer`</li><li>`add_tracer`, with CCL's arguments</li></ul> | <ul><li>[ingredients of one's own](#ingredients-of-ones-own)</li></ul> |
+| Spectra of one's own | <ul><li>`Pk2D`, from tables of $P(k, a)$</li><li>any function `(k, a, cosmo) -> P`</li><li>`linear_power`, `nonlin_power`, for either</li></ul> | <ul><li>[the emulators in CCL](../tutorials/observables/07_emulators_in_ccl.ipynb)</li></ul> |
+| Correlation functions | <ul><li>`correlation`</li><li>`correlation_3d`</li><li>`correlation_multipole`</li><li>`correlation_pi_sigma`</li></ul> | <ul><li>[angular spectra and correlations](../tutorials/ccl_examples/03_cells_correlations.ipynb)</li></ul> |
+| Halo model | <ul><li>`bp.halos`: mass functions, bias</li><li>concentrations, profiles</li><li>`halomod_power_spectrum`, trispectra</li><li>cluster counts and lensing</li><li>`get_delta_c`, `mass2radius_lagrangian`</li></ul> | <ul><li>[against CCL](../tutorials/observables/01_ccl_comparison.ipynb)</li><li>[clusters](../tutorials/observables/06_clusters.ipynb)</li></ul> |
+| Covariances | <ul><li>`angular_cl_cov_cNG`</li><li>`angular_cl_cov_SSC`</li><li>`sigma2_B_disc`</li><li>Gaussian covariances</li></ul> | <ul><li>[clusters](../tutorials/observables/06_clusters.ipynb)</li></ul> |
+| Nonlinear bias, alignments | <ul><li>`bp.nl_pt.EulerianPTCalculator`</li><li>`bp.nl_pt.LagrangianPTCalculator`</li><li>`bp.nl_pt.BaccoLbiasCalculator`</li></ul> | <ul><li>[perturbation theory](../tutorials/observables/05_perturbation_theory.ipynb)</li><li>[Lagrangian](../tutorials/observables/11_lagrangian_pt.ipynb)</li><li>[Baccoemu](../tutorials/observables/12_baccoemu_dark_emulator.ipynb)</li></ul> |
+| Baryons, modified gravity | <ul><li>`BaryonsvanDaalen19`</li><li>`BaryonsSchneider15`</li><li>`MuSigmaMG`</li></ul> | <ul><li>[modified gravity](../tutorials/observables/03_modified_gravity.ipynb)</li></ul> |
+| Nonlinear $P(k)$ | <ul><li>halofit</li><li>HMcode-2020 and its baryonic feedback</li></ul> | <ul><li>[HMcode-2020](../tutorials/observables/08_hmcode.ipynb)</li></ul> |
+| Others' emulators | <ul><li>CosmicEmu</li><li>Baccoemu: linear, nonlinear, baryons</li><li>Mira-Titan mass function</li><li>Dark Emulator mass function</li></ul> | <ul><li>[Mira-Titan](../tutorials/observables/10_mira_titan.ipynb)</li><li>[Baccoemu, Dark Emulator](../tutorials/observables/12_baccoemu_dark_emulator.ipynb)</li></ul> |
 
 </div>
 
