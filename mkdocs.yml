@@ -167,6 +167,10 @@ nav:
       - Inference:
           - 01 · Derivatives: tutorials/inference/01_derivatives.ipynb
           - 02 · Fisher forecast: tutorials/inference/02_fisher_forecast.ipynb
+  - Examples:
+      - examples/index.md
+      - A synthetic survey: examples/synthetic.md
+      - KiDS-1000: examples/kids1000.md
   - API reference:
       - api/index.md
       - Cosmology: api/cosmology.md

@@ -102,7 +102,7 @@ m_nu = [0.06, 1.0]
 sizes = [4096, 512, 512]
 ```
 
-Values not given keep those of the shipped set, `src/boltzemu/emulator/configs/default.toml`.
+Values not given keep those of the default set, `src/boltzemu/emulator/configs/narrowprior.toml`.
 
 The build stores its CLASS runs in `data/sets/<name>/`, as $\ln T(k, z)$ itself, each file labelled with a hash of
 the recipe it was made with, so that a build resumes safely and two sets never overwrite each other. The growth that
@@ -122,7 +122,7 @@ A set is used as a whole: the corrections come from the same set as the base emu
 is loaded, every component is checked against today's conventions (the physical constants, the growth and the
 settings of the growth equation); a set built with other conventions is refused, as is a folder without a manifest.
 
-The shipped set, `default`, is one such set, built from `default.toml`, with the four models and all their
+The default set, `narrowprior`, is one such set, built from `narrowprior.toml`, with the four models and all their
 corrections:
 
 ```bash

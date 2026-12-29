@@ -336,7 +336,8 @@
   max-width: 100%;
   height: auto;
 }
-[data-md-color-scheme="slate"] .jp-OutputArea-output img {
+[data-md-color-scheme="slate"] .jp-OutputArea-output img,
+[data-md-color-scheme="slate"] .md-typeset img[src*="assets/examples/"] {
   /* the figures are drawn on white: in the dark scheme their lightness is inverted and their hues turned back, so
      the background turns dark, black lines light, and each colour keeps its hue */
   filter: invert(0.9) hue-rotate(180deg) saturate(1.15);
