@@ -67,6 +67,12 @@ docs = [
     # wraps long signatures on the API pages (mkdocstrings' line_length)
     "ruff>=0.8",
 ]
+examples = [
+    "astropy>=8.0.3",
+    "emcee>=3.1.6",
+    "getdist>=1.7.7",
+    "numpyro>=0.23.0",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -80,6 +86,8 @@ testpaths = ["tests"]
 markers = ["slow: comparisons with CLASS and CCL, derivative checks and training (5 s or more each); skip with -m 'not slow'"]
 
 [tool.ruff]
+src = [".", "src", "examples/KiDS1000"]            # where our own packages are, for the order of the imports
+extend-exclude = ["examples/KiDS1000/montepython"]  # the original likelihood, kept as it is
 line-length = 120
 extend-include = ["*.ipynb"]
 
@@ -93,6 +101,7 @@ pep8-naming.ignore-names = ["A_s", "H0", "Omega*", "T_*", "D", "T", "N_*"]
 "src/boltzemu/backends/transfer/eisenstein_hu.py" = ["N802", "N806"]  # variables named as in Eisenstein & Hu (1998)
 "src/boltzemu/jaxccl/**" = ["N802", "N803"]                    # CCL's names: sigmaR, halomod_Tk3D_cNG, Neff, with_NC
 "src/boltzemu/cosmology.py" = ["N803"]                          # CCL's arguments: Omega_c, Neff, HMCode_logT_AGN
+"examples/**" = ["F722", "N815"]                    # jaxtyping's shapes, "n_bins n_z"; parameters named eta_IA
 "*.ipynb" = ["E402"]                                # notebooks import after their markdown cells
 
 [tool.ruff.lint.isort]
