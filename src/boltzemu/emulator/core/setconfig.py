@@ -7,6 +7,8 @@ user chooses:
   as the emulators are least accurate at the edges of what they were trained on;
 - the models (`lcdm`, `nu`, `nu_w`, `nu_w0wa`) with the sizes of their training, validation and test sets and their
   networks;
+- the inputs whose points are spread uniformly in their logarithm (`log_sampled`; none by default): over a wide range of
+  $\omega_\mathrm{cdm}$ this puts more of them at its low end, where the baryons leave the strongest imprint;
 - the conventions: the CLASS grids, $n_s$ of the runs, the random seeds, the growth that the emulators' bookkeeping
   removes from $\ln T$ (CCL's, the only one boltzemu has).
 
@@ -23,7 +25,7 @@ m_nu = [0.06, 1.0]
 sizes = [4096, 512, 512]
 ```
 
-Every value has a default, that of the shipped set, read from its configuration (`configs/default.toml`), the one
+Every value has a default, that of the default set, read from its configuration (`configs/narrowprior.toml`), the one
 place these numbers are written; a file changes some of them.
 """
 
@@ -78,7 +80,7 @@ SHARES = ("lightest_share", "middle_share")
 
 # inputs that cannot be negative: a widened prior stops at zero
 NON_NEGATIVE = ("omega_cdm", "omega_b", "h", "m_nu", "Neff", "T_ncdm")
-DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "configs" / "default.toml"
+DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "configs" / "narrowprior.toml"
 # the defaults of every set are the shipped set's, read from its configuration: one source for every number
 _DEFAULTS = tomllib.loads(DEFAULT_CONFIG.read_text())
 
@@ -119,9 +121,10 @@ class GridConfig(Settings):
 class SetConfig(Settings):
     """An emulator set: the box, the models, the conventions (module docstring)."""
 
-    name: str = "default"
+    name: str = "narrowprior"
     priors: dict[str, tuple[float, float]] = Field(default_factory=default_priors)
     widen: float = Field(0.1, ge=0)
+    log_sampled: tuple[str, ...] = ()  # inputs sampled uniformly in their logarithm
     models: dict[Model, ModelConfig] = Field(
         default_factory=lambda: {name: ModelConfig(**value) for name, value in _default_models().items()}
     )
@@ -144,6 +147,11 @@ class SetConfig(Settings):
             if low >= high:
                 raise ValueError(f"the prior of {name} is empty: [{low}, {high}]")
         object.__setattr__(self, "priors", priors)
+        for name in self.log_sampled:
+            if name not in priors:
+                raise ValueError(f"log_sampled: {name} is not an input with a prior ({', '.join(priors)})")
+            if self.range_of(name)[0] <= 0:
+                raise ValueError(f"log_sampled: the training range of {name} reaches zero")
         defaults = _default_correction_sizes()
         if set(defaults) - set(self.correction_sizes):
             object.__setattr__(self, "correction_sizes", {**defaults, **self.correction_sizes})
@@ -227,8 +235,15 @@ class SetConfig(Settings):
             seeds=self.seeds,
             grids=self.grids.model_dump(mode="json"),
             reference=reference(),
+            **self._sampling(MODEL_INPUTS[model]),
         )
         return hashlib.sha256(json.dumps(recipe, sort_keys=True).encode()).hexdigest()[:12]
+
+    def _sampling(self, inputs):
+        """What a recipe says of the inputs sampled in their logarithm: nothing if there are none, so that the hashes
+        of the sets that sample every input uniformly stay as they were."""
+        names = [name for name in inputs if name in self.log_sampled]
+        return {"log_sampled": names} if names else {}
 
     def correction_data_hash(self, name):
         """What the pairs of CLASS runs of a correction depend on."""
@@ -238,6 +253,7 @@ class SetConfig(Settings):
             seeds=self.correction_seeds,
             grids=self.grids.model_dump(mode="json"),
             reference=reference(),
+            **self._sampling(CORRECTION_INPUTS[name]),
         )
         return hashlib.sha256(json.dumps(recipe, sort_keys=True).encode()).hexdigest()[:12]
 

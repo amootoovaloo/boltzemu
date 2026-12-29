@@ -13,7 +13,7 @@ from boltzemu.emulator.core.training import EarlyStopping
 
 
 def test_defaults():
-    default = load_set_config()  # the shipped set's configs/default.toml
+    default = load_set_config()  # the shipped set's configs/narrowprior.toml
     assert default.models["nu_w0wa"].sizes == (16384, 2048, 2048) and default.models["nu_w0wa"].width == 256
     assert default.priors == default_priors() and default.growth == "ccl"
     assert default.emulator.early_stopping.patience == 20 and default.correction_emulator.pca_tolerance == 5e-5

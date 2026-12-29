@@ -1,0 +1,66 @@
+# An emulator set with wide priors, for weak data such as cosmic shear alone. Its training box contains the default
+# set's. Values not given are those of narrowprior.toml. Build it with
+#
+#     uv run --extra class boltzemu-emulator set build --config src/boltzemu/emulator/configs/wideprior.toml
+name = "wideprior"
+widen = 0.02                  # of each prior's width, on each side: 10% of omega_cdm's would reach 0.03
+log_sampled = ["omega_cdm"]   # more points at low omega_cdm, where the errors are largest
+
+[priors]
+omega_cdm = [0.05, 0.255]
+omega_b = [0.019, 0.026]
+h = [0.55, 0.90]
+m_nu = [0.02, 0.55]     # eV, the sum of the masses
+# these four: the default set's training ranges, not wider
+w0 = [-1.35, -0.65]
+wa = [-1.65, 0.45]
+Neff = [1.8, 4.7]
+T_ncdm = [0.685, 0.745]  # in units of T_CMB
+
+# networks of width 256: at 128 the network, not the number of CLASS runs, limits the accuracy over this box;
+# 512 with w0 and wa, whose errors at 256 were twice as large
+[models.lcdm]
+sizes = [4096, 512, 512]
+width = 256
+
+[models.nu]
+sizes = [8192, 1024, 1024]
+width = 256
+
+[models.nu_w]
+sizes = [16384, 2048, 2048]
+width = 256
+
+[models.nu_w0wa]
+sizes = [32768, 4096, 4096]
+width = 512
+
+[correction_sizes]
+neff = [2048, 512, 512]
+neff_nu = [6144, 768, 768]
+normal = [1024, 256, 256]
+inverted = [1024, 256, 256]
+single = [1024, 256, 256]
+neff_single = [6144, 768, 768]
+masses = [4096, 512, 512]
+two_masses = [2048, 256, 256]
+neff_two_masses = [6144, 768, 768]
+
+# a wider box needs more components: the default cap, 80, was reached with the priors of KiDS-1000
+[emulator]
+pca_tolerance = 1e-4
+max_components = 150
+
+# The settings below are those of the shipped nu_w0wa and neff_single, trained longer than the others: the other
+# emulators met the tolerance with a patience of 20, and the other corrections with a width of 128. The description.json
+# of each emulator holds the settings it was trained with.
+[emulator.early_stopping]
+patience = 100
+
+[correction_emulator]
+pca_tolerance = 5e-5
+max_components = 150
+width = 256
+
+[correction_emulator.early_stopping]
+patience = 100

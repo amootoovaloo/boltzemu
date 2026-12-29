@@ -181,7 +181,7 @@ def _fit(names, ranges, targets, emulator):
 
 def set_folder(config, folder=None):
     """Where the set is: folder, or the registry's place for its name. Only the place: `build` refuses to write into
-    the shipped default set itself (registry.guard), and `status` only reads."""
+    the shipped sets themselves (registry.guard), and `status` only reads."""
     from boltzemu.emulator.core.registry import destination  # noqa: PLC0415
 
     return Path(folder) if folder is not None else destination(config.name, overwrite_default=True)
@@ -192,6 +192,8 @@ def _write_component(path, network, arrays, description):
 
     path.mkdir(parents=True, exist_ok=True)
     eqx.tree_serialise_leaves(path / "network.eqx", network)
+    # single precision halves the file, and changes P by less than 1e-5 %
+    arrays = {**arrays, "components": np.asarray(arrays["components"], dtype=np.float32)}
     np.savez_compressed(path / "pca.npz", **arrays)
     descriptions.write(path, description)
 

@@ -1,0 +1,95 @@
+{
+  "format_version": 1,
+  "kind": "correction",
+  "model": "inverted",
+  "parameters": [
+    "omega_cdm",
+    "omega_b",
+    "h",
+    "m_nu"
+  ],
+  "species": [
+    "cb",
+    "total"
+  ],
+  "ranges": {
+    "omega_cdm": [
+      0.0459,
+      0.2591
+    ],
+    "omega_b": [
+      0.01886,
+      0.02614
+    ],
+    "h": [
+      0.543,
+      0.907
+    ],
+    "m_nu": [
+      0.0995,
+      0.5606
+    ]
+  },
+  "width": 128,
+  "depth": 3,
+  "conventions": {
+    "n_massive_nu": 3,
+    "N_eff": 3.044,
+    "T_CMB": 2.7255,
+    "neutrino_temperature_ratio": 0.7163687246184776,
+    "class_k_norm": 1e-05,
+    "growth": "ccl",
+    "growth_settings": {
+      "quadrature_nodes": 64,
+      "ode_a_initial": 1e-06,
+      "ode_steps": 4000,
+      "superhorizon_steps": 1000
+    }
+  },
+  "provenance": {
+    "created": "2026-12-29",
+    "commit": "d9bbbd19b65d1485adaf3d9287e0f829bb494d9f",
+    "boltzemu": "0.0.1",
+    "jax": "0.12.1",
+    "classy": "3.4.5.0"
+  },
+  "data_hash": "d5331ee00343",
+  "set": "wideprior",
+  "largest_correction": 0.0027208194692494025,
+  "config": {
+    "emulator": {
+      "pca_tolerance": 5e-05,
+      "max_components": 150,
+      "pca_max_samples": 8192,
+      "width": 128,
+      "depth": 3,
+      "adam_steps": 20000,
+      "learning_rate": 0.001,
+      "final_learning_rate_fraction": 0.01,
+      "batch_size": null,
+      "lbfgs_steps": 20000,
+      "lbfgs_memory": 50,
+      "seed": 0,
+      "log_every": 2000,
+      "early_stopping": {
+        "validation_every": 100,
+        "patience": 20,
+        "min_improvement": 0.01
+      }
+    },
+    "sizes": [
+      1024,
+      256,
+      256
+    ],
+    "seeds": [
+      11,
+      12,
+      13
+    ]
+  },
+  "n_components": 16,
+  "compression_error": 4.467989078440541e-05,
+  "test_max_error": 0.0005048132139164846,
+  "test_median_error": 5.5045998783898685e-06
+}

@@ -87,11 +87,17 @@ def _check_cases(
 ):
     """The cosmologies of the final check: for each model, Sobol points inside its prior; with massive neutrinos,
     combinations of every split and list with N_eff, T_ncdm and dark energy (the widest model's prior)."""
+    from boltzemu.background import massless_species  # noqa: PLC0415
+    from boltzemu.neutrinos import masses_from_shares, minimum_sum  # noqa: PLC0415
+
     cases = []
     for model in config.models:
         priors = {p: config.priors[p] for p in MODEL_INPUTS[model]}
         for row in sobol(priors, n_per_model, seed):
-            cases.append((model, dict(zip(priors, row)), {}))
+            values = dict(zip(priors, row))
+            # sums of masses too small for the normal hierarchy: three equal masses, what the base emulators learn
+            light = 0 < values.get("m_nu", 0.0) < minimum_sum("normal") * 1.001
+            cases.append((model, values, {"mass_split": "equal"} if light else {}))
     neutrino_models = [m for m in ("nu_w0wa", "nu_w", "nu") if m in config.models]
     if not neutrino_models:
         return cases
@@ -105,9 +111,6 @@ def _check_cases(
         share_1=(0.0, 1.0),
         share_2=(0.0, 1.0),
     )
-    from boltzemu.background import massless_species  # noqa: PLC0415
-    from boltzemu.neutrinos import masses_from_shares, minimum_sum  # noqa: PLC0415
-
     splits = ("normal", "inverted", "single", "masses", "two_masses")
     for row in sobol(priors, 4 * n_combinations, seed + 1):
         values = dict(zip(names, row))

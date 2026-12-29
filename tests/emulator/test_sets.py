@@ -11,7 +11,7 @@ from boltzemu.emulator import build
 from boltzemu.emulator.core import description as descriptions
 from boltzemu.emulator.core.paths import DEFAULT_SET
 from boltzemu.emulator.core.registry import ENVIRONMENT_VARIABLE, destination, guard, resolve
-from boltzemu.emulator.core.setconfig import load_set_config
+from boltzemu.emulator.core.setconfig import DEFAULT_CONFIG, load_set_config
 from boltzemu.emulator.transfer import network as transfer_network
 
 K, Z = np.logspace(-3, 0, 40), np.array([0.0, 1.0])
@@ -82,10 +82,17 @@ def test_conventions_and_format_are_checked(copied_set):
         transfer_network.load(copied_set / "transfer" / "nu")
 
 
-def test_the_default_set_is_not_overwritten(tmp_path):
-    with pytest.raises(PermissionError, match="default set"):
+def test_default_is_the_name_of_the_default_set():
+    """The name "default" stands for the default set, alone or as the first part of a name."""
+    assert resolve("default") == resolve(DEFAULT_SET.name) == DEFAULT_SET.resolve()
+    assert resolve("default/transfer") == (DEFAULT_SET / "transfer").resolve()
+    assert load_set_config().name == DEFAULT_SET.name
+
+
+def test_the_shipped_sets_are_not_overwritten(tmp_path):
+    with pytest.raises(PermissionError, match="shipped set"):
         guard(DEFAULT_SET / "transfer" / "lcdm")
-    with pytest.raises(PermissionError, match="default set"):
+    with pytest.raises(PermissionError, match="shipped set"):
         build.build(load_set_config(), DEFAULT_SET)  # refused before any CLASS run
     guard(tmp_path / "anything")  # elsewhere is fine
 
@@ -94,3 +101,38 @@ def test_a_folder_without_a_manifest_is_refused(copied_set):
     (copied_set / "set.json").unlink()
     with pytest.raises(FileNotFoundError, match="not part of an emulator set"):
         bp.emulator.load(copied_set / "transfer")
+
+
+def test_log_sampled_inputs():
+    """Points uniform in the logarithm of an input: the others and the hashes of uniform sets do not change."""
+    ranges = {"omega_cdm": (0.05, 0.2), "h": (0.6, 0.8)}
+    plain, logarithmic = build.sobol(ranges, 256, 1), build.sobol(ranges, 256, 1, ("omega_cdm",))
+    np.testing.assert_array_equal(plain[:, 1], logarithmic[:, 1])
+    assert 0.05 <= logarithmic[:, 0].min() and logarithmic[:, 0].max() <= 0.2
+    assert np.mean(logarithmic[:, 0] < 0.1) == pytest.approx(0.5, abs=0.02)  # half of the points per factor of two
+    default = load_set_config()
+    assert load_set_config(log_sampled=["Neff"]).model_data_hash("nu") == default.model_data_hash("nu")
+    assert load_set_config(log_sampled=["omega_cdm"]).model_data_hash("nu") != default.model_data_hash("nu")
+    with pytest.raises(ValueError, match="log_sampled"):
+        load_set_config(log_sampled=["omega_x"])
+
+
+def test_wideprior_contains_the_default_box():
+    """What the default set covers, the wide one covers too, for every model and correction."""
+    default, wide = load_set_config(), load_set_config(DEFAULT_CONFIG.with_name("wideprior.toml"))
+    assert set(default.models) == set(wide.models)
+    for ranges in ("model_ranges", "correction_ranges"):
+        for name in default.models if ranges == "model_ranges" else default.corrections():
+            inner, outer = getattr(default, ranges)(name), getattr(wide, ranges)(name)
+            for p, (low, high) in inner.items():
+                assert outer[p][0] <= low and high <= outer[p][1], (name, p, inner[p], outer[p])
+
+
+def test_a_shipped_set_is_protected_once_checked(tmp_path, monkeypatch):
+    """A build that stopped before its final check can be resumed; a finished set is refused."""
+    monkeypatch.setattr("boltzemu.emulator.core.registry.SHIPPED_SETS", (tmp_path,))
+    (tmp_path / "set.json").write_text(json.dumps({"check": None}))
+    guard(tmp_path)
+    (tmp_path / "set.json").write_text(json.dumps({"check": {"passed": True}}))
+    with pytest.raises(PermissionError, match="shipped set"):
+        guard(tmp_path / "transfer")

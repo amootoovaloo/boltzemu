@@ -31,7 +31,7 @@ def load(folder):
     if description["kind"] != "transfer":
         raise ValueError(f"{folder} holds a {description['kind']} emulator, not a transfer emulator")
     descriptions.check_conventions(description, folder)
-    arrays = {name: jnp.asarray(v) for name, v in np.load(folder / "pca.npz").items()}
+    arrays = {name: jnp.asarray(v, dtype=float) for name, v in np.load(folder / "pca.npz").items()}
     skeleton = table.make_network(
         len(description["parameters"]),
         description["n_components"],

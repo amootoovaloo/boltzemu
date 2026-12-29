@@ -1,0 +1,97 @@
+{
+  "format_version": 1,
+  "kind": "transfer",
+  "model": "lcdm",
+  "parameters": [
+    "omega_cdm",
+    "omega_b",
+    "h"
+  ],
+  "species": [
+    "cb"
+  ],
+  "ranges": {
+    "omega_cdm": [
+      0.096,
+      0.144
+    ],
+    "omega_b": [
+      0.0195,
+      0.0255
+    ],
+    "h": [
+      0.58,
+      0.82
+    ]
+  },
+  "width": 128,
+  "depth": 3,
+  "conventions": {
+    "n_massive_nu": 3,
+    "N_eff": 3.044,
+    "T_CMB": 2.7255,
+    "neutrino_temperature_ratio": 0.7163687246184776,
+    "class_k_norm": 1e-05,
+    "growth": "ccl",
+    "growth_settings": {
+      "quadrature_nodes": 64,
+      "ode_a_initial": 1e-06,
+      "ode_steps": 4000,
+      "superhorizon_steps": 1000
+    }
+  },
+  "provenance": {
+    "created": "2026-12-26",
+    "commit": "a677565d19639e20bb3f5de905fd485f046893e2",
+    "boltzemu": "0.0.1",
+    "jax": "0.12.1",
+    "classy": "3.4.5.0"
+  },
+  "data_hash": "ee07994247e9",
+  "set": "narrowprior",
+  "config": {
+    "emulator": {
+      "pca_tolerance": 0.0001,
+      "max_components": 80,
+      "pca_max_samples": 8192,
+      "width": 128,
+      "depth": 3,
+      "adam_steps": 20000,
+      "learning_rate": 0.001,
+      "final_learning_rate_fraction": 0.01,
+      "batch_size": null,
+      "lbfgs_steps": 20000,
+      "lbfgs_memory": 50,
+      "seed": 0,
+      "log_every": 2000,
+      "early_stopping": {
+        "validation_every": 100,
+        "patience": 20,
+        "min_improvement": 0.01
+      }
+    },
+    "sizes": [
+      1024,
+      256,
+      256
+    ],
+    "grids": {
+      "k_min": 1e-05,
+      "k_max": 50.0,
+      "n_k": 1000,
+      "z_max": 10.0,
+      "n_z": 51,
+      "n_z_corrections": 21,
+      "n_s": 0.965
+    },
+    "seeds": [
+      1,
+      2,
+      3
+    ]
+  },
+  "n_components": 10,
+  "compression_error": 9.735773177654882e-05,
+  "test_max_error": 9.583691629310061e-05,
+  "test_median_error": 2.8055306557336727e-05
+}

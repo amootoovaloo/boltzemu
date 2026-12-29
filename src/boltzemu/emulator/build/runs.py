@@ -40,29 +40,57 @@ def grids(config, corrections=False):
     return k, z
 
 
-def sobol(ranges, n, seed):
-    """n scrambled Sobol points over a box {name: (low, high)}: shape (n, len(ranges))."""
+def sobol(ranges, n, seed, log_sampled=()):
+    """n scrambled Sobol points over a box {name: (low, high)}: shape (n, len(ranges)). They are uniform in each input,
+    or in its logarithm for those of log_sampled."""
     bounds = np.array(list(ranges.values()), dtype=float)
     unit = qmc.Sobol(d=len(bounds), scramble=True, seed=seed).random(n)
-    return bounds[:, 0] + unit * (bounds[:, 1] - bounds[:, 0])
+    points = bounds[:, 0] + unit * (bounds[:, 1] - bounds[:, 0])
+    for i, name in enumerate(ranges):
+        if name in log_sampled:
+            low, high = bounds[i]
+            points[:, i] = np.clip(low * (high / low) ** unit[:, i], low, high)  # clip: rounding at the ends
+    return points
+
+
+def _computed(settings):
+    r"""A computed CLASS run. At rare isolated points, by a coincidence of rounding, CLASS cannot start the integration
+    of one wavenumber: the run is then tried again with $\omega_\mathrm{cdm}$ shifted by a relative `CLASS.retry_shift`,
+    which changes $P$ far less than the emulators' errors."""
+    from classy import Class, CosmoComputationError  # noqa: PLC0415 (optional; imported once OMP_NUM_THREADS is set)
+
+    for attempt in range(CLASS.retries + 1):
+        c = Class()
+        c.set({**settings, "omega_cdm": settings["omega_cdm"] * (1 + attempt * CLASS.retry_shift)})
+        try:
+            c.compute()
+            return c
+        except CosmoComputationError:
+            c.struct_cleanup()
+            if attempt == CLASS.retries:
+                raise
+            logger.warning("CLASS failed for %s: trying again, omega_cdm shifted slightly", settings)
 
 
 def class_ln_transfer(options, k, z, n_s, names):
     """ln T(k, z) of one CLASS run (`class_runs.settings` options) for each species of names ("cb", "total"), each
     normalised at CLASS.k_norm and z = 0: (n_species, n_z, n_k). Without massive neutrinos "cb" is all matter."""
-    from classy import Class  # noqa: PLC0415 (optional dependency, imported once OMP_NUM_THREADS is set)
-
-    c = Class()
-    c.set({**class_runs.settings(**options, n_s=n_s), "z_max_pk": z[-1]})
-    c.compute()
+    c = _computed({**class_runs.settings(**options, n_s=n_s), "z_max_pk": z[-1]})
     total, cb = (np.asarray(p).reshape(len(z), len(k)) for p in c.get_pk_arrays(k, z, len(k), len(z), False))
     massive = options.get("n_massive", 0) > 0
     result = []
     for name in names:
         use_cb = massive and name == "cb"
         norm = class_runs.linear_power(c, CLASS.k_norm, 0.0, cb=use_cb)[0] / CLASS.k_norm**n_s
-        result.append(0.5 * np.log((cb if use_cb else total) / k**n_s / norm))
+        p = np.array(cb if use_cb else total)
+        # in a small universe CLASS's grid starts above our lowest k, where its tables are zero: extrapolated by CLASS
+        below = (p <= 0).any(axis=0)
+        if below.any():
+            p[:, below] = [class_runs.linear_power(c, k[below], zi, cb=use_cb) for zi in z]
+        result.append(0.5 * np.log(p / k**n_s / norm))
     c.struct_cleanup()
+    if not np.isfinite(result).all():
+        raise ValueError(f"CLASS gave a spectrum that is not finite and positive for {options}")
     return np.array(result)
 
 
@@ -108,7 +136,7 @@ def generate_model_data(config, model, split):
         return path
     index = SPLITS.index(split)
     n, seed = config.models[model].sizes[index], config.seeds[index]
-    params = sobol(config.model_ranges(model), n, seed)
+    params = sobol(config.model_ranges(model), n, seed, config.log_sampled)
     k, z = grids(config)
     path.parent.mkdir(parents=True, exist_ok=True)
     chunk = EMULATORS.runs_per_chunk
@@ -175,7 +203,7 @@ def correction_design(config, name, split):
     """
     index = SPLITS.index(split)
     n, seed = config.correction_sizes[name][index], config.correction_seeds[index]
-    return sobol(config.correction_ranges(name), n, seed)
+    return sobol(config.correction_ranges(name), n, seed, config.log_sampled)
 
 
 def effective_species(n_rel, n_massive, t_ncdm):

@@ -81,3 +81,25 @@ def test_a_tiny_set_end_to_end(tmp_path, monkeypatch):
             A_s=2.1e-9,
             transfer_function=bp.emulator.load(other / "transfer"),
         ).linear_matter_power(0.1, 1.0)
+
+
+def test_a_failed_class_run_is_tried_again():
+    """A point where CLASS cannot start one wavenumber: found while building the wide set."""
+    pytest.importorskip("classy")
+    point = dict(omega_cdm=0.07738429673657747, omega_b=0.02381176909573376, h=0.6100904063284398)
+    masses = dict(m_nu=0.2712614328965545, n_massive=2, masses=(0.053135980807473074, 0.21812545208908146))
+    extra = dict(N_eff=5.08617877951514, T_ncdm=0.7443141202583908)
+    k, z = np.geomspace(1e-5, 50, 200), np.array([0.0, 10.0])
+    ln_t = build.class_ln_transfer({**point, **masses, **extra}, k, z, 0.965, ("cb", "total"))
+    point["omega_cdm"] *= 1 + 1e-5  # a neighbour
+    neighbour = build.class_ln_transfer({**point, **masses, **extra}, k, z, 0.965, ("cb", "total"))
+    np.testing.assert_allclose(ln_t, neighbour, atol=1e-4)
+
+
+def test_the_lowest_wavenumber_of_a_small_universe():
+    """Where CLASS's grid starts above our lowest k, T(k, z) stays constant in k: it is not zero."""
+    pytest.importorskip("classy")
+    options = dict(omega_cdm=0.2531, omega_b=0.0255, h=0.8899, m_nu=0.5029, w0=-0.7406, wa=0.2018, n_massive=3)
+    k, z = np.geomspace(1e-5, 50, 1000), np.array([0.0, 2.0, 10.0])
+    ln_t = build.class_ln_transfer(options, k, z, 0.965, ("cb", "total"))
+    np.testing.assert_allclose(ln_t[..., 0], ln_t[..., 2], atol=1e-5)

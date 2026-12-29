@@ -12,12 +12,16 @@ class ClassRuns:
         z_max: Largest redshift computed.
         a_s: The amplitude of its runs (`Cosmology` normalises $P(k)$ itself).
         k_norm: Wavenumber where the transfer function is normalised to one, $\mathrm{Mpc}^{-1}$.
+        retry_shift: Relative shift of $\omega_\mathrm{cdm}$ at each retry of a run that CLASS could not start.
+        retries: How many times such a run is tried again.
     """
 
     k_max: float = 60.0
     z_max: float = 10.0
     a_s: float = 2.1e-9
     k_norm: float = 1e-5
+    retry_shift: float = 1e-6
+    retries: int = 3
 
 
 @dataclass(frozen=True)

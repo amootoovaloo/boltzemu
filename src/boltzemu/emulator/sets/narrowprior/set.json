@@ -1,0 +1,758 @@
+{
+  "format_version": 1,
+  "name": "narrowprior",
+  "config": {
+    "name": "narrowprior",
+    "priors": {
+      "omega_cdm": [
+        0.1,
+        0.14
+      ],
+      "omega_b": [
+        0.02,
+        0.025
+      ],
+      "h": [
+        0.6,
+        0.8
+      ],
+      "m_nu": [
+        0.06,
+        0.5
+      ],
+      "w0": [
+        -1.3,
+        -0.7
+      ],
+      "wa": [
+        -1.5,
+        0.3
+      ],
+      "Neff": [
+        2.0,
+        4.5
+      ],
+      "T_ncdm": [
+        0.69,
+        0.74
+      ]
+    },
+    "widen": 0.1,
+    "models": {
+      "lcdm": {
+        "sizes": [
+          1024,
+          256,
+          256
+        ],
+        "width": 128,
+        "depth": 3
+      },
+      "nu": {
+        "sizes": [
+          4096,
+          512,
+          512
+        ],
+        "width": 128,
+        "depth": 3
+      },
+      "nu_w": {
+        "sizes": [
+          8192,
+          1024,
+          1024
+        ],
+        "width": 128,
+        "depth": 3
+      },
+      "nu_w0wa": {
+        "sizes": [
+          16384,
+          2048,
+          2048
+        ],
+        "width": 256,
+        "depth": 3
+      }
+    },
+    "grids": {
+      "k_min": 1e-05,
+      "k_max": 50.0,
+      "n_k": 1000,
+      "z_max": 10.0,
+      "n_z": 51,
+      "n_z_corrections": 21,
+      "n_s": 0.965
+    },
+    "growth": "ccl",
+    "seeds": [
+      1,
+      2,
+      3
+    ],
+    "correction_seeds": [
+      11,
+      12,
+      13
+    ],
+    "correction_sizes": {
+      "neff": [
+        1024,
+        256,
+        256
+      ],
+      "neff_nu": [
+        3072,
+        384,
+        384
+      ],
+      "normal": [
+        512,
+        128,
+        128
+      ],
+      "inverted": [
+        512,
+        128,
+        128
+      ],
+      "single": [
+        512,
+        128,
+        128
+      ],
+      "neff_single": [
+        3072,
+        384,
+        384
+      ],
+      "masses": [
+        2048,
+        256,
+        256
+      ],
+      "two_masses": [
+        512,
+        128,
+        128
+      ],
+      "neff_two_masses": [
+        3072,
+        384,
+        384
+      ]
+    },
+    "emulator": {
+      "pca_tolerance": 0.0001,
+      "max_components": 80,
+      "pca_max_samples": 8192,
+      "width": 128,
+      "depth": 3,
+      "adam_steps": 20000,
+      "learning_rate": 0.001,
+      "final_learning_rate_fraction": 0.01,
+      "batch_size": null,
+      "lbfgs_steps": 20000,
+      "lbfgs_memory": 50,
+      "seed": 0,
+      "log_every": 2000,
+      "early_stopping": {
+        "validation_every": 100,
+        "patience": 20,
+        "min_improvement": 0.01
+      }
+    },
+    "correction_emulator": {
+      "pca_tolerance": 5e-05,
+      "max_components": 80,
+      "pca_max_samples": 8192,
+      "width": 128,
+      "depth": 3,
+      "adam_steps": 20000,
+      "learning_rate": 0.001,
+      "final_learning_rate_fraction": 0.01,
+      "batch_size": null,
+      "lbfgs_steps": 20000,
+      "lbfgs_memory": 50,
+      "seed": 0,
+      "log_every": 2000,
+      "early_stopping": {
+        "validation_every": 100,
+        "patience": 20,
+        "min_improvement": 0.01
+      }
+    },
+    "tolerance": 0.005,
+    "workers": 24
+  },
+  "conventions": {
+    "n_massive_nu": 3,
+    "N_eff": 3.044,
+    "T_CMB": 2.7255,
+    "neutrino_temperature_ratio": 0.7163687246184776,
+    "class_k_norm": 1e-05,
+    "growth": "ccl",
+    "growth_settings": {
+      "quadrature_nodes": 64,
+      "ode_a_initial": 1e-06,
+      "ode_steps": 4000,
+      "superhorizon_steps": 1000
+    }
+  },
+  "reference": {
+    "n_massive_nu": 3,
+    "mass_split": "equal",
+    "Neff": 3.044,
+    "T_ncdm": 0.7163687246184776,
+    "T_CMB": 2.7255
+  },
+  "components": {
+    "transfer/lcdm": {
+      "parameters": [
+        "omega_cdm",
+        "omega_b",
+        "h"
+      ],
+      "ranges": {
+        "omega_cdm": [
+          0.096,
+          0.144
+        ],
+        "omega_b": [
+          0.0195,
+          0.0255
+        ],
+        "h": [
+          0.58,
+          0.82
+        ]
+      },
+      "species": [
+        "cb"
+      ],
+      "n_components": 10,
+      "test_max_error": 9.583691629310061e-05,
+      "test_median_error": 2.8055306557336727e-05,
+      "largest_correction": null,
+      "data_hash": "ee07994247e9"
+    },
+    "transfer/nu": {
+      "parameters": [
+        "omega_cdm",
+        "omega_b",
+        "h",
+        "m_nu"
+      ],
+      "ranges": {
+        "omega_cdm": [
+          0.096,
+          0.144
+        ],
+        "omega_b": [
+          0.0195,
+          0.0255
+        ],
+        "h": [
+          0.58,
+          0.82
+        ],
+        "m_nu": [
+          0.016,
+          0.544
+        ]
+      },
+      "species": [
+        "cb",
+        "total"
+      ],
+      "n_components": 21,
+      "test_max_error": 0.0004993024911327804,
+      "test_median_error": 0.00011452850114256063,
+      "largest_correction": null,
+      "data_hash": "d6d1e9d83705"
+    },
+    "transfer/nu_w": {
+      "parameters": [
+        "omega_cdm",
+        "omega_b",
+        "h",
+        "m_nu",
+        "w0"
+      ],
+      "ranges": {
+        "omega_cdm": [
+          0.096,
+          0.144
+        ],
+        "omega_b": [
+          0.0195,
+          0.0255
+        ],
+        "h": [
+          0.58,
+          0.82
+        ],
+        "m_nu": [
+          0.016,
+          0.544
+        ],
+        "w0": [
+          -1.36,
+          -0.64
+        ]
+      },
+      "species": [
+        "cb",
+        "total"
+      ],
+      "n_components": 39,
+      "test_max_error": 0.0006559808935088091,
+      "test_median_error": 0.0001835934999318313,
+      "largest_correction": null,
+      "data_hash": "3f3715329c85"
+    },
+    "transfer/nu_w0wa": {
+      "parameters": [
+        "omega_cdm",
+        "omega_b",
+        "h",
+        "m_nu",
+        "w0",
+        "wa"
+      ],
+      "ranges": {
+        "omega_cdm": [
+          0.096,
+          0.144
+        ],
+        "omega_b": [
+          0.0195,
+          0.0255
+        ],
+        "h": [
+          0.58,
+          0.82
+        ],
+        "m_nu": [
+          0.016,
+          0.544
+        ],
+        "w0": [
+          -1.36,
+          -0.64
+        ],
+        "wa": [
+          -1.68,
+          0.48
+        ]
+      },
+      "species": [
+        "cb",
+        "total"
+      ],
+      "n_components": 56,
+      "test_max_error": 0.0034054665722625804,
+      "test_median_error": 0.0004183469034700119,
+      "largest_correction": null,
+      "data_hash": "a28cb94c9e99"
+    },
+    "corrections/inverted": {
+      "parameters": [
+        "omega_cdm",
+        "omega_b",
+        "h",
+        "m_nu"
+      ],
+      "ranges": {
+        "omega_cdm": [
+          0.096,
+          0.144
+        ],
+        "omega_b": [
+          0.0195,
+          0.0255
+        ],
+        "h": [
+          0.58,
+          0.82
+        ],
+        "m_nu": [
+          0.0995,
+          0.544
+        ]
+      },
+      "species": [
+        "cb",
+        "total"
+      ],
+      "n_components": 4,
+      "test_max_error": 0.00014209980748933622,
+      "test_median_error": 4.8775402705704835e-06,
+      "largest_correction": 0.0017760986009762725,
+      "data_hash": "dba09da66578"
+    },
+    "corrections/masses": {
+      "parameters": [
+        "omega_cdm",
+        "omega_b",
+        "h",
+        "m_nu",
+        "lightest_share",
+        "middle_share"
+      ],
+      "ranges": {
+        "omega_cdm": [
+          0.096,
+          0.144
+        ],
+        "omega_b": [
+          0.0195,
+          0.0255
+        ],
+        "h": [
+          0.58,
+          0.82
+        ],
+        "m_nu": [
+          0.016,
+          0.544
+        ],
+        "lightest_share": [
+          0.0,
+          1.0
+        ],
+        "middle_share": [
+          0.0,
+          1.0
+        ]
+      },
+      "species": [
+        "cb",
+        "total"
+      ],
+      "n_components": 22,
+      "test_max_error": 0.0001607952328260263,
+      "test_median_error": 4.222465244558594e-05,
+      "largest_correction": 0.026235362514853477,
+      "data_hash": "1bfc4d6e13ba"
+    },
+    "corrections/neff": {
+      "parameters": [
+        "omega_cdm",
+        "omega_b",
+        "h",
+        "Neff"
+      ],
+      "ranges": {
+        "omega_cdm": [
+          0.096,
+          0.144
+        ],
+        "omega_b": [
+          0.0195,
+          0.0255
+        ],
+        "h": [
+          0.58,
+          0.82
+        ],
+        "Neff": [
+          1.75,
+          4.75
+        ]
+      },
+      "species": [
+        "cb"
+      ],
+      "n_components": 23,
+      "test_max_error": 0.0014090239394766724,
+      "test_median_error": 0.00019051002146855227,
+      "largest_correction": 0.15544676967521376,
+      "data_hash": "e6194565ff4f"
+    },
+    "corrections/neff_nu": {
+      "parameters": [
+        "omega_cdm",
+        "omega_b",
+        "h",
+        "m_nu",
+        "N_rel",
+        "T_ncdm"
+      ],
+      "ranges": {
+        "omega_cdm": [
+          0.096,
+          0.144
+        ],
+        "omega_b": [
+          0.0195,
+          0.0255
+        ],
+        "h": [
+          0.58,
+          0.82
+        ],
+        "m_nu": [
+          0.016,
+          0.544
+        ],
+        "N_rel": [
+          0.0,
+          2.20516
+        ],
+        "T_ncdm": [
+          0.685,
+          0.745
+        ]
+      },
+      "species": [
+        "cb",
+        "total"
+      ],
+      "n_components": 45,
+      "test_max_error": 0.00182529407019838,
+      "test_median_error": 0.00020969334952799026,
+      "largest_correction": 0.23978321254253387,
+      "data_hash": "da61bf74cdaa"
+    },
+    "corrections/neff_single": {
+      "parameters": [
+        "omega_cdm",
+        "omega_b",
+        "h",
+        "m_nu",
+        "N_rel",
+        "T_ncdm"
+      ],
+      "ranges": {
+        "omega_cdm": [
+          0.096,
+          0.144
+        ],
+        "omega_b": [
+          0.0195,
+          0.0255
+        ],
+        "h": [
+          0.58,
+          0.82
+        ],
+        "m_nu": [
+          0.016,
+          0.544
+        ],
+        "N_rel": [
+          0.563133,
+          3.90172
+        ],
+        "T_ncdm": [
+          0.685,
+          0.745
+        ]
+      },
+      "species": [
+        "cb",
+        "total"
+      ],
+      "n_components": 69,
+      "test_max_error": 0.0022494118069098235,
+      "test_median_error": 0.000471615089208538,
+      "largest_correction": 0.20318488776683807,
+      "data_hash": "5108cb1ea6c7"
+    },
+    "corrections/neff_two_masses": {
+      "parameters": [
+        "omega_cdm",
+        "omega_b",
+        "h",
+        "m_nu",
+        "middle_share",
+        "N_rel",
+        "T_ncdm"
+      ],
+      "ranges": {
+        "omega_cdm": [
+          0.096,
+          0.144
+        ],
+        "omega_b": [
+          0.0195,
+          0.0255
+        ],
+        "h": [
+          0.58,
+          0.82
+        ],
+        "m_nu": [
+          0.016,
+          0.544
+        ],
+        "middle_share": [
+          0.0,
+          1.0
+        ],
+        "N_rel": [
+          0.0,
+          3.05344
+        ],
+        "T_ncdm": [
+          0.685,
+          0.745
+        ]
+      },
+      "species": [
+        "cb",
+        "total"
+      ],
+      "n_components": 76,
+      "test_max_error": 0.0014439167707697154,
+      "test_median_error": 0.0003735838775093883,
+      "largest_correction": 0.2216210812330246,
+      "data_hash": "f2e84d8c907c"
+    },
+    "corrections/normal": {
+      "parameters": [
+        "omega_cdm",
+        "omega_b",
+        "h",
+        "m_nu"
+      ],
+      "ranges": {
+        "omega_cdm": [
+          0.096,
+          0.144
+        ],
+        "omega_b": [
+          0.0195,
+          0.0255
+        ],
+        "h": [
+          0.58,
+          0.82
+        ],
+        "m_nu": [
+          0.0593,
+          0.544
+        ]
+      },
+      "species": [
+        "cb",
+        "total"
+      ],
+      "n_components": 4,
+      "test_max_error": 0.00016708457599090532,
+      "test_median_error": 6.045862572776703e-06,
+      "largest_correction": 0.001838836871939531,
+      "data_hash": "470688013d1a"
+    },
+    "corrections/single": {
+      "parameters": [
+        "omega_cdm",
+        "omega_b",
+        "h",
+        "m_nu"
+      ],
+      "ranges": {
+        "omega_cdm": [
+          0.096,
+          0.144
+        ],
+        "omega_b": [
+          0.0195,
+          0.0255
+        ],
+        "h": [
+          0.58,
+          0.82
+        ],
+        "m_nu": [
+          0.016,
+          0.544
+        ]
+      },
+      "species": [
+        "cb",
+        "total"
+      ],
+      "n_components": 17,
+      "test_max_error": 0.0002450216959908151,
+      "test_median_error": 4.0916724310495044e-05,
+      "largest_correction": 0.03690427541732788,
+      "data_hash": "b98d07509ddc"
+    },
+    "corrections/two_masses": {
+      "parameters": [
+        "omega_cdm",
+        "omega_b",
+        "h",
+        "m_nu",
+        "middle_share"
+      ],
+      "ranges": {
+        "omega_cdm": [
+          0.096,
+          0.144
+        ],
+        "omega_b": [
+          0.0195,
+          0.0255
+        ],
+        "h": [
+          0.58,
+          0.82
+        ],
+        "m_nu": [
+          0.016,
+          0.544
+        ],
+        "middle_share": [
+          0.0,
+          1.0
+        ]
+      },
+      "species": [
+        "cb",
+        "total"
+      ],
+      "n_components": 20,
+      "test_max_error": 0.00013084340992932167,
+      "test_median_error": 4.257730712092962e-05,
+      "largest_correction": 0.03164837509393692,
+      "data_hash": "cdd137bbb0b1"
+    }
+  },
+  "check": {
+    "cases": 192,
+    "largest_error": 0.002339865466516766,
+    "tolerance": 0.005,
+    "passed": true,
+    "redshifts": [
+      0.0,
+      1.0,
+      3.0
+    ],
+    "k_range": [
+      0.0001,
+      10.0
+    ],
+    "by_group": {
+      "lcdm": 0.00022433918306907774,
+      "nu": 0.00037440654419884645,
+      "nu_w": 0.0006333134710941879,
+      "nu_w0wa": 0.00161748613192092,
+      "nu_w0wa with single": 0.002339865466516766,
+      "nu_w0wa with normal": 0.0020933255797797035,
+      "nu_w0wa with two_masses": 0.00155543777401701,
+      "nu_w0wa with masses": 0.001430861956700391,
+      "nu_w0wa with inverted": 0.0012913242294234628
+    }
+  },
+  "provenance": {
+    "created": "2026-12-27",
+    "commit": "3aba57d9bdaf78a0e9931f45ea44976c60239ed1",
+    "boltzemu": "0.0.1",
+    "jax": "0.12.1",
+    "classy": "3.4.5.0"
+  }
+}

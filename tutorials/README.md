@@ -41,7 +41,7 @@ How boltzemu computes the linear power spectrum, and how to build emulators of y
 
 | Notebook | What it shows | Needs |
 |---|---|---|
-| [01 · The ΛCDM emulator](emulation/01_emulator.ipynb) | the ΛCDM emulator of CLASS's linear $P(k)$: data, training, accuracy | the default set's CLASS runs in `data/sets/default/` (`boltzemu-emulator set build`) |
+| [01 · The ΛCDM emulator](emulation/01_emulator.ipynb) | the ΛCDM emulator of CLASS's linear $P(k)$: data, training, accuracy | the default set's CLASS runs in `data/sets/narrowprior/` (`boltzemu-emulator set build`) |
 | [02 · Neutrinos and dark energy](emulation/02_emulator_extensions.ipynb) | the same with massive neutrinos and dark energy (`nu`, `nu_w`, `nu_w0wa`) | the default set's CLASS runs for those models |
 | [03 · Build your own set](emulation/03_train_your_own.ipynb) | a set of your own, built as a whole (base emulators and every correction, checked against CLASS); and an emulator of $P(k)$ itself, recording its physics | `classy` (about 1,700 CLASS runs in parallel, kept after the first run; a few minutes) |
 | [04 · Beyond the training set](emulation/04_beyond_the_training_set.ipynb) | curvature, $N_\mathrm{eff}$, $T_\mathrm{CMB}$ and neutrino hierarchies: $P(k)$, distances, CMB lensing and derivatives, against CLASS | `classy` (about a minute) |

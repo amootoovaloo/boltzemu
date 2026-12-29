@@ -4,9 +4,9 @@
     boltzemu-emulator set status --config my-set.toml      # what is built and what is left
     boltzemu-emulator describe default                     # what a set (or an emulator) covers
 
-A set is configured by one TOML file (emulator/core/setconfig.py; the shipped set's is emulator/configs/default.toml)
+A set is configured by one TOML file (emulator/core/setconfig.py; the default set's is configs/narrowprior.toml)
 and built as a whole (emulator/build.py); --folder says where it goes (default: under BOLTZEMU_EMULATORS or the
-package's sets, by its name). The shipped default set is refused unless --overwrite-default. Building needs classy
+package's sets, by its name). The shipped sets are refused unless --overwrite-default. Building needs classy
 (the class extra).
 """
 
@@ -73,12 +73,10 @@ def parser():
         ("status", _status_set, "what is built and what is left"),
     ):
         command = set_actions.add_parser(action, help=text)
-        command.add_argument("--config", help="the set's TOML file (default: the shipped default set's)")
+        command.add_argument("--config", help="the set's TOML file (default: the default set's)")
         command.add_argument("--folder", help="where the set goes (default: the registry's place for its name)")
         if action == "build":
-            command.add_argument(
-                "--overwrite-default", action="store_true", help="allow writing into the shipped default set"
-            )
+            command.add_argument("--overwrite-default", action="store_true", help="allow writing into a shipped set")
         command.set_defaults(run=run)
 
     describe_command = kinds.add_parser("describe", help="what a set or an emulator covers")
