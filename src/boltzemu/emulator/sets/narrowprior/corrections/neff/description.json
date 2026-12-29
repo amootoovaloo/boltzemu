@@ -47,7 +47,7 @@
   },
   "provenance": {
     "created": "2026-12-26",
-    "commit": "a677565d19639e20bb3f5de905fd485f046893e2",
+    "commit": "e94ba897310ad194bacda215349a8e5f4c175684",
     "boltzemu": "0.0.1",
     "jax": "0.12.1",
     "classy": "3.4.5.0"
