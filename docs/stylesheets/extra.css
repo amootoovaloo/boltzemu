@@ -116,15 +116,18 @@
   filter: drop-shadow(0 0 1.2rem rgba(140, 158, 255, 0.35));
 }
 @media screen and (max-width: 44.9375em) {
+  .bz-hero__brand {
+    gap: 0.7rem;
+  }
   .bz-hero__logo {
-    width: 4.4rem;
-    height: 4.4rem;
+    width: 3.4rem;
+    height: 3.4rem;
   }
 }
 .bz-hero h1.bz-wordmark {
   margin: 0;
   font-family: "Space Grotesk", var(--md-text-font, sans-serif);
-  font-size: 4.4rem;
+  font-size: min(4.4rem, 14.5vw);  /* the whole name on a phone */
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1;
@@ -152,22 +155,17 @@
 }
 .bz-hero__buttons {
   display: flex;
-  flex-wrap: nowrap;               /* one line beside the simulation; phones may wrap (below) */
-  gap: 0.6rem;
-}
-@media screen and (max-width: 44.9375em) {
-  .bz-hero__buttons {
-    flex-wrap: wrap;
-  }
+  flex-wrap: wrap;                 /* one line where it fits, two on phones and small laptops */
+  gap: 0.6rem 0.45rem;
 }
 .bz-button {
   display: inline-block;
-  padding: 0.6rem 1.25rem;
+  padding: 0.6rem 0.95rem;
   white-space: nowrap;
   border: 1px solid rgba(255, 255, 255, 0.55);
   border-radius: 2rem;
   color: #fff;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-weight: 600;
   letter-spacing: 0.01em;
   text-decoration: none;
