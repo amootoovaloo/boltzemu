@@ -111,4 +111,4 @@ combine-as-imports = true
 [tool.codespell]
 # FoF halos, FAST-PT's fpt, HMcode's nd, a deliberate misspelling in a test of unknown names
 ignore-words-list = "fof,fpt,nd,abl,widht"
-skip = "*.ipynb,*.svg,*.png,*.js,uv.lock,./data,./plan,./site,./tutorials/emulation/my-emulators"
+skip = "*.ipynb,*.svg,*.png,*.js,uv.lock,./data,./backup,./plan,./site,./tutorials/emulation/my-emulators"
