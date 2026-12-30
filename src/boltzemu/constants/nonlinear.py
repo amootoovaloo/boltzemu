@@ -14,8 +14,9 @@ class Halofit:
         n_k: Log-spaced wavenumbers (200 per decade).
         sigma_precision: The smallest $R$ has $e^{-(k_\mathrm{max} R)^2}$ equal to this (as in CLASS).
         min_k_nonlinear: Below this wavenumber ($\mathrm{Mpc}^{-1}$), $P_\mathrm{NL} = P_\mathrm{lin}$; it sets the
-            largest $R$ of the bisection.
-        bisection_steps: Bisection steps in $\ln R$ for $\sigma(R) = 1$, followed by one Newton step.
+            largest $R$ of the search.
+        n_r: Radii, uniform in $\ln R$, that bracket $\sigma(R) = 1$.
+        newton_steps: Newton steps from that bracket to the root (three reach rounding).
         extension_decades: Decades of $k$ beyond `k_max` over which the $\sigma(R)$ integrals continue, the
             spectrum extrapolated as CCL extrapolates its tables (`backends.nonlinear.halofit`); they reach the
             nonlinear scale at high redshift, where it lies beyond `k_max`.
@@ -31,7 +32,8 @@ class Halofit:
     n_k: int = 1600
     sigma_precision: float = 0.05
     min_k_nonlinear: float = 1e-4
-    bisection_steps: int = 60
+    n_r: int = 128
+    newton_steps: int = 4
     extension_decades: float = 6.0
     extension_n_k: int = 1200
     direct_redshifts: int = 48
@@ -60,7 +62,7 @@ class HMcode:
         dolag_z: The redshift standing for infinity in the Dolag correction of the concentration.
         a_initial: Scale factor where HMcode's growth equation starts.
         growth_steps: RK4 steps in $\ln a$ of that equation, from `a_initial` to 1.
-        bisection_steps: Bisection steps in $\ln R$ for the nonlinear radius, followed by one Newton step.
+        newton_steps: Newton steps to the nonlinear radius, from the two masses of the grid that bracket it.
         wiggle_sigma: Width of the Gaussian smoothing in $\ln k$ that isolates the wiggle.
         wiggle_k_min: Smallest wavenumber of the grid the wiggle is isolated on, $h\,\mathrm{Mpc}^{-1}$.
         wiggle_k_max: Largest wavenumber of that grid.
@@ -72,6 +74,12 @@ class HMcode:
             computed at this many redshifts, uniform in $\ln(1 + z)$ over those asked for, and interpolated (cubic in
             $\ln(1 + z)$, in $\ln$ of the boost); the linear spectrum is exact at every redshift. It is the most nodes,
             for redshifts from 0 to 10.
+        direct_wavenumbers: Up to this many wavenumbers, the one-halo terms are computed at each.
+        one_halo_n_k: For more, they are computed at this many, log-spaced over those asked for, and interpolated
+            (cubic in $\ln k$, in $\ln$ of the term). They are smooth in $k$: the spectrum changes by 0.001% up to
+            $k = 10\ \mathrm{Mpc}^{-1}$. Beyond $k \approx 30\ \mathrm{Mpc}^{-1}$ the integral over `n_mass` masses
+            itself varies by 0.1% between neighbouring $k$, and both ways are as close to the integral over many
+            more masses.
         nodes_per_unit: Nodes per unit of $\ln(1 + z)$ when the redshifts are known when compiling: as many as the
             range asked for needs, at the spacing of `redshift_nodes` over $0 \le z \le 10$ (0.01% of the boost), at
             least `direct_redshifts`.
@@ -92,7 +100,7 @@ class HMcode:
     dolag_z: float = 10.0
     a_initial: float = 1e-4
     growth_steps: int = 2000
-    bisection_steps: int = 60
+    newton_steps: int = 4
     wiggle_sigma: float = 0.25
     wiggle_k_min: float = 1e-4
     wiggle_k_max: float = 1e2
@@ -101,6 +109,8 @@ class HMcode:
     log10_t_agn: float = 7.8
     direct_redshifts: int = 24
     redshift_nodes: int = 64
+    direct_wavenumbers: int = 240
+    one_halo_n_k: int = 160
     nodes_per_unit: float = 27.0
 
     @property

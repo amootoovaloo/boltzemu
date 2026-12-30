@@ -298,6 +298,20 @@ def test_gaussian_covariance():
     cov = covariances.gaussian_covariance(cl, jnp.array([1.0, 0.0]), jnp.array([10.0]), jnp.array([1.0]), 1.0)
     assert np.isclose(cov[1, 1], (3.0 * 3.0 + 0.25) / 21) and cov.shape == (3, 3)
     assert np.allclose(cov, cov.T) and np.all(np.linalg.eigvalsh(np.asarray(cov)) > 0)
+    # three tracers, two bins: each element from the formula
+    rng = np.random.default_rng(0)
+    cl = rng.uniform(size=(3, 3, 2))
+    cl = cl + np.swapaxes(cl, 0, 1)
+    noise, ell, width, f_sky = np.array([0.1, 0.2, 0.3]), np.array([10.0, 20.0]), np.array([5.0, 8.0]), 0.3
+    total = cl + np.eye(3)[:, :, None] * noise[:, None, None]
+    expected = np.zeros((12, 12))
+    for i, (a, b) in enumerate(covariances.pairs(3)):
+        for j, (c, d) in enumerate(covariances.pairs(3)):
+            for m in range(2):
+                modes = (2 * ell[m] + 1) * width[m] * f_sky
+                value = total[a, c, m] * total[b, d, m] + total[a, d, m] * total[b, c, m]
+                expected[2 * i + m, 2 * j + m] = value / modes
+    assert np.allclose(covariances.gaussian_covariance(cl, noise, ell, width, f_sky), expected, rtol=1e-13, atol=0)
 
 
 @pytest.mark.slow

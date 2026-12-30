@@ -29,7 +29,7 @@ power(0.13, 0.80)  # (2)!
 ```
 
 1. The first call compiles: about 1.4 s.
-2. Every later call, with any parameter values: about 1.4 ms.
+2. Every later call, with any parameter values: about 1 ms.
 
 The same function evaluates many cosmologies at once with `jax.vmap`, and gives exact derivatives with `jax.grad`
 or `jax.jacfwd`:
@@ -50,18 +50,18 @@ Measured on one CPU (Apple M3 Ultra), with the default emulators:
 
 | Computation | First call | Every later call |
 |:---|:---|:---|
-| Linear $P(k)$, 1000 values of $k$ | 1.4 s | 1.4 ms |
-| Halofit $P(k)$, 1000 values of $k$ | 1.6 s | 3.8 ms |
-| HMcode-2020 $P(k)$, 1000 values of $k$ | 2.4 s | 5.8 ms |
+| Linear $P(k)$, 1000 values of $k$ | 1.4 s | 1.0 ms |
+| Halofit $P(k)$, 1000 values of $k$ | 1.6 s | 1.2 ms |
+| HMcode-2020 $P(k)$, 1000 values of $k$ | 2.4 s | 3.1 ms |
 | Linear $P(k)$ of 100 cosmologies (`vmap`) | 1.7 s | 55 ms |
-| Shear $C_\ell$, 50 multipoles | 2.0 s | 25 ms |
-| Derivatives of that $C_\ell$ in 5 parameters | 3.3 s | 46 ms |
+| Shear $C_\ell$, 50 multipoles | 2.0 s | 7.5 ms |
+| Derivatives of that $C_\ell$ in 5 parameters | 3.3 s | 29 ms |
 | Halo-model $P(k)$, 100 values of $k$ | 3.2 s | 4.3 ms |
 
 </div>
 
 One CLASS run takes about a second, so the compiling is paid back after one or two spectra. The derivatives in five
-parameters cost about twice one spectrum, where finite differences need at least ten more. The
+parameters cost about four times one spectrum, where finite differences need at least ten more. The
 [checks against CCL](../tutorials/checks/02_against_ccl.ipynb) measure boltzemu against CCL function by function,
 1.5 to 50 times faster once compiled.
 
@@ -73,11 +73,11 @@ A compiled function is reused as long as its inputs keep their shapes and its op
 
 | Change | Compiles again? | Time |
 |:---|:---|:---|
-| Other parameter values: $\omega_\mathrm{cdm}$, $\sigma_8$, $\sum m_\nu$, ... | no | 1.4 ms |
-| Other values of $k$, as many of them | no | 1.4 ms |
+| Other parameter values: $\omega_\mathrm{cdm}$, $\sigma_8$, $\sum m_\nu$, ... | no | 1.0 ms |
+| Other values of $k$, as many of them | no | 1.0 ms |
 | Another number of $k$, $\ell$ or redshifts | yes | 0.4 s |
 | Another option, such as the nonlinear model | yes, once | 1.6 s |
-| Another $n(z)$ on the same redshifts | no | 25 ms |
+| Another $n(z)$ on the same redshifts | no | 7.5 ms |
 
 </div>
 
@@ -110,7 +110,7 @@ def shear_cl(omega_cdm, nz):
 
 
 nz = jnp.exp(-0.5 * ((z - 0.8) / 0.2) ** 2)
-cl = shear_cl(0.12, nz)  # 2 s the first time, then 25 ms for any n(z)
+cl = shear_cl(0.12, nz)  # 2 s the first time, then 7.5 ms for any n(z)
 ```
 
 Derivatives then reach $n(z)$ too: its mean, its width, or each of its values. A whole tracer passed as an argument
@@ -118,16 +118,17 @@ of `jax.jit` is refused, since its redshifts would then be unknown when compilin
 
 ## Without `jit`
 
-Calls written as in CCL work without `jax.jit`: boltzemu compiles its own pieces on their first call and reuses them,
-so a new cosmology costs about 15 ms for a linear spectrum (2.5 s the first time). That is simplest for a script that
-computes a few spectra. For many evaluations, `jax.jit` around the whole computation is about ten times faster,
-since it compiles the computation as one.
+Calls written as in CCL work without `jax.jit`: boltzemu compiles each spectrum on its first call and reuses it, so a
+new cosmology costs about 2 ms for a linear spectrum (1.5 s the first time) and 4 ms for HMcode-2020. That is simplest
+for a script that computes spectra. For a longer computation, such as an angular spectrum, `jax.jit` around the whole
+is two to three times faster, since it compiles the computation as one; curved universes and other values of
+$N_\mathrm{eff}$ or $T_\mathrm{CMB}$ gain more.
 
 ```python
 cosmo = bp.Cosmology(
     omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81
 )
-pk = cosmo.linear_matter_power(k, 1.0)  # 2.5 s the first time, then 15 ms
+pk = cosmo.linear_matter_power(k, 1.0)  # 1.5 s the first time, then 2 ms
 ```
 
 ## Timing it yourself

@@ -90,13 +90,14 @@ def gaussian_covariance(cl, noise, ell, delta_ell, f_sky):
     n = cl.shape[0]
     total = cl + jnp.eye(n)[:, :, None] * jnp.asarray(noise, dtype=float)[:, None, None]
     modes = (2 * jnp.asarray(ell, dtype=float) + 1) * jnp.asarray(delta_ell, dtype=float) * f_sky
-    blocks = []
-    for a, b in pairs(n):
-        row = []
-        for c, d in pairs(n):
-            row.append(jnp.diag((total[a, c] * total[b, d] + total[a, d] * total[b, c]) / modes))
-        blocks.append(jnp.concatenate(row, axis=1))
-    return jnp.concatenate(blocks, axis=0)
+    a, b = np.array(pairs(n)).T
+    c, d = a, b  # the pairs of the columns
+    a, b = a[:, None], b[:, None]
+    blocks = (total[a, c] * total[b, d] + total[a, d] * total[b, c]) / modes  # (n_pairs, n_pairs, n_ell)
+    n_pairs, n_ell = blocks.shape[1:]
+    at = np.arange(n_ell)  # each block is diagonal in ell
+    covariance = jnp.zeros((n_pairs, n_ell, n_pairs, n_ell)).at[:, at, :, at].set(jnp.moveaxis(blocks, -1, 0))
+    return covariance.reshape(n_pairs * n_ell, n_pairs * n_ell)
 
 
 # ------------------------------------------------------------------------------------------------------------

@@ -14,8 +14,8 @@ $$
     \sigma^2(R) = \int \Delta^2_\mathrm{L}(k)\, e^{-k^2 R^2}\, d\ln k = 1.
     $$
 
-    It is found by bisection in $\ln R$ and one Newton step, so that its derivatives follow from the implicit
-    function theorem. The effective index and the curvature of $\ln \sigma^2$ are
+    A fixed set of radii brackets it and a few Newton steps in $\ln R$ reach it; its derivatives follow from the
+    implicit function theorem. The effective index and the curvature of $\ln \sigma^2$ are
 
     $$
     n_\mathrm{eff} = -3 + \frac{s_2}{s_1}, \qquad C = \frac{s_2^2}{s_1^2} + \frac{s_3}{s_1},
@@ -59,7 +59,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from boltzemu.constants import HALOFIT
-from boltzemu.interpolation import cubic, natural_end_slopes
+from boltzemu.interpolation import cubic, natural_end_slopes, trapezoid_weights
 
 K_GRID = jnp.logspace(np.log10(HALOFIT.k_min), np.log10(HALOFIT.k_max), HALOFIT.n_k)  # 1/Mpc
 _LN_K = jnp.log(K_GRID)
@@ -68,6 +68,13 @@ _LN_K_EXT = (
     np.log(HALOFIT.k_max) + np.linspace(0, HALOFIT.extension_decades * np.log(10), HALOFIT.extension_n_k + 1)[1:]
 )
 _LN_K_ALL = jnp.concatenate([_LN_K, jnp.asarray(_LN_K_EXT)])
+# the radii that bracket the nonlinear scale, and the weights of sigma^2 at each: one matrix for every cosmology
+_LN_R = np.linspace(
+    np.log(np.sqrt(-np.log(HALOFIT.sigma_precision))) - _LN_K_EXT[-1],
+    np.log(1 / HALOFIT.min_k_nonlinear),
+    HALOFIT.n_r,
+)
+_SIGMA2_WEIGHTS = np.exp(-np.exp(2 * (np.asarray(_LN_K_ALL) + _LN_R[:, None]))) * trapezoid_weights(_LN_K_ALL)
 _TAIL = 40  # the last nodes of K_GRID that fix the spline's end slope (an earlier node changes it by < 1e-20)
 
 
@@ -100,23 +107,22 @@ def _integrals(delta2, ln_r):
 def nonlinear_scale(delta2):
     r"""$\ln R$ where $\sigma(R) = 1$, and whether it lies inside the range the grid of $k$ resolves.
 
-    Compiled once, so that the bisection loop is not compiled again at each call outside `jit`.
+    $\sigma^2$ at the radii `_LN_R` is one matrix product; $\sigma$ decreases with $R$, so two neighbours bracket the
+    root. Newton's method on $\ln \sigma^2$, nearly linear in $\ln R$, starts from the straight line between them and
+    stays inside the bracket.
     """
-    ln_r_min = np.log(np.sqrt(-np.log(HALOFIT.sigma_precision))) - float(_LN_K_EXT[-1])
-    ln_r_max = np.log(1 / HALOFIT.min_k_nonlinear)
-    computable = _integrals(delta2, ln_r_min)[0] >= 1.0
-
-    def step(_, bounds):
-        lo, hi = bounds
-        mid = 0.5 * (lo + hi)
-        above = _integrals(delta2, mid)[0] > 1.0  # sigma decreases with R: the root lies above mid
-        return jnp.where(above, mid, lo), jnp.where(above, hi, mid)
-
-    lo, hi = jax.lax.fori_loop(0, HALOFIT.bisection_steps, step, (jnp.asarray(ln_r_min), jnp.asarray(ln_r_max)))
-    ln_r0 = jax.lax.stop_gradient(0.5 * (lo + hi))
-    s1, s2, _ = _integrals(delta2, ln_r0)
-    # Newton step on ln sigma^2(ln R) = 0: the value stays ln_r0, the derivative is the implicit one
-    return ln_r0 + jnp.log(s1) * s1 / s2, computable
+    fixed = jax.lax.stop_gradient(delta2)
+    ln_sigma2 = jnp.log(jnp.asarray(_SIGMA2_WEIGHTS) @ _extended(fixed))
+    computable = ln_sigma2[0] >= 0.0
+    i = jnp.clip(jnp.sum(ln_sigma2 > 0) - 1, 0, HALOFIT.n_r - 2)
+    low, high = jnp.asarray(_LN_R)[i], jnp.asarray(_LN_R)[i + 1]
+    ln_r = low + (high - low) * jnp.clip(ln_sigma2[i] / (ln_sigma2[i] - ln_sigma2[i + 1]), 0.0, 1.0)
+    for _ in range(HALOFIT.newton_steps):
+        s1, s2, _ = _integrals(fixed, ln_r)
+        ln_r = jnp.clip(ln_r + jnp.log(s1) * s1 / s2, low, high)
+    # one more step, this time with the derivatives of the spectrum: the implicit derivative of the root
+    s1, s2, _ = _integrals(delta2, ln_r)
+    return ln_r + jnp.log(s1) * s1 / s2, computable
 
 
 def scales(delta2_grid):

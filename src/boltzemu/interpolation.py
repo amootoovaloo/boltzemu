@@ -2,6 +2,13 @@
 
 import jax
 import jax.numpy as jnp
+import numpy as np
+
+
+def trapezoid_weights(x):
+    """The weights w of the trapezoid rule on a fixed grid x (NumPy): the integral of f is the sum of w f(x)."""
+    steps = np.diff(np.asarray(x))
+    return 0.5 * (np.pad(steps, (0, 1)) + np.pad(steps, (1, 0)))
 
 
 def cubic(x, xp, table):

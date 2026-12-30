@@ -44,6 +44,67 @@ class _SolvedGrowth(NamedTuple):
     superhorizon_factor: Optional[jax.Array]  # `Cosmology._superhorizon_factor`, where the amplitude needs it
 
 
+# ------------------------------------------------------------------------------------------------------------
+# spectra called without jax.jit: compiled here, as one function for every cosmology of the same options
+
+# the parameters a compiled spectrum takes as arguments; a value that chooses the calculation (no neutrino mass,
+# w0 = -1, wa = 0) stays part of the options
+_VARIED = ("omega_cdm", "omega_b", "h", "n_s", "sigma8", "A_s", "HMCode_logT_AGN", "m_nu", "w0", "wa")
+_CHOOSES = {"m_nu": 0.0, "w0": -1.0, "wa": 0.0}
+# the options of an ordinary cosmology: any other is computed piece by piece, with its values known all along
+_ORDINARY = {
+    "Omega_k": 0.0,
+    "Neff": PHYSICS.n_eff,
+    "T_CMB": PHYSICS.t_cmb,
+    "T_ncdm": PHYSICS.neutrino_temperature_ratio,
+    **dict.fromkeys(
+        ("Omega_g", "masses", "mg_parametrization", "baryonic_effects", "background_table", "growth_table")
+    ),
+}
+
+
+def _known_numbers(*values):
+    return not any(isinstance(leaf, jax.core.Tracer) for leaf in jax.tree_util.tree_leaves(values))
+
+
+def _is_ordinary(cosmo):
+    """True if the spectra of cosmo can be compiled as one function: numbers known now, `_ORDINARY` options and the
+    transfer function of CLASS's emulators."""
+    if not isinstance(cosmo.matter_power_spectrum, str) or not _known_numbers(cosmo):
+        return False
+    if any(np.ndim(getattr(cosmo, name)) for name in _VARIED if getattr(cosmo, name) is not None):
+        return False
+    for name, usual in _ORDINARY.items():
+        value = getattr(cosmo, name)
+        if value is not usual and (value is None or usual is None or np.ndim(value) or float(value) != usual):
+            return False
+    transfer = cosmo.transfer_function
+    return transfer == "emulator" or isinstance(transfer, transfer_emulator.TransferEmulators)
+
+
+@eqx.filter_jit
+def _compiled_power(cosmo, k, z, nonlinear, n_nodes):
+    return cosmo._nonlinear_power(k, z, n_nodes) if nonlinear else cosmo._linear_power(k, z)
+
+
+def _power_without_jit(cosmo, k, z, nonlinear):
+    """The spectrum of an ordinary cosmology, from the compiled function of its options. A cosmology outside the
+    emulator's box is refused first, by name and value, as its numbers are known here."""
+    transfer = cosmo.transfer_function
+    (transfer_emulator.DEFAULT if transfer == "emulator" else transfer).check(cosmo, z)
+    varied = {}
+    for name in _VARIED:
+        value = getattr(cosmo, name)
+        if value is not None and not (name in _CHOOSES and float(value) == _CHOOSES[name]):
+            varied[name] = jnp.asarray(value, dtype=float)
+    # the other numbers as Python floats: options, compared by value
+    fixed = {name: usual for name, usual in _CHOOSES.items() if name not in varied}
+    options = {name: usual for name, usual in _ORDINARY.items() if usual is not None}
+    many = nonlinear and cosmo.uses_hmcode and len(z) > HMCODE.direct_redshifts
+    n_nodes = hmcode.redshift_nodes(z) if many else None  # counted from the redshifts, unknown once compiled
+    return _compiled_power(cosmo._with(**varied, **fixed, **options), k, z, nonlinear, n_nodes)
+
+
 # every backend is JAX, so jit, vmap and grad apply; CLASS itself is the reference (backends.class_runs: training
 # data, tests and notebooks), never a backend
 def of_scale_factors(power, cosmo, k: ArrayLike, a: ArrayLike):
@@ -697,17 +758,24 @@ class Cosmology(eqx.Module):
 
     def _linear_power(self, k, z):
         """The linear P(k, z) of `matter`, shape (n_z, *k.shape)."""
+        k, z = jnp.asarray(k, dtype=float), jnp.atleast_1d(jnp.asarray(z, dtype=float))
+        if _known_numbers(k, z) and _is_ordinary(self):
+            return _power_without_jit(self, k, z, nonlinear=False)
         cosmo = self if self.emulated_linear_power else self.solve_growth()
         return cosmo._power(k, z, cosmo.amplitude())
 
-    def _nonlinear_power(self, k, z):
-        """The nonlinear P(k, z) of `matter`, shape (n_z, *k.shape), with the boost of `baryonic_effects` if any."""
+    def _nonlinear_power(self, k, z, n_nodes=None):
+        """The nonlinear P(k, z) of `matter`, shape (n_z, *k.shape), with the boost of `baryonic_effects` if any.
+        n_nodes: HMcode's number of redshift nodes, where z is unknown (`_power_without_jit`)."""
+        k, z = jnp.asarray(k, dtype=float), jnp.atleast_1d(jnp.asarray(z, dtype=float))
+        if _known_numbers(k, z) and _is_ordinary(self):
+            return _power_without_jit(self, k, z, nonlinear=True)
         if self._solved is None and not (self.emulated_linear_power or callable(self.matter_power_spectrum)):
-            return self.solve_growth()._nonlinear_power(k, z)
-        power = self._nonlinear_power_without_baryons(k, z)
+            return self.solve_growth()._nonlinear_power(k, z, n_nodes)
+        power = self._nonlinear_power_without_baryons(k, z, n_nodes)
         if self.baryonic_effects is None:
             return power
-        return power * self.baryonic_effects._boost(self, jnp.asarray(k, dtype=float), jnp.atleast_1d(z))
+        return power * self.baryonic_effects._boost(self, k, z)
 
     @property
     def uses_hmcode(self):
@@ -719,13 +787,13 @@ class Cosmology(eqx.Module):
         """CCL's `halofit_version`: `"mead2020"` (the default) or `"mead2020_feedback"`."""
         return self.extra.get("hmcode2020", {}).get("halofit_version", "mead2020")
 
-    def _nonlinear_power_without_baryons(self, k, z):
+    def _nonlinear_power_without_baryons(self, k, z, n_nodes=None):
         """The nonlinear P(k, z) of `matter` before any baryonic effects, shape (n_z, *k.shape)."""
         if self.uses_hmcode:
             if self.matter != "total":
                 raise NotImplementedError('HMcode-2020 gives the spectrum of all matter: use matter="total"')
             t_agn = HMCODE.log10_t_agn if self.HMCode_logT_AGN is None else self.HMCode_logT_AGN
-            return hmcode.nonlinear_power(self, k, z, self.hmcode_version, t_agn)
+            return hmcode.nonlinear_power(self, k, z, self.hmcode_version, t_agn, n_nodes)
         if callable(self.matter_power_spectrum):  # an emulator, or any spectrum (k, a, cosmo)
             return of_scale_factors(self.matter_power_spectrum, self, k, 1 / (1 + jnp.atleast_1d(z)))
         if self.matter_power_spectrum == "linear":

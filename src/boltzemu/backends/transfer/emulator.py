@@ -153,16 +153,7 @@ class TransferEmulators:
         name = available_model(cosmo, self.models)
         network, arrays, description = self.model(name)
         t, omega_cdm, omega_b, h = reference(cosmo)
-        fields = {
-            "omega_cdm": omega_cdm,
-            "omega_b": omega_b,
-            "h": h,
-            "m_nu": cosmo.m_nu,
-            "w0": cosmo.w0,
-            "wa": cosmo.wa,
-            "Neff": cosmo.Neff,
-            "T_ncdm": cosmo.T_ncdm,
-        }
+        fields = self._inputs(cosmo, omega_cdm, omega_b, h)
         if cosmo.mass_split == "list":  # the inputs of the general correction
             fields["lightest_share"], fields["middle_share"] = mass_shares(cosmo.masses)
         k = jnp.asarray(k, dtype=float) / t
@@ -190,6 +181,33 @@ class TransferEmulators:
             result = result + _on_grid(delta, grids["k"], grids["z"], k, z)
         result = check_lambda(cosmo, name, result.reshape((len(z),) + k.shape))
         return guard_box(result, checks, self.outside_box)
+
+    @staticmethod
+    def _inputs(cosmo, omega_cdm, omega_b, h):
+        """The inputs of the networks, by name."""
+        return {
+            "omega_cdm": omega_cdm,
+            "omega_b": omega_b,
+            "h": h,
+            "m_nu": cosmo.m_nu,
+            "w0": cosmo.w0,
+            "wa": cosmo.wa,
+            "Neff": cosmo.Neff,
+            "T_ncdm": cosmo.T_ncdm,
+        }
+
+    def check(self, cosmo, z):
+        """The errors of `correction` for a cosmology of known values at the reference temperature, without computing
+        the spectrum: what to call before a compiled function, in which the values are unknown."""
+        name = available_model(cosmo, self.models)
+        fields = self._inputs(cosmo, cosmo.omega_cdm, cosmo.omega_b, cosmo.h)
+        checks, last = [], None
+        for folder in (None, *self.corrections(cosmo)):
+            _, arrays, info = self.model(name) if folder is None else _correction(str(self.set_folder), folder)
+            checks += [(p, fields[p], *info["ranges"][p]) for p in info["parameters"] if p in fields]
+            last = arrays["z"] if folder is None else last
+        checks.append(("z", z, *np.asarray(last)[[0, -1]].tolist()))
+        guard_box(jnp.zeros(()), checks, self.outside_box)
 
     def corrections(self, cosmo):
         r"""The corrections a `Cosmology` needs: its neutrino split or list of masses, and $N_\mathrm{eff}$.
@@ -252,7 +270,8 @@ def transfer(cosmo, k, z=0.0):
 
 
 def clear_cache():
-    """Forget loaded emulators (after retraining one)."""
+    """Forget loaded emulators (after retraining one), and the compiled functions that hold their weights."""
+    jax.clear_caches()
     _load.cache_clear()
     emulator.cache_clear()
     _correction.cache_clear()

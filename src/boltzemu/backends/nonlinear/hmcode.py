@@ -53,11 +53,13 @@ from jax.scipy.special import gammaln, sici
 
 from boltzemu import linear_ode
 from boltzemu.constants import HMCODE
-from boltzemu.interpolation import cubic
+from boltzemu.interpolation import cubic, trapezoid_weights
 
 # the grids and derived numbers of HMCODE, as JAX arrays
 MASSES = jnp.logspace(HMCODE.log10_mass_min, HMCODE.log10_mass_max, HMCODE.n_mass)  # Msun/h
 K_GRID = jnp.logspace(np.log10(HMCODE.k_min), np.log10(HMCODE.k_max), HMCODE.n_k)  # h/Mpc
+# Delta^2 dln k = P(k) times these, for the integrals over K_GRID
+_DELTA2_WEIGHTS = np.asarray(K_GRID) ** 3 / (2 * np.pi**2) * trapezoid_weights(np.log(np.asarray(K_GRID)))
 WIGGLE_GRID = jnp.logspace(np.log10(HMCODE.wiggle_k_min), np.log10(HMCODE.wiggle_k_max), HMCODE.wiggle_n_k)
 # the wiggle grid's step in ln k, a Python number (taken from the JAX array it would be traced under jit)
 _WIGGLE_DLNK = float(np.log(HMCODE.wiggle_k_max / HMCODE.wiggle_k_min) / (HMCODE.wiggle_n_k - 1))
@@ -142,12 +144,11 @@ def _top_hat(x):
 @jax.checkpoint  # a derivative computes the table of windows again instead of storing it
 def sigma_r(radius, power_grid):
     r"""$\sigma(R)$ of a spectrum on `K_GRID` ($k$ in $h\,\mathrm{Mpc}^{-1}$, $P$ in $h^{-3}\mathrm{Mpc}^3$), for radii
-    in $h^{-1}\mathrm{Mpc}$ (any shape).
+    in $h^{-1}\mathrm{Mpc}$ (any shape). One matrix product: the windows of the radii, which every redshift shares,
+    times the spectrum.
     """
-    ln_k = jnp.log(K_GRID)
-    delta2 = K_GRID**3 * power_grid / (2 * jnp.pi**2)
-    integrand = delta2 * _top_hat(K_GRID * jnp.asarray(radius)[..., None]) ** 2
-    return jnp.sqrt(jnp.trapezoid(integrand, ln_k, axis=-1))
+    windows = _top_hat(K_GRID * jnp.asarray(radius)[..., None]) ** 2 * _DELTA2_WEIGHTS
+    return jnp.sqrt(windows @ power_grid)
 
 
 def sigma_v(power_grid):
@@ -155,20 +156,27 @@ def sigma_v(power_grid):
     return jnp.sqrt(jnp.trapezoid(power_grid * K_GRID, jnp.log(K_GRID)) / (2 * jnp.pi**2) / 3)
 
 
-def _nonlinear_radius(target, power_grid, low, high):
-    """R with sigma(R) = target between low and high (bisection in ln R, then a Newton step for the derivatives)."""
+def _nonlinear_radius(target, power_grid, radii, sigmas):
+    """R with sigma(R) = target, given sigma at increasing radii: Newton's method in ln R from the two radii that
+    bracket it (the nearest end if none do), then a step for the derivatives."""
 
-    def step(_, bounds):
-        lo, hi = bounds
-        mid = 0.5 * (lo + hi)
-        above = sigma_r(jnp.exp(mid), power_grid) > target  # sigma decreases with R: the root lies above mid
-        return jnp.where(above, mid, lo), jnp.where(above, hi, mid)
+    def excess(ln_r, spectrum, value):
+        return jnp.log(sigma_r(jnp.exp(ln_r), spectrum)) - jnp.log(value)
 
-    lo, hi = jax.lax.fori_loop(0, HMCODE.bisection_steps, step, (jnp.log(low), jnp.log(high)))
-    ln_r0 = jax.lax.stop_gradient(0.5 * (lo + hi))
-    f = lambda ln_r: jnp.log(sigma_r(jnp.exp(ln_r), power_grid)) - jnp.log(target)  # noqa: E731
-    value, slope = jax.jvp(f, (ln_r0,), (jnp.ones_like(ln_r0),))
-    return jnp.exp(ln_r0 - value / jax.lax.stop_gradient(slope) + jax.lax.stop_gradient(value / slope))
+    def excess_and_slope(ln_r, spectrum, value):
+        return jax.jvp(lambda x: excess(x, spectrum, value), (ln_r,), (jnp.ones_like(ln_r),))
+
+    fixed = jax.lax.stop_gradient((power_grid, target))
+    ln_radii, ln_ratio = jax.lax.stop_gradient((jnp.log(radii), jnp.log(sigmas) - jnp.log(target)))
+    i = jnp.clip(jnp.sum(ln_ratio > 0) - 1, 0, len(radii) - 2)  # sigma decreases with R
+    low, high = ln_radii[i], ln_radii[i + 1]
+    ln_r = low + (high - low) * jnp.clip(ln_ratio[i] / (ln_ratio[i] - ln_ratio[i + 1]), 0.0, 1.0)
+    for _ in range(HMCODE.newton_steps):
+        value, slope = excess_and_slope(ln_r, *fixed)
+        ln_r = jnp.clip(ln_r - value / slope, low, high)
+    ln_r = jax.lax.stop_gradient(ln_r)
+    value, slope = excess_and_slope(ln_r, power_grid, target)
+    return jnp.exp(ln_r - value / jax.lax.stop_gradient(slope) + jax.lax.stop_gradient(value / slope))
 
 
 def no_wiggle(k, h, omega_m, omega_b, t_cmb, n_s):
@@ -230,6 +238,17 @@ def _multiplicity(nu):
 def _one_halo(window2, nu, rhom):
     """(1/rhom) int M W^2 g(nu) dnu, by the trapezoid rule over the masses: (n_k,)."""
     return jnp.trapezoid(window2 * MASSES[None, :] * _multiplicity(nu)[None, :], nu, axis=1) / rhom
+
+
+def _one_halo_wavenumbers(k):
+    """The wavenumbers the one-halo terms are computed at, and the function that takes a term from them to every k:
+    k itself up to `HMCODE.direct_wavenumbers`, and `HMCODE.one_halo_n_k` of them, interpolated, beyond."""
+    if len(k) <= HMCODE.direct_wavenumbers:
+        return k, lambda term: term
+    ln_k = jnp.log(jnp.where(k > 0, k, jnp.max(k)))  # a wavenumber of zero leaves the others as they are
+    low, high = jnp.min(ln_k), jnp.max(ln_k)
+    nodes = jnp.linspace(low, jnp.maximum(high, low + 1e-3), HMCODE.one_halo_n_k)  # apart even if all k are equal
+    return jnp.exp(nodes), lambda term: jnp.exp(cubic(ln_k, nodes, jnp.log(term)))
 
 
 def feedback_parameters(log10_t_agn):
@@ -302,7 +321,7 @@ def _one_redshift(
     radius = jnp.cbrt(3 * MASSES / (4 * jnp.pi * rhom))
     sigma_m = sigma_r(radius, p_cold)
     nu = dc / sigma_m
-    r_nl = _nonlinear_radius(dc, p_cold, radius[0], radius[-1])
+    r_nl = _nonlinear_radius(dc, p_cold, radius, sigma_m)
     dlnsigma = jax.grad(lambda ln_r: jnp.log(sigma_r(jnp.exp(ln_r), p_cold)))(jnp.log(r_nl))
     neff = -3 - 2 * dlnsigma
     sigma8 = sigma_r(8.0, p_cold)
@@ -315,12 +334,13 @@ def _one_redshift(
     kd, f, nd = 0.05699 * sigma8**-1.089, 0.2696 * sigma8**0.9403, 2.853
     eta, b_value, alpha = 0.1281 * sigma8**-0.3644, 5.196, 1.875 * 1.603**neff
     c = _concentration(b_value, z, a, dc, sigma_c, back)
+    k_halo, at_every_k = _one_halo_wavenumbers(k)
     u = jax.vmap(
-        lambda nn, r, cc: nfw_window(k * nn**eta, r[None], cc[None])[:, 0],  # bloated: k nu^eta
+        lambda nn, r, cc: nfw_window(k_halo * nn**eta, r[None], cc[None])[:, 0],  # bloated: k nu^eta
         in_axes=(0, 0, 0),
         out_axes=1,
     )(nu, rv, c)
-    p_1h = damping * (1 - back["f_nu"]) ** 2 * _one_halo(u**2, nu, rhom)
+    p_1h = damping * (1 - back["f_nu"]) ** 2 * at_every_k(_one_halo(u**2, nu, rhom))
     p_wig = wiggle(k, at_k, p_total_wiggle, h, omega_m, omega_b, t_cmb, n_s)
     p_dwl = at_k - (1 - jnp.exp(-((k * sv) ** 2))) * p_wig
     p_2h = p_dwl * (1 - f * (k / kd) ** nd / (1 + (k / kd) ** nd))
@@ -330,26 +350,27 @@ def _one_redshift(
     # baryonic feedback: the ratio of two vanilla halo models (eta = 0, no dewiggling, P_lin + P_1h)
     params = feedback_parameters(log10_t_agn)
     c_grav = _concentration(4.0, z, a, dc, sigma_c, back)
-    u_grav = nfw_window(k, rv, c_grav)
-    p_grav = at_k + damping * (1 - back["f_nu"]) ** 2 * _one_halo(u_grav**2, nu, rhom)
+    u_grav = nfw_window(k_halo, rv, c_grav)
+    p_grav = at_k + damping * (1 - back["f_nu"]) ** 2 * at_every_k(_one_halo(u_grav**2, nu, rhom))
     b_fb = params["B0"] * 10 ** (z * params["Bz"])
     m_b = params["Mb0"] * 10 ** (z * params["Mbz"])
     f_star = params["f0"] * 10 ** (z * params["fz"])
     c_fb = _concentration(b_fb, z, a, dc, sigma_c, back)
     gas = (back["om_b"] / back["om_m"] - f_star) * (MASSES / m_b) ** 2 / (1 + (MASSES / m_b) ** 2)
-    w_fb = (back["om_c"] / back["om_m"] + gas)[None, :] * nfw_window(k, rv, c_fb) + f_star
-    p_fb = at_k + damping * _one_halo(w_fb**2, nu, rhom)
+    w_fb = (back["om_c"] / back["om_m"] + gas)[None, :] * nfw_window(k_halo, rv, c_fb) + f_star
+    p_fb = at_k + damping * at_every_k(_one_halo(w_fb**2, nu, rhom))
     return power * p_fb / p_grav
 
 
-def nonlinear_power(cosmo, k, z, version="mead2020", log10_t_agn=HMCODE.log10_t_agn):
+def nonlinear_power(cosmo, k, z, version="mead2020", log10_t_agn=HMCODE.log10_t_agn, n_nodes=None):
     r"""HMcode-2020's $P(k, z)$ of all matter in $\mathrm{Mpc}^3$, for $k$ in $\mathrm{Mpc}^{-1}$.
 
     Shape (n_z, *k.shape).
 
     `version` is `"mead2020"`, or `"mead2020_feedback"` with `log10_t_agn`. For many redshifts (more than
     `HMCODE.direct_redshifts`), the boost $P_\mathrm{NL} / P_\mathrm{L}$ is computed at `HMCODE.redshift_nodes` of them
-    and interpolated, with the linear spectrum exact.
+    and interpolated, with the linear spectrum exact. `n_nodes` is that number, for redshifts known only to the caller
+    (`redshift_nodes` counts them).
     """
     if version not in VERSIONS:
         raise ValueError(f"halofit_version must be one of {VERSIONS} for HMcode-2020")
@@ -359,14 +380,14 @@ def nonlinear_power(cosmo, k, z, version="mead2020", log10_t_agn=HMCODE.log10_t_
         return _at_each_redshift(cosmo, k, z, version, log10_t_agn)
     linear = cosmo.with_matter("total")._linear_power
     x = jnp.log1p(z)
-    nodes = jnp.linspace(jnp.min(x), jnp.max(x), _node_count(z))
+    nodes = jnp.linspace(jnp.min(x), jnp.max(x), redshift_nodes(z) if n_nodes is None else n_nodes)
     z_nodes = jnp.clip(jnp.expm1(nodes), jnp.min(z), jnp.max(z))  # the ends exactly those asked for
     boost = _at_each_redshift(cosmo, k, z_nodes, version, log10_t_agn) / linear(k, z_nodes)
     ln_boost = cubic(x, nodes, jnp.log(boost.reshape(len(nodes), -1))).reshape((len(z),) + k.shape)
     return jnp.exp(ln_boost) * linear(k, z)
 
 
-def _node_count(z):
+def redshift_nodes(z):
     """The redshift nodes of the interpolated boost: as many as the range of z needs, at the spacing of
     `HMCODE.redshift_nodes` over 0 <= z <= 10; that many when z is not known when compiling."""
     try:
