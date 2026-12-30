@@ -7,7 +7,7 @@ $$
 """
 
 import copy
-from typing import Callable, Optional, Union
+from typing import Callable, NamedTuple, Optional, Union
 
 import equinox as eqx
 import jax
@@ -32,6 +32,16 @@ from boltzemu.background import (
 from boltzemu.constants import HMCODE, PHYSICS, SIGMA8
 from boltzemu.modified_gravity import MuSigmaMG
 from boltzemu.neutrinos import HIERARCHIES, MASS_SPLITS, from_list, massive_species, minimum_sum, nu_masses
+
+# what the growth equation does not depend on: a copy that changes only these keeps the solution (`solve_growth`)
+_NOT_IN_THE_GROWTH = frozenset({"sigma8", "A_s", "n_s", "matter", "transfer_function", "matter_power_spectrum"})
+
+
+class _SolvedGrowth(NamedTuple):
+    """What `Cosmology.solve_growth` keeps."""
+
+    trajectory: jax.Array  # D and dD/dln a (`backends.growth.ode.solve`)
+    superhorizon_factor: Optional[jax.Array]  # `Cosmology._superhorizon_factor`, where the amplitude needs it
 
 
 # every backend is JAX, so jit, vmap and grad apply; CLASS itself is the reference (backends.class_runs: training
@@ -548,16 +558,54 @@ class Cosmology(eqx.Module):
         in matter domination: the only growth factor of boltzemu, the one P(k, z) and the emulators' bookkeeping use.
         With a `GrowthTable`, the table's D (as CCL's growth_factor_unnorm), and the equation's before it, scaled to
         join it."""
-        if self.growth_table is None:
-            return growth_ode.growth(self, z, clustering="matter")
-        table = self.growth_table
+        solved = self._solved
+        trajectory = growth_ode.solve(self) if solved is None else solved.trajectory
         z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
+        if self.growth_table is None:
+            return growth_ode.interpolated(trajectory, 1 / (1 + z))
+        table = self.growth_table
         return joined(
             1 / (1 + z),
             table.a,
             table.growth_factor,
-            lambda a: growth_ode.growth(self, 1 / jnp.atleast_1d(a) - 1, clustering="matter").reshape(jnp.shape(a)),
+            lambda a: growth_ode.interpolated(trajectory, a).reshape(jnp.shape(a)),
         )
+
+    @property
+    def _solved(self):
+        """The `_SolvedGrowth` of a copy made by `solve_growth`, or None."""
+        return self.__dict__.get("_solved_growth")
+
+    def solve_growth(self):
+        r"""The same cosmology with its growth equation solved, once for all the spectra computed from it.
+
+        The growth factor $D(a)$ depends on the background alone, and each spectrum needs it. boltzemu's own functions
+        solve the equation once per call; this shares the solution between several calls in a function of one's own.
+        The results are the same.
+
+        The solution belongs to the copy returned, and JAX does not see it: a cosmology that goes through `jax.jit`,
+        `jax.grad` or `jax.vmap` as an argument, or whose parameters are changed, solves its own equation again.
+
+        Returns:
+            A Cosmology.
+
+        Examples:
+            >>> import boltzemu as bp
+            >>> cosmo = bp.Cosmology(
+            ...     omega_cdm=0.12, omega_b=0.0224, h=0.67, n_s=0.965, sigma8=0.81
+            ... )
+            >>> cosmo = cosmo.solve_growth()
+            >>> linear = cosmo.linear_matter_power(0.1, 1.0)
+            >>> nonlinear = cosmo.nonlin_matter_power(0.1, 1.0)
+        """
+        if self._solved is not None:
+            return self
+        new = copy.copy(self)
+        object.__setattr__(new, "_solved_growth", _SolvedGrowth(growth_ode.solve(self), None))
+        if self.A_s is not None or self.n_massive_nu:  # `with_matter` goes through A_s with massive neutrinos
+            solved = new._solved._replace(superhorizon_factor=new._superhorizon_factor())
+            object.__setattr__(new, "_solved_growth", solved)
+        return new
 
     def _check_photons_for_emulators(self):
         """The emulators know the early universe of T_CMB: an Omega_g that differs from its photons is refused."""
@@ -620,6 +668,8 @@ class Cosmology(eqx.Module):
         """The growth today outside the horizon over that inside, D_k->0(1) / D(1): a correction of the radiation era
         (order a_eq), computed in the flat counterpart in general relativity, where curvature and mu, which act late,
         leave it alone (and where CCL's mu-Sigma convention, P_GR (D_MG / D_GR)^2, holds)."""
+        if self._solved is not None and self._solved.superhorizon_factor is not None:
+            return self._solved.superhorizon_factor
         reference = (
             self
             if self.is_flat() and self.mg_parametrization is None
@@ -647,10 +697,13 @@ class Cosmology(eqx.Module):
 
     def _linear_power(self, k, z):
         """The linear P(k, z) of `matter`, shape (n_z, *k.shape)."""
-        return self._power(k, z, self.amplitude())
+        cosmo = self if self.emulated_linear_power else self.solve_growth()
+        return cosmo._power(k, z, cosmo.amplitude())
 
     def _nonlinear_power(self, k, z):
         """The nonlinear P(k, z) of `matter`, shape (n_z, *k.shape), with the boost of `baryonic_effects` if any."""
+        if self._solved is None and not (self.emulated_linear_power or callable(self.matter_power_spectrum)):
+            return self.solve_growth()._nonlinear_power(k, z)
         power = self._nonlinear_power_without_baryons(k, z)
         if self.baryonic_effects is None:
             return power
@@ -695,12 +748,16 @@ class Cosmology(eqx.Module):
             return self
         if not self.n_massive_nu or self.emulated_linear_power or callable(self.matter_power_spectrum):
             return self._with(matter=matter)
-        return self._with(matter=matter, sigma8=None, A_s=self.primordial_amplitude())
+        cosmo = self.solve_growth()
+        return cosmo._with(matter=matter, sigma8=None, A_s=cosmo.primordial_amplitude())
 
     def _with(self, **changes):
         """The same cosmology with some fields changed, the others (the species counted, a list of masses) as they
-        are: a copy, which does not run the constructor again (under jit its values are traced)."""
+        are: a copy, which does not run the constructor again (under jit its values are traced). It keeps the solution
+        of `solve_growth` if none of the changes matters to the growth."""
         new = copy.copy(self)
+        if not _NOT_IN_THE_GROWTH.issuperset(changes):
+            new.__dict__.pop("_solved_growth", None)
         for name, value in changes.items():
             object.__setattr__(new, name, value)
         return new

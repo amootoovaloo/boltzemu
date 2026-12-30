@@ -69,7 +69,11 @@ def trajectory(omega_m, omega_r, expansion=None, clustering="matter", ccl_start=
 
 def growth_of_a(a, omega_m, omega_r, expansion=None, clustering="matter"):
     """D(a) for an array of scale factors a (cubic Hermite interpolation in ln a); clustering as for trajectory."""
-    ys = trajectory(omega_m, omega_r, expansion, clustering)
+    return interpolated(trajectory(omega_m, omega_r, expansion, clustering), a)
+
+
+def interpolated(ys, a):
+    """D(a) for an array of scale factors a from a `trajectory` ys (cubic Hermite interpolation in ln a)."""
     x = jnp.log(jnp.atleast_1d(jnp.asarray(a, dtype=float)))
     step = _X[1] - _X[0]
     i = jnp.clip(((x - _X[0]) / step).astype(int), 0, GROWTH.ode_steps - 1)
@@ -187,8 +191,12 @@ def ccl_normalisation(cosmo, clustering="matter"):
     return theirs[-1, 0] / ours[-1, 0]
 
 
+def solve(cosmo, clustering="matter"):
+    """The `trajectory` of a Cosmology, with its full expansion history; clustering as for trajectory (the same
+    without massive neutrinos)."""
+    return trajectory(None, None, cosmo.expansion, clustering if cosmo.n_massive_nu else "cb")
+
+
 def growth(cosmo, z, clustering="matter"):
-    """D(z) for a Cosmology, with its full expansion history; clustering as for trajectory (the same without
-    massive neutrinos)."""
-    clustering = clustering if cosmo.n_massive_nu else "cb"
-    return growth_of_a(1.0 / (1.0 + jnp.asarray(z, dtype=float)), None, None, cosmo.expansion, clustering)
+    """D(z) for a Cosmology; clustering as for `solve`."""
+    return interpolated(solve(cosmo, clustering), 1.0 / (1.0 + jnp.asarray(z, dtype=float)))

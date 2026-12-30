@@ -187,7 +187,7 @@ class BandPowerTheory(eqx.Module):
             parameters: The parameters.
             power: A nonlinear matter spectrum of one's own, `(k, a, cosmo) -> P`, in place of the cosmology's.
         """
-        cosmo = self.cosmology(parameters)
+        cosmo = self.cosmology(parameters).solve_growth()  # once, for the table of the spectrum and the integrals
         z = np.asarray(self.distributions.z)
         alignment = parameters.A_IA * ((1 + z) / (1 + self.z_pivot)) ** parameters.eta_IA
         tracers = [

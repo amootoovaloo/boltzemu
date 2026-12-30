@@ -278,6 +278,7 @@ def angular_cl_matrix(cosmo, tracers, ell, nonlinear=True, power=None, l_limber=
         P_{ab}\left(\frac{\ell + 1/2}{r(\chi)}, z(\chi)\right).
         $$
     """
+    cosmo = cosmo.solve_growth()  # once, for the kernels and every spectrum
     z = grid_redshifts(tracers)
     grid = limber_grid(cosmo, z)
     chosen = default_power(nonlinear) if power is None else power

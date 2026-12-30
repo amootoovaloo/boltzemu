@@ -148,6 +148,7 @@ def _top_hat(x):
     return jnp.where(small, 1 - x**2 / 10, 3 * (jnp.sin(safe) - safe * jnp.cos(safe)) / safe**3)
 
 
+@jax.checkpoint  # a derivative computes the table of windows again instead of storing it
 def sigma_r(radius, power_grid):
     r"""$\sigma(R)$ of a spectrum on `K_GRID` ($k$ in $h\,\mathrm{Mpc}^{-1}$, $P$ in $h^{-3}\mathrm{Mpc}^3$), for radii
     in $h^{-1}\mathrm{Mpc}$ (any shape).
@@ -215,6 +216,7 @@ def wiggle(k, power_at_k, power_wiggle_grid, h, omega_m, omega_b, t_cmb, n_s):
 # haloes
 
 
+@jax.checkpoint  # as sigma_r
 def nfw_window(k, rv, c):
     """The normalised Fourier transform of an NFW profile truncated at rv: (n_k, n_M)."""
     rs = rv / c
