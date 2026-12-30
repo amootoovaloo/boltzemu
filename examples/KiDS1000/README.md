@@ -53,7 +53,7 @@ cd examples/KiDS1000
 uv run --no-sync python -m kids1000
 ```
 
-This draws 10,000 samples in about 2.5 hours on a 28-core desktop, and saves them in `output/chain.npz`. An earlier run
+This draws 10,000 samples in about 2.5 hours on a desktop computer, and saves them in `output/chain.npz`. An earlier run
 is kept unless you pass `--overwrite`.
 
 <details>

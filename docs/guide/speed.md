@@ -44,7 +44,7 @@ derivatives = jax.jit(jax.jacfwd(power, argnums=(0, 1)))(0.12, 0.81)
 
 ## How fast
 
-Measured on one CPU (Apple M3 Ultra), with the default emulators:
+Measured on a desktop CPU, with the default emulators:
 
 <div class="bz-nowrap" markdown>
 
