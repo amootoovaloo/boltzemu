@@ -50,9 +50,9 @@ Measured on one CPU (Apple M3 Ultra), with the default emulators:
 
 | Computation | First call | Every later call |
 |:---|:---|:---|
-| Linear $P(k)$, 1000 values of $k$ | 1.4 s | 1.0 ms |
-| Halofit $P(k)$, 1000 values of $k$ | 1.6 s | 1.2 ms |
-| HMcode-2020 $P(k)$, 1000 values of $k$ | 2.4 s | 3.1 ms |
+| Linear $P(k)$, 1000 values of $k$ | 1.4 s | 0.7 ms |
+| Halofit $P(k)$, 1000 values of $k$ | 1.6 s | 0.8 ms |
+| HMcode-2020 $P(k)$, 1000 values of $k$ | 2.4 s | 2.1 ms |
 | Linear $P(k)$ of 100 cosmologies (`vmap`) | 1.7 s | 55 ms |
 | Shear $C_\ell$, 50 multipoles | 2.0 s | 7.5 ms |
 | Derivatives of that $C_\ell$ in 5 parameters | 3.3 s | 29 ms |
@@ -121,8 +121,7 @@ of `jax.jit` is refused, since its redshifts would then be unknown when compilin
 Calls written as in CCL work without `jax.jit`: boltzemu compiles each spectrum on its first call and reuses it, so a
 new cosmology costs about 2 ms for a linear spectrum (1.5 s the first time) and 4 ms for HMcode-2020. That is simplest
 for a script that computes spectra. For a longer computation, such as an angular spectrum, `jax.jit` around the whole
-is two to three times faster, since it compiles the computation as one; curved universes and other values of
-$N_\mathrm{eff}$ or $T_\mathrm{CMB}$ gain more.
+is two to three times faster, since it compiles the computation as one.
 
 ```python
 cosmo = bp.Cosmology(

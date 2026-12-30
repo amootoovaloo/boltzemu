@@ -225,6 +225,7 @@ def one_loop_terms(k, linear, n_mu=PERTURBATION.n_mu, per_octave=PERTURBATION.no
 
     ln_r, ln_other, kernels = jnp.log(r), jnp.log(other), jnp.asarray(kernels)
 
+    @jax.checkpoint  # a derivative computes the integrand again, a few wavenumbers at a time: less memory
     def at(ln_k):
         soft = spectrum(ln_k + ln_r)
         second = jnp.einsum("trm,r,rm->t", kernels, soft, spectrum(ln_k + ln_other))

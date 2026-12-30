@@ -54,6 +54,15 @@ def _spectrum(cosmo, k, a, power):
     return of_scale_factors(power, cosmo, k, a)
 
 
+def _over_window(values, k, radius):
+    """The integral of values(a, k) W^2(k R) over ln k, (n_a, *R.shape), for values (n_a, n_k): one matrix product, the
+    windows being the same at every scale factor."""
+    steps = jnp.diff(jnp.log(k))
+    weights = 0.5 * (jnp.pad(steps, (0, 1)) + jnp.pad(steps, (1, 0)))
+    window = top_hat(k * radius[..., None]) ** 2 * weights  # (*R.shape, n_k)
+    return jnp.moveaxis(jnp.tensordot(window, values, axes=(-1, -1)), -1, 0)
+
+
 def sigma_r(cosmo, radius, a: ArrayLike = 1.0, power=None, k=None):
     r"""The rms of the linear density field in a top-hat sphere.
 
@@ -78,9 +87,7 @@ def sigma_r(cosmo, radius, a: ArrayLike = 1.0, power=None, k=None):
     k = jnp.asarray(SIGMA8.k_grid if k is None else k)
     radius = jnp.asarray(radius, dtype=float)
     p = _spectrum(cosmo, k, a, power)  # (n_a, n_k)
-    window = top_hat(k * radius[..., None]) ** 2  # (*R.shape, n_k)
-    integrand = k**3 / (2 * jnp.pi**2) * p.reshape((p.shape[0],) + (1,) * radius.ndim + (-1,)) * window
-    return jnp.sqrt(jnp.trapezoid(integrand, jnp.log(k), axis=-1))
+    return jnp.sqrt(_over_window(k**3 / (2 * jnp.pi**2) * p, k, radius))
 
 
 def sigma8(cosmo, a: ArrayLike = 1.0, power=None):
@@ -102,9 +109,7 @@ def sigma_v(cosmo, radius, a: ArrayLike = 1.0, power=None):
     k = jnp.asarray(SIGMA8.k_grid)
     radius = jnp.asarray(radius, dtype=float)
     p = _spectrum(cosmo, k, a, power)
-    window = top_hat(k * radius[..., None]) ** 2
-    integrand = k / (6 * jnp.pi**2) * p.reshape((p.shape[0],) + (1,) * radius.ndim + (-1,)) * window
-    return jnp.sqrt(jnp.trapezoid(integrand, jnp.log(k), axis=-1))
+    return jnp.sqrt(_over_window(k / (6 * jnp.pi**2) * p, k, radius))
 
 
 def k_nl(cosmo, a: ArrayLike, power=None):

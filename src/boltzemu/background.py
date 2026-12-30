@@ -229,7 +229,7 @@ class Expansion(eqx.Module):
         if self.masses is None:
             total = self.n_massive * jnp.vectorize(ratio)(a * (self.m_nu / self.n_massive) / temperature)
         else:
-            total = sum(jnp.vectorize(ratio)(a * self.masses[i] / temperature) for i in range(self.n_massive))
+            total = jnp.sum(jnp.vectorize(ratio)(a[..., None] * jnp.asarray(self.masses) / temperature), axis=-1)
         return per_species * a**-4 * total
 
     def omega_nu_matter(self, a):

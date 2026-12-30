@@ -282,17 +282,18 @@ def _background(cosmo):
     return dict(om_c=om_c, om_b=om_b, om_nu=om_nu, om_m=om_m, f_nu=om_nu / om_m, growth=growth, growth_lcdm=growth_lcdm)
 
 
-def _spectra(cosmo, z):
+def _spectra(cosmo, k_h, z):
     """The linear spectra the calculation needs, in h units: all matter and cold matter on K_GRID, all matter on
-    WIGGLE_GRID; each (n_z, n)."""
+    WIGGLE_GRID and at k_h, (n_z, n) each. Those of all matter are one calculation: one set of derivatives."""
     h = cosmo.h
-    total, cold = cosmo.with_matter("total"), cosmo.with_matter("cb")
-    a = 1 / (1 + z)
 
-    def in_h(c, k_h):
-        return c._linear_power(k_h * h, z) * h**3
+    def in_h(matter, k):
+        return cosmo.with_matter(matter)._linear_power(k * h, z) * h**3
 
-    return in_h(total, K_GRID), in_h(cold, K_GRID), in_h(total, WIGGLE_GRID), a
+    total = in_h("total", jnp.concatenate([K_GRID, WIGGLE_GRID, k_h]))
+    on_grid, on_wiggle_grid, at_k = jnp.split(total, np.cumsum([len(K_GRID), len(WIGGLE_GRID)]), axis=1)
+    cold = in_h("cb", K_GRID) if cosmo.n_massive_nu else on_grid
+    return on_grid, cold, on_wiggle_grid, at_k
 
 
 def _concentration(b_value, z, a, dc, sigma_c, back):
@@ -402,9 +403,9 @@ def _at_each_redshift(cosmo, k, z, version, log10_t_agn):
     """The halo model at each redshift: (n_z, *k.shape), Mpc^3."""
     h = cosmo.h
     back = _background(cosmo)
-    p_total, p_cold, p_wiggle, a = _spectra(cosmo, z)
+    a = 1 / (1 + z)
     k_h = k.ravel() / h
-    at_k = cosmo.with_matter("total")._linear_power(k_h * h, z) * h**3  # (n_z, n_k)
+    p_total, p_cold, p_wiggle, at_k = _spectra(cosmo, k_h, z)
     expansion = cosmo.expansion
     e2 = expansion.hubble_ratio(a) ** 2
     om_mz = (expansion.omega_cb * a**-3 + (expansion.omega_nu(a) if cosmo.n_massive_nu else 0.0)) / e2

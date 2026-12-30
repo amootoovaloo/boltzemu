@@ -20,8 +20,11 @@ OPTIONS = {
     "one mass": dict(m_nu=0.1, mass_split="single"),
     "dark energy": dict(m_nu=0.1, w0=-0.9, wa=0.1),
     "hmcode": HMCODE,
-    "curved": dict(Omega_k=0.01),  # computed piece by piece
+    "curved": dict(Omega_k=0.01),
     "neff": dict(Neff=3.2),
+    "neff and neutrinos": dict(m_nu=0.1, Neff=3.2),
+    "temperature": dict(T_CMB=2.7),
+    "neutrino temperature": dict(m_nu=0.1, T_ncdm=0.71),  # computed piece by piece
     "masses": dict(m_nu=[0.05, 0.01]),
     "masses, one zero": dict(m_nu=[0.05, 0.01, 0.0]),  # the zero is dropped, also inside jit
     "one mass and zeros": dict(m_nu=[0.06, 0.0, 0.0]),
@@ -61,6 +64,18 @@ def test_a_new_cosmology_does_not_compile_again(monkeypatch):
     for omega_cdm in (0.11, 0.12, 0.13):
         cosmology(omega_cdm, m_nu=omega_cdm, **HMCODE).nonlin_matter_power(k, 1.0)
     assert len(calls) == 1  # Python runs the function once, to compile it
+
+
+@pytest.mark.parametrize("name, values", [("Omega_k", (0.01, -0.02)), ("Neff", (3.2, 2.9)), ("T_CMB", (2.7, 2.75))])
+def test_nor_does_another_curvature_or_radiation(monkeypatch, name, values):
+    calls = []
+    original = bp.Cosmology._power
+    monkeypatch.setattr(bp.Cosmology, "_power", lambda *args: calls.append(1) or original(*args))
+    k = np.logspace(-2, 0, 19)
+    cosmology(**{name: values[0]}).linear_matter_power(k, 1.0)
+    compiled = len(calls)
+    cosmology(**{name: values[1]}).linear_matter_power(k, 1.0)
+    assert compiled and len(calls) == compiled
 
 
 def test_the_errors_name_the_value():

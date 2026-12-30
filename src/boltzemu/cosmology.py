@@ -42,20 +42,18 @@ class _SolvedGrowth(NamedTuple):
 
     trajectory: jax.Array  # D and dD/dln a (`backends.growth.ode.solve`)
     superhorizon_factor: Optional[jax.Array]  # `Cosmology._superhorizon_factor`, where the amplitude needs it
+    amplitude: Optional[jax.Array] = None  # `Cosmology.amplitude`, forgotten by a copy with another spectrum
 
 
 # ------------------------------------------------------------------------------------------------------------
 # spectra called without jax.jit: compiled here, as one function for every cosmology of the same options
 
-# the parameters a compiled spectrum takes as arguments; a value that chooses the calculation (no neutrino mass,
-# w0 = -1, wa = 0) stays part of the options
-_VARIED = ("omega_cdm", "omega_b", "h", "n_s", "sigma8", "A_s", "HMCode_logT_AGN", "m_nu", "w0", "wa")
-_CHOOSES = {"m_nu": 0.0, "w0": -1.0, "wa": 0.0}
+# the values that choose the calculation (no neutrino mass, w0 = -1, a flat universe, ...): part of the options
+_CHOOSES = {"m_nu": 0.0, "w0": -1.0, "wa": 0.0, "Omega_k": 0.0, "Neff": PHYSICS.n_eff, "T_CMB": PHYSICS.t_cmb}
+# the parameters a compiled spectrum takes as arguments, those of _CHOOSES at any other value
+_VARIED = ("omega_cdm", "omega_b", "h", "n_s", "sigma8", "A_s", "HMCode_logT_AGN", *_CHOOSES)
 # the options of an ordinary cosmology: any other is computed piece by piece, with its values known all along
 _ORDINARY = {
-    "Omega_k": 0.0,
-    "Neff": PHYSICS.n_eff,
-    "T_CMB": PHYSICS.t_cmb,
     "T_ncdm": PHYSICS.neutrino_temperature_ratio,
     **dict.fromkeys(
         ("Omega_g", "masses", "mg_parametrization", "baryonic_effects", "background_table", "growth_table")
@@ -640,9 +638,9 @@ class Cosmology(eqx.Module):
     def solve_growth(self):
         r"""The same cosmology with its growth equation solved, once for all the spectra computed from it.
 
-        The growth factor $D(a)$ depends on the background alone, and each spectrum needs it. boltzemu's own functions
-        solve the equation once per call; this shares the solution between several calls in a function of one's own.
-        The results are the same.
+        The growth factor $D(a)$ depends on the background alone, and each spectrum needs it, as it needs the amplitude
+        that gives $\sigma_8$. boltzemu's own functions compute the two once per call; this shares them between
+        several calls in a function of one's own. The results are the same.
 
         The solution belongs to the copy returned, and JAX does not see it: a cosmology that goes through `jax.jit`,
         `jax.grad` or `jax.vmap` as an argument, or whose parameters are changed, solves its own equation again.
@@ -666,6 +664,8 @@ class Cosmology(eqx.Module):
         if self.A_s is not None or self.n_massive_nu:  # `with_matter` goes through A_s with massive neutrinos
             solved = new._solved._replace(superhorizon_factor=new._superhorizon_factor())
             object.__setattr__(new, "_solved_growth", solved)
+        if self.sigma8 is not None and not self.emulated_linear_power:
+            object.__setattr__(new, "_solved_growth", new._solved._replace(amplitude=new.amplitude()))
         return new
 
     def _check_photons_for_emulators(self):
@@ -754,6 +754,8 @@ class Cosmology(eqx.Module):
             return jnp.asarray(1.0 if self.A_s is None else self.A_s)
         if self.A_s is not None:
             return self.A_s
+        if self._solved is not None and self._solved.amplitude is not None:
+            return self._solved.amplitude
         return (self.sigma8 / self.sigma_r(SIGMA8.radius / self.h, 1.0)) ** 2
 
     def _linear_power(self, k, z):
@@ -826,6 +828,8 @@ class Cosmology(eqx.Module):
         new = copy.copy(self)
         if not _NOT_IN_THE_GROWTH.issuperset(changes):
             new.__dict__.pop("_solved_growth", None)
+        elif new._solved is not None and not changes.keys() <= {"matter_power_spectrum"}:
+            object.__setattr__(new, "_solved_growth", new._solved._replace(amplitude=None))
         for name, value in changes.items():
             object.__setattr__(new, name, value)
         return new

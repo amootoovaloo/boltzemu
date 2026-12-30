@@ -3,7 +3,6 @@
 import equinox as eqx
 import jax.numpy as jnp
 import numpy as np
-from scipy import integrate
 
 from boltzemu import shapes
 from boltzemu.constants import HALOS
@@ -16,6 +15,7 @@ from boltzemu.jaxccl.halos.profiles.base import HaloProfilePressure, _trailing
 def _gnfw_fourier_table(c500, alpha, beta, gamma, q_min, q_max, n_q, x_out):
     """F(q) = int x^2 f(x) sin(q x) / (q x) dx of the GNFW shape f(x), from x = 1e-4 to x_out, on n_q log-spaced q
     (scipy's Fourier quadrature, as CCL; computed once per shape)."""
+    from scipy import integrate  # noqa: PLC0415 (slow to import, needed here only)
 
     def shape(x):
         return (c500 * x) ** (-gamma) * (1 + (c500 * x) ** alpha) ** (-(beta - gamma) / alpha)

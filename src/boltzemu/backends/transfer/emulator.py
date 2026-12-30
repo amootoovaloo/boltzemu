@@ -34,7 +34,7 @@ from boltzemu.constants import PHYSICS
 from boltzemu.emulator.core.models import available_model, check_lambda, guard_box
 from boltzemu.emulator.core.paths import EMULATOR_WEIGHTS
 from boltzemu.emulator.core.setconfig import MASSIVE_SPECIES
-from boltzemu.emulator.transfer.network import load, load_correction, predict
+from boltzemu.emulator.transfer.network import load, load_correction, predict_at
 from boltzemu.neutrinos import mass_shares
 
 
@@ -81,12 +81,6 @@ def reference(cosmo):
     omega_cdm, omega_b = cosmo.omega_cdm / t**3, cosmo.omega_b / t**3
     h = jnp.sqrt(cosmo.h**2 + (omega_cdm + omega_b) - (cosmo.omega_cdm + cosmo.omega_b))
     return t, omega_cdm, omega_b, h
-
-
-def _on_grid(table, grid_k, grid_z, k, z):
-    """A (n_grid_z, n_grid_k) table, linear in ln k and in z, at k (any shape) and z (n_z,): (n_z, k.size)."""
-    in_k = jax.vmap(lambda row: jnp.interp(jnp.log(k.ravel()), jnp.log(grid_k), row))(table)
-    return jax.vmap(lambda column: jnp.interp(z, grid_z, column), in_axes=1, out_axes=1)(in_k)
 
 
 def _models(folder):
@@ -160,16 +154,15 @@ class TransferEmulators:
         z = jnp.atleast_1d(jnp.asarray(z, dtype=float))
         if not (isinstance(t, float) and t == 1.0):
             z = jnp.maximum(t * (1 + z) - 1, 0.0)  # at z = 0 a colder universe is not yet "today"
-        grid_z, grid_k = arrays["z"], arrays["k"]
+        grid_z = arrays["z"]
         checks = [("z", z, *np.asarray(grid_z)[[0, -1]].tolist())]  # concrete bounds, also under jit
-        y = self._table(description, network, arrays, fields, cosmo.matter, checks)
-        result = _on_grid(y, grid_k, grid_z, k, z)
+        result = self._y(description, network, arrays, fields, cosmo.matter, checks, k, z)
         for correction in self.corrections(cosmo):
             net, grids, info = _correction(str(self.set_folder), correction)
             # N_rel, the massless species, of the correction's own number of massive species (three for neff_nu,
             # whatever the split: the correction is learnt with three equal masses)
             own = dict(fields, N_rel=massless_species(cosmo.Neff, MASSIVE_SPECIES.get(correction, 3), cosmo.T_ncdm))
-            delta = self._table(info, net, grids, own, cosmo.matter, checks)
+            delta = self._y(info, net, grids, own, cosmo.matter, checks, k, z)
             if correction in ("neff", "neff_nu"):  # exactly zero at the reference values
                 standard = dict(
                     fields,
@@ -177,8 +170,8 @@ class TransferEmulators:
                     T_ncdm=PHYSICS.neutrino_temperature_ratio,
                     N_rel=massless_species(PHYSICS.n_eff, 3, PHYSICS.neutrino_temperature_ratio),
                 )
-                delta = delta - self._table(info, net, grids, standard, cosmo.matter, [])
-            result = result + _on_grid(delta, grids["k"], grids["z"], k, z)
+                delta = delta - self._y(info, net, grids, standard, cosmo.matter, [], k, z)
+            result = result + delta
         result = check_lambda(cosmo, name, result.reshape((len(z),) + k.shape))
         return guard_box(result, checks, self.outside_box)
 
@@ -233,15 +226,16 @@ class TransferEmulators:
         return needed
 
     @staticmethod
-    def _table(description, network, arrays, fields, matter, checks):
-        """The emulated (n_grid_z, n_grid_k) table of a species; appends the box checks of its inputs to checks."""
+    def _y(description, network, arrays, fields, matter, checks, k, z):
+        """The emulated y of a species at k (any shape) and z (n_z,), (n_z, k.size); appends the box checks of its
+        inputs to checks."""
         names, ranges = description["parameters"], description["ranges"]
         values = [fields[p] for p in names]
         checks.extend((p, value, *ranges[p]) for p, value in zip(names, values))
-        flat = predict(description, network, arrays, jnp.stack([jnp.asarray(v, dtype=float) for v in values]))[0]
         species = description.get("species", ["cb"])
         index = species.index(matter) if matter in species else 0  # without neutrinos: one spectrum
-        return flat.reshape(len(species), len(arrays["z"]), len(arrays["k"]))[index]
+        inputs = jnp.stack([jnp.asarray(v, dtype=float) for v in values])
+        return predict_at(description, network, arrays, inputs, index, k.ravel(), z)
 
     def __call__(self, k, a, cosmo):
         r"""$T(k, a)$ as a `transfer_function=` backend, with CCL's shapes."""

@@ -17,7 +17,6 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
-import optax
 
 from boltzemu.emulator.core.config import EmulatorConfig
 from boltzemu.emulator.core.training import EarlyStopping
@@ -39,10 +38,14 @@ def make_network(n_inputs, n_components, width, depth, key):
     )
 
 
+def coefficients(names, ranges, network, pca_arrays, params):
+    """The coefficients of the PCA components, (n, n_components), for an array of parameter sets (n, n_inputs)."""
+    return jax.vmap(network)(scale(names, ranges, jnp.atleast_2d(params))) * pca_arrays["scale"]
+
+
 def predict(names, ranges, network, pca_arrays, params):
     """The emulated table, flattened, for an array of parameter sets (n, n_inputs)."""
-    coefficients = jax.vmap(network)(scale(names, ranges, jnp.atleast_2d(params)))
-    return pca_arrays["mean"] + (coefficients * pca_arrays["scale"]) @ pca_arrays["components"]
+    return pca_arrays["mean"] + coefficients(names, ranges, network, pca_arrays, params) @ pca_arrays["components"]
 
 
 class _Monitor:
@@ -89,6 +92,8 @@ class _Monitor:
 
 def _adam_stage(weights, batch_loss, full_loss, params, y, monitor, config):
     """Adam with a cosine-decaying learning rate, full-batch or on random batches; returns the last weights."""
+    import optax  # noqa: PLC0415 (for training only)
+
     steps = config.adam_steps
     adam = optax.adam(
         optax.cosine_decay_schedule(config.learning_rate, max(steps, 1), alpha=config.final_learning_rate_fraction)
@@ -116,6 +121,8 @@ def _adam_stage(weights, batch_loss, full_loss, params, y, monitor, config):
 
 def _lbfgs_stage(weights, loss, monitor, config):
     """L-BFGS on the full training set; returns the last weights."""
+    import optax  # noqa: PLC0415 (for training only)
+
     lbfgs = optax.lbfgs(memory_size=config.lbfgs_memory)
     state = lbfgs.init(weights)
     value_and_grad = optax.value_and_grad_from_state(loss)

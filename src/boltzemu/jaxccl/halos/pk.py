@@ -172,6 +172,7 @@ def halomod_power_spectrum(
 
 
 def _power(a, cosmo, hmc, k, prof, prof2, prof_2pt, spectrum, get_1h, get_2h, smooth_transition, suppress_1h):
+    hmc = hmc.sharing_ingredients(cosmo, a)
     norm = prof.get_normalization(cosmo, a, hmc) * prof2.get_normalization(cosmo, a, hmc)
     two_halo = 0.0
     if get_2h:
@@ -221,6 +222,7 @@ def halomod_trispectrum_1h(
 
 
 def _trispectrum_1h(a, cosmo, hmc, k, prof, prof2, prof3, prof4, prof12_2pt, prof34_2pt):
+    hmc = hmc.sharing_ingredients(cosmo, a)
     norm = 1.0
     for p in (prof, prof2, prof3, prof4):
         norm = norm * p.get_normalization(cosmo, a, hmc)
@@ -247,6 +249,7 @@ def halomod_ssc_response(cosmo, hmc, k, a, prof, *, prof2=None, prof_2pt=None, p
 
 
 def _ssc_response(a, cosmo, hmc, k, prof, prof2, prof_2pt, spectrum):
+    hmc = hmc.sharing_ingredients(cosmo, a)
     norm = prof.get_normalization(cosmo, a, hmc) * prof2.get_normalization(cosmo, a, hmc)
     i11 = hmc.I_1_1(cosmo, k, a, prof)
     i11_2 = i11 if prof2 is prof else hmc.I_1_1(cosmo, k, a, prof2)

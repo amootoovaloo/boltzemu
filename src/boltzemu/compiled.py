@@ -61,6 +61,8 @@ def _unshare(tree, pool):
 
 @eqx.filter_jit
 def _mapped(kernel, a, layout, pool, batch):
+    # a cosmology solves its growth and its amplitude here, once for every scale factor of the loop
+    pool = tuple(value.solve_growth() if hasattr(value, "solve_growth") else value for value in pool)
     operands = _unshare(layout, pool)
     if a.ndim == 0:
         return kernel(a, *operands)

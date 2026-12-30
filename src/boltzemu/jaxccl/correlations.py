@@ -196,11 +196,16 @@ def correlation_multipole(cosmo, r: ArrayLike, a: ArrayLike, beta, ell: ArrayLik
     Returns:
         $\xi_\ell(r)$, shaped (n_a, n_r).
     """
-    factors = {0: 1 + 2 * beta / 3 + beta**2 / 5, 2: 4 * beta / 3 + 4 * beta**2 / 7, 4: 8 * beta**2 / 35}
-    if ell not in factors:
+    if ell not in (0, 2, 4):
         raise ValueError("ell must be 0, 2 or 4")
     r = jnp.atleast_1d(jnp.asarray(r, dtype=float))
-    return (-1) ** (ell // 2) * factors[ell] * hankel(_power(cosmo, _K, a, nonlinear, power), r, ell)
+    return _multipole(_power(cosmo, _K, a, nonlinear, power), r, beta, ell)
+
+
+def _multipole(p, r, beta, ell):
+    """`correlation_multipole` for the spectrum p on the FFTLog grid, (n_a, n_k)."""
+    factors = {0: 1 + 2 * beta / 3 + beta**2 / 5, 2: 4 * beta / 3 + 4 * beta**2 / 7, 4: 8 * beta**2 / 35}
+    return (-1) ** (ell // 2) * factors[ell] * hankel(p, r, ell)
 
 
 def correlation_3d_rsd(cosmo, r: ArrayLike, a: ArrayLike, mu, beta, nonlinear=True, power=None):
@@ -216,9 +221,10 @@ def correlation_3d_rsd(cosmo, r: ArrayLike, a: ArrayLike, mu, beta, nonlinear=Tr
     r = jnp.asarray(r, dtype=float)
     mu = jnp.broadcast_to(jnp.asarray(mu, dtype=float), r.shape)
     legendre = {0: jnp.ones_like(mu), 2: (3 * mu**2 - 1) / 2, 4: (35 * mu**4 - 30 * mu**2 + 3) / 8}
+    p = _power(cosmo, _K, a, nonlinear, power)  # one spectrum for the three multipoles
     total = 0.0
     for ell, p_ell in legendre.items():
-        xi = correlation_multipole(cosmo, r.ravel(), a, beta, ell, nonlinear, power)  # (n_a, n_r)
+        xi = _multipole(p, r.ravel(), beta, ell)  # (n_a, n_r)
         total = total + xi.reshape((-1,) + r.shape) * p_ell
     return total
 

@@ -43,8 +43,6 @@ import equinox as eqx
 import jax
 import jax.numpy as jnp
 import numpy as np
-from scipy.ndimage import gaussian_filter
-from scipy.signal import argrelmax, argrelmin
 from scipy.special import loggamma
 
 from boltzemu.constants import LPT
@@ -79,22 +77,28 @@ def _log_interp(x, y, x_new):
     return jnp.where(x_new <= x[0], ends[0], jnp.where(x_new >= x[-1], ends[1], inside))
 
 
-def _cubic_log(x_new, x, y):
+def _cubic_log(x_new, x):
     """velocileptors' `_interp_cubic_log`: four-point Lagrange interpolation in ln x on the stencil centred on each
-    point, clipped at the ends; held at the end values beyond them (y: (..., n))."""
-    lx, lxn = jnp.log(x), jnp.log(x_new)
-    i = jnp.clip(jnp.searchsorted(lx, lxn) - 2, 0, len(lx) - 4)
-    idx = i[:, None] + jnp.arange(4)
-    xs = lx[idx]
-    out = 0.0
+    point, clipped at the ends; held at the end values beyond them. The nodes and weights (n_new, 4), in numpy, once:
+    the grids are fixed."""
+    lx, lxn = np.log(x), np.log(x_new)
+    nodes = np.clip(np.searchsorted(lx, lxn) - 2, 0, len(lx) - 4)[:, None] + np.arange(4)
+    xs, weights = lx[nodes], np.ones(nodes.shape)
     for j in range(4):
-        w = jnp.ones_like(lxn)
         for m in range(4):
             if m != j:
-                w = w * (lxn - xs[:, m]) / (xs[:, j] - xs[:, m])
-        out = out + y[..., idx[:, j]] * w
-    held = jnp.interp(x_new, x, y) if y.ndim == 1 else jax.vmap(lambda row: jnp.interp(x_new, x, row))(y)
-    return jnp.where((x_new < x[0]) | (x_new > x[-1]), held, out)
+                weights[:, j] *= (lxn - xs[:, m]) / (xs[:, j] - xs[:, m])
+    for beyond, end in ((x_new < x[0], 0), (x_new > x[-1], len(x) - 1)):
+        nodes[beyond], weights[beyond] = end, np.array([1.0, 0.0, 0.0, 0.0])
+    return nodes, weights
+
+
+def _linear(x_new, x):
+    """Linear interpolation, NaN beyond the ends: its nodes and weights (n_new, 2), as `_cubic_log`."""
+    left = np.clip(np.searchsorted(x, x_new, side="right") - 1, 0, len(x) - 2)
+    t = (x_new - x[left]) / (x[left + 1] - x[left])
+    t = np.where((x_new >= x[0]) & (x_new <= x[-1]), t, np.nan)
+    return np.stack([left, left + 1], axis=-1), np.stack([1 - t, t], axis=-1)
 
 
 # ------------------------------------------------------------------------------------------------------------
@@ -125,23 +129,30 @@ class _Transform:
                 u[n // 2] = u[n // 2].real
             self.kernels[ell] = (tilt, y, u)
 
-    def __call__(self, ell, f):
-        """(y, transform) of f (..., n_x) at order ell."""
-        tilt, y, u = self.kernels[ell]
-        padded = (
-            jnp.zeros(f.shape[:-1] + (self.n,))
-            .at[..., self.left : self.left + len(self.q)]
-            .set(f * self.q ** (3 - tilt))
-        )
-        g = jnp.fft.irfft(jnp.conj(jnp.fft.rfft(padded) * u), n=self.n)
-        return y, g[..., self.left : self.left + len(self.q)] * y ** (-tilt)
+    def __call__(self, orders, f, rule):
+        """The transforms of the rows f (n_rows, n_x), the row i at order orders[i], all at once and interpolated: rule
+        gives the nodes and weights (`interpolated_to`)."""
+        tilt = np.array([self.kernels[ell][0] for ell in orders])[:, None]
+        y, u = (np.stack([self.kernels[ell][i] for ell in orders]) for i in (1, 2))
+        inside = slice(self.left, self.left + len(self.q))
+        padded = jnp.zeros((len(orders), self.n)).at[:, inside].set(f * self.q ** (3 - tilt))
+        g = jnp.fft.irfft(jnp.conj(jnp.fft.rfft(padded) * u), n=self.n)[:, inside] * y ** (-tilt)
+        nodes, weights = (np.stack([rule[ell][i] for ell in orders]) for i in (0, 1))
+        return jnp.sum(g[np.arange(len(orders))[:, None, None], nodes] * weights, axis=-1)
+
+    def interpolated_to(self, x_new, rule):
+        """{order: nodes and weights} of the transforms at x_new, for the rule `_cubic_log` or `_linear`."""
+        return {ell: rule(x_new, y) for ell, (_, y, _) in self.kernels.items()}
 
 
 @functools.cache
 def _grids():
     k = np.logspace(LPT.log10_k_min, LPT.log10_k_max, LPT.n_grid)
     q = np.logspace(-LPT.log10_k_max, -LPT.log10_k_min, LPT.n_grid)
-    return k, q, _Transform(k, 5, fourier=True), _Transform(q, 5), _Transform(q, LPT.n_bessel, real_nyquist=True)
+    to_q, to_k = _Transform(k, 5, fourier=True), _Transform(q, 5)
+    terms = _Transform(q, LPT.n_bessel, real_nyquist=True)
+    rules = to_q.interpolated_to(q, _cubic_log), to_k.interpolated_to(k, _cubic_log), terms.interpolated_to(k, _linear)
+    return k, q, *(functools.partial(f, rule=rule) for f, rule in zip((to_q, to_k, terms), rules))
 
 
 # ------------------------------------------------------------------------------------------------------------
@@ -163,6 +174,8 @@ def _inverse_dst(y):
 def _bump_edges_host(even, odd):
     """The BAO bump in the even and odd sine coefficients, as velocileptors finds it: (start, end) of the cut of each,
     the first index cut and the last."""
+    from scipy.ndimage import gaussian_filter  # noqa: PLC0415 (slow to import, needed here only)
+    from scipy.signal import argrelmax, argrelmin  # noqa: PLC0415
 
     edges = []
     for coefficients, extra in ((np.asarray(even), 10), (np.asarray(odd), 20)):
@@ -242,20 +255,14 @@ def no_wiggle(k, p):
 
 def _tables(k_in, p_in):
     """The twelve spectra on velocileptors' grid at D = 1, linear and one-loop parts: (lin, loop), (12, n_grid)."""
-    kint, qint, sph_k, sph_q, sph_terms = _grids()
+    kint, qint, to_q, to_k, terms_to_k = _grids()
     p = _log_interp(k_in, p_in, jnp.asarray(kint)) * np.exp(-((kint / LPT.cutoff) ** 2))
 
-    def xi(ell, n, values=None):
-        _, transformed = sph_k(ell, (p if values is None else values) * kint**n)
-        y = sph_k.kernels[ell][1]
-        return _cubic_log(jnp.asarray(qint), jnp.asarray(y), transformed)
-
-    def template(ell, values):
-        _, transformed = sph_q(ell, values)
-        return _cubic_log(jnp.asarray(kint), jnp.asarray(sph_q.kernels[ell][1]), transformed)
-
-    xi00, xi1m1, xi0m2, xi2m2 = xi(0, 0), xi(1, -1), xi(0, -2), xi(2, -2)
-    xi20, xi40, xi11, xi31, xi3m1, xi22 = xi(2, 0), xi(4, 0), xi(1, 1), xi(3, 1), xi(3, -1), xi(2, 2)
+    # xi_l^n, for (l, n): the transform of P k^n at order l
+    orders = ((0, 0), (1, -1), (0, -2), (2, -2), (2, 0), (4, 0), (1, 1), (3, 1), (3, -1), (2, 2))
+    xi00, xi1m1, xi0m2, xi2m2, xi20, xi40, xi11, xi31, xi3m1, xi22 = to_q(
+        [ell for ell, _ in orders], p * np.stack([kint**n for _, n in orders])
+    )
     x_lin = 2 / 3 * (xi0m2[0] - xi0m2 - xi2m2)
     y_lin = 2 * xi2m2
     u_lin, cor = -xi1m1, xi00
@@ -266,24 +273,36 @@ def _tables(k_in, p_in):
     zeta = 2 * (4 * xi00**2 / 45 + 8 * xi20**2 / 63 + 8 * xi40**2 / 35)
     chi = 4 * xi20**2 / 3
     f = 4 * np.pi
-    q1 = template(0, f * (8 / 15 * xi00**2 - 16 / 21 * xi20**2 + 8 / 35 * xi40**2))
-    q2 = template(
-        0, f * (4 / 5 * xi00**2 - 4 / 7 * xi20**2 - 8 / 35 * xi40**2 - 4 / 5 * xi11 * xi1m1 + 4 / 5 * xi31 * xi3m1)
+    templates = (
+        (0, f * (8 / 15 * xi00**2 - 16 / 21 * xi20**2 + 8 / 35 * xi40**2)),
+        (
+            0,
+            f * (4 / 5 * xi00**2 - 4 / 7 * xi20**2 - 8 / 35 * xi40**2 - 4 / 5 * xi11 * xi1m1 + 4 / 5 * xi31 * xi3m1),
+        ),
+        (0, f * (2 / 3 * xi00**2 - 2 / 3 * xi20**2 - 2 / 5 * xi11 * xi1m1 + 2 / 5 * xi31 * xi3m1)),
+        (0, f * (2 / 3 * xi00**2 - 2 / 3 * xi20**2)),
+        (0, f * (-4 / 15 * xi00**2 + 20 / 21 * xi20**2 - 24 / 35 * xi40**2)),
+        (0, xi00 / qint),
+        (2, xi20 / qint),
+        (4, xi40 / qint),
+        (1, xi1m1 / qint),
+        (3, xi3m1 / qint),
+        (1, xi11 / qint),
+        (2, xi22 / qint),
+        (3, xi31 / qint),
     )
-    q5 = template(0, f * (2 / 3 * xi00**2 - 2 / 3 * xi20**2 - 2 / 5 * xi11 * xi1m1 + 2 / 5 * xi31 * xi3m1))
-    q8 = template(0, f * (2 / 3 * xi00**2 - 2 / 3 * xi20**2))
-    qs2 = template(0, f * (-4 / 15 * xi00**2 + 20 / 21 * xi20**2 - 24 / 35 * xi40**2))
-    r1_0, r1_2, r1_4 = template(0, xi00 / qint), template(2, xi20 / qint), template(4, xi40 / qint)
-    r2_1, r2_3 = template(1, xi1m1 / qint), template(3, xi3m1 / qint)
+    q1, q2, q5, q8, qs2, r1_0, r1_2, r1_4, r2_1, r2_3, r3_1, r3_2, r3_3 = to_k(
+        [ell for ell, _ in templates], jnp.stack([values for _, values in templates])
+    )
     r1 = kint**2 * p * (8 / 15 * r1_0 - 16 / 21 * r1_2 + 8 / 35 * r1_4)
     r2 = kint**2 * p * (-2 / 15 * r1_0 - 2 / 21 * r1_2 + 8 / 35 * r1_4 + kint * 2 / 5 * r2_1 - kint * 2 / 5 * r2_3)
     p3 = (
-        kint**2 * template(0, 24 / 5 * xi00 / qint)
-        + kint * template(1, -16 / 5 * xi11 / qint)
-        + kint**2 * template(2, -20 / 7 * xi20 / qint)
-        + template(2, 4 * xi22 / qint)
-        + kint * template(3, -24 / 5 * xi31 / qint)
-        + kint**2 * template(4, 72 / 35 * xi40 / qint)
+        kint**2 * 24 / 5 * r1_0
+        - kint * 16 / 5 * r3_1
+        - kint**2 * 20 / 7 * r1_2
+        + 4 * r3_2
+        - kint * 24 / 5 * r3_3
+        + kint**2 * 72 / 35 * r1_4
     )
     rb3 = 2 * 2 / 63 * p3
 
@@ -294,45 +313,31 @@ def _tables(k_in, p_in):
     connected = connected.at[2].set(6 / 7 * (r1 + r2)).at[3].set(3 / 7 * q8).at[6].set(2 / 7 * qs2)
     connected = connected.at[10].set(2 * rb3 * p).at[11].set(2 * rb3 * p)
 
-    def mu(power_of_mu, ell):
-        return {
-            0: float(ell == 0),
-            1: float(ell == 1),
-            2: 1 / 3 * (ell == 0) - 2 / 3 * (ell == 2),
-            3: 0.6 * (ell == 1) - 0.4 * (ell == 3),
-            4: 0.2 * (ell == 0) - 4 / 7 * (ell == 2) + 8 / 35 * (ell == 4),
-        }[power_of_mu]
-
-    def transform(rows_of, orders):
-        """sum over ell of 4 pi times the transform of the integrands (minus their last value) at kint."""
-        total = jnp.zeros((N_COLUMNS, LPT.n_grid))
-        for ell in orders:
-            integrands = jnp.zeros((N_COLUMNS, LPT.n_grid))
-            for row, value in rows_of(ell).items():
-                integrands = integrands.at[row].set(value)
-            integrands = integrands - integrands[:, -1:]
-            y, transformed = sph_terms(ell, integrands)
-            inside = (kint >= y[0]) & (kint <= y[-1])
-            at = jax.vmap(lambda row: jnp.interp(jnp.asarray(kint), jnp.asarray(y), row))(transformed)
-            total = total + 4 * np.pi * jnp.where(inside, at, jnp.nan)
-        return total
-
-    p_k0 = transform(lambda ell: {5: mu(0, ell) * 0.5 * cor**2, 8: mu(0, ell) * chi, 9: mu(0, ell) * zeta}, [0])
-    p_k1 = transform(lambda ell: {4: mu(1, ell) * (-2 * u_lin * cor), 7: mu(1, ell) * (-2 * v)}, [1])
-    p_k2 = transform(
-        lambda ell: {
-            2: mu(0, ell) * (-0.5 * x_lin * cor) + mu(2, ell) * (-0.5 * y_lin * cor - u_lin**2),
-            3: mu(2, ell) * (-(u_lin**2)),
-            6: mu(0, ell) * (-xs2) + mu(2, ell) * (-ys2),
-        },
-        range(3),
+    # the integrals over q and mu: (column, power of k, order of the Bessel function, integrand), the powers of mu
+    # written as sums of the orders
+    integrals = (
+        (5, 0, 0, 0.5 * cor**2),
+        (8, 0, 0, chi),
+        (9, 0, 0, zeta),
+        (4, 1, 1, -2 * u_lin * cor),
+        (7, 1, 1, -2 * v),
+        (2, 2, 0, -0.5 * x_lin * cor + 1 / 3 * (-0.5 * y_lin * cor - u_lin**2)),
+        (2, 2, 2, -2 / 3 * (-0.5 * y_lin * cor - u_lin**2)),
+        (3, 2, 0, -1 / 3 * u_lin**2),
+        (3, 2, 2, 2 / 3 * u_lin**2),
+        (6, 2, 0, -xs2 - 1 / 3 * ys2),
+        (6, 2, 2, 2 / 3 * ys2),
+        (1, 3, 1, u_lin * x_lin + 0.6 * u_lin * y_lin),
+        (1, 3, 3, -0.4 * u_lin * y_lin),
+        (0, 4, 0, x_lin**2 / 8 + x_lin * y_lin / 12 + 0.2 * y_lin**2 / 8),
+        (0, 4, 2, -x_lin * y_lin / 6 - 4 / 7 * y_lin**2 / 8),
+        (0, 4, 4, 8 / 35 * y_lin**2 / 8),
     )
-    p_k3 = transform(lambda ell: {1: mu(1, ell) * u_lin * x_lin + mu(3, ell) * u_lin * y_lin}, range(LPT.n_bessel))
-    p_k4 = transform(
-        lambda ell: {0: mu(0, ell) * x_lin**2 / 8 + mu(2, ell) * x_lin * y_lin / 4 + mu(4, ell) * y_lin**2 / 8},
-        range(LPT.n_bessel),
-    )
-    loop = connected + p_k0 + kint * p_k1 + kint**2 * p_k2 + kint**3 * p_k3 + kint**4 * p_k4
+    columns, powers, bessel, integrands = zip(*integrals)
+    integrands = jnp.stack(integrands)
+    transformed = terms_to_k(bessel, integrands - integrands[:, -1:])  # minus their last value
+    transformed = 4 * np.pi * np.stack([kint**n for n in powers]) * transformed
+    loop = connected.at[np.array(columns)].add(transformed)
     sigma2 = jnp.interp(LPT.r_bao, jnp.asarray(qint), x_lin + y_lin)
     return lin, loop, sigma2
 
@@ -341,8 +346,8 @@ def lpt_table(k, p, growth):
     """velocileptors' RKECLEFT table at growth factors D: (n_D, n_k, 12), for k in h/Mpc and p in (Mpc/h)^3 the
     linear spectrum today; k is also the table's own grid (CCL's)."""
     kint = jnp.asarray(_grids()[0])
-    lin_w, loop_w, sigma2 = _tables(k, p)
-    lin_nw, loop_nw, _ = _tables(k, no_wiggle(k, p))
+    both = jnp.stack([p, no_wiggle(k, p)])
+    (lin_w, lin_nw), (loop_w, loop_nw), (sigma2, _) = jax.vmap(_tables, in_axes=(None, 0))(k, both)
 
     def at_k(values):
         return jax.vmap(lambda row: jnp.interp(k, kint, row))(values).T  # (n_k, 12)

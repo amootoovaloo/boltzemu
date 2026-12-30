@@ -17,10 +17,32 @@ import numpy as np
 from boltzemu.emulator.core import description as descriptions, table
 
 
-def predict(description, network, pca_arrays, params):
-    """Emulated y, flattened over the (species, z, k) table, for an array of parameter sets (n, n_inputs), with
-    the inputs and box of the emulator's description."""
-    return table.predict(description["parameters"], description["ranges"], network, pca_arrays, params)
+def predict_at(description, network, pca_arrays, params, species, k, z):
+    """Emulated y of one species (its index) for one parameter set (n_inputs,), linear in ln k and in z between the
+    points of the table, at k (n_k,) and z (n_z,): (n_z, n_k).
+
+    The table is a sum over the PCA components, and the interpolation can be done on the components: for a few
+    redshifts, only their rows of the table are ever computed, by far the largest part of the work.
+    """
+    grid_k, grid_z = pca_arrays["k"], pca_arrays["z"]
+    weights = table.coefficients(description["parameters"], description["ranges"], network, pca_arrays, params)[0]
+    shape = (-1, len(grid_z), len(grid_k))  # the first axis: the species
+    mean = pca_arrays["mean"].reshape(shape)[species]
+    components = pca_arrays["components"].reshape((len(weights), *shape))[:, species]
+
+    def in_k(rows):
+        return jax.vmap(lambda row: jnp.interp(jnp.log(k), jnp.log(grid_k), row))(rows)
+
+    if 2 * len(z) >= len(grid_z):
+        rows = in_k(mean + jnp.tensordot(weights, components, axes=1))
+        return jax.vmap(lambda column: jnp.interp(z, grid_z, column), in_axes=1, out_axes=1)(rows)
+    below = jnp.clip(jnp.searchsorted(grid_z, z, side="right") - 1, 0, len(grid_z) - 2)
+    above = (jnp.clip((z - grid_z[below]) / (grid_z[below + 1] - grid_z[below]), 0.0, 1.0))[:, None]
+
+    def at_z(values):
+        return (1 - above) * values[..., below, :] + above * values[..., below + 1, :]
+
+    return in_k(at_z(mean) + jnp.tensordot(weights, at_z(components), axes=1))
 
 
 def load(folder):

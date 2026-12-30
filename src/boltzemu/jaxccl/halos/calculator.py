@@ -1,5 +1,6 @@
 r"""`HMCalculator`: integrals of halo properties over the mass function. See the `halos` package docstring."""
 
+import copy
 from typing import Callable
 
 import equinox as eqx
@@ -93,12 +94,22 @@ class HMCalculator(eqx.Module):
 
     def ingredients(self, cosmo, a):
         r"""$n(M)$, its low-mass correction, $b(M)$ and its correction, at one scale factor."""
+        shared = self.__dict__.get("_shared")
+        if shared is not None and shared[0] is cosmo and shared[1] is a:
+            return shared[2]
         m, w, rho = jnp.asarray(self.mass), self._weights(), rho_m(cosmo)
         mf = self.mass_function(cosmo, m, a)
         mf0 = (rho - jnp.sum(w * mf * m)) / m[0]
         bf = self.halo_bias(cosmo, m, a)
         mbf0 = (rho - jnp.sum(w * mf * bf * m)) / m[0]
         return mf, mf0, bf, mbf0
+
+    def sharing_ingredients(self, cosmo, a):
+        """The same calculator with its `ingredients` for this very cosmology and scale factor computed, once for all
+        the integrals of a spectrum. They belong to the copy, outside the fields JAX sees."""
+        new = copy.copy(self)
+        object.__setattr__(new, "_shared", (cosmo, a, self.ingredients(cosmo, a)))
+        return new
 
     def _over_mf(self, values, mf, mf0):
         """int dlog10 M n(M) values(M) + mf0 values(M_min); M on the last axis."""

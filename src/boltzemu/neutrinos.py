@@ -79,7 +79,14 @@ def nu_masses(*, Omega_nu_h2=None, mass_split, m_nu=None):
         return jnp.asarray(m_nu, dtype=float)
     if isinstance(m_nu, (int, float)) and m_nu == 0:
         return jnp.zeros(0)
-    m_nu = jnp.asarray(m_nu, dtype=float)
+    if not isinstance(m_nu, jax.core.Tracer):  # a known sum inside jit: solved now, not in the compiled function
+        with jax.ensure_compile_time_eval():
+            return _masses_of_sum(jnp.asarray(m_nu, dtype=float), mass_split)
+    return _masses_of_sum(m_nu, mass_split)
+
+
+def _masses_of_sum(m_nu, mass_split):
+    """`nu_masses` of a sum that is not zero, an array."""
     if mass_split == "sum":
         return m_nu
     if mass_split == "single":
@@ -93,11 +100,17 @@ def nu_masses(*, Omega_nu_h2=None, mass_split, m_nu=None):
         too_small = False
     if too_small:
         raise ValueError(f"m_nu < {smallest} incompatible with mass hierarchy")
-    lightest = m_nu / 3
-    for _ in range(BACKGROUND.neutrino_newton_steps):
+
+    def newton_step(lightest, total):
         masses = _hierarchy(lightest, mass_split)
         slope = jnp.sum(lightest / masses)  # d(sum) / d(lightest), each term l / m_i
-        lightest = jnp.maximum(lightest - (jnp.sum(masses) - m_nu) / slope, 1e-12)
+        return jnp.maximum(lightest - (jnp.sum(masses) - total) / slope, 1e-12)
+
+    # the root without derivatives, in a loop that compiles as one step; two more steps give its first and second ones
+    fixed = jax.lax.stop_gradient(m_nu)
+    steps = BACKGROUND.neutrino_newton_steps
+    lightest = jax.lax.fori_loop(0, steps, lambda _, value: newton_step(value, fixed), fixed / 3)
+    lightest = newton_step(newton_step(jax.lax.stop_gradient(lightest), m_nu), m_nu)
     return _hierarchy(lightest, mass_split)
 
 
