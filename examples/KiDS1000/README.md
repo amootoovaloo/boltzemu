@@ -1,13 +1,17 @@
 # KiDS-1000 cosmic shear with boltzemu and numpyro
 
 The likelihood of the KiDS-1000 cosmic-shear band powers
-([Asgari et al. 2021](https://arxiv.org/abs/2007.15633)), written in JAX and sampled with NUTS. The results are on the
+([Asgari et al. 2021](https://arxiv.org/abs/2007.15633)), written in JAX and sampled with NUTS. It gives
+$S_8 = 0.752 \pm 0.031$; the plots are on the
 [KiDS-1000 page](https://amootoovaloo.github.io/boltzemu/examples/kids1000/) of the documentation.
 
-## Get the data
+## 1. Get the data
 
-From `examples/KiDS1000`, download the public
-[KiDS-1000 release](https://kids.strw.leidenuniv.nl/DR4/KiDS-1000_cosmicshear.php) (17 MB):
+Run the commands from `examples/KiDS1000`. If you use the data, please cite the papers listed on the
+[KiDS-1000 release page](https://kids.strw.leidenuniv.nl/DR4/KiDS-1000_cosmicshear.php).
+
+<details>
+<summary><b>KiDS-1000 data</b> (17 MB), needed for everything</summary>
 
 ```bash
 mkdir -p data
@@ -17,9 +21,12 @@ cp $release/data_fits/bp_*.fits data/
 cp -R $release/chains_and_config_files/main_chains_iterative_covariance/bp/{chain,config} data/
 ```
 
-If you use the data, please cite the papers listed on that page.
+</details>
 
-`notebooks/posterior.ipynb` also needs the [Planck 2018 chains](https://pla.esac.esa.int/) (65 MB):
+<details>
+<summary><b>Planck 2018 chains</b> (65 MB), only for <code>notebooks/posterior.ipynb</code></summary>
+
+From the [Planck Legacy Archive](https://pla.esac.esa.int/):
 
 ```bash
 mkdir -p data/planck
@@ -30,7 +37,9 @@ unzip -j planck.zip "${planck}_[1-4].txt" $planck.paramnames $planck.properties.
 rm planck.zip
 ```
 
-## Run it
+</details>
+
+## 2. Run it
 
 From the root of the repository:
 
@@ -40,14 +49,24 @@ cd examples/KiDS1000
 uv run --no-sync python -m kids1000
 ```
 
-This draws 10,000 samples in about 2.5 hours on a 28-core desktop, and saves them in `output/chain.npz`. For a quicker
-run, copy `configs/kids1000.toml`, set `num_chains = 4` and `num_samples = 500`, and pass `--config my-config.toml`: it
-takes about 50 minutes. An earlier run is kept unless you pass `--overwrite`.
+This draws 10,000 samples in about 2.5 hours on a 28-core desktop, and saves them in `output/chain.npz`. An earlier run
+is kept unless you pass `--overwrite`.
+
+<details>
+<summary><b>A quicker run</b>, about 50 minutes</summary>
+
+Copy `configs/kids1000.toml` to `my-config.toml`, set `num_chains = 4` and `num_samples = 500` in the copy, and run:
+
+```bash
+uv run --no-sync python -m kids1000 --config my-config.toml
+```
+
+</details>
 
 ## The files
 
-| | |
-|---|---|
+| Path | Contents |
+|:---|:---|
 | `kids1000/` | the likelihood and the sampler |
 | `configs/kids1000.toml` | all the settings, the priors included |
 | `inputs/` | the covariance of the shifts of the n(z) |
@@ -55,5 +74,7 @@ takes about 50 minutes. An earlier run is kept unless you pass `--overwrite`.
 | `tests/` | the tests, among them the log-likelihoods of the published chain |
 | `montepython/` | the original likelihood, for reference |
 
-Two choices differ from the published analysis: the nonlinear spectrum is HMcode-2020 instead of HMcode-2016, and the
-linear one comes from boltzemu's `wideprior` emulators, which cover the priors of KiDS-1000.
+## Differences from the published analysis
+
+The nonlinear spectrum is HMcode-2020 instead of HMcode-2016. The linear one comes from boltzemu's
+`wideprior` emulators, which cover the priors of KiDS-1000.
