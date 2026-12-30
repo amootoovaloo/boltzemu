@@ -23,6 +23,10 @@ OPTIONS = {
     "curved": dict(Omega_k=0.01),  # computed piece by piece
     "neff": dict(Neff=3.2),
     "masses": dict(m_nu=[0.05, 0.01]),
+    "masses, one zero": dict(m_nu=[0.05, 0.01, 0.0]),  # the zero is dropped, also inside jit
+    "one mass and zeros": dict(m_nu=[0.06, 0.0, 0.0]),
+    "equal masses": dict(m_nu=[0.03, 0.03, 0.03]),
+    "a hierarchy": dict(m_nu=np.asarray(bp.nu_masses(m_nu=0.1, mass_split="normal"))),
 }
 
 

@@ -125,10 +125,10 @@ def from_list(masses, mass_split):
     named splits for its sum becomes that split (three equal masses, one mass, or a hierarchy), so that every
     backend, the emulators' corrections included, treats it as such; any other list is kept as "list". A traced
     list (inside jit or grad) is kept whole."""
-    values = jnp.asarray(masses, dtype=float)
-    if isinstance(values, jax.core.Tracer) or isinstance(masses, jax.core.Tracer):
+    if any(isinstance(mass, jax.core.Tracer) for mass in jax.tree_util.tree_leaves(masses)):
+        values = jnp.asarray(masses, dtype=float)
         return jnp.sum(values), "list", values
-    values = np.asarray(values)
+    values = np.asarray(masses, dtype=float)  # known, also inside jit
     nonzero = np.sort(values[values > 0])
     total = float(np.sum(nonzero))
     if len(nonzero) == 0:
@@ -139,7 +139,8 @@ def from_list(masses, mass_split):
         return total, "equal", None
     for split in HIERARCHIES if len(nonzero) == 3 else ():  # two masses: never a hierarchy
         if total >= minimum_sum(split):
-            named = np.sort(np.asarray(nu_masses(m_nu=total, mass_split=split)))
+            with jax.ensure_compile_time_eval():  # numbers, also inside jit
+                named = np.sort(np.asarray(nu_masses(m_nu=total, mass_split=split)))
             if np.allclose(nonzero, named, rtol=BACKGROUND.mass_list_rtol, atol=BACKGROUND.mass_list_atol):
                 return total, split, None
     return total, "list", jnp.asarray(nonzero)
