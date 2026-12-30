@@ -5,6 +5,10 @@ The likelihood of the KiDS-1000 cosmic-shear band powers
 $S_8 = 0.752 \pm 0.031$; the plots are on the
 [KiDS-1000 page](https://amootoovaloo.github.io/boltzemu/examples/kids1000/) of the documentation.
 
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/amootoovaloo/boltzemu/blob/main/examples/KiDS1000/notebooks/colab.ipynb)
+
+The Colab notebook downloads the data, samples and plots the result on a free GPU, in a little over an hour.
+
 ## 1. Get the data
 
 Run the commands from `examples/KiDS1000`. If you use the data, please cite the papers listed on the
@@ -88,7 +92,7 @@ GPUs (V100, A100, H100) and much slower on gaming cards.
 | `kids1000/` | the likelihood and the sampler |
 | `configs/kids1000.toml` | all the settings, the priors included |
 | `inputs/` | the covariance of the shifts of the n(z) |
-| `notebooks/` | the posterior, and the Fisher forecast |
+| `notebooks/` | the posterior, the Fisher forecast, and the run on Google Colab |
 | `tests/` | the tests, among them the log-likelihoods of the published chain |
 | `montepython/` | the original likelihood, for reference |
 
