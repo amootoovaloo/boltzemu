@@ -13,15 +13,15 @@ CLASS's scale-independent growth, and nothing in Cosmology uses it. It starts at
 GROWTH.ode_a_initial, deep in radiation domination, on the growing mode of the matter-radiation era
 (Meszaros), D = a + 2 a_eq / 3, a_eq = Omega_rel / Omega_cb (all relativistic species at that time),
 which tends to D = a in matter domination
-(before Lambda). Integrated with a fixed-step RK4 in JAX, so jit and grad apply; D at any a is
-interpolated (cubic Hermite) from the stored trajectory.
+(before Lambda). Integrated with fixed RK4 steps in JAX, all at once (boltzemu.linear_ode), so jit
+and grad apply; D at any a is interpolated (cubic Hermite) from the stored trajectory.
 """
 
 import jax
 import jax.numpy as jnp
 import numpy as np
 
-from boltzemu import compiled
+from boltzemu import compiled, linear_ode
 from boltzemu.background import Expansion
 from boltzemu.constants import GROWTH
 
@@ -53,18 +53,7 @@ def trajectory(omega_m, omega_r, expansion=None, clustering="matter", ccl_start=
     relativistic = expansion.omega_r + expansion.omega_nu(a0) * a0**4
     a_eq = relativistic / expansion.omega_cb
     y0 = jnp.stack([a0, a0]) if ccl_start else jnp.stack([a0 + 2 * a_eq / 3, a0])
-    step = _X[1] - _X[0]
-
-    def rk4(y, x):
-        k1 = _rhs(x, y, expansion, clustering)
-        k2 = _rhs(x + step / 2, y + step / 2 * k1, expansion, clustering)
-        k3 = _rhs(x + step / 2, y + step / 2 * k2, expansion, clustering)
-        k4 = _rhs(x + step, y + step * k3, expansion, clustering)
-        y_next = y + step / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
-        return y_next, y_next
-
-    _, ys = jax.lax.scan(rk4, y0, _X[:-1])
-    return jnp.concatenate([y0[None], ys])
+    return linear_ode.trajectory(lambda x, y: _rhs(x, y, expansion, clustering), y0, _X)
 
 
 def growth_of_a(a, omega_m, omega_r, expansion=None, clustering="matter"):
@@ -164,17 +153,7 @@ def superhorizon_growth_today(expansion):
     a_eq = relativistic / expansion.omega_cb
     y = a0 / a_eq  # the mode to next order: f = y^2 (1 - 0.7 y), D = 5/8 a_eq f
     y0 = 5 / 8 * a_eq * jnp.stack([y**2 * (1 - 0.7 * y), 2 * y**2 - 2.1 * y**3])
-    step = x[1] - x[0]
-
-    def rk4(y, xi):
-        k1 = _superhorizon_rhs(xi, y, expansion)
-        k2 = _superhorizon_rhs(xi + step / 2, y + step / 2 * k1, expansion)
-        k3 = _superhorizon_rhs(xi + step / 2, y + step / 2 * k2, expansion)
-        k4 = _superhorizon_rhs(xi + step, y + step * k3, expansion)
-        return y + step / 6 * (k1 + 2 * k2 + 2 * k3 + k4), None
-
-    y, _ = jax.lax.scan(rk4, y0, x[:-1])
-    return y[0]
+    return linear_ode.trajectory(lambda xi, y: _superhorizon_rhs(xi, y, expansion), y0, x)[-1, 0]
 
 
 def ccl_normalisation(cosmo, clustering="matter"):

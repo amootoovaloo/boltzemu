@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 import boltzemu as bp
-from boltzemu.constants import GROWTH
+from boltzemu.backends.growth import ode as growth_ode
 
 K = np.geomspace(1e-3, 5.0, 12)
 A = np.array([0.4, 0.7, 1.0])
@@ -18,18 +18,19 @@ def cosmology(**changes):
     return bp.Cosmology(**{**PARAMETERS, "sigma8": 0.81, "transfer_function": "eisenstein_hu", **changes})
 
 
-def scans(jaxpr, length):
-    """How many loops of this many steps a function runs, those of the functions it calls included."""
-    count = 0
+def longest_loop(jaxpr):
+    """The largest number of steps of the loops a function runs, those of the functions it calls included."""
+    longest = 0
     for equation in jaxpr.eqns:
-        count += equation.primitive.name == "scan" and equation.params["length"] == length
+        if equation.primitive.name == "scan":
+            longest = max(longest, equation.params["length"])
         for inner in jax.tree_util.tree_leaves(
             list(equation.params.values()), is_leaf=lambda x: hasattr(x, "eqns") or hasattr(x, "jaxpr")
         ):
             inner = getattr(inner, "jaxpr", inner)
             if hasattr(inner, "eqns"):
-                count += scans(inner, length)
-    return count
+                longest = max(longest, longest_loop(inner))
+    return longest
 
 
 def shear(cosmo):
@@ -47,9 +48,14 @@ def shear(cosmo):
     ids=["linear", "nonlinear", "shear"],
 )
 @pytest.mark.parametrize("settings", [{}, {"m_nu": 0.06}, {"m_nu": 0.06, "matter_power_spectrum": "hmcode2020"}])
-def test_one_solution_for_each_call(function, settings):
-    jaxpr = jax.make_jaxpr(lambda h: function(cosmology(h=h, **settings)))(0.67).jaxpr
-    assert scans(jaxpr, GROWTH.ode_steps) == 1
+def test_one_solution_for_each_call(function, settings, monkeypatch):
+    solutions = []
+    solve = growth_ode.trajectory
+    monkeypatch.setattr(growth_ode, "trajectory", lambda *a, **k: solutions.append(1) or solve(*a, **k))
+    derivative = jax.jacfwd(lambda h: function(cosmology(h=h, **settings)))
+    jaxpr = jax.make_jaxpr(derivative)(0.67).jaxpr
+    assert len(solutions) == 1
+    assert longest_loop(jaxpr) < 100  # a GPU is slow at many steps in a row
 
 
 def test_the_same_spectra_from_a_shared_solution():

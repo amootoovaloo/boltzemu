@@ -51,6 +51,7 @@ import jax.numpy as jnp
 import numpy as np
 from jax.scipy.special import gammaln, sici
 
+from boltzemu import linear_ode
 from boltzemu.constants import HMCODE
 from boltzemu.interpolation import cubic
 
@@ -90,17 +91,7 @@ def _growth_table(om_m, om_w, om_k, w0, wa):
     f = 1 - om_m * HMCODE.a_initial**-3 / hubble2(HMCODE.a_initial)
     y0 = jnp.stack([HMCODE.a_initial ** (1 - 3 * f / 5), (1 - 3 * f / 5) * HMCODE.a_initial ** (-3 * f / 5)])
     step = x[1] - x[0]
-
-    def rk4(y, xx):
-        k1 = rhs(xx, y)
-        k2 = rhs(xx + step / 2, y + step / 2 * k1)
-        k3 = rhs(xx + step / 2, y + step / 2 * k2)
-        k4 = rhs(xx + step, y + step * k3)
-        new = y + step / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
-        return new, new[0]
-
-    _, d = jax.lax.scan(rk4, y0, x[:-1])
-    g = jnp.concatenate([y0[:1], d])
+    g = linear_ode.trajectory(rhs, y0, x)[:, 0]
     # G(a) = g(a_init) + int_{a_init}^a g(a')/a' da' = g(a_init) + int g dln a
     cumulative = jnp.concatenate([jnp.zeros(1), jnp.cumsum(0.5 * (g[1:] + g[:-1]) * step)])
     return x, jnp.log(g), g[0] + cumulative
