@@ -63,6 +63,24 @@ uv run --no-sync python -m kids1000 --config my-config.toml
 
 </details>
 
+<details>
+<summary><b>On an NVIDIA GPU</b> (Linux)</summary>
+
+Copy `configs/kids1000.toml` to `gpu.toml`, and set `chain_method = "vectorized"` in the copy: the chains then run
+together on the GPU. From the root of the repository:
+
+```bash
+uv sync --inexact --extra gpu --extra examples
+cd examples/KiDS1000
+export BOLTZEMU_DEVICE=gpu                # stops with an error if there is no GPU
+uv run --no-sync python -m kids1000 --config gpu.toml
+```
+
+Allow about 0.4 GB of GPU memory for each chain. boltzemu computes in double precision, which is fast on data-centre
+GPUs (V100, A100, H100) and much slower on gaming cards.
+
+</details>
+
 ## The files
 
 | Path | Contents |
