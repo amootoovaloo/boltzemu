@@ -7,7 +7,8 @@ $S_8 = 0.752 \pm 0.031$; the plots are on the
 
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/amootoovaloo/boltzemu/blob/main/examples/KiDS1000/notebooks/colab.ipynb)
 
-The Colab notebook downloads the data, samples and plots the result on a free GPU, in a little over an hour.
+The Colab notebook goes through the whole analysis on a free GPU, in a little over an hour: the data, a prediction, the
+sampling and the result.
 
 ## 1. Get the data
 
@@ -90,10 +91,10 @@ Allow about 0.4 GB of GPU memory for each chain. boltzemu computes in double pre
 
 | Path | Contents |
 |:---|:---|
-| `kids1000/` | the likelihood and the sampler |
+| `kids1000/` | the likelihood, the sampler and the figures of the data |
 | `configs/kids1000.toml` | all the settings, the priors included |
 | `inputs/` | the covariance of the shifts of the n(z) |
-| `notebooks/` | the posterior, the Fisher forecast, and the run on Google Colab |
+| `notebooks/` | the data and their fit, the posterior, the Fisher forecast, and the run on Google Colab |
 | `tests/` | the tests, among them the log-likelihoods of the published chain |
 | `montepython/` | the original likelihood, for reference |
 
